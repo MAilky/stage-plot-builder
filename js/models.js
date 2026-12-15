@@ -57,7 +57,7 @@
     black: () => std(0x151515, 0.6, 0.1),
     satin: () => std(0x1d1d1f, 0.45, 0.35), // black stand finish
     rubber: () => std(0x0d0d0d, 0.95, 0),
-    tolex: () => std(0x1a1a1a, 0.85, 0, { map: tex('tolex'), key: 'tolex' }),
+    tolex: () => std(0x202020, 0.72, 0, { map: tex('tolex'), bumpMap: tex('tolex'), bumpScale: 0.6, key: 'tolex' }),
     white: () => std(0xf2f2ee, 0.5, 0),
     bronze: () => std(0xd7a64a, 0.28, 1, { map: tex('cymbal'), key: 'cym' }),
     head: () => std(0xf3efe4, 0.75, 0, { map: tex('coated'), key: 'head' }),
@@ -195,6 +195,20 @@
           for (let x = ((y / (s * 0.87)) % 2) * (s / 2); x < w + s; x += s) {
             g.beginPath();
             g.arc(x, y, 2.6, 0, PI * 2);
+            g.fill();
+          }
+      }, [10, 10]),
+    // the same hole pattern as an alpha map (white = steel, black = hole)
+    perfA: () =>
+      canvasTex('perfA', 128, 128, (g, w, h) => {
+        g.fillStyle = '#ffffff';
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = '#000000';
+        const s = 8;
+        for (let y = 0; y < h + s; y += s * 0.87)
+          for (let x = ((y / (s * 0.87)) % 2) * (s / 2); x < w + s; x += s) {
+            g.beginPath();
+            g.arc(x, y, 3, 0, PI * 2);
             g.fill();
           }
       }, [10, 10]),
@@ -529,6 +543,10 @@
     lamp(60, 60, 0, 44, 0, 0xffffff, 0, PI / 2);
     lamp(30, 20, -48, 20, 10, 0xfff1dc, PI / 2);
     lamp(30, 20, 48, 15, -10, 0xdfe8ff, -PI / 2);
+    // a big soft box in front (toward the audience) and a strip behind, so dark
+    // faces pick up a sheen and black tolex, grilles and paint read as materials
+    lamp(56, 22, 0, 22, 48, 0xf4eee6, PI);
+    lamp(70, 6, 0, 30, -48, 0xbfc6d0);
     lamp(100, 10, 0, -4, 0, 0x2a2420, 0, PI / 2);
     envTex = pm.fromScene(s, 0.04).texture;
     pm.dispose();
@@ -548,6 +566,10 @@
     const scene = new T.Scene();
     scene.environment = environment(renderer);
     scene.add(new T.HemisphereLight(0xffffff, 0x777777, 0.9));
+    // soft fill from the front-right so the shadow side of dark gear is not crushed
+    const fill = new T.DirectionalLight(0xfff6ea, 0.55);
+    fill.position.set(0.6, 0.5, 1).multiplyScalar(400);
+    scene.add(fill);
     const sun = new T.DirectionalLight(0xffffff, 1.3);
     sun.position.set(-0.35, 1, 0.45).multiplyScalar(400);
     sun.castShadow = true;
@@ -596,6 +618,9 @@
       sc.far = 1200;
       sc.updateProjectionMatrix();
       catcher.scale.set(it.w * 1.2, it.d * 1.2, 1);
+      catcher.material.opacity = 0.24;
+      // light from almost overhead, so tall parts (cymbals, booms) give tight contact shadows
+      sun.position.set(-0.06, 1, 0.08).multiplyScalar(400);
       cam.left = -it.w / 2;
       cam.right = it.w / 2;
       cam.top = it.d / 2;
@@ -661,6 +686,7 @@
       sun.target.position.set(sph.center.x, 0, sph.center.z);
       sun.position.set(-0.35, 1, 0.45).multiplyScalar(400).add(sun.target.position);
       catcher.scale.set(sph.radius * 3, sph.radius * 3, 1);
+      catcher.material.opacity = 0.32;
       catcher.position.set(sph.center.x, Math.max(0.01, box.min.y + 0.01), sph.center.z);
       const cam = new T.OrthographicCamera(-sph.radius, sph.radius, sph.radius, -sph.radius, 0.1, sph.radius * 20);
       const dir = new T.Vector3(0.5, 0.55, REG[def.model].faceBack ? -1 : 1).normalize();

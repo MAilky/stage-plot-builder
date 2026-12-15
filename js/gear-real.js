@@ -101,8 +101,8 @@
   R('km-oh', 'Overhead condenser on tall boom', 'micstand', 30, 44, 80, { mic: 'cond', reach: 34 }, { art: 'mic', ...IN(['OH', 'Condenser', 'Tall boom']) });
 
   C('Monitors');
-  R('db-m2', 'd&b M2 wedge (2×12" + 1.4")', 'wedge', mm(680), mm(560), mm(419), {}, { art: 'wedge', mon: true });
-  R('db-m4', 'd&b M4 wedge (15" coax)', 'wedge', mm(580), mm(505), mm(363), { lip: 0.24 }, { art: 'wedge', mon: true });
+  R('db-m2', 'd&b M2 wedge (2×12" + 1.4")', 'wedge', mm(680), mm(560), mm(419), { twin: true }, { art: 'wedge', mon: true });
+  R('db-m4', 'd&b M4 wedge (15" coax)', 'wedge', mm(580), mm(505), mm(363), { lip: 0.24, coax: true }, { art: 'wedge', mon: true });
   R('sidefill-kara', 'Side fill: 3 × Kara II on a KS28', 'linearray', mm(1342), mm(700), 53, { box: 'kara', n: 3, subs: 1 }, { art: 'speaker', mon: true, o: { label: 'SIDEFILL' } });
 
   C('PA');

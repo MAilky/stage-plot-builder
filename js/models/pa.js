@@ -20,6 +20,36 @@
   const perf = () => M('perfGrille', () => new T.MeshStandardMaterial({ map: tex('perf'), roughness: 0.6, metalness: 0.5 }));
   const paint = (c) => std(c, 0.85, 0.05, { key: 'paint' + c, map: tex('tolex') });
 
+  const perfSee = (rep = 10) =>
+    M('perfSee' + rep, () => {
+      const a = tex('perfA').clone();
+      a.repeat.set(rep, rep);
+      a.needsUpdate = true;
+      return new T.MeshStandardMaterial({ color: 0x3a3a3d, roughness: 0.45, metalness: 0.55, alphaMap: a, transparent: true, side: T.DoubleSide, depthWrite: false });
+    });
+  // a speaker cone facing local -z, rim at z = 0
+  function cone(g, r, x, y) {
+    const paper = std(0x161616, 0.9, 0, { key: 'conePaper' });
+    const k = S.util.lathe(g, [[0.01, -r * 0.2], [r * 0.2, -r * 0.18], [r * 0.24, -r * 0.24], [r * 0.82, -0.12], [r * 0.9, -0.02], [r * 0.95, -0.12], [r, 0]], paper, x, y, 0, 36);
+    k.rotation.x = PI / 2;
+    const cap = add(g, new T.SphereGeometry(r * 0.21, 18, 8, 0, PI * 2, 0, PI / 2), std(0x222222, 0.6, 0, { key: 'dustcap' }), x, y, -r * 0.16);
+    cap.rotation.x = -PI / 2;
+    cap.scale.y = 0.45;
+    const rim = add(g, new T.TorusGeometry(r * 0.96, 0.25, 6, 40), std(0x2a2a2a, 0.5, 0.3, { key: 'basket' }), x, y, -0.05);
+    return k;
+  }
+  // a constant-directivity horn mouth, w × h, facing -z
+  function horn(g, w, h, x, y, depth = 0.85) {
+    const geo = new T.CylinderGeometry(Math.SQRT1_2, 0.22, depth, 4, 1, true);
+    geo.rotateY(PI / 4);
+    geo.translate(0, depth / 2, 0);
+    const m = add(g, geo, std(0x1e1e1e, 0.5, 0.15, { key: 'horn', side: T.DoubleSide }), x, y, 0);
+    m.rotation.x = -PI / 2;
+    m.scale.set(w, 1, h);
+    box(g, w * 0.2, h * 0.2, 0.1, std(0x050505, 0.9), x, y, -0.02);
+    return m;
+  }
+
   /* wedges: the sloped face points upstage (-z) at the performer */
   S.define('wedge', {
     faceBack: true,
@@ -29,25 +59,55 @@
       const crest = d / 2 - d * (o.crest ?? 0.14);
       const pts = [[d / 2, 0], [d / 2, h * 0.9], [crest, h], [-d / 2, lip], [-d / 2, 0]];
       profileX(g, pts, w, body, 0.6);
-      // grille on the sloped face
+      // grille on the sloped face, standing a little proud, drivers seen through it
       const len = Math.hypot(crest + d / 2, h - lip);
       const ang = Math.atan2(h - lip, crest + d / 2);
       const face = new T.Group();
       face.position.set(0, (h + lip) / 2, (crest - d / 2) / 2);
       face.rotation.x = PI / 2 - ang;
       g.add(face);
-      const gp = add(face, new T.PlaneGeometry(w - 1.6, len - 1.6), perf(), 0, 0, 0.08);
+      const gw = w - 1.6, gl = len - 1.6, gz = -1.0;
+      // baffle behind the grille
+      const baffle = plane(face, gw, gl, std(0x0c0c0c, 0.95, 0, { key: 'baffle' }), 0, 0, -0.06);
+      baffle.rotation.y = PI;
+      const drv = new T.Group();
+      drv.position.z = -0.06;
+      face.add(drv);
+      const R = Math.min(gw, gl);
+      if (o.coax) {
+        cone(drv, R * 0.44, 0, -gl * 0.02);
+        add(drv, new T.SphereGeometry(R * 0.1, 16, 8, 0, PI * 2, 0, PI / 2), std(0x2c2c2c, 0.4, 0.4, { key: 'coaxPlug' }), 0, -gl * 0.02, -0.1).rotation.x = -PI / 2;
+      } else if (o.twin) {
+        cone(drv, Math.min(gw * 0.21, gl * 0.4), -gw * 0.28, 0);
+        cone(drv, Math.min(gw * 0.21, gl * 0.4), gw * 0.28, 0);
+        horn(drv, gw * 0.14, gl * 0.5, 0, 0);
+      } else {
+        const r = Math.min(gw * 0.3, gl * 0.44);
+        cone(drv, r, -gw / 2 + r + gw * 0.08, 0);
+        horn(drv, gw * 0.3, gl * 0.55, gw * 0.24, 0);
+      }
+      const gp = add(face, new T.PlaneGeometry(gw, gl), perfSee(Math.round(gw / 2.2)), 0, 0, gz);
       gp.rotation.y = PI; // face -z side (upstage)
-      gp.position.z = -0.08;
+      gp.renderOrder = 2;
       const frame = std(0x151515, 0.5, 0.4, { key: 'grilleFrame' });
       [-1, 1].forEach((s) => {
-        box(face, w - 1.4, 0.5, 0.4, frame, 0, s * (len / 2 - 0.8), -0.15);
-        box(face, 0.5, len - 1.4, 0.4, frame, s * (w / 2 - 0.8), 0, -0.15);
+        box(face, gw + 0.2, 0.6, 1.1, frame, 0, s * (gl / 2), gz / 2);
+        box(face, 0.6, gl + 0.2, 1.1, frame, s * (gw / 2), 0, gz / 2);
       });
       // recessed side handles
-      [-1, 1].forEach((sx) => box(g, 0.3, 1.6, 5, std(0x0a0a0a, 0.7), sx * (w / 2 + 0.02), h * 0.45, d * 0.12));
-      // connector plate on the back
-      box(g, 4, 3, 0.2, std(0x333333, 0.4, 0.6), 0, h * 0.45, d / 2 + 0.1);
+      [-1, 1].forEach((sx) => {
+        box(g, 0.3, 1.6, 5, std(0x0a0a0a, 0.7), sx * (w / 2 + 0.02), h * 0.45, d * 0.12);
+        box(g, 0.25, 0.5, 4, MAT.satin(), sx * (w / 2 + 0.12), h * 0.45 + 0.4, d * 0.12);
+      });
+      // rubber feet and runners on the base
+      [-1, 1].forEach((sx) => box(g, 1.2, 0.35, d - 3, MAT.rubber(), sx * (w / 2 - 2), -0.1, 0));
+      // connector plate on the back with two speakON sockets
+      box(g, 5, 3, 0.2, std(0x333333, 0.4, 0.6), 0, h * 0.45, d / 2 + 0.1);
+      [-1.2, 1.2].forEach((x) => {
+        const c = cyl(g, 0.6, 0.6, 0.35, std(0x0a0a0a, 0.5), x, 0, 0);
+        c.rotation.x = PI / 2;
+        c.position.set(x, h * 0.45, d / 2 + 0.3);
+      });
     },
   });
 
