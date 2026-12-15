@@ -37,6 +37,14 @@
     q225: { W: 1124, D: 801, H: 436, cheek: 26, shape: 'q225', body: 0x101215, cheekCol: 0x0c0d10, paint: { banks: [12, 12, 1], screens: 1, accent: '#ff3f6e' } },
     q225ds: { W: 1124, D: 801, H: 436, cheek: 26, shape: 'q225', body: 0x101215, cheekCol: 0x0c0d10, paint: { banks: [12, 12, 1], screens: 2, accent: '#ff3f6e' } },
     q112: { W: 440, D: 575, H: 324, cheek: 18, shape: 'q112', body: 0x111316, cheekCol: 0x0d0e11, paint: { banks: [12], screens: 1, accent: '#ffb13b' } },
+    // DiGiCo SD range (sizes from DiGiCo's pages; no side views published, so the
+    // profiles follow their angle shots)
+    sd12: { W: 1124, D: 795, H: 389, cheek: 24, shape: 'q338', body: 0x1c1e22, cheekCol: 0x2a2d32, cheekMetal: 0.45, hoodCol: 0x8e9298, paint: { banks: [12, 12, 2], screens: 2, accent: '#3aa0ff' } },
+    sd5: { W: 1465, D: 838, H: 458, cheek: 34, shape: 'sd5', body: 0x16171a, cheekCol: 0x15161a, hoodCol: 0x8e9298, paint: { banks: [12, 12, 12, 1], screens: 3, accent: '#3aa0ff' } },
+    sd10: { W: 1398, D: 818, H: 285, cheek: 30, shape: 'flat', body: 0x17181c, cheekCol: 0x1d1f23, cheekMetal: 0.4, paint: { banks: [12, 12, 12, 1], screens: 1, accent: '#3aa0ff' } },
+    sd8: { W: 1347, D: 811, H: 252, cheek: 30, shape: 'flat', body: 0x1a1b1f, cheekCol: 0x9fa3a8, cheekMetal: 0.7, paint: { banks: [12, 12, 12, 1], screens: 1, accent: '#3aa0ff' } },
+    sd9: { W: 878, D: 785, H: 262, cheek: 30, shape: 'flat', body: 0x17181c, cheekCol: 0x9c1d1f, cheekMetal: 0.35, paint: { banks: [24, 1], screens: 1, accent: '#ff4a3a' } },
+    sd11: { W: 483, D: 577, H: 232, cheek: 22, shape: 'flat', body: 0x17181c, cheekCol: 0x1d1f23, cheekMetal: 0.4, paint: { banks: [12, 1], screens: 1, accent: '#f5c33a' } },
     c1500: { W: 485, D: 665, H: 325, cheek: 20, front: 62, wrist: 120, low: [330, 10], up: [250, 55], backUp: 6, body: 0x1c1c1f, cheekCol: 0x2a2a2d, tex: 'c1500' },
   };
 
@@ -110,6 +118,21 @@
    * breaks for the photo panels; led: [f, v] of a lit strip along the hood.
    */
   const SHAPES = {
+    // low flat desks (SD8, SD9, SD10, SD11): rounded front lip, gently rising
+    // fader deck, screen bay raised at the back
+    flat: {
+      cheek: [[0, 0.3], [0.015, 0.45], [0.05, 0.52], [0.5, 0.62], [0.56, 0.7], [0.94, 0.97], [0.97, 1.0], [1, 0.96], [1, 0.05], [0.97, 0], [0.06, 0], [0.01, 0.12]],
+      body: [[0.06, 0], [0.01, 0.12], [0, 0.29], [0.015, 0.44], 'A', 'B', 'C', [1, 0.95], [1, 0.03]],
+      A: [0.05, 0.5], B: [0.52, 0.6], C: [0.95, 0.94],
+    },
+    // SD5: the SD7-style body (nose, sweeping cheeks, rear arm, silver hood)
+    sd5: {
+      cheek: [[0.27, 0], [0.235, 0.21], [0.1, 0.235], [0.03, 0.26], [0, 0.31], [0.01, 0.38], [0.04, 0.405], [0.3, 0.42], [0.5, 0.48], [0.6, 0.54], [0.75, 0.64], [0.82, 0.71], [0.86, 0.82], [0.88, 0.91], [0.9, 0.97], [0.93, 0.995], [0.97, 0.99], [0.99, 0.95], [0.98, 0.85], [0.955, 0.6], [0.935, 0.35], [0.93, 0]],
+      body: [[0.27, 0], [0.235, 0.21], [0.1, 0.235], [0.03, 0.26], [0, 0.31], [0.012, 0.36], [0.035, 0.38], 'A', 'B', 'C', [0.86, 0.88], [0.93, 0.88], [0.93, 0]],
+      hood: [[0.67, 0.95], [0.7, 0.985], [0.8, 0.997], [0.95, 0.997], [0.95, 0.9], [0.8, 0.93], [0.7, 0.925]],
+      hoodTop: [[0.68, 0.972], [0.7, 0.988], [0.8, 1.0], [0.95, 1.0], [0.95, 0.99], [0.8, 0.99], [0.7, 0.978]],
+      A: [0.06, 0.385], B: [0.45, 0.44], C: [0.84, 0.8],
+    },
     q852: {
       ventF: 0.87,
       cheek: [[0, 0.2], [0.02, 0.3], [0.06, 0.35], [0.103, 0.373], [0.254, 0.402], [0.304, 0.43], [0.514, 0.663], [0.526, 0.694], [0.524, 0.729], [0.47, 0.765], [0.477, 0.786], [0.794, 1.0], [0.916, 0.954], [0.955, 0.957], [0.997, 0.868], [0.998, 0.784], [0.978, 0.701], [0.943, 0.644], [0.873, 0.573], [0.872, 0.31], [0.888, 0.14], [0.869, 0.02], [0.3, 0.0], [0.27, 0.06], [0.06, 0.1], [0.02, 0.15]],
@@ -312,6 +335,7 @@
       c.position.x = sx * (w / 2 - cheekW / 2);
     });
     if (sh.hood) profileX(shell, pts(sh.hood), inner + 0.04, cheekMat, 0);
+    if (sp.hoodCol && (sh.hoodTop || sh.hood)) profileX(shell, pts(sh.hoodTop || sh.hood), inner + 0.06, std(sp.hoodCol, 0.45, 0.6, { key: 'hoodTop' + sp.hoodCol }), 0).scale.set(1, sh.hoodTop ? 1 : 1.004, 1);
     if (sh.led) {
       // a thin lit line along the hood's front edge, end to end
       const [lz, ly] = q(sh.led);
@@ -338,8 +362,8 @@
       for (let i = 0; i < 9; i++) S.util.box(shell, inner * 0.7, 0.25, 0.1, vm, 0, yb0 + ((yb1 - yb0) * (i + 0.5)) / 9, zb - 0.06);
     }
     const P = sp.paint;
-    const fad = P ? (W, L) => paintMat(sp.shape + 'f' + P.banks.join('.'), W, L, drawFaders(P)) : sp.tex + '-faders';
-    const scr = P ? (W, L) => paintMat(sp.shape + 's' + P.screens, W, L, drawScreens(P)) : sp.tex + '-screens';
+    const fad = P ? (W, L) => paintMat('f' + P.banks.join('.') + P.accent, W, L, drawFaders(P)) : sp.tex + '-faders';
+    const scr = P ? (W, L) => paintMat('s' + P.screens + P.accent, W, L, drawScreens(P)) : sp.tex + '-screens';
     panel(shell, fad, inner, ...q(sh.A), ...q(sh.B));
     panel(shell, scr, inner, ...q(sh.B), ...q(sh.C));
     if (sh.M) panel(shell, sp.tex + '-meters', inner, ...q(sh.C), ...q(sh.M));

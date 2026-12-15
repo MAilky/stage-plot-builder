@@ -111,7 +111,12 @@
   R('j8-flown', 'd&b J8 array, flown (12 boxes)', 'linearray', mm(1100), mm(570), 330, { box: 'j8', n: 12, flown: true }, { art: 'linearray', o: { label: 'J8' } });
   R('ks28', 'L-Acoustics KS28 sub', 'sub', mm(1342), mm(700), mm(550), { kind: 'ks28' }, { art: 'sub', o: { label: 'KS28' } });
   R('jsub', 'd&b J-SUB', 'sub', mm(1100), mm(1062), mm(540), { kind: 'jsub' }, { art: 'sub', o: { label: 'J-SUB' } });
-  R('sd12', 'DiGiCo SD12 (on FOH table)', 'digico', mm(1124), mm(795), 30 + mm(389), { desk: 'sd12', table: 30 }, { art: 'mixer', o: { ch: 26 } });
+  R('sd12', 'DiGiCo SD12 (on FOH table)', 'deskphoto', mm(1124), mm(795), 30 + mm(389), { desk: 'sd12', table: 30 }, { art: 'mixer', o: { ch: 26 } });
+  R('sd5', 'DiGiCo SD5 (on FOH table)', 'deskphoto', mm(1465), mm(838), 30 + mm(458), { desk: 'sd5', table: 30 }, { art: 'mixer', o: { ch: 37 } });
+  R('sd10', 'DiGiCo SD10 (on FOH table)', 'deskphoto', mm(1398), mm(818), 30 + mm(285), { desk: 'sd10', table: 30 }, { art: 'mixer', o: { ch: 37 } });
+  R('sd8', 'DiGiCo SD8 (on FOH table)', 'deskphoto', mm(1347), mm(811), 30 + mm(252), { desk: 'sd8', table: 30 }, { art: 'mixer', o: { ch: 37 } });
+  R('sd9', 'DiGiCo SD9 (on FOH table)', 'deskphoto', mm(878), mm(785), 30 + mm(262), { desk: 'sd9', table: 30 }, { art: 'mixer', o: { ch: 25 } });
+  R('sd11', 'DiGiCo SD11 (on table)', 'deskphoto', mm(483), mm(577), 30 + mm(232), { desk: 'sd11', table: 30 }, { art: 'mixer', o: { ch: 13 } });
   // These four wear photos of the real desks (Mike's own), see js/models/desks.js
   R('q338', 'DiGiCo Quantum 338 (on FOH table)', 'deskphoto', mm(1595), mm(805), 30 + mm(482), { desk: 'q338', table: 30 }, { art: 'mixer', o: { ch: 38 } });
   R('sd7', 'DiGiCo SD7 Quantum (on FOH table)', 'deskphoto', mm(1496), mm(875), 30 + mm(503), { desk: 'sd7', table: 30 }, { art: 'mixer', o: { ch: 52 } });
@@ -498,8 +503,8 @@
   P('g-violinist', 'violin');
   P('g-cellist', 'cello');
 
-  use('mon-desk', 'digico', { desk: 'sd12', table: 30 });
-  use('Mixing console', 'digico', { desk: 'sd12' });
+  use('mon-desk', 'deskphoto', { desk: 'sd12', table: 30 });
+  use('Mixing console', 'deskphoto', { desk: 'sd12' });
 
   ['case-s', 'case-l', 'trunk', 'Flight case'].forEach((id) => use(id, 'trunk'));
   ['rack-case', 'iem-rack', 'rf-rack', 'Equipment rack'].forEach((id, i) => use(id, 'rackcase', { open: true, seed: i }));
