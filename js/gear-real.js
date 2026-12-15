@@ -445,6 +445,7 @@
   ['g-tambora-dominicana', 'g-dholak'].forEach((id) => use(id, 'handdrum', { kind: 'side' }));
   ['g-dhumbuk-doumbek', 'g-tarabuka'].forEach((id) => use(id, 'handdrum', { kind: 'goblet', metal: true }));
   use('g-matka', 'handdrum', { kind: 'pot' });
+  use('g-vintage-bass-amp-piggyback', 'bassrig');
 
   /* ---- general pass, batch C: people and stage shapes ---- */
   use('thrust', 'stagedeck');
