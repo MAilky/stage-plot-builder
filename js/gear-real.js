@@ -1,0 +1,504 @@
+/*
+ * Real-product gear: library items drawn with the detailed models in
+ * js/models/. Sizes come from the makers' published specs (see the notes at
+ * the top of each js/models/*.js file). Product names are plain text labels;
+ * the art carries no logos.
+ *
+ * This file also gives the generic items already in the library a matching
+ * model, so the whole library looks like real gear in the plan and in 3D.
+ * Load it after js/library.js and js/catalog.js.
+ */
+(function () {
+  const SP = window.SP;
+  if (!SP || !SP.library || !SP.models) return;
+  const S = SP.models;
+  const mm = (v) => Math.round((v / 25.4) * 100) / 100;
+  const ft = (n) => n * 12;
+
+  const out = [];
+  let cat = '';
+  const C = (name) => (cat = name);
+  // R(id, name, model, w, d, h, model options, extra fields)
+  const R = (id, name, model, w, d, h, mo = {}, extra = {}) => out.push({ id: 'rl-' + id, name, cat, art: extra.art || 'box', model, mo, w, d, h, real: true, ...extra });
+  const IN = (...rows) => ({ inputs: rows });
+  const KIT = (toms, extra = []) => [
+    ['Kick', 'Dynamic', 'Short boom'],
+    ['Snare', 'Dynamic', 'Short boom'],
+    ['Hi-hat', 'Condenser', 'Short boom'],
+    ...(toms === 1 ? [['Rack Tom', 'Dynamic', 'Clip']] : toms === 2 ? [['Tom 1', 'Dynamic', 'Clip'], ['Tom 2', 'Dynamic', 'Clip']] : [['Tom 1', 'Dynamic', 'Clip'], ['Tom 2', 'Dynamic', 'Clip'], ['Tom 3', 'Dynamic', 'Clip']]),
+    ...(toms >= 3 ? [['Floor Tom 1', 'Dynamic', 'Clip'], ['Floor Tom 2', 'Dynamic', 'Clip']] : [['Floor Tom', 'Dynamic', 'Clip']]),
+    ['OH L', 'Condenser', 'Tall boom'],
+    ['OH R', 'Condenser', 'Tall boom'],
+    ...extra,
+  ];
+
+  C('Staging & Risers');
+  R('litedeck-84', 'LiteDeck riser 8×4 ft (Prolyte), 16" high', 'litedeck', 96, 48, 16, {}, { art: 'riser', free: true, o: {} });
+  R('litedeck-84-24', 'LiteDeck riser 8×4 ft, 24" high', 'litedeck', 96, 48, 24, {}, { art: 'riser', free: true, o: {} });
+  R('litedeck-44', 'LiteDeck riser 4×4 ft', 'litedeck', 48, 48, 16, { unitL: 48 }, { art: 'riser', free: true, o: {} });
+  R('drum-riser', 'Drum riser 8×8 ft (2 × LiteDeck 8×4 on legs)', 'litedeck', 96, 96, 20, {}, { art: 'riser', free: true, o: { label: 'DRUMS' } });
+  R('drum-riser-skirt', 'Drum riser 8×8 ft, black skirt', 'litedeck', 96, 96, 20, { skirt: true }, { art: 'riser', free: true, o: { label: 'DRUMS' } });
+  R('drum-riser-big', 'Drum riser 12×8 ft (3 × LiteDeck 8×4)', 'litedeck', 144, 96, 24, { unitL: 96 }, { art: 'riser', free: true, o: { label: 'DRUMS' } });
+  R('rolling-riser', 'Rolling riser 8×8 ft (LiteDeck on castors)', 'litedeck', 96, 96, 24, { wheels: true }, { art: 'riser', free: true, o: { wheels: true, label: 'ROLLING' } });
+  R('steps', 'Stage steps (3 treads)', 'steps', 48, 36, 24, { steps: 3 }, { art: 'stairs', free: true, o: { steps: 3 } });
+
+  C('Guitars');
+  R('lespaul', 'Gibson Les Paul Standard (cherry sunburst)', 'guitar', 13, 39.25, 42, { type: 'lespaul' }, { art: 'guitar' });
+  R('lespaul-gold', 'Gibson Les Paul (honey burst)', 'guitar', 13, 39.25, 42, { type: 'lespaul', finish: 'honey' }, { art: 'guitar' });
+  R('strat', 'Fender Stratocaster (3-tone sunburst)', 'guitar', 12.75, 39, 42, { type: 'strat' }, { art: 'guitar' });
+  R('strat-white', 'Fender Stratocaster (Olympic white)', 'guitar', 12.75, 39, 42, { type: 'strat', finish: 'white', guard: 'tort', board: 'rosewood' }, { art: 'guitar' });
+  R('strat-black', 'Fender Stratocaster (black)', 'guitar', 12.75, 39, 42, { type: 'strat', finish: 'black', guard: 'white' }, { art: 'guitar' });
+  R('tele', 'Fender Telecaster (butterscotch blonde)', 'guitar', 12.75, 38.25, 42, { type: 'tele' }, { art: 'guitar' });
+  R('j45', 'Gibson J-45 acoustic (sunburst)', 'guitar', 16, 40.5, 44, { type: 'acoustic' }, { art: 'acoustic', ...IN(['Acoustic Gtr', 'DI', '']) });
+
+  C('Bass');
+  R('pbass', 'Fender Precision Bass (3-tone sunburst)', 'guitar', 13.3, 46.25, 46, { type: 'pbass' }, { art: 'bass', ...IN(['Bass DI', 'DI', '']) });
+  R('jbass', 'Fender Jazz Bass (black)', 'guitar', 13.3, 46.25, 46, { type: 'jbass' }, { art: 'bass', ...IN(['Bass DI', 'DI', '']) });
+  R('svt810', 'Ampeg SVT-810E 8×10 cab', 'cab810', 26, 16, 48, {}, { art: 'cab', o: { label: '8×10' }, ...IN(['Bass Amp', 'Dynamic', 'Short boom']) });
+  R('svtcl', 'Ampeg SVT-CL head', 'bass-head', 24.5, 11.5, 10.5, {}, { art: 'head', ...IN(['Bass DI', 'DI', '']) });
+  R('svt-rig', 'Ampeg SVT-CL on SVT-810E', 'bassrig', 26, 16, 58.5, {}, { art: 'cab', o: { label: 'SVT' }, ...IN(['Bass DI', 'DI', ''], ['Bass Amp', 'Dynamic', 'Short boom']) });
+  R('bass410', 'Bass cab 4×10', 'cab-generic', 24, 18, 25, {}, { art: 'cab', o: { label: '4×10' }, ...IN(['Bass Amp', 'Dynamic', 'Short boom']) });
+
+  C('Amps');
+  R('twin', "Fender '65 Twin Reverb 2×12", 'combo-blackface', 25.75, 10.5, 20.5, { knobs: 11 }, { art: 'amp', ...IN(['Gtr Amp', 'Dynamic', 'Short boom']) });
+  R('deluxe', "Fender '65 Deluxe Reverb 1×12", 'combo-blackface', 24.5, 9.5, 17.5, { knobs: 9 }, { art: 'amp', ...IN(['Gtr Amp', 'Dynamic', 'Short boom']) });
+  R('ac30', 'Vox AC30C2 2×12', 'combo-ac30', mm(702), mm(265), mm(556), {}, { art: 'amp', ...IN(['Gtr Amp', 'Dynamic', 'Short boom']) });
+  R('jcm800', 'Marshall JCM800 2203 head', 'marshall-head', 29.5, 8.3, 12.2, {}, { art: 'head' });
+  R('1960a', 'Marshall 1960A 4×12 (angled)', 'cab412', 30, 14, 30.5, { angled: true }, { art: 'cab', o: { label: '4×12' }, ...IN(['Gtr Cab', 'Dynamic', 'Short boom']) });
+  R('1960b', 'Marshall 1960B 4×12 (straight)', 'cab412', 30, 14, 30.5, { angled: false }, { art: 'cab', o: { label: '4×12' }, ...IN(['Gtr Cab', 'Dynamic', 'Short boom']) });
+  R('halfstack', 'Marshall half stack (JCM800 + 1960A)', 'stack', 30, 14, 42.7, {}, { art: 'cab', o: { label: 'HALF STACK' }, ...IN(['Gtr Cab', 'Dynamic', 'Short boom']) });
+  R('fullstack', 'Marshall full stack (JCM800 + 1960A + 1960B)', 'stack', 30, 14, 73.2, { full: true }, { art: 'cab', o: { label: 'FULL STACK' }, ...IN(['Gtr Cab', 'Dynamic', 'Short boom']) });
+
+  C('Drums');
+  R('kit-ludwig', 'Drum kit 4-pc, black oyster pearl (Ludwig Classic style)', 'drumkit', 72, 66, 58, { toms: 1, finish: 'oyster' }, { art: 'drumkit', o: { toms: 1 }, inputs: KIT(1) });
+  R('kit-pearl', 'Drum kit 5-pc, red sparkle (Pearl style)', 'drumkit', 84, 72, 60, { toms: 2, finish: 'sparkle' }, { art: 'drumkit', o: { toms: 2 }, inputs: KIT(2) });
+  R('kit-tama', 'Drum kit 6-pc, piano black (Tama style)', 'drumkit', 96, 76, 60, { toms: 3, finish: 'black' }, { art: 'drumkit', o: { toms: 3 }, inputs: KIT(3) });
+  R('kit-sonor', 'Drum kit 5-pc, natural maple (Sonor style)', 'drumkit', 84, 72, 60, { toms: 2, finish: 'natural' }, { art: 'drumkit', o: { toms: 2 }, inputs: KIT(2) });
+  R('kit-jazz', 'Jazz kit 18" kick, white marine', 'drumkit', 64, 58, 50, { toms: 1, finish: 'white', jazz: true }, { art: 'drumkit', o: { toms: 1 }, inputs: [['Kick', 'Dynamic', 'Short boom'], ['Snare', 'Dynamic', 'Short boom'], ['OH L', 'Condenser', 'Tall boom'], ['OH R', 'Condenser', 'Tall boom']] });
+  R('kit-double', 'Drum kit, double pedal, blue (5-pc)', 'drumkit', 84, 72, 60, { toms: 2, finish: 'blue', double: true }, { art: 'drumkit', o: { toms: 2 }, inputs: KIT(2) });
+
+  C('Percussion');
+  R('congas', 'Congas pair, 11" + 11¾" (LP Classic style)', 'congas', 26, 14, 30, { n: 2 }, { art: 'congas', o: { n: 2 }, ...IN(['Conga L', 'Dynamic', 'Short boom'], ['Conga H', 'Dynamic', 'Short boom']) });
+  R('congas3', 'Congas three, 11" + 11¾" + 12½"', 'congas', 40, 16, 30, { n: 3 }, { art: 'congas', o: { n: 3 }, ...IN(['Congas L', 'Dynamic', 'Short boom'], ['Congas R', 'Dynamic', 'Short boom']) });
+  R('bongos', 'Bongos on stand', 'bongos', 16, 18, 30, {}, { art: 'bongos', ...IN(['Bongos', 'Dynamic', 'Short boom']) });
+  R('vibes', 'Vibraphone 3 oct (Musser M55 style)', 'vibes', 56, 30, 34, { oct: 3 }, { art: 'mallets', o: { bars: 37 }, ...IN(['Vibes L', 'Condenser', 'Tall boom'], ['Vibes R', 'Condenser', 'Tall boom']) });
+  R('marimba', 'Marimba 5 oct', 'marimba', 102, 40, 36, { oct: 5 }, { art: 'mallets', o: { bars: 61 }, ...IN(['Marimba L', 'Condenser', 'Tall boom'], ['Marimba R', 'Condenser', 'Tall boom']) });
+  R('cajon', 'Cajón', 'cajon', 12, 12, 19, {}, { art: 'cajon', ...IN(['Cajón', 'Dynamic', 'Short boom']) });
+  R('djembe', 'Djembe', 'djembe', 14, 14, 24, {}, { art: 'djembe', ...IN(['Djembe', 'Dynamic', 'Short boom']) });
+
+  C('Keys');
+  R('nord-stage-88', 'Nord Stage 4 88 on X-stand', 'keyboard', mm(1282), mm(349), 41, { nord: true, keys: 88, hk: mm(121) }, { art: 'keyboard', o: { whites: 52 }, ...IN(['Keys L', 'DI', ''], ['Keys R', 'DI', '']) });
+  R('nord-stage-73', 'Nord Stage 4 73 on X-stand', 'keyboard', mm(1069), mm(349), 41, { nord: true, keys: 73, hk: mm(121) }, { art: 'keyboard', o: { whites: 43 }, ...IN(['Keys L', 'DI', ''], ['Keys R', 'DI', '']) });
+  R('nord-electro-73', 'Nord Electro 73 on X-stand', 'keyboard', mm(1052), mm(309), 40, { nord: true, keys: 73, hk: mm(98) }, { art: 'keyboard', o: { whites: 43 }, ...IN(['Keys L', 'DI', ''], ['Keys R', 'DI', '']) });
+  R('nord-double', 'Nord Stage 4 88 + Nord Electro 73, two-tier stand', 'keyboard2', mm(1282), 28, 50, { nord: true, keys: 88, top: { keys: 73 } }, { art: 'keyboard', o: { whites: 52 }, ...IN(['Keys 1 L', 'DI', ''], ['Keys 1 R', 'DI', ''], ['Keys 2 L', 'DI', ''], ['Keys 2 R', 'DI', '']) });
+  R('synth-61', 'Synth 61-key (black) on X-stand', 'keyboard', 38.5, 13, 40, { keys: 61 }, { art: 'keyboard', o: { whites: 36 }, ...IN(['Synth L', 'DI', ''], ['Synth R', 'DI', '']) });
+
+  C('Mics & Stands');
+  R('km210', 'Vocal mic on K&M 210/9 boom stand', 'micstand', 30, 34, 60, { mic: 'dyn' }, { art: 'mic', ...IN(['Vocal', 'Dynamic', 'Tall boom']) });
+  R('km210-inst', 'Instrument mic on K&M 210/9 boom (low)', 'micstand', 30, 30, 30, { mic: 'inst', reach: 20 }, { art: 'mic', ...IN(['Inst Mic', 'Dynamic', 'Short boom']) });
+  R('km259', 'Kick / amp mic on K&M 259 short boom', 'micstand', 22, 24, 14, { mic: 'inst', reach: 14 }, { art: 'mic', ...IN(['Kick / Amp', 'Dynamic', 'Short boom']) });
+  R('km260', 'Vocal mic on K&M 260 round-base stand', 'micstand', 12, 12, 60, { base: 'round', boom: false, mic: 'dyn' }, { art: 'micstraight', ...IN(['Vocal', 'Dynamic', 'Straight']) });
+  R('km-oh', 'Overhead condenser on tall boom', 'micstand', 30, 44, 80, { mic: 'cond', reach: 34 }, { art: 'mic', ...IN(['OH', 'Condenser', 'Tall boom']) });
+
+  C('Monitors');
+  R('db-m2', 'd&b M2 wedge (2×12" + 1.4")', 'wedge', mm(680), mm(560), mm(419), {}, { art: 'wedge', mon: true });
+  R('db-m4', 'd&b M4 wedge (15" coax)', 'wedge', mm(580), mm(505), mm(363), { lip: 0.24 }, { art: 'wedge', mon: true });
+  R('sidefill-kara', 'Side fill: 3 × Kara II on a KS28', 'linearray', mm(1342), mm(700), 53, { box: 'kara', n: 3, subs: 1 }, { art: 'speaker', mon: true, o: { label: 'SIDEFILL' } });
+
+  C('PA');
+  R('kara-flown', 'L-Acoustics Kara II array, flown (12 boxes)', 'linearray', mm(733), mm(500), 300, { box: 'kara', n: 12, flown: true }, { art: 'linearray', o: { label: 'KARA' } });
+  R('kara-ground', 'L-Acoustics Kara II ground stack (4 on KS28)', 'linearray', mm(1342), mm(700), 63, { box: 'kara', n: 4, subs: 1 }, { art: 'linearray', o: { label: 'KARA' } });
+  R('j8-flown', 'd&b J8 array, flown (12 boxes)', 'linearray', mm(1100), mm(570), 330, { box: 'j8', n: 12, flown: true }, { art: 'linearray', o: { label: 'J8' } });
+  R('ks28', 'L-Acoustics KS28 sub', 'sub', mm(1342), mm(700), mm(550), { kind: 'ks28' }, { art: 'sub', o: { label: 'KS28' } });
+  R('jsub', 'd&b J-SUB', 'sub', mm(1100), mm(1062), mm(540), { kind: 'jsub' }, { art: 'sub', o: { label: 'J-SUB' } });
+  R('sd12', 'DiGiCo SD12 (on FOH table)', 'digico', mm(1124), mm(795), 30 + mm(389), { desk: 'sd12', table: 30 }, { art: 'mixer', o: { ch: 26 } });
+  // These four wear photos of the real desks (Mike's own), see js/models/desks.js
+  R('q338', 'DiGiCo Quantum 338 (on FOH table)', 'deskphoto', mm(1595), mm(805), 30 + mm(482), { desk: 'q338', table: 30 }, { art: 'mixer', o: { ch: 38 } });
+  R('sd7', 'DiGiCo SD7 Quantum (on FOH table)', 'deskphoto', mm(1496), mm(875), 30 + mm(503), { desk: 'sd7', table: 30 }, { art: 'mixer', o: { ch: 52 } });
+  R('s5000', 'Allen & Heath dLive S5000 (on table)', 'deskphoto', mm(1115.4), mm(728.5), 30 + mm(413), { desk: 's5000', table: 30 }, { art: 'mixer', o: { ch: 28 } });
+  R('c1500', 'Allen & Heath dLive C1500 (on table)', 'deskphoto', mm(485), mm(665), 30 + mm(325), { desk: 'c1500', table: 30 }, { art: 'mixer', o: { ch: 12 } });
+  R('q852', 'DiGiCo Quantum 852 (on FOH table)', 'digico', mm(1767), mm(1075), 30 + mm(607), { desk: 'q852', table: 30 }, { art: 'mixer', o: { ch: 52 } });
+
+  C('Cases & Furniture');
+  R('rack12-double', 'Rack case 12U double-wide, on castors (lid off)', 'rackcase', 45, 24, 27, { bays: 2, open: true }, { art: 'case', free: true, o: { label: '12U ×2' } });
+  R('rack12', 'Rack case 12U, double door', 'rackcase', mm(535), mm(590), mm(585), { castors: false }, { art: 'case', free: true, o: { label: '12U' } });
+  R('rack16', 'Rack case 16U on castors (lid off)', 'rackcase', 23, 26, 34, { open: true, seed: 3 }, { art: 'case', free: true, o: { label: '16U' } });
+  R('amprack', 'Amp rack 8U double-wide, on castors (lid off)', 'rackcase', 45, 26, 20, { bays: 2, open: true, seed: 9 }, { art: 'case', free: true, o: { label: 'AMPS' } });
+  R('trunk4', 'Trunk case 4 ft on castors', 'trunk', 48, 24, 30, {}, { art: 'case', free: true, o: { label: 'TRUNK' } });
+  R('trunk-cable', 'Cable trunk 3 ft on castors', 'trunk', 36, 24, 28, {}, { art: 'case', free: true, o: { label: 'CABLE' } });
+
+  C('DJ');
+  R('cdj3000', 'Pioneer DJ CDJ-3000', 'cdj', mm(329), mm(453), mm(118), {}, { art: 'cdj' });
+  R('cdj2000', 'Pioneer DJ CDJ-2000NXS2', 'cdj', mm(320), mm(453), mm(159), {}, { art: 'cdj' });
+  R('djm-a9', 'Pioneer DJ DJM-A9 mixer', 'djmixer', mm(407), mm(458), mm(108), { ch: 4 }, { art: 'mixer', o: { ch: 4 }, ...IN(['DJ L', 'DI', ''], ['DJ R', 'DI', '']) });
+  R('djm900', 'Pioneer DJ DJM-900NXS2 mixer', 'djmixer', mm(333), mm(408), mm(108), { ch: 4 }, { art: 'mixer', o: { ch: 4 }, ...IN(['DJ L', 'DI', ''], ['DJ R', 'DI', '']) });
+  R('turntable', 'Direct-drive turntable (SL-1200 style)', 'turntable', mm(453), mm(353), mm(162), {}, { art: 'turntable' });
+  R('dj-2cdj', 'DJ booth: 2 × CDJ-3000 + DJM-A9 on table', 'djsetup', 72, 30, 42, { players: 2 }, { art: 'table', o: { label: 'DJ' }, ...IN(['DJ L', 'DI', ''], ['DJ R', 'DI', '']) });
+  R('dj-4cdj', 'DJ booth: 4 × CDJ-3000 + DJM-A9 on table', 'djsetup', 96, 30, 42, { players: 4 }, { art: 'table', o: { label: 'DJ' }, ...IN(['DJ L', 'DI', ''], ['DJ R', 'DI', '']) });
+  R('dj-vinyl', 'DJ booth: 2 turntables + DJM-900NXS2 on table', 'djsetup', 72, 30, 42, { vinyl: true, mixer: '900' }, { art: 'table', o: { label: 'DJ' }, ...IN(['DJ L', 'DI', ''], ['DJ R', 'DI', '']) });
+
+  // Ampeg-style head on its 8×10
+  S.define('bassrig', {
+    build(g, o, w, h, d) {
+      const cabH = h * (48 / 58.5);
+      S.registry.cab810.build(g, o, w, cabH, d);
+      const top = new window.THREE.Group();
+      top.position.set(0, cabH + 0.4, -d / 2 + 11.5 / 2 + 0.5);
+      g.add(top);
+      S.registry['bass-head'].build(top, o, w * 0.94, h - cabH - 0.4, Math.min(11.5, d * 0.72));
+    },
+  });
+
+  // Put the real-product items first in each category.
+  const lib = SP.library;
+  out.forEach((it) => (SP.libraryById[it.id] = it));
+  const cats = [...new Set(out.map((i) => i.cat))];
+  cats.forEach((c) => {
+    const at = lib.findIndex((i) => i.cat === c);
+    const mine = out.filter((i) => i.cat === c);
+    if (at < 0) lib.push(...mine);
+    else lib.splice(at, 0, ...mine);
+  });
+  SP.categories = [...new Set(lib.map((i) => i.cat))];
+
+  /* -------- give the generic items a model too ---------------------- */
+
+  const byId = SP.libraryById;
+  const slug = (s) => 'g-' + s.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  function use(id, model, mo = {}, patch = {}) {
+    const d = byId[id] || byId[slug(id)];
+    if (!d) return;
+    d.model = model;
+    d.mo = mo;
+    Object.assign(d, patch);
+  }
+  ['riser-8x4', 'riser-8x8', 'riser-6x8', 'riser-drum', 'deck-2x1m', 'Riser 8x4'].forEach((id) => use(id, 'litedeck'));
+  use('riser-4x4', 'litedeck', { unitL: 48 });
+  use('riser-rolling', 'litedeck', { wheels: true });
+  ['stairs-3', 'stairs-2', 'Stairs'].forEach((id) => use(id, 'steps'));
+
+  use('gtr-electric', 'guitar', { type: 'strat' });
+  use('gtr-electric-2', 'guitar', { type: 'lespaul' });
+  use('Electric guitar', 'guitar', { type: 'lespaul' });
+  use('Guitar synth', 'guitar', { type: 'strat', finish: 'black' });
+  ['gtr-acoustic', 'gtr-12', 'Acoustic guitar', 'Twelve-string guitar'].forEach((id) => use(id, 'guitar', { type: 'acoustic' }));
+  use('gtr-classical', 'guitar', { type: 'acoustic', finish: 'natural' });
+  use('bass', 'guitar', { type: 'pbass' });
+  use('bass-5', 'guitar', { type: 'jbass' });
+  use('Electric bass', 'guitar', { type: 'pbass' });
+
+  use('combo-112', 'combo-blackface', { knobs: 9 });
+  use('combo-212', 'combo-blackface', { knobs: 11 });
+  use('combo-410', 'combo-blackface', { knobs: 10 });
+  use('Guitar combo amp (US-style)', 'combo-blackface', { knobs: 9 });
+  use('Guitar combo amp (UK-style)', 'combo-ac30');
+  use('amp-head', 'marshall-head');
+  use('cab-412', 'cab412', { angled: true });
+  use('cab-212', 'cab412', { angled: false });
+  use('half-stack', 'stack');
+  use('Guitar half stack (head + 4x12)', 'stack');
+  use('full-stack', 'stack', { full: true });
+  use('kb-amp', 'cab-generic', { combo: true });
+  use('Keyboard amp', 'cab-generic', { combo: true });
+  use('ac-amp', 'cab-generic', { combo: true, grille: 'grilleVox', corners: false });
+  use('Steel guitar amp', 'combo-blackface', { knobs: 8 });
+  use('bass-combo', 'cab-generic', { combo: true });
+  use('bass-head', 'bass-head');
+  ['bass-410', 'bass-115', 'Bass cab 4x10', 'Bass cab 1x15', 'Bass cab 8x10 (horizontal)'].forEach((id) => use(id, 'cab-generic'));
+  ['bass-810', 'Bass cab 8x10 (vertical)'].forEach((id) => use(id, 'cab810'));
+
+  use('kit-4', 'drumkit', { toms: 1, finish: 'oyster' });
+  use('kit-5', 'drumkit', { toms: 2, finish: 'black' });
+  use('kit-6', 'drumkit', { toms: 3, finish: 'sparkle' });
+  use('kit-lefty', 'drumkit', { toms: 2, finish: 'black', lefty: true });
+  use('kit-jazz', 'drumkit', { toms: 1, finish: 'white', jazz: true });
+  use('Drum kit - 2 toms', 'drumkit', { toms: 2, finish: 'black' });
+  use('Drum kit - 3 toms', 'drumkit', { toms: 3, finish: 'black' });
+  use('Drum kit - 4 toms', 'drumkit', { toms: 3, finish: 'oyster' });
+  use('Drum kit - double kick', 'drumkit', { toms: 3, finish: 'black', double: true });
+  ['kick', 'Kick drum'].forEach((id) => use(id, 'kick'));
+  ['snare', 'Snare'].forEach((id) => use(id, 'drum', { kind: 'snare' }));
+  ['tom-10', 'tom-12', 'Rack tom 1', 'Rack tom 2'].forEach((id) => use(id, 'drum', { depth: 8 }));
+  ['tom-14f', 'tom-16f', 'Floor tom'].forEach((id) => use(id, 'drum', {}));
+  ['hihat', 'Hi-hat'].forEach((id) => use(id, 'cymbal', { hihat: true }));
+  ['ride', 'crash', 'splash', 'Crash cymbal', 'Ride cymbal', 'Cymbal (on stand)'].forEach((id) => use(id, 'cymbal'));
+  use('china', 'cymbal', { china: true });
+  ['throne', 'Drum throne'].forEach((id) => use(id, 'throne'));
+
+  use('congas-2', 'congas', { n: 2 });
+  use('congas-3', 'congas', { n: 3 });
+  use('Conga - double', 'congas', { n: 2 });
+  ['bongos', 'Bongos'].forEach((id) => use(id, 'bongos'));
+  ['vibes'].forEach((id) => use(id, 'vibes', { oct: 3 }));
+  ['marimba', 'Marimba'].forEach((id) => use(id, 'marimba', { oct: 5 }));
+  use('xylophone', 'marimba', { oct: 3.5 });
+  ['cajon', 'Cajon'].forEach((id) => use(id, 'cajon'));
+  ['djembe', 'Djembe'].forEach((id) => use(id, 'djembe'));
+
+  // keyboards: generic black boards, on an X-stand at playing height
+  [['kb-88', 88], ['kb-76', 76], ['kb-61', 61], ['kb-49', 49]].forEach(([id, keys]) => {
+    const d = byId[id];
+    if (d) use(id, 'keyboard', { keys, hk: d.h }, { h: 36 + d.h });
+  });
+  use('Keyboard on single stand', 'keyboard', { keys: 88, hk: 5 });
+  use('Keyboard - no stand', 'keyboard', { keys: 88, stand: false });
+  use('Stage piano 88-key', 'keyboard', { keys: 88, stand: false, nord: true });
+  use('Workstation synth 88-key', 'keyboard', { keys: 88, stand: false });
+  use('Controller keyboard 61-key', 'keyboard', { keys: 61, stand: false });
+  use('Keyboards double tier', 'keyboard2', { keys: 88, top: { keys: 61 } });
+
+  use('mic-boom', 'micstand', { mic: 'dyn' });
+  use('mic-straight', 'micstand', { base: 'round', boom: false });
+  use('mic-short', 'micstand', { mic: 'inst', reach: 14 });
+  use('mic-talkback', 'micstand', { base: 'round', boom: false });
+  use('mic-overheads', 'micstand', { mic: 'cond', reach: 30 });
+  use('Straight stand - vocal', 'micstand', { base: 'round', boom: false });
+  use('Straight stand - short (amp/kick)', 'micstand', { base: 'round', boom: false, mic: 'inst' });
+  use('Boom - center vocal (dynamic, round base)', 'micstand', { base: 'round', mic: 'dyn', reach: 18 });
+  use('Boom - center vocal (dynamic, tripod)', 'micstand', { mic: 'dyn' });
+  use('Boom - center vocal (condenser)', 'micstand', { mic: 'cond' });
+  use('Boom - center instrument', 'micstand', { mic: 'inst' });
+  use('Boom - overhead (drums)', 'micstand', { mic: 'cond', reach: 34 });
+  use('Boom - overhead (fiddle)', 'micstand', { mic: 'cond', reach: 26 });
+  [['left', 'l'], ['right', 'r']].forEach(([n, dir]) => {
+    use(`Boom - ${n} vocal`, 'micstand', { mic: 'dyn', dir });
+    use(`Boom - ${n} instrument`, 'micstand', { mic: 'inst', dir });
+    use(`Boom - ${n} short`, 'micstand', { mic: 'dyn', dir, reach: 14 });
+  });
+
+  ['wedge-12', 'wedge-15', 'Wedge monitor'].forEach((id) => use(id, 'wedge'));
+  ['wedge-low', 'Low-profile wedge'].forEach((id) => use(id, 'wedge', { lip: 0.24 }));
+  ['sub-18', 'sub-218', 'Subwoofer (18in)', 'Column PA bass module'].forEach((id) => use(id, 'sub', { kind: 'ks28' }));
+  ['pa-12', 'pa-15', 'frontfill', 'Smaller mains'].forEach((id) => use(id, 'speaker'));
+  ['Speaker on stand'].forEach((id) => use(id, 'speaker', { pole: true, boxH: 26, boxW: 15, boxD: 14 }));
+  use('line-array', 'linearray', { box: 'kara', n: 6, subs: 0 });
+  use('Line array (flown)', 'linearray', { box: 'kara', n: 6, subs: 0 });
+  use('foh', 'deskphoto', { desk: 'q338', table: 30 });
+  /* ---- general pass, batch A: keys, backline, furniture, video, venue ---- */
+  // pianos and organs
+  ['piano-upright', 'g-upright-piano'].forEach((id) => use(id, 'upright'));
+  ['piano-grand', 'g-grand-piano-concert', 'g-grand-piano-smaller', 'piano-baby', 'g-baby-grand'].forEach((id) => use(id, 'grand'));
+  use('g-grand-piano-closed-lid', 'grand', { closed: true });
+  use('g-electric-grand', 'grand', { closed: true, keys: 73 });
+  ['kb-bench', 'g-piano-bench'].forEach((id) => use(id, 'bench'));
+  use('organ', 'organ');
+  use('g-tonewheel-organ-console-b3-style', 'organ');
+  use('g-tonewheel-organ-church-console-c-style', 'organ', { style: 'c' });
+  ['rotary', 'g-rotary-speaker-cabinet'].forEach((id) => use(id, 'rotary'));
+  use('g-electric-piano-on-legs', 'vintagekeys', { style: 'ep' });
+  use('g-electric-piano-suitcase-w-amp', 'vintagekeys', { style: 'ep', amp: true });
+  use('g-vintage-style-stage-keyboard-73-key', 'vintagekeys', { style: 'ep' });
+  use('g-wurlitzer-style-electric-piano', 'vintagekeys', { style: 'wurli' });
+  use('g-clavinet', 'vintagekeys', { style: 'clav' });
+  use('g-portable-organ-single-manual', 'vintagekeys', { style: 'combo' });
+  use('g-monosynth', 'vintagekeys', { style: 'mono', legs: false });
+  use('g-tape-replay-keyboard-mellotron-style', 'vintagekeys', { style: 'mello' });
+  use('g-harpsichord', 'vintagekeys', { style: 'harpsi' });
+  use('g-celesta', 'vintagekeys', { style: 'celesta' });
+  ['kb-stand', 'g-key-stand-single'].forEach((id) => use(id, 'kbstand'));
+  use('g-key-stand-double', 'kbstand', { tier2: true });
+  // guitars: stands, racks, pedals
+  ['gtr-stand', 'g-guitar-stand-single'].forEach((id) => use(id, 'guitarstand'));
+  use('g-guitar-stand-double', 'guitarstand', { n: 2 });
+  use('g-guitar-stand-triple', 'guitarstand', { n: 3 });
+  use('g-guitar-on-stand-single-double-triple-rack', 'guitarstand', { guitars: true });
+  use('gtr-rack', 'guitarrack', { n: 5 });
+  use('g-guitar-rack-multi', 'guitarrack', { n: 6 });
+  ['pedalboard-s', 'pedalboard-m', 'pedalboard-l', 'g-pedalboard'].forEach((id) => use(id, 'pedalboard'));
+  use('g-single-effects-pedal', 'pedalboard', { kind: 'single', seed: 3 });
+  use('modeller', 'pedalboard', { kind: 'modeller' });
+  ['sample-pad', 'g-percussion-pad-electronic'].forEach((id) => use(id, 'pedalboard', { kind: 'pad' }));
+  ['g-drum-machine', 'g-sampler'].forEach((id) => use(id, 'pedalboard', { kind: 'mpc' }));
+  // drums
+  ['kit-e', 'g-electronic-drum-kit'].forEach((id) => use(id, 'ekit'));
+  ['drum-mat', 'g-drum-mat-rug'].forEach((id) => use(id, 'rug'));
+  use('rug', 'rug');
+  use('shield-3', 'shield', { n: 3 });
+  use('shield-5', 'shield', { n: 5 });
+  use('shield-6', 'shield', { n: 6 });
+  use('g-drum-shield-1-2-3-panels', 'shield', { n: 3 });
+  use('g-gobo-baffle-panel', 'shield', { n: 2 });
+  // DI, power, stage boxes, cables
+  ['di', 'g-di-box-mono'].forEach((id) => use(id, 'dibox'));
+  ['di-st', 'g-di-box-stereo'].forEach((id) => use(id, 'dibox', { stereo: true }));
+  use('ac-quad', 'powerbox');
+  use('ac-double', 'powerbox', { kind: 'double' });
+  use('g-power-drop-120v-2-4-outlet', 'powerbox', { kind: 'double' });
+  use('g-power-drop-230v-2-4-outlet', 'powerbox', { kind: 'double', c16: true });
+  use('ac-strip', 'powerbox', { kind: 'strip' });
+  use('stagebox-8', 'stagebox', { ch: 8 });
+  use('stagebox-16', 'stagebox', { ch: 16 });
+  use('stagebox-32', 'stagebox', { ch: 32 });
+  use('g-stage-box-8-12-16-24-channel', 'stagebox', { ch: 12 });
+  use('cable-ramp', 'cableramp');
+  use('cable', 'cablerun');
+  // monitors, mics, stands
+  ['iem', 'g-in-ear-monitors-wireless', 'g-in-ear-monitors-wired'].forEach((id) => use(id, 'bodypack'));
+  use('g-personal-monitor-system', 'personalmix');
+  use('drumfill', 'drumfill');
+  ['sidefill', 'g-side-fill', 'booth-mon'].forEach((id) => use(id, 'speaker', {}));
+  use('column', 'columnpa');
+  use('g-column-pa-system', 'columnpa');
+  use('g-speaker-on-stand-with-sub', 'columnpa', { pole: true });
+  ['mic-wireless', 'g-hand-held-mic-wireless'].forEach((id) => use(id, 'handheld', { wireless: true }));
+  use('g-hand-held-mic-wired', 'handheld');
+  ['mic-clip', 'g-clip-on-mic'].forEach((id) => use(id, 'smallmic'));
+  ['mic-headset', 'g-headset-mic'].forEach((id) => use(id, 'smallmic', { headset: true }));
+  use('g-large-diaphragm-condenser-on-boom-u87-style', 'ldc', { boom: true });
+  use('g-large-diaphragm-condenser-suspended', 'ldc');
+  ['music-stand', 'g-music-stand'].forEach((id) => use(id, 'musicstand'));
+  use('g-music-stand-with-lamp', 'musicstand', { lamp: true });
+  use('g-big-band-stand-with-without-chair', 'lectern', { wood: false });
+  // DJ and production
+  use('dj-controller', 'djcontroller');
+  use('dj-table', 'table', { skirt: true });
+  use('g-graphic-eq', 'rackunit', { face: 'eq' });
+  use('g-compressor', 'rackunit', { face: 'comp' });
+  use('g-noise-gates', 'rackunit', { face: 'comp' });
+  use('g-cd-player', 'rackunit', { face: 'cd' });
+  // furniture
+  ['chair', 'g-chair'].forEach((id) => use(id, 'chair'));
+  ['stool', 'g-stool'].forEach((id) => use(id, 'stool'));
+  ['bar-stool', 'g-bar-stool'].forEach((id) => use(id, 'stool', { back: true }));
+  use('font', 'font');
+  ['table-6', 'g-table-rectangle', 'g-table-square', 'perc-table'].forEach((id) => use(id, 'table', { skirt: true }));
+  ['table-round', 'g-table-round'].forEach((id) => use(id, 'table', { round: true }));
+  use('altar', 'table', { cloth: true, clothColor: 0xf2efe6 });
+  ['sofa', 'g-sofa'].forEach((id) => use(id, 'sofa'));
+  use('lamp', 'lamp');
+  use('plant', 'plant');
+  ['lectern', 'pulpit', 'g-podium-with-without-mic'].forEach((id) => use(id, 'lectern', { mic: true }));
+  ['fan', 'g-cooling-fan'].forEach((id) => use(id, 'fan'));
+  ['sandbag', 'g-sandbag'].forEach((id) => use(id, 'sandbag'));
+  use('extinguisher', 'extinguisher');
+  use('first-aid', 'firstaid');
+  use('exit', 'exitsign');
+  ['choir-3', 'g-choral-riser-2-3-6-8-sections'].forEach((id) => use(id, 'choir'));
+  ['g-backdrop', 'g-wings-left-right', 'g-legs-3-4-5-6-pairs-grand'].forEach((id) => use(id, 'curtain'));
+  use('barrier', 'barrier');
+  // video
+  ['laptop', 'g-laptop'].forEach((id) => use(id, 'laptop'));
+  use('tablet', 'tablet');
+  use('tv', 'tv');
+  use('confidence', 'confidence');
+  use('camera', 'camera');
+  ['projector', 'g-projector-on-stage', 'g-projector-on-truss-1-2-3'].forEach((id) => use(id, 'projector'));
+  ['screen', 'g-projection-screen-3-widths'].forEach((id) => use(id, 'projscreen'));
+  ['led-wall', 'g-led-wall'].forEach((id) => use(id, 'ledwall'));
+
+  /* ---- general pass, batch B: orchestral, folk and world instruments ---- */
+  ['violin', 'g-violin'].forEach((id) => use(id, 'fiddle', { kind: 'violin' }));
+  ['viola', 'g-viola'].forEach((id) => use(id, 'fiddle', { kind: 'viola' }));
+  ['cello', 'g-cello'].forEach((id) => use(id, 'fiddle', { kind: 'cello' }));
+  ['upright-bass', 'g-upright-double-bass'].forEach((id) => use(id, 'fiddle', { kind: 'bass' }));
+  ['mandolin', 'g-mandolin'].forEach((id) => use(id, 'plucked', { kind: 'mandolin' }));
+  ['ukulele', 'g-ukulele'].forEach((id) => use(id, 'plucked', { kind: 'ukulele' }));
+  ['banjo', 'g-banjo'].forEach((id) => use(id, 'plucked', { kind: 'banjo' }));
+  ['charango', 'cuatro', 'tiple', 'balalaika', 'saz', 'lute', 'citole', 'guitarron', 'tumbi', 'sitar'].forEach((k) => use('g-' + k, 'plucked', { kind: k }));
+  use('g-resonator-guitar', 'plucked', { kind: 'resonator' });
+  use('bass-acoustic', 'plucked', { kind: 'abass' });
+  use('g-lap-steel', 'plucked', { kind: 'resonator' });
+  use('g-pedal-steel', 'cimbalom', { table: false });
+  ['g-cimbalom', 'g-dulcimer-on-table-stand'].forEach((id) => use(id, 'cimbalom'));
+  use('g-hurdy-gurdy-zinfonia', 'hurdygurdy');
+  ['trumpet', 'g-trumpet', 'g-cornet'].forEach((id) => use(id, 'brass', { kind: 'trumpet' }));
+  ['trombone', 'g-trombone'].forEach((id) => use(id, 'brass', { kind: 'trombone' }));
+  ['french-horn', 'g-french-horn'].forEach((id) => use(id, 'brass', { kind: 'horn' }));
+  ['tuba', 'g-tuba'].forEach((id) => use(id, 'brass', { kind: 'tuba' }));
+  use('g-euphonium', 'brass', { kind: 'euph', silver: true });
+  ['sax', 'g-alto-sax', 'g-tenor-sax', 'g-baritone-sax', 'g-soprano-sax'].forEach((id) => use(id, 'brass', { kind: 'sax' }));
+  ['clarinet', 'g-clarinet', 'g-bass-clarinet', 'g-contra-clarinet'].forEach((id) => use(id, 'woodwind', { kind: 'clarinet' }));
+  ['flute', 'g-flute'].forEach((id) => use(id, 'woodwind', { kind: 'flute' }));
+  use('g-piccolo', 'woodwind', { kind: 'piccolo' });
+  use('g-oboe', 'woodwind', { kind: 'oboe' });
+  use('g-english-horn', 'woodwind', { kind: 'english' });
+  ['g-bassoon', 'g-contrabassoon'].forEach((id) => use(id, 'woodwind', { kind: 'bassoon' }));
+  ['g-recorder', 'g-kaval'].forEach((id) => use(id, 'woodwind', { kind: 'recorder' }));
+  ['harp', 'g-harp'].forEach((id) => use(id, 'harp'));
+  ['accordion', 'g-accordion'].forEach((id) => use(id, 'accordion'));
+  ['g-bagpipes', 'g-gaida-bagpipe'].forEach((id) => use(id, 'bagpipes'));
+  use('g-harmonica', 'small', { kind: 'harmonica' });
+  use('g-ocarina', 'small', { kind: 'ocarina' });
+  use('g-triangle', 'small', { kind: 'triangle' });
+  use('g-maracas', 'small', { kind: 'maracas' });
+  use('g-washboard', 'small', { kind: 'washboard' });
+  use('g-cowbell', 'small', { kind: 'cowbell' });
+  use('g-guira-dominicana', 'small', { kind: 'guira' });
+  // percussion
+  ['timbales', 'g-timbales'].forEach((id) => use(id, 'timbales'));
+  ['timpani', 'g-timpani-single-sizes-1-4'].forEach((id) => use(id, 'timpani'));
+  use('g-timpani-set-of-4', 'timpani', { n: 4 });
+  ['glock', 'g-glockenspiel'].forEach((id) => use(id, 'glock'));
+  ['chimes', 'g-tubular-bells-chimes'].forEach((id) => use(id, 'chimes'));
+  ['gong', 'g-gong'].forEach((id) => use(id, 'gong'));
+  use('g-concert-bass-drum', 'concertbd');
+  use('g-conga-single', 'conga1');
+  use('g-tenor-pan', 'steelpan');
+  use('g-guitar-pan', 'steelpan', { n: 2 });
+  use('g-six-bass-pans', 'steelpan', { n: 6, bass: true });
+  use('g-tabla', 'tabla');
+  ['tambourine', 'g-tambourine'].forEach((id) => use(id, 'handdrum', { kind: 'frame', jingles: true }));
+  use('g-tamborim', 'handdrum', { kind: 'frame' });
+  use('g-daf-frame-drum', 'handdrum', { kind: 'frame', upright: true });
+  use('g-surdo', 'handdrum', { surdo: true, color: 0xb8b9bb });
+  ['g-tambor-alegre', 'g-caja-vallenata', 'g-atabaque', 'g-nagada'].forEach((id) => use(id, 'handdrum', { ropes: true }));
+  ['g-tambora-dominicana', 'g-dholak'].forEach((id) => use(id, 'handdrum', { kind: 'side' }));
+  ['g-dhumbuk-doumbek', 'g-tarabuka'].forEach((id) => use(id, 'handdrum', { kind: 'goblet', metal: true }));
+  use('g-matka', 'handdrum', { kind: 'pot' });
+  use('g-vintage-bass-amp-piggyback', 'bassrig');
+
+  /* ---- general pass, batch C: people and stage shapes ---- */
+  use('thrust', 'stagedeck');
+  use('thrust-angled', 'stagedeck', { shape: 'angled' });
+  use('catwalk', 'stagedeck');
+  use('catwalk-round', 'stagedeck', { shape: 'roundend' });
+  use('front-rounded', 'stagedeck', { shape: 'rounded' });
+  use('front-pointed', 'stagedeck', { shape: 'pointed' });
+  use('platform-round', 'stagedeck', { shape: 'round' });
+  const P = (id, pose, mo = {}, patch = {}) => use(id, 'person', { pose, ...mo }, patch);
+  P('p-vocal', 'vocal');
+  P('p-bvox', 'vocal', { f: true, shirt: 0x3a2a3e });
+  P('p-presenter', 'vocal', { shirt: 0x2e3a52 });
+  P('p-guitar', 'guitar', { type: 'lespaul' }, { w: 34, d: 16 });
+  P('p-bass', 'guitar', { type: 'pbass' }, { w: 40, d: 16 });
+  P('p-keys', 'keys', { nord: true });
+  P('p-drums', 'drums');
+  P('p-seated', 'sit');
+  ['p-dj', 'p-dancer', 'p-crew', 'g-generic-person-marker', 'g-man-1-3'].forEach((id) => P(id, 'stand'));
+  P('g-woman-1-4', 'stand', { f: true, shirt: 0x5a2a2a });
+  P('g-conductor-with-podium', 'conductor');
+  P('g-acoustic-guitarist-standing-male-female', 'guitar', { type: 'acoustic' }, { w: 34 });
+  P('g-acoustic-guitarist-seated-male-female', 'seatedGuitar', { type: 'acoustic' }, { w: 34 });
+  P('g-electric-guitarist-male-2-styles-female', 'guitar', { type: 'strat' }, { w: 34 });
+  P('g-electric-bassist-2-styles', 'guitar', { type: 'jbass' }, { w: 40 });
+  P('g-upright-bassist-2-styles', 'bassist');
+  P('g-keyboardist-standing-male-female', 'keys', { nord: true });
+  P('g-keyboardist-seated-male-2-female', 'keys', { sitting: true });
+  P('g-percussionist-female-male-2', 'perc');
+  P('g-drummer-2-styles', 'drums', { kit: true });
+  P('g-trumpet-player', 'horn', { horn: 'trumpet' });
+  P('g-trombonist', 'horn', { horn: 'trombone' });
+  P('g-saxophonist-soprano-tenor-baritone', 'horn', { horn: 'sax' });
+  P('g-resonator-guitar-player', 'guitar', { pluck: 'resonator' });
+  P('g-mandolin-player', 'guitar', { pluck: 'mandolin' });
+  P('g-banjo-player', 'guitar', { pluck: 'banjo' });
+  P('g-hurdy-gurdy-player', 'sit');
+  P('g-dulcimer-player', 'dulcimer');
+  P('g-piper', 'piper');
+  P('g-accordionist', 'accordion');
+  P('g-violinist', 'violin');
+  P('g-cellist', 'cello');
+
+  use('mon-desk', 'digico', { desk: 'sd12', table: 30 });
+  use('Mixing console', 'digico', { desk: 'sd12' });
+
+  ['case-s', 'case-l', 'trunk', 'Flight case'].forEach((id) => use(id, 'trunk'));
+  ['rack-case', 'iem-rack', 'rf-rack', 'Equipment rack'].forEach((id, i) => use(id, 'rackcase', { open: true, seed: i }));
+  use('distro', 'rackcase', { castors: true });
+  use('playback', 'rackcase', { open: true, seed: 7, castors: false });
+
+  ['cdj', 'CD/media player (CDJ-style)'].forEach((id) => use(id, 'cdj'));
+  ['dj-mixer', 'DJ mixer (2-4 ch)'].forEach((id) => use(id, 'djmixer', { ch: 4 }));
+  ['turntable', 'Turntable (direct-drive)'].forEach((id) => use(id, 'turntable'));
+  use('DJ setup (3 styles)', 'djsetup', { players: 2 });
+})();

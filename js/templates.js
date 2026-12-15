@@ -43,6 +43,40 @@
       },
     },
     {
+      id: 'realrock',
+      name: 'Rock band, real gear',
+      desc: 'LiteDeck drum riser, Marshall, Ampeg, Nord, K&M stands, d&b wedges, Kara PA.',
+      stage: { w: 36, d: 26 },
+      build(add) {
+        add('rl-drum-riser-skirt', 18, 6);
+        add('rl-kit-ludwig', 18, 6, { showLabel: false });
+        add('rl-litedeck-84', 6, 5);
+        add('rl-nord-double', 6, 5, { label: 'Keys' });
+        add('rl-halfstack', 11.5, 9.5, { label: 'Gtr amp' });
+        add('rl-lespaul', 14, 11.5, { label: 'Spare gtr' });
+        add('rl-svt-rig', 27, 9.5, { label: 'Bass amp' });
+        add('rl-pbass', 29.5, 11.5, { label: 'Spare bass' });
+        add('rl-ac30', 33, 6, { label: 'Gtr 2 amp' });
+        add('rl-km210', 10, 18.5, { label: 'Gtr / BV' });
+        add('rl-km260', 18, 19.5, { label: 'Lead vox' });
+        add('rl-km210', 26, 18.5, { label: 'Bass / BV' });
+        add('rl-km210', 6, 9.5, { label: 'Keys BV' });
+        add('rl-db-m2', 10, 23.2);
+        add('rl-db-m2', 16.5, 23.2);
+        add('rl-db-m2', 19.5, 23.2);
+        add('rl-db-m2', 26, 23.2);
+        add('rl-db-m4', 23.5, 7, { rot: 270, label: 'Drum fill' });
+        add('rl-sidefill-kara', 1.8, 15, { rot: 90 });
+        add('rl-sidefill-kara', 34.2, 15, { rot: 270 });
+        add('rl-kara-flown', -3, 21, { label: 'PA L' });
+        add('rl-kara-flown', 39, 21, { label: 'PA R' });
+        add('rl-ks28', -3, 25, { label: 'Sub L' });
+        add('rl-ks28', 39, 25, { label: 'Sub R' });
+        add('rl-rack12-double', 33, 1.8, { label: 'Mon rack' });
+        add('rl-sd12', 42, 10, { rot: 270, label: 'Monitors' });
+      },
+    },
+    {
       id: 'acoustic',
       name: 'Acoustic duo',
       desc: 'Two seated players with acoustic guitars and vocals.',

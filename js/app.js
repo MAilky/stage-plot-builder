@@ -237,6 +237,11 @@
   const artCache = new Map();
   function itemArt(it) {
     const def = getDef(it.ref);
+    // real-product gear: a top-down picture of its 3D model (js/models.js)
+    if (def.model && SP.models && state.settings.planStyle !== 'outline') {
+      const url = SP.models.planImage(def, it);
+      if (url) return `<image href="${url}" x="0" y="0" width="${f(it.w)}" height="${f(it.d)}" preserveAspectRatio="none"/>`;
+    }
     if (def.img) {
       return `<image href="${esc(def.img)}" x="0" y="0" width="${f(it.w)}" height="${f(it.d)}" preserveAspectRatio="none"/>`;
     }
@@ -790,6 +795,7 @@
   /* -------------------------------------------------------------- library */
 
   function thumb(def) {
+    if (def.model && SP.models && SP.models.has(def.model)) return `<img data-mref="${esc(def.id)}" alt="" style="object-fit:contain"/>`;
     if (def.img) return `<img src="${esc(def.img)}" alt="" style="object-fit:contain"/>`;
     const pad = Math.max(def.w, def.d) * 0.08 + 2;
     const o = def.id === 'text' ? { text: 'Text' } : def.o || {};
@@ -1424,6 +1430,16 @@
   }
 
   new ResizeObserver(() => renderCanvas()).observe(wrap);
+
+  // Desk photo textures decode after start-up: redraw the plan and the library pictures once they are in.
+  window.addEventListener('sp:models-ready', () => {
+    renderCanvas();
+    document.querySelectorAll('img[data-mref][src]').forEach((i) => {
+      const n = i.cloneNode();
+      n.removeAttribute('src');
+      i.replaceWith(n);
+    });
+  });
 
   // Boot
   (function boot() {
