@@ -831,10 +831,11 @@
     if (del) {
       e.stopPropagation();
       const d = customLib[del.dataset.del];
-      if (d && confirm(`Remove "${d.name}" from your library? Plots that use it keep their copy.`)) {
+      if (d) {
         delete customLib[del.dataset.del];
         saveCustomLib();
         renderLibrary();
+        toast(`Removed "${d.name}" from your library. Plots that use it keep their copy.`);
       }
       return;
     }
@@ -844,7 +845,9 @@
   $('libSearch').addEventListener('input', renderLibrary);
   $('libCompact').addEventListener('change', (e) => {
     document.querySelector('.library').classList.toggle('compact', e.target.checked);
-    localStorage.setItem('spb.compact', e.target.checked ? '1' : '');
+    try {
+      localStorage.setItem('spb.compact', e.target.checked ? '1' : '');
+    } catch (err) {}
   });
   $('btnAddText').onclick = () => addFromLibrary('text');
   $('btnAddArea').onclick = () => addFromLibrary('area');
@@ -1237,7 +1240,17 @@
     const t = [state.info.band, state.title].filter(Boolean).join(' - ') || 'stage plot';
     return t.replace(/[\\/:*?"<>|]+/g, '').trim();
   }
+  // When the app runs inside a Claude artifact, files go through its save prompt.
+  let saver;
+  if (window.claude && window.claude.use) window.claude.use('downloads').then((d) => (saver = d)).catch(() => {});
   function download(blob, name) {
+    if (saver) {
+      saver.save({ filename: name, data: blob }).then(
+        () => {},
+        (err) => err && err.code !== 'declined' && toast('Could not save the file here (' + err.code + ').')
+      );
+      return;
+    }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = name;
@@ -1425,7 +1438,11 @@
     if (!restored) {
       buildTemplate(SP.templates.find((t) => t.id === 'rock4'));
     }
-    if (localStorage.getItem('spb.compact')) {
+    let compact = false;
+    try {
+      compact = !!localStorage.getItem('spb.compact');
+    } catch (e) {}
+    if (compact) {
       $('libCompact').checked = true;
       document.querySelector('.library').classList.add('compact');
     }
