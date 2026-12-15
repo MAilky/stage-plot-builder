@@ -530,9 +530,12 @@
 
   /* ---------------------------------------------------- environment */
 
-  let envTex = null;
-  function environment(renderer) {
-    if (envTex) return envTex;
+  const envTexs = {};
+  // kind 'plan': for straight-down renders the ceiling soft box is dimmed, or every
+  // glossy top (guitars, keyboards, lacquer) would mirror it and wash out white
+  function environment(renderer, kind = 'room') {
+    if (envTexs[kind]) return envTexs[kind];
+    const plan = kind === 'plan';
     const pm = new T.PMREMGenerator(renderer);
     const s = new T.Scene();
     // A simple room: warm walls, a bright ceiling and two soft boxes, for reflections on metal.
@@ -545,7 +548,7 @@
       m.rotation.set(rx, ry, 0);
       s.add(m);
     };
-    lamp(60, 60, 0, 44, 0, 0xffffff, 0, PI / 2);
+    lamp(60, 60, 0, 44, 0, plan ? 0x6a655f : 0xffffff, 0, PI / 2);
     lamp(30, 20, -48, 20, 10, 0xfff1dc, PI / 2);
     lamp(30, 20, 48, 15, -10, 0xdfe8ff, -PI / 2);
     // a big soft box in front (toward the audience) and a strip behind, so dark
@@ -553,9 +556,9 @@
     lamp(56, 22, 0, 22, 48, 0xf4eee6, PI);
     lamp(70, 6, 0, 30, -48, 0xbfc6d0);
     lamp(100, 10, 0, -4, 0, 0x2a2420, 0, PI / 2);
-    envTex = pm.fromScene(s, 0.04).texture;
+    envTexs[kind] = pm.fromScene(s, 0.04).texture;
     pm.dispose();
-    return envTex;
+    return envTexs[kind];
   }
 
   /* --------------------------------------------------- plan renders */
@@ -575,6 +578,10 @@
     const fill = new T.DirectionalLight(0xfff6ea, 0.55);
     fill.position.set(0.6, 0.5, 1).multiplyScalar(400);
     scene.add(fill);
+    // plan only: an angled key light, so flat glossy tops do not mirror the light straight back
+    const key = new T.DirectionalLight(0xffffff, 0);
+    key.position.set(-0.6, 1, 0.75).multiplyScalar(400);
+    scene.add(key);
     const sun = new T.DirectionalLight(0xffffff, 1.3);
     sun.position.set(-0.35, 1, 0.45).multiplyScalar(400);
     sun.castShadow = true;
@@ -593,7 +600,7 @@
     scene.add(catcher);
     const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10000);
     cam.up.set(0, 0, -1);
-    pr = { renderer, scene, cam, sun, catcher };
+    pr = { renderer, scene, cam, sun, catcher, key };
     return pr;
   }
 
@@ -608,6 +615,7 @@
     let url = null;
     try {
       const { renderer, scene, cam, sun, catcher } = planRenderer();
+      scene.environment = environment(renderer, 'plan');
       const big = Math.max(it.w, it.d);
       const k = Math.max(maxPx < 400 ? 0.5 : 3, Math.min(14, maxPx / big));
       const pw = Math.max(16, Math.round(it.w * k)), ph = Math.max(16, Math.round(it.d * k));
@@ -626,6 +634,8 @@
       catcher.material.opacity = 0.24;
       // light from almost overhead, so tall parts (cymbals, booms) give tight contact shadows
       sun.position.set(-0.06, 1, 0.08).multiplyScalar(400);
+      sun.intensity = 0.45;
+      pr.key.intensity = 0.95;
       cam.left = -it.w / 2;
       cam.right = it.w / 2;
       cam.top = it.d / 2;
@@ -675,6 +685,7 @@
     let url = null;
     try {
       const { renderer, scene } = planRenderer();
+      scene.environment = environment(renderer);
       renderer.setSize(px, px, false);
       const g = make(def, def, '3d');
       scene.add(g);
@@ -692,6 +703,8 @@
       sun.position.set(-0.35, 1, 0.45).multiplyScalar(400).add(sun.target.position);
       catcher.scale.set(sph.radius * 3, sph.radius * 3, 1);
       catcher.material.opacity = 0.32;
+      sun.intensity = 1.3;
+      pr.key.intensity = 0;
       catcher.position.set(sph.center.x, Math.max(0.01, box.min.y + 0.01), sph.center.z);
       const cam = new T.OrthographicCamera(-sph.radius, sph.radius, sph.radius, -sph.radius, 0.1, sph.radius * 20);
       const dir = new T.Vector3(0.5, 0.55, REG[def.model].faceBack ? -1 : 1).normalize();
