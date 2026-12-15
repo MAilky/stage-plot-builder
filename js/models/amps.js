@@ -16,7 +16,7 @@
   const { std, MAT, tex, add, box, boxB, cyl, rod, rbox, profileX, plane, paintedFace, M } = S.util;
   const PI = Math.PI;
 
-  const grille = (name, rep = 1) => M('grille|' + name, () => new T.MeshStandardMaterial({ map: tex(name), roughness: 0.95 }));
+  const grille = (name, rep = 1) => M('grille|' + name, () => new T.MeshStandardMaterial({ map: tex(name), bumpMap: tex(name), bumpScale: 0.5, roughness: 0.9 }));
   const piping = (c = 0xe9e4d6) => std(c, 0.4, 0, { key: 'piping' + c });
 
   // a thin frame of piping round a rectangle on the front face (centre x, y, size w × h)
