@@ -446,6 +446,48 @@
   ['g-dhumbuk-doumbek', 'g-tarabuka'].forEach((id) => use(id, 'handdrum', { kind: 'goblet', metal: true }));
   use('g-matka', 'handdrum', { kind: 'pot' });
 
+  /* ---- general pass, batch C: people and stage shapes ---- */
+  use('thrust', 'stagedeck');
+  use('thrust-angled', 'stagedeck', { shape: 'angled' });
+  use('catwalk', 'stagedeck');
+  use('catwalk-round', 'stagedeck', { shape: 'roundend' });
+  use('front-rounded', 'stagedeck', { shape: 'rounded' });
+  use('front-pointed', 'stagedeck', { shape: 'pointed' });
+  use('platform-round', 'stagedeck', { shape: 'round' });
+  const P = (id, pose, mo = {}, patch = {}) => use(id, 'person', { pose, ...mo }, patch);
+  P('p-vocal', 'vocal');
+  P('p-bvox', 'vocal', { f: true, shirt: 0x3a2a3e });
+  P('p-presenter', 'vocal', { shirt: 0x2e3a52 });
+  P('p-guitar', 'guitar', { type: 'lespaul' }, { w: 34, d: 16 });
+  P('p-bass', 'guitar', { type: 'pbass' }, { w: 40, d: 16 });
+  P('p-keys', 'keys', { nord: true });
+  P('p-drums', 'drums');
+  P('p-seated', 'sit');
+  ['p-dj', 'p-dancer', 'p-crew', 'g-generic-person-marker', 'g-man-1-3'].forEach((id) => P(id, 'stand'));
+  P('g-woman-1-4', 'stand', { f: true, shirt: 0x5a2a2a });
+  P('g-conductor-with-podium', 'conductor');
+  P('g-acoustic-guitarist-standing-male-female', 'guitar', { type: 'acoustic' }, { w: 34 });
+  P('g-acoustic-guitarist-seated-male-female', 'seatedGuitar', { type: 'acoustic' }, { w: 34 });
+  P('g-electric-guitarist-male-2-styles-female', 'guitar', { type: 'strat' }, { w: 34 });
+  P('g-electric-bassist-2-styles', 'guitar', { type: 'jbass' }, { w: 40 });
+  P('g-upright-bassist-2-styles', 'bassist');
+  P('g-keyboardist-standing-male-female', 'keys', { nord: true });
+  P('g-keyboardist-seated-male-2-female', 'keys', { sitting: true });
+  P('g-percussionist-female-male-2', 'perc');
+  P('g-drummer-2-styles', 'drums', { kit: true });
+  P('g-trumpet-player', 'horn', { horn: 'trumpet' });
+  P('g-trombonist', 'horn', { horn: 'trombone' });
+  P('g-saxophonist-soprano-tenor-baritone', 'horn', { horn: 'sax' });
+  P('g-resonator-guitar-player', 'guitar', { pluck: 'resonator' });
+  P('g-mandolin-player', 'guitar', { pluck: 'mandolin' });
+  P('g-banjo-player', 'guitar', { pluck: 'banjo' });
+  P('g-hurdy-gurdy-player', 'sit');
+  P('g-dulcimer-player', 'dulcimer');
+  P('g-piper', 'piper');
+  P('g-accordionist', 'accordion');
+  P('g-violinist', 'violin');
+  P('g-cellist', 'cello');
+
   use('mon-desk', 'digico', { desk: 'sd12', table: 30 });
   use('Mixing console', 'digico', { desk: 'sd12' });
 

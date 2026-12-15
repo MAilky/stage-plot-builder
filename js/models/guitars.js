@@ -331,5 +331,5 @@
   }
 
   S.define('guitar', { build });
-  S.guitarParts = { build, stand, SPEC };
+  S.guitarParts = { build, stand, SPEC, guitar };
 })();
