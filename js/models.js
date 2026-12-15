@@ -176,13 +176,18 @@
       }, [6, 6]),
     grilleBlack: () =>
       canvasTex('gK', 256, 256, (g, w, h) => {
-        g.fillStyle = '#161616';
+        // black speaker cloth: a fine weave with a slight silvery thread
+        g.fillStyle = '#1c1c1c';
         g.fillRect(0, 0, w, h);
         for (let y = 0; y < h; y += 3) {
-          g.fillStyle = 'rgba(80,80,80,0.35)';
+          g.fillStyle = 'rgba(120,120,120,0.42)';
           g.fillRect(0, y, w, 1);
         }
-        noise(g, w, h, 2000, 0.15, 4, true);
+        for (let x = 0; x < w; x += 3) {
+          g.fillStyle = 'rgba(95,95,95,0.22)';
+          g.fillRect(x, 0, 1, h);
+        }
+        noise(g, w, h, 2500, 0.18, 4, true);
       }, [6, 6]),
     // perforated steel grille (pro loudspeakers)
     perf: () =>
