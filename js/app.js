@@ -444,8 +444,20 @@
     return out;
   }
 
+  // Keep the plot on screen: the view can slide until the stage and its
+  // off-stage areas reach about 40% of the way across, and no further.
+  function clampView(W, H) {
+    if (!W || !H || !view.s) return;
+    const b = worldBounds();
+    const vw = W / view.s, vh = H / view.s;
+    // zoomed out past the plot: keep all of it on screen
+    const lim = (v, lo, hi, size, span) => (span >= size ? Math.min(Math.max(v, hi - span), lo) : Math.min(Math.max(v, lo - span * 0.6), hi - span * 0.4));
+    view.x = lim(view.x, b.x1, b.x2, b.x2 - b.x1, vw);
+    view.y = lim(view.y, b.y1, b.y2, b.y2 - b.y1, vh);
+  }
   function renderCanvas() {
     const W = wrap.clientWidth, H = wrap.clientHeight;
+    clampView(W, H);
     svg.setAttribute('viewBox', `${f(view.x)} ${f(view.y)} ${f(W / view.s)} ${f(H / view.s)}`);
     const hair = 1 / view.s;
     svg.innerHTML =
@@ -539,7 +551,7 @@
       cx = view.x + W / view.s / 2;
       cy = view.y + H / view.s / 2;
     }
-    const ns = Math.max(view.fit * 0.1, Math.min(view.fit * 20, view.s * factor));
+    const ns = Math.max(view.fit * 0.5, Math.min(view.fit * 20, view.s * factor));
     view.x = cx - (cx - view.x) * (view.s / ns);
     view.y = cy - (cy - view.y) * (view.s / ns);
     view.s = ns;
@@ -572,7 +584,7 @@
     const r = svg.getBoundingClientRect();
     const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
     const cx = (a.x + b.x) / 2 - r.left, cy = (a.y + b.y) / 2 - r.top;
-    const ns = Math.max(view.fit * 0.1, Math.min(view.fit * 20, pinch.s * (d / pinch.d)));
+    const ns = Math.max(view.fit * 0.5, Math.min(view.fit * 20, pinch.s * (d / pinch.d)));
     // keep the world point that was under the fingers' midpoint under it now
     const wx = pinch.vx + pinch.cx / pinch.s, wy = pinch.vy + pinch.cy / pinch.s;
     view.s = ns;
