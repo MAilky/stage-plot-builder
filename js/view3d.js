@@ -66,7 +66,7 @@
         <button data-cam="back">From the back</button>
         <button data-cam="save" class="primary">Save image</button>
       </div>
-      <div class="v3-help">Drag to orbit · right-drag or Shift+drag to pan · scroll to zoom. Edit in the 2D plan.</div>`
+      <div class="v3-help">Drag to orbit · right-drag or Shift+drag to slide · scroll or pinch to zoom. Edit gear in the Plan view.</div>`
     );
     scene = new T.Scene();
     camera = new T.PerspectiveCamera(40, 1, 5, 40000);
@@ -605,8 +605,7 @@
   function show(on) {
     active = on;
     host.classList.toggle('show', on);
-    document.getElementById('help').style.display = on ? 'none' : '';
-    document.getElementById('hud').style.display = on ? 'none' : '';
+    document.getElementById('canvasWrap').classList.toggle('is3d', on);
     document.querySelectorAll('#viewSwitch button').forEach((b) => b.classList.toggle('on', (b.dataset.view === '3d') === on));
     if (on) {
       if (!renderer) {

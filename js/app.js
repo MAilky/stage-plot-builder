@@ -41,7 +41,7 @@
   let view = { x: 0, y: 0, s: 1, fit: 1 };
   let undoStack = [];
   let redoStack = [];
-  let tab = 'item';
+  let tab = 'gear'; // section shown in the side drawer
   let clipboard = null;
   let customLib = loadCustomLib();
 
@@ -469,10 +469,10 @@
   const snapV = (v, e) => (state.settings.snap && !(e && e.altKey) ? Math.round(v / state.settings.snapStep) * state.settings.snapStep : v);
 
   svg.addEventListener('pointerdown', (e) => {
-    if (e.button === 2) return;
     const p = toWorld(e);
     svg.setPointerCapture(e.pointerId);
-    if (e.button === 1 || spaceDown) {
+    // right-click (two-finger click on a Mac trackpad), middle button or Space + drag moves the view
+    if (e.button === 2 || e.button === 1 || spaceDown) {
       drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y };
       svg.classList.add('panning');
       e.preventDefault();
@@ -577,7 +577,7 @@
     const g = e.target.closest('.item');
     if (!g) return;
     sel = new Set([g.dataset.id]);
-    setTab('item');
+    renderPanel();
     setTimeout(() => {
       const el = $('pText') || $('pLabel');
       if (el) {
@@ -629,13 +629,19 @@
     'wheel',
     (e) => {
       e.preventDefault();
-      if (e.shiftKey && !e.ctrlKey) {
-        view.x += e.deltaY / view.s;
-        renderCanvas();
+      // pinch on a trackpad arrives as Ctrl + wheel; Ctrl/Cmd + mouse wheel zooms too
+      if (e.ctrlKey || e.metaKey) {
+        const p = toWorld(e);
+        zoomAt(Math.exp(-e.deltaY * (e.ctrlKey && Math.abs(e.deltaY) < 50 ? 0.01 : 0.0015)), p.x, p.y);
         return;
       }
-      const p = toWorld(e);
-      zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), p.x, p.y);
+      // two-finger scroll (or the mouse wheel) slides the plot around
+      const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+      let dx = e.deltaX * k, dy = e.deltaY * k;
+      if (e.shiftKey && !dx) [dx, dy] = [dy, 0];
+      view.x += dx / view.s;
+      view.y += dy / view.s;
+      renderCanvas();
     },
     { passive: false }
   );
@@ -679,7 +685,6 @@
       state.items.splice(firstGear < 0 ? state.items.length : firstGear, 0, it);
     }
     sel = new Set([it.id]);
-    if (tab !== 'item') tab = 'item';
     commit();
   }
 
@@ -800,28 +805,41 @@
     return `${fmtLen(def.w)} × ${fmtLen(def.d)}`;
   }
 
+  let libCat = null; // category chip that is picked; null = first category
+
   function renderLibrary() {
     const q = $('libSearch').value.trim().toLowerCase();
     const all = SP.library.concat(Object.values(customLib));
-    const cats = [...new Set(Object.values(customLib).map((d) => d.cat))].concat(SP.categories);
-    const openCats = new Set([...document.querySelectorAll('.lib-cat[open]')].map((d) => d.dataset.cat));
-    const first = !document.querySelector('.lib-cat');
+    const cats = [...new Set([...new Set(Object.values(customLib).map((d) => d.cat))].concat(SP.categories))].filter((c) => all.some((d) => d.cat === c));
+    if (!libCat || !cats.includes(libCat)) libCat = cats[0];
+    $('libChips').innerHTML = cats
+      .map((c) => `<button data-cat="${esc(c)}" class="${!q && c === libCat ? 'on' : ''}">${esc(c)}</button>`)
+      .join('');
+    const row = (d) =>
+      `<div class="lib-row" draggable="true" data-ref="${esc(d.id)}" title="${esc(d.name)} · ${sizeLabel(d)} · click or drag onto the stage"><span class="th">${thumb(d)}</span><span class="tx"><span class="nm">${esc(d.name)}</span><span class="sz">${sizeLabel(d)}</span></span>${d.custom ? `<button class="del" data-del="${esc(d.id)}" title="Remove from library">×</button>` : ''}<button class="add" tabindex="-1" aria-hidden="true">+</button></div>`;
     let html = '';
-    [...new Set(cats)].forEach((cat, ci) => {
-      const list = all.filter((d) => d.cat === cat && (!q || (d.name + ' ' + d.cat).toLowerCase().includes(q)));
-      if (!list.length) return;
-      const open = q || openCats.has(cat) || (first && ci < 2);
-      html += `<details class="lib-cat" data-cat="${esc(cat)}"${open ? ' open' : ''}><summary>${esc(cat)}<span class="count">${list.length}</span></summary><div class="lib-grid">`;
-      list.forEach((d) => {
-        html += `<div class="lib-tile" draggable="true" data-ref="${esc(d.id)}" title="${esc(d.name)} · ${sizeLabel(d)} · click or drag onto the stage">${thumb(d)}<span class="nm">${esc(d.name)}</span><span class="sz">${sizeLabel(d)}</span>${d.custom ? `<button class="del" data-del="${esc(d.id)}" title="Remove from library">×</button>` : ''}</div>`;
+    if (q) {
+      cats.forEach((cat) => {
+        const list = all.filter((d) => d.cat === cat && (d.name + ' ' + d.cat).toLowerCase().includes(q));
+        if (list.length) html += `<div class="lib-sec">${esc(cat)}</div>` + list.map(row).join('');
       });
-      html += '</div></details>';
-    });
+    } else {
+      html = all.filter((d) => d.cat === libCat).map(row).join('');
+    }
     $('libList').innerHTML = html || '<p class="empty" style="padding:12px">No gear matches that search.</p>';
   }
 
+  $('libChips').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cat]');
+    if (!b) return;
+    libCat = b.dataset.cat;
+    $('libSearch').value = '';
+    renderLibrary();
+    $('libList').scrollTop = 0;
+  });
+
   $('libList').addEventListener('dragstart', (e) => {
-    const t = e.target.closest('.lib-tile');
+    const t = e.target.closest('.lib-row');
     if (!t) return;
     e.dataTransfer.setData('text/x-spb', t.dataset.ref);
     e.dataTransfer.effectAllowed = 'copy';
@@ -839,29 +857,57 @@
       }
       return;
     }
-    const t = e.target.closest('.lib-tile');
+    const t = e.target.closest('.lib-row');
     if (t) addFromLibrary(t.dataset.ref);
   });
   $('libSearch').addEventListener('input', renderLibrary);
-  $('libCompact').addEventListener('change', (e) => {
-    document.querySelector('.library').classList.toggle('compact', e.target.checked);
-    try {
-      localStorage.setItem('spb.compact', e.target.checked ? '1' : '');
-    } catch (err) {}
-  });
   $('btnAddText').onclick = () => addFromLibrary('text');
   $('btnAddArea').onclick = () => addFromLibrary('area');
 
   /* ---------------------------------------------------------------- panel */
 
+  const TAB_TITLES = { gear: 'Gear', stage: 'Stage', inputs: 'Input list', monitors: 'Monitor mixes', info: 'Show info' };
+
+  function setDrawer(open) {
+    $('workbench').classList.toggle('drawer-closed', !open);
+    document.querySelectorAll('#tabs button[data-tab]').forEach((b) => b.classList.toggle('on', open && b.dataset.tab === tab));
+    setTimeout(() => renderCanvas(), 200);
+  }
+
   function setTab(t) {
     tab = t;
-    document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+    $('drawerTitle').textContent = TAB_TITLES[t] || '';
+    $('libPane').hidden = t !== 'gear';
+    $('drawerBody').hidden = t === 'gear';
+    setDrawer(true);
     renderPanel();
   }
   $('tabs').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-tab]');
-    if (b) setTab(b.dataset.tab);
+    if (!b) return;
+    // clicking the open section again tucks the drawer away
+    if (b.dataset.tab === tab && !$('workbench').classList.contains('drawer-closed')) setDrawer(false);
+    else setTab(b.dataset.tab);
+  });
+  $('drawerClose').onclick = () => setDrawer(false);
+  $('inspClose').onclick = () => {
+    sel.clear();
+    renderOverlay();
+    renderPanel();
+  };
+  $('btnHelp').onclick = () => ($('help').hidden = !$('help').hidden);
+  $('help').addEventListener('click', (e) => {
+    if (e.target.closest('[data-close-help]')) $('help').hidden = true;
+  });
+  $('btnFile').onclick = (e) => {
+    e.stopPropagation();
+    const m = $('fileMenu');
+    m.hidden = !m.hidden;
+    $('btnFile').setAttribute('aria-expanded', String(!m.hidden));
+  };
+  document.addEventListener('click', () => {
+    $('fileMenu').hidden = true;
+    $('btnFile').setAttribute('aria-expanded', 'false');
   });
 
   const numField = (id, label, inches, opts = {}) =>
@@ -870,12 +916,19 @@
     `<label class="fld"><span class="lbl">${label}</span><input id="${id}" value="${esc(val || '')}" placeholder="${esc(ph)}"/></label>`;
 
   function renderPanel() {
-    const body = $('panelBody');
-    if (tab === 'item') body.innerHTML = itemPanel();
-    else if (tab === 'stage') body.innerHTML = stagePanel();
+    const body = $('drawerBody');
+    if (tab === 'stage') body.innerHTML = stagePanel();
     else if (tab === 'inputs') body.innerHTML = inputsPanel();
     else if (tab === 'monitors') body.innerHTML = monitorsPanel();
-    else body.innerHTML = infoPanel();
+    else if (tab === 'info') body.innerHTML = infoPanel();
+    else body.innerHTML = '';
+    // the inspector card floats over the plot while something is selected
+    const items = [...sel].map(getItem).filter(Boolean);
+    $('inspector').hidden = !items.length;
+    if (items.length) {
+      $('inspTitle').textContent = items.length === 1 ? items[0].label || getDef(items[0].ref).name : `${items.length} items`;
+      $('inspectBody').innerHTML = itemPanel();
+    }
     updateHud();
   }
 
@@ -1015,7 +1068,8 @@
   }
 
   // Panel events
-  const panel = $('panelBody');
+  // the drawer and the inspector card share one set of handlers
+  const panel = { addEventListener: (type, fn) => ['drawerBody', 'inspectBody'].forEach((id) => $(id).addEventListener(type, fn)) };
   panel.addEventListener('input', (e) => {
     const t = e.target;
     const it = sel.size === 1 ? getItem([...sel][0]) : null;
@@ -1156,8 +1210,7 @@
       case 'addinput': {
         const it = items.length === 1 ? items[0] : null;
         state.channels.push({ id: uid('c'), itemId: it ? it.id : null, name: it ? it.label : 'New input', mic: '', stand: '', notes: '' });
-        if (tab !== 'inputs') tab = 'inputs';
-        document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+        if (tab !== 'inputs') setTab('inputs');
         break;
       }
       case 'addmix': state.mixes.push({ id: uid('m'), itemId: null, name: 'Mix ' + (state.mixes.length + 1), notes: '' }); break;
@@ -1438,21 +1491,13 @@
     if (!restored) {
       buildTemplate(SP.templates.find((t) => t.id === 'rock4'));
     }
-    let compact = false;
-    try {
-      compact = !!localStorage.getItem('spb.compact');
-    } catch (e) {}
-    if (compact) {
-      $('libCompact').checked = true;
-      document.querySelector('.library').classList.add('compact');
-    }
     lastSnapshot = JSON.stringify(state);
     $('plotTitle').value = state.title || '';
     renderLibrary();
     updateUndoButtons();
     requestAnimationFrame(() => {
       fitView();
-      renderPanel();
+      setTab('gear');
     });
   })();
 

@@ -129,10 +129,37 @@
   /*
    * Build the page(s). Returns { W, H, pages: [svgString] }.
    */
+  // Plot only: just the drawing, as large as the page allows (or cropped tight
+  // to the drawing when there is no page), centred, with no title block or lists.
+  function buildPlotOnly(o) {
+    const b = app.worldBounds(o.paper === 'fit' ? 6 : 12);
+    const bw = b.x2 - b.x1, bh = b.y2 - b.y1;
+    let W, H, k;
+    if (o.paper === 'fit') {
+      // no page: cropped to the drawing at 1 ft = 12.5 mm (1:24), so a 300 dpi
+      // PNG of a 32 ft stage is about 5,000 px wide
+      k = 12.5 / 12;
+      W = bw * k;
+      H = bh * k;
+    } else {
+      [W, H] = PAPER[o.paper];
+      if (o.orient === 'auto' ? bw > bh : o.orient === 'landscape') [W, H] = [Math.max(W, H), Math.min(W, H)];
+      else [W, H] = [Math.min(W, H), Math.max(W, H)];
+      const m = Math.min(W, H) * 0.02;
+      k = Math.min((W - 2 * m) / bw, (H - 2 * m) / bh);
+    }
+    const ox = (W - bw * k) / 2, oy = (H - bh * k) / 2;
+    const scene = app.sceneMarkup({ hair: Math.max(0.12, Math.min(W, H) * 0.0006) / k, grid: o.grid, interactive: false, idp: 'x' });
+    const page = `<rect x="0" y="0" width="${f(W)}" height="${f(H)}" fill="#fff"/><g transform="translate(${f(ox)} ${f(oy)}) scale(${k.toFixed(6)}) translate(${f(-b.x1)} ${f(-b.y1)})">${scene}</g>`;
+    return { W, H, pages: [page], ratio: Math.round(25.4 / k) };
+  }
+
   function buildPages(o) {
+    if (o.layout === 'plot') return buildPlotOnly(o);
     const state = app.state;
+    if (o.paper === 'fit') o = { ...o, paper: 'A3' };
     let [W, H] = PAPER[o.paper];
-    if (o.orient === 'landscape') [W, H] = [H, W];
+    if (o.orient === 'landscape' || o.orient === 'auto') [W, H] = [H, W];
     const short = Math.min(W, H);
     const m = Math.max(7, short * 0.035);
     const hh = short * 0.075;
@@ -209,8 +236,39 @@
 
   /* --------------------------------------------------------------- dialog */
 
+  const layout = () => ($('exLayout').querySelector('.on') || {}).dataset?.layout || 'sheet';
+  function setLayout(v) {
+    $('exLayout').querySelectorAll('[data-layout]').forEach((b) => {
+      b.classList.toggle('on', b.dataset.layout === v);
+      b.setAttribute('aria-checked', String(b.dataset.layout === v));
+    });
+    const plot = v === 'plot';
+    $('exListsWrap').style.display = plot ? 'none' : '';
+    $('exScaleWrap').style.display = plot ? 'none' : '';
+    const fitOpt = $('exPaper').querySelector('[data-plot-only]');
+    fitOpt.hidden = !plot;
+    fitOpt.disabled = !plot;
+    if (!plot && $('exPaper').value === 'fit') $('exPaper').value = 'A3';
+    let auto = $('exOrient').querySelector('[value="auto"]');
+    if (!auto) {
+      auto = new Option('Match the plot', 'auto');
+      $('exOrient').add(auto, 0);
+    }
+    auto.hidden = !plot;
+    auto.disabled = !plot;
+    if (!plot && $('exOrient').value === 'auto') $('exOrient').value = 'landscape';
+  }
+  $('exLayout').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-layout]');
+    if (!b) return;
+    setLayout(b.dataset.layout);
+    if (b.dataset.layout === 'plot') $('exOrient').value = 'auto';
+    preview();
+  });
+
   function opts() {
     return {
+      layout: layout(),
       format: $('exFormat').value,
       paper: $('exPaper').value,
       orient: $('exOrient').value,
@@ -224,6 +282,7 @@
   function preview() {
     const o = opts();
     $('exDpiWrap').style.display = o.format === 'png' ? '' : 'none';
+    $('exOrientWrap').style.display = o.layout === 'plot' && o.paper === 'fit' ? 'none' : '';
     const { W, H, pages } = buildPages(o);
     const maxW = 640, maxH = 340;
     const k = Math.min(maxW / W, maxH / H);
@@ -236,13 +295,17 @@
   ['exFormat', 'exPaper', 'exOrient', 'exLists', 'exDpi', 'exGrid', 'exScaleBar'].forEach((id) => $(id).addEventListener('change', preview));
 
   $('btnExport').onclick = () => {
+    let saved = null;
     try {
-      const saved = JSON.parse(localStorage.getItem('spb.export') || 'null');
-      if (saved) Object.entries(saved).forEach(([k, v]) => {
-        const el = $(k);
-        if (el) el.type === 'checkbox' ? (el.checked = v) : (el.value = v);
-      });
+      saved = JSON.parse(localStorage.getItem('spb.export') || 'null');
     } catch (e) {}
+    setLayout((saved && saved.exLayout) || 'sheet');
+    if (saved) Object.entries(saved).forEach(([k, v]) => {
+      const el = $(k);
+      if (el && k !== 'exLayout') el.type === 'checkbox' ? (el.checked = v) : (el.value = v);
+    });
+    if (!$('exOrient').value) $('exOrient').value = 'landscape';
+    if (!$('exPaper').value) $('exPaper').value = 'A3';
     preview();
     $('dlgExport').showModal();
   };
@@ -252,6 +315,7 @@
     const keep = {};
     ['exFormat', 'exPaper', 'exOrient', 'exLists', 'exDpi'].forEach((k) => (keep[k] = $(k).value));
     ['exGrid', 'exScaleBar'].forEach((k) => (keep[k] = $(k).checked));
+    keep.exLayout = o.layout;
     try {
       localStorage.setItem('spb.export', JSON.stringify(keep));
     } catch (e) {}
@@ -259,7 +323,7 @@
     btn.disabled = true;
     btn.textContent = 'Working…';
     try {
-      const name = `${app.fileBase()} - ${o.paper}`;
+      const name = o.layout === 'plot' ? `${app.fileBase()} - plot only${o.paper === 'fit' ? '' : ' ' + o.paper}` : `${app.fileBase()} - ${o.paper}`;
       if (o.format === 'pdf') await exportPDF(o, name);
       else if (o.format === 'png') await exportPNG(o, name);
       else exportSVG(o, name);

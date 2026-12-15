@@ -27,8 +27,13 @@ it also works if you host the folder on any static web host.
 - **Templates**: blank, four-piece band, acoustic duo, DJ set, worship band, festival stage.
 - **Export** to PDF (vector), PNG (150/300/600 dpi) or SVG on A5, A4, A3, A2, A1, US Letter or Tabloid,
   landscape or portrait, with title block, scale bar, scale ratio, and the input/monitor lists beside the plot or on a second page.
-- **3D view**: switch between "2D plan" and "3D view" above the canvas. Every item is shown at its real height,
-  standing on the stage deck (set its height on the Stage tab), risers, tables or road cases under it. Drum kits are
+  **Plot only** exports just the drawing, filling the page, or cropped tight to the plot with no page at all.
+- **Layout**: a section rail on the left (Gear, Stage, Inputs, Monitors, Show info) opens one slide-out drawer;
+  the selected item is edited in a floating card over the plot; undo, zoom and Plan/3D sit in a dock at the bottom.
+- **Moving around**: two-finger scroll, right-click drag, middle-drag or Space+drag slides the plot; pinch or
+  Ctrl/Cmd+scroll zooms.
+- **3D view**: switch between "Plan" and "3D" in the bottom dock. Every item is shown at its real height,
+  standing on the stage deck (set its height in the Stage section), risers, tables or road cases under it. Drum kits are
   built from drums and cymbals; drum shields are clear panels; keyboards sit on stands. Orbit, pan, zoom, camera
   presets, and Save image (PNG). You edit in 2D and the 3D view follows.
 - **Saving**: autosaves in the browser; Save/Open plot files (`.stageplot.json`).

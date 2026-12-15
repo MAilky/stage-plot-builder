@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Stage Plot Builder logo: a spanner with a microphone at the other end">
+  <defs>
+    <mask id="spbJaw">
+      <rect x="0" y="0" width="64" height="64" fill="#fff"/>
+      <path d="M0 27.2 H9.5 L12.6 30 V34 L9.5 36.8 H0 Z" fill="#000"/>
+    </mask>
+    <clipPath id="spbHead"><circle cx="52" cy="32" r="9"/></clipPath>
+  </defs>
+  <g transform="rotate(-40 32 32)">
+    <g fill="#3b2b20" mask="url(#spbJaw)">
+      <circle cx="12" cy="32" r="10.5"/>
+      <rect x="18" y="28.6" width="24" height="6.8" rx="2.4"/>
+    </g>
+    <rect x="39.5" y="27" width="5" height="10" rx="1.4" fill="#3b2b20"/>
+    <circle cx="52" cy="32" r="9" fill="#d4743c"/>
+    <g clip-path="url(#spbHead)" stroke="#fbf8f3" stroke-width="1.1" opacity="0.85">
+      <path d="M43 26.5 H61 M43 29.25 H61 M43 32 H61 M43 34.75 H61 M43 37.5 H61"/>
+      <path d="M46.5 23 V41 M49.25 23 V41 M52 23 V41 M54.75 23 V41 M57.5 23 V41"/>
+    </g>
+    <circle cx="52" cy="32" r="9" fill="none" stroke="#3b2b20" stroke-width="2"/>
+  </g>
+</svg>
