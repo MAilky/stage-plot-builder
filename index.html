@@ -42,11 +42,13 @@
         <button id="btnNew">New plot or template…</button>
         <button id="btnOpen">Open a saved plot…</button>
         <button id="btnSave">Save to a file</button>
+        <button id="btnImportPlot" title="Reads labels, boxes, coloured stage boxes and power symbols from a PDF plot (not photos or scans)">Import a PDF stage plot… (test)</button>
       </div>
     </div>
     <button id="btnExport" class="primary">Export</button>
   </header>
 
+  <input type="file" id="plotFile" accept=".pdf,application/pdf" hidden />
   <input type="file" id="chanFile" accept=".csv,.tsv,.txt,.xlsx,.xls,.xlsm,.ods,.pdf" hidden />
   <main class="workbench" id="workbench">
     <button id="edgeTab" class="edge-tab" title="Show the side panel" aria-label="Show the side panel">›</button>
@@ -225,6 +227,7 @@
   <script src="js/gear-real.js"></script>
   <script src="js/templates.js"></script>
   <script src="js/chanimport.js"></script>
+  <script src="js/plotimport.js"></script>
   <script src="js/app.js"></script>
   <script src="js/export.js"></script>
   <script src="js/dressing3d.js"></script>

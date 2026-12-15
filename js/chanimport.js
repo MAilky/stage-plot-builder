@@ -281,5 +281,14 @@
     return interpret(parseDelimited(await file.text()));
   }
 
-  SP.chanImport = { readFile, interpret, parseDelimited, colourOf };
+  // nearest named colour for a hex value ("#e8892c" -> "Orange")
+  function colourName(hex) {
+    const n = parseInt(String(hex).slice(1), 16);
+    const rgb = [n >> 16, (n >> 8) & 255, n & 255];
+    const names = { Red: [230, 30, 30], Orange: [240, 140, 40], Yellow: [250, 230, 30], Green: [60, 170, 70], Blue: [40, 110, 210], 'Lt Blue': [30, 180, 240], Purple: [130, 70, 190], Pink: [240, 120, 180], Brown: [150, 95, 20], White: [245, 245, 245], Grey: [140, 140, 140] };
+    let best = 'Box', bd = Infinity;
+    Object.entries(names).forEach(([k, c]) => { const d = (c[0] - rgb[0]) ** 2 + (c[1] - rgb[1]) ** 2 + (c[2] - rgb[2]) ** 2; if (d < bd) { bd = d; best = k; } });
+    return best;
+  }
+  SP.chanImport = { readFile, interpret, parseDelimited, colourOf, loadPdf, colourName };
 })();

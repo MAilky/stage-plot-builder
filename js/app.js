@@ -1149,6 +1149,8 @@
     commit({ quiet: true });
     renderAll();
   });
+  $('plotFile').addEventListener('change', (e) => { const fl = e.target.files[0]; if (fl) importPlotPdf(fl); });
+  $('btnImportPlot').onclick = () => { $('fileMenu').hidden = true; $('plotFile').value = ''; $('plotFile').click(); };
   $('chanFile').addEventListener('change', (e) => { const fl = e.target.files[0]; if (fl) importChannelList(fl); });
   $('btnHelp').onclick = () => ($('help').hidden = !$('help').hidden);
   $('help').addEventListener('click', (e) => {
@@ -1822,6 +1824,108 @@
     return hit ? { x, y } : null;
   }
   // Read a channel list file and rebuild the inputs and stage boxes from it.
+  // Turn a PDF stage plot into a plot here: labels, boxes, coloured stage
+  // boxes and power symbols. Pictures with no label are left off.
+  async function importPlotPdf(file) {
+    let r;
+    try {
+      toast('Reading the plot…');
+      r = await SP.plotImport.read(file);
+    } catch (err) {
+      toast('Could not read that PDF' + (err && err.message ? ': ' + err.message : '.'));
+      return;
+    }
+    const labels = r.objects.filter((o) => o.kind === 'label');
+    const drum = labels.find((o) => /drum/i.test(o.text));
+    const st = state.stage;
+    // scale from the drum riser (taken as 8 ft wide), else spread over the stage
+    const onstage = [];
+    if (drum && drum.box) onstage.push(drum.box);
+    r.unplaced.forEach((u) => onstage.push(u));
+    const span = (list) => ({ x1: Math.min(...list.map((b) => b.x - b.w / 2)), x2: Math.max(...list.map((b) => b.x + b.w / 2)), y1: Math.min(...list.map((b) => b.y - b.h / 2)), y2: Math.max(...list.map((b) => b.y + b.h / 2)) });
+    const sp = onstage.length ? span(onstage) : { x1: r.W * 0.2, x2: r.W * 0.8, y1: r.H * 0.1, y2: r.keyY };
+    const ppi = drum && drum.box ? drum.box.w / 96 : Math.max((sp.x2 - sp.x1) / (st.w * 0.85), 0.5);
+    // make the stage big enough for what's on it
+    const needW = (sp.x2 - sp.x1) / ppi + 48, needD = (sp.y2 - sp.y1) / ppi + 48;
+    // a new plot: size the stage to what was drawn on it
+    st.w = Math.max(16 * 12, Math.ceil(needW / 12) * 12);
+    st.d = Math.max(12 * 12, Math.ceil(needD / 12) * 12);
+    const ox = (sp.x1 + sp.x2) / 2, oy = sp.y1;
+    const map = (p) => ({ x: Math.round(st.w / 2 + (p.x - ox) / ppi), y: Math.round(24 + (p.y - oy) / ppi) });
+    const offstage = (t, p) => {
+      if (!/off\s*stage|monitor|mon\s*desk|wing|side\s*stage/i.test(t) || p.x < 0 || p.x > st.w) return p;
+      return { ...p, x: p.x < st.w / 2 ? -42 : st.w + 42 };
+    };
+
+    state.items = [];
+    state.channels = [];
+    state.mixes = [];
+    state.worlds = [];
+    if (r.title && (!state.title || /untitled/i.test(state.title))) { state.title = r.title; $('plotTitle').value = r.title; }
+    const put = (ref, p, label, extra) => {
+      const it = makeItem(ref, p.x, p.y);
+      if (label) { it.label = label; it.showLabel = true; }
+      if (extra) Object.assign(it, extra);
+      return it;
+    };
+    let placed = 0;
+    const boxes = r.objects.filter((o) => o.kind === 'colourbox');
+    if (boxes.length) {
+      const e = eng();
+      const seen = {};
+      e.boxes = boxes.map((o) => {
+        let n = SP.chanImport.colourName(o.colour);
+        seen[n] = (seen[n] || 0) + 1;
+        if (seen[n] > 1) n += ' ' + seen[n];
+        const p = map(o);
+        return { id: uid('sb'), name: n, ch: 12, colour: o.colour, x: p.x, y: p.y };
+      });
+    }
+    r.objects.filter((o) => o.kind === 'symbol').forEach((o) => {
+      const power = /socket|power|edison|schuko|volt|\d+\s*v\b|mains|\bac\b/i.test(o.label);
+      const t = o.label.replace(/\s*\(.*?\)/g, '').trim();
+      if (power) { put('ac-quad', map(o), /230|schuko|uk/i.test(t) ? 'Power (any)' : 'Power', { showLabel: false }); placed++; }
+    });
+    labels.forEach((o) => {
+      const t = o.text;
+      const pics = o.pics.map(map);
+      const at = offstage(t, map(o.at));
+      if (/drum/i.test(t)) {
+        if (o.box) { const rz = put('riser-drum', map(o.box), 'Drums'); rz.w = Math.round(o.box.w / ppi); rz.d = Math.round(o.box.h / ppi); state.items.unshift(state.items.pop()); }
+        const kitAt = o.pics.length ? map(o.pics.slice().sort((p, q) => q.w * q.h - p.w * p.h)[0]) : map(o.box || o.at);
+        put('kit-5', kitAt, null, { showLabel: false });
+        placed++;
+      } else if (/monitor\s*(desk|world|position|world)|mon\s*desk/i.test(t)) {
+        const w = addWorld('monitor');
+        w.x = at.x < st.w / 2 ? -w.w / 2 - 24 : at.x > st.w ? st.w + w.w / 2 + 24 : at.x;
+        w.y = at.y;
+        put('mon-desk', { x: w.x, y: w.y }, 'Monitor desk');
+        placed++;
+      } else if (/playback|tracks|click/i.test(t)) {
+        put('playback', at, t.length > 24 ? 'Playback' : t);
+        placed++;
+      } else if (/rack|wireless|iem|\brf\b/i.test(t)) {
+        const name = /stage\s*rack/i.test(t) ? 'Stage rack' : t.split(/\s+/).slice(0, 3).join(' ');
+        (pics.length ? pics : [at]).forEach((p) => put('rack-case', offstage(t, p), name));
+        placed++;
+      } else if (/guitar|gtr|bass|keys|tech/i.test(t) && pics.length) {
+        put('rack-case', at, t);
+        placed++;
+      } else {
+        put('text', map(o.at), null, { o: { text: t } });
+      }
+    });
+    // pictures with no label: keep their spot as a "?" area to swap for gear
+    r.unplaced.forEach((u) => {
+      const p = map(u);
+      put('area', p, null, { w: Math.max(18, Math.round(u.w / ppi)), d: Math.max(18, Math.round(u.h / ppi)), o: { text: '?' } });
+    });
+    commit();
+    renderAll();
+    fitView();
+    const skipped = r.unplaced.length;
+    toast(`Imported ${placed} labelled things${boxes.length ? ', ' + boxes.length + ' colour-coded stage boxes' : ''}. ${skipped ? skipped + ' unlabelled pictures are marked with ?. ' : ''}Undo puts your old plot back.`);
+  }
   async function importChannelList(file) {
     let res;
     try {
