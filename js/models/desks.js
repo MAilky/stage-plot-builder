@@ -24,7 +24,7 @@
   // the faders (0 = it is in the photo); low/up: [depth along the slope, slope deg]
   // of the fader and screen panels; tex: picture names in SP.deskPhotos.
   const DESKS = {
-    q338: { W: 1595, D: 805, H: 482, cheek: 26, front: 85, wrist: 0, low: [450, 8], up: [380, 42], backUp: 40, body: 0x141416, cheekCol: 0x0c0c0d, tex: 'q338' },
+    q338: { W: 1595, D: 805, H: 482, cheek: 26, shape: 'q338', body: 0x111317, cheekCol: 0x0d0f13, cheekMetal: 0.3, tex: 'q338' },
     sd7: { W: 1496, D: 875, H: 503, cheek: 42, shape: 'sd7', body: 0x18181a, cheekCol: 0x17171a, cheekMetal: 0.25, tex: 'sd7' },
     s5000: { W: 1115.4, D: 728.5, H: 413, cheek: 26, front: 78, wrist: 110, low: [430, 8], up: [330, 55], backUp: 8, body: 0x1c1c1f, cheekCol: 0x2a2a2d, tex: 's5000' },
     c1500: { W: 485, D: 665, H: 325, cheek: 20, front: 62, wrist: 120, low: [330, 10], up: [250, 55], backUp: 6, body: 0x1c1c1f, cheekCol: 0x2a2a2d, tex: 'c1500' },
@@ -91,6 +91,73 @@
     panel(shell, sp.tex + '-meters', inner, ...q(C), ...q(Mt));
   }
 
+  /*
+   * Side shapes measured off the makers' side views (shape reference only; no
+   * maker pictures are used on the models). f = fraction of the depth from the
+   * front, v = fraction of the height. cheek: end panels; body: between the
+   * cheeks; hood: full-width piece over the screens; A/B/C(/M): worksurface
+   * breaks for the photo panels; led: [f, v] of a lit strip along the hood.
+   */
+  const SHAPES = {
+    // Quantum 338: padded nose with tube feet under it, long low fader deck,
+    // steep screen panel, tall rear fin whose hood overhangs the screens with a
+    // cyan light strip; pedestal set back and a vented rear block.
+    q338: {
+      cheek: [[0.29, 0], [0.26, 0.053], [0.12, 0.05], [0.06, 0.08], [0.02, 0.12], [0, 0.175], [0.02, 0.2], [0.06, 0.226], [0.1, 0.26], [0.16, 0.306], [0.22, 0.35], [0.26, 0.362], [0.46, 0.392], [0.52, 0.465], [0.58, 0.535], [0.66, 0.635], [0.725, 0.705], [0.745, 0.72], [0.745, 0.775], [0.72, 0.778], [0.68, 0.788], [0.64, 0.8], [0.632, 0.815], [0.66, 0.87], [0.7, 0.947], [0.74, 1.0], [0.8, 0.998], [0.86, 0.992], [0.94, 0.972], [0.97, 0.94], [1.0, 0.84], [0.99, 0.79], [0.96, 0.69], [0.92, 0.64], [0.9, 0.556], [0.89, 0]],
+      body: [[0.29, 0], [0.26, 0.05], [0.12, 0.048], [0.06, 0.078], [0.02, 0.118], [0, 0.17], [0.015, 0.19], [0.04, 0.205], 'A', 'B', 'C', [0.745, 0.715], [0.745, 0.78], [0.9, 0.6], [0.89, 0]],
+      hood: [[0.636, 0.812], [0.66, 0.865], [0.7, 0.942], [0.74, 0.995], [0.8, 0.993], [0.86, 0.987], [0.94, 0.967], [0.97, 0.935], [0.995, 0.84], [0.985, 0.79], [0.9, 0.64], [0.745, 0.775], [0.72, 0.774], [0.68, 0.784], [0.64, 0.797]],
+      A: [0.04, 0.205], B: [0.46, 0.385], C: [0.725, 0.7],
+      led: [0.705, 0.955],
+      feet: { f: 0.075, v: 0.03, len: 0.12 },
+      vent: [0.3, 0.88, 0.05, 0.5],
+    },
+  };
+
+  function shaped(g, sp, sh, w, d, y0, kx, Z, Y) {
+    const D = sp.D, H = sp.H;
+    const q = ([f, v]) => [Z(D / 2 - f * D), Y(v * H)];
+    const shell = new T.Group();
+    shell.position.y = y0;
+    g.add(shell);
+    const cheekW = mm(sp.cheek) * kx;
+    const inner = w - cheekW * 2;
+    const body = std(sp.body, 0.5, 0.3, { key: 'deskBody' + sp.body });
+    const cheekMat = std(sp.cheekCol, 0.35, sp.cheekMetal || 0.3, { key: 'deskCheek' + sp.cheekCol });
+    const pts = (list) => list.map((p) => q(typeof p === 'string' ? sh[p] : p));
+    profileX(shell, pts(sh.body), inner + 0.02, body, 0);
+    [-1, 1].forEach((sx) => {
+      const c = profileX(shell, pts(sh.cheek), cheekW, cheekMat, Math.min(0.3, cheekW / 4));
+      c.position.x = sx * (w / 2 - cheekW / 2);
+    });
+    if (sh.hood) profileX(shell, pts(sh.hood), inner + 0.04, cheekMat, 0);
+    if (sh.led) {
+      // a thin lit line along the hood's front edge, end to end
+      const [lz, ly] = q(sh.led);
+      const led = add(shell, new T.CylinderGeometry(0.22, 0.22, w - 1, 8), std(0x7fe3ff, 0.3, 0, { emissive: 0x2bb8f0, emissiveIntensity: 1.6, key: 'ledCyan' }), 0, ly + 0.1, lz + 0.05);
+      led.rotation.z = PI / 2;
+    }
+    if (sh.feet) {
+      // bent tube feet under the nose at each end
+      const [fz, fy] = q([sh.feet.f, sh.feet.v]);
+      const L = mm(sh.feet.len * D);
+      [-1, 1].forEach((sx) => {
+        const x = sx * (w / 2 - cheekW * 1.5);
+        S.util.rod(shell, [x, fy, fz + L * 0.35], [x, fy, fz - L * 0.65], 0.35, MAT.satin());
+        S.util.rod(shell, [x, fy, fz + L * 0.35], [x, fy + 1.2, fz + L * 0.55], 0.35, MAT.satin());
+      });
+    }
+    if (sh.vent) {
+      // slotted vent panel on the rear block
+      const [f0, f1, v0, v1] = sh.vent;
+      const [zb, yb0] = q([0.892, v0]), [, yb1] = q([0.892, v1]);
+      const vm = std(0x050607, 0.9, 0, { key: 'vent' });
+      for (let i = 0; i < 9; i++) S.util.box(shell, inner * 0.7, 0.25, 0.1, vm, 0, yb0 + ((yb1 - yb0) * (i + 0.5)) / 9, zb - 0.06);
+    }
+    panel(shell, sp.tex + '-faders', inner, ...q(sh.A), ...q(sh.B));
+    panel(shell, sp.tex + '-screens', inner, ...q(sh.B), ...q(sh.C));
+    if (sh.M) panel(shell, sp.tex + '-meters', inner, ...q(sh.C), ...q(sh.M));
+  }
+
   S.define('deskphoto', {
     build(g, o, w, h, d) {
       const sp = DESKS[o.desk] || DESKS.q338;
@@ -106,6 +173,7 @@
       const kx = w / mm(sp.W), kz = d / mm(sp.D), ky = Math.max(0.2, (h - y0) / mm(sp.H));
       const Z = (v) => mm(v) * kz, Y = (v) => mm(v) * ky;
       if (sp.shape === 'sd7') return sd7(g, sp, w, d, y0, kx, Z, Y);
+      if (SHAPES[sp.shape]) return shaped(g, sp, SHAPES[sp.shape], w, d, y0, kx, Z, Y);
       const r = (deg) => (deg * PI) / 180;
       // side profile in mm, front (+z) to back
       const zF = sp.D / 2;
