@@ -370,12 +370,16 @@
   const box = (g, w, h, d, mat, x, y, z) => add(g, new T.BoxGeometry(w, h, d), mat, x, y, z);
   // Box by its base: x, z centre, y bottom.
   const boxB = (g, w, h, d, mat, x, y, z) => box(g, w, h, d, mat, x, y + h / 2, z);
-  function cyl(g, rt, rb, h, mat, x, y, z, seg = 24) {
+  // Curved parts get enough segments to look smooth; 6 or fewer is kept on purpose (hex nuts, posts).
+  const smooth = (seg, min) => (seg <= 6 ? seg : Math.max(seg, min));
+  function cyl(g, rt, rb, h, mat, x, y, z, seg = 32) {
+    seg = smooth(seg, 32);
     return add(g, new T.CylinderGeometry(rt, rb, h, seg), mat, x, y + h / 2, z);
   }
   // Rod between two points.
   const UP = new T.Vector3(0, 1, 0);
-  function rod(g, a, b, r, mat, seg = 10) {
+  function rod(g, a, b, r, mat, seg = 16) {
+    if (r > 0.12) seg = smooth(seg, 16);
     const A = new T.Vector3(...a), B = new T.Vector3(...b);
     const len = A.distanceTo(B);
     const m = add(g, new T.CylinderGeometry(r, r, len, seg), mat);
@@ -383,11 +387,12 @@
     m.quaternion.setFromUnitVectors(UP, B.clone().sub(A).normalize());
     return m;
   }
-  function sphere(g, r, mat, x, y, z, seg = 16) {
+  function sphere(g, r, mat, x, y, z, seg = 24) {
+    seg = Math.max(seg, r > 0.5 ? 24 : 12);
     return add(g, new T.SphereGeometry(r, seg, Math.max(8, seg / 2)), mat, x, y, z);
   }
   function torus(g, R, r, mat, x, y, z, rotX = PI / 2, seg = 48) {
-    const m = add(g, new T.TorusGeometry(R, r, 8, seg), mat, x, y, z);
+    const m = add(g, new T.TorusGeometry(R, r, 12, Math.max(seg, 48)), mat, x, y, z);
     m.rotation.x = rotX;
     return m;
   }
@@ -414,8 +419,8 @@
       bevelEnabled: true,
       bevelThickness: b,
       bevelSize: b,
-      bevelSegments: 3,
-      curveSegments: 6,
+      bevelSegments: 4,
+      curveSegments: 10,
     });
     geo.translate(0, 0, -(d - b * 2) / 2);
     return add(g, geo, mat, x, y, z);
@@ -686,7 +691,8 @@
     try {
       const { renderer, scene } = planRenderer();
       scene.environment = environment(renderer);
-      renderer.setSize(px, px, false);
+      const ss = px <= 512 ? 2 : 1; // render at twice the size and scale down for smooth edges
+      renderer.setSize(px * ss, px * ss, false);
       const g = make(def, def, '3d');
       scene.add(g);
       const box = new T.Box3().setFromObject(g);
@@ -718,7 +724,14 @@
       sun.target.position.set(0, 0, 0);
       sun.position.set(-0.35, 1, 0.45).multiplyScalar(400);
       catcher.position.set(0, 0.01, 0);
-      url = renderer.domElement.toDataURL('image/png');
+      if (ss > 1) {
+        const c = document.createElement('canvas');
+        c.width = c.height = px;
+        const x = c.getContext('2d');
+        x.imageSmoothingQuality = 'high';
+        x.drawImage(renderer.domElement, 0, 0, px, px);
+        url = c.toDataURL('image/png');
+      } else url = renderer.domElement.toDataURL('image/png');
     } catch (e) {
       console.warn('thumb render failed', e);
     }
