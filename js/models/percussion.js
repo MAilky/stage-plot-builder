@@ -159,4 +159,5 @@
       torus(g, R, 0.35, rope, 0, h - 0.4, 0);
     },
   });
+  S.percParts = { conga, percStand, bars, staveMat };
 })();

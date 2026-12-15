@@ -386,6 +386,66 @@
   ['screen', 'g-projection-screen-3-widths'].forEach((id) => use(id, 'projscreen'));
   ['led-wall', 'g-led-wall'].forEach((id) => use(id, 'ledwall'));
 
+  /* ---- general pass, batch B: orchestral, folk and world instruments ---- */
+  ['violin', 'g-violin'].forEach((id) => use(id, 'fiddle', { kind: 'violin' }));
+  ['viola', 'g-viola'].forEach((id) => use(id, 'fiddle', { kind: 'viola' }));
+  ['cello', 'g-cello'].forEach((id) => use(id, 'fiddle', { kind: 'cello' }));
+  ['upright-bass', 'g-upright-double-bass'].forEach((id) => use(id, 'fiddle', { kind: 'bass' }));
+  ['mandolin', 'g-mandolin'].forEach((id) => use(id, 'plucked', { kind: 'mandolin' }));
+  ['ukulele', 'g-ukulele'].forEach((id) => use(id, 'plucked', { kind: 'ukulele' }));
+  ['banjo', 'g-banjo'].forEach((id) => use(id, 'plucked', { kind: 'banjo' }));
+  ['charango', 'cuatro', 'tiple', 'balalaika', 'saz', 'lute', 'citole', 'guitarron', 'tumbi', 'sitar'].forEach((k) => use('g-' + k, 'plucked', { kind: k }));
+  use('g-resonator-guitar', 'plucked', { kind: 'resonator' });
+  use('bass-acoustic', 'plucked', { kind: 'abass' });
+  use('g-lap-steel', 'plucked', { kind: 'resonator' });
+  use('g-pedal-steel', 'cimbalom', { table: false });
+  ['g-cimbalom', 'g-dulcimer-on-table-stand'].forEach((id) => use(id, 'cimbalom'));
+  use('g-hurdy-gurdy-zinfonia', 'hurdygurdy');
+  ['trumpet', 'g-trumpet', 'g-cornet'].forEach((id) => use(id, 'brass', { kind: 'trumpet' }));
+  ['trombone', 'g-trombone'].forEach((id) => use(id, 'brass', { kind: 'trombone' }));
+  ['french-horn', 'g-french-horn'].forEach((id) => use(id, 'brass', { kind: 'horn' }));
+  ['tuba', 'g-tuba'].forEach((id) => use(id, 'brass', { kind: 'tuba' }));
+  use('g-euphonium', 'brass', { kind: 'euph', silver: true });
+  ['sax', 'g-alto-sax', 'g-tenor-sax', 'g-baritone-sax', 'g-soprano-sax'].forEach((id) => use(id, 'brass', { kind: 'sax' }));
+  ['clarinet', 'g-clarinet', 'g-bass-clarinet', 'g-contra-clarinet'].forEach((id) => use(id, 'woodwind', { kind: 'clarinet' }));
+  ['flute', 'g-flute'].forEach((id) => use(id, 'woodwind', { kind: 'flute' }));
+  use('g-piccolo', 'woodwind', { kind: 'piccolo' });
+  use('g-oboe', 'woodwind', { kind: 'oboe' });
+  use('g-english-horn', 'woodwind', { kind: 'english' });
+  ['g-bassoon', 'g-contrabassoon'].forEach((id) => use(id, 'woodwind', { kind: 'bassoon' }));
+  ['g-recorder', 'g-kaval'].forEach((id) => use(id, 'woodwind', { kind: 'recorder' }));
+  ['harp', 'g-harp'].forEach((id) => use(id, 'harp'));
+  ['accordion', 'g-accordion'].forEach((id) => use(id, 'accordion'));
+  ['g-bagpipes', 'g-gaida-bagpipe'].forEach((id) => use(id, 'bagpipes'));
+  use('g-harmonica', 'small', { kind: 'harmonica' });
+  use('g-ocarina', 'small', { kind: 'ocarina' });
+  use('g-triangle', 'small', { kind: 'triangle' });
+  use('g-maracas', 'small', { kind: 'maracas' });
+  use('g-washboard', 'small', { kind: 'washboard' });
+  use('g-cowbell', 'small', { kind: 'cowbell' });
+  use('g-guira-dominicana', 'small', { kind: 'guira' });
+  // percussion
+  ['timbales', 'g-timbales'].forEach((id) => use(id, 'timbales'));
+  ['timpani', 'g-timpani-single-sizes-1-4'].forEach((id) => use(id, 'timpani'));
+  use('g-timpani-set-of-4', 'timpani', { n: 4 });
+  ['glock', 'g-glockenspiel'].forEach((id) => use(id, 'glock'));
+  ['chimes', 'g-tubular-bells-chimes'].forEach((id) => use(id, 'chimes'));
+  ['gong', 'g-gong'].forEach((id) => use(id, 'gong'));
+  use('g-concert-bass-drum', 'concertbd');
+  use('g-conga-single', 'conga1');
+  use('g-tenor-pan', 'steelpan');
+  use('g-guitar-pan', 'steelpan', { n: 2 });
+  use('g-six-bass-pans', 'steelpan', { n: 6, bass: true });
+  use('g-tabla', 'tabla');
+  ['tambourine', 'g-tambourine'].forEach((id) => use(id, 'handdrum', { kind: 'frame', jingles: true }));
+  use('g-tamborim', 'handdrum', { kind: 'frame' });
+  use('g-daf-frame-drum', 'handdrum', { kind: 'frame', upright: true });
+  use('g-surdo', 'handdrum', { surdo: true, color: 0xb8b9bb });
+  ['g-tambor-alegre', 'g-caja-vallenata', 'g-atabaque', 'g-nagada'].forEach((id) => use(id, 'handdrum', { ropes: true }));
+  ['g-tambora-dominicana', 'g-dholak'].forEach((id) => use(id, 'handdrum', { kind: 'side' }));
+  ['g-dhumbuk-doumbek', 'g-tarabuka'].forEach((id) => use(id, 'handdrum', { kind: 'goblet', metal: true }));
+  use('g-matka', 'handdrum', { kind: 'pot' });
+
   use('mon-desk', 'digico', { desk: 'sd12', table: 30 });
   use('Mixing console', 'digico', { desk: 'sd12' });
 
