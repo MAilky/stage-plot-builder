@@ -33,6 +33,21 @@ it also works if you host the folder on any static web host.
   presets, and Save image (PNG). You edit in 2D and the 3D view follows.
 - **Saving**: autosaves in the browser; Save/Open plot files (`.stageplot.json`).
 
+## Real-product gear models
+
+Most gear now has a detailed 3D model built in code (`js/models/`), shaped and sized from the makers'
+published specs: Prolyte LiteDeck-style risers, Gibson/Fender-style guitars and basses, Fender, Vox,
+Marshall and Ampeg-style amps and cabs, drum kits in classic finishes, LP-style congas, a Musser-style
+vibraphone, Nord keyboards, K&M-style mic stands, d&b M2/M4 wedges, L-Acoustics Kara II and d&b J8
+arrays with subs, DiGiCo SD12 / Quantum 338 / Quantum 852 desks, flight cases and Pioneer DJ gear.
+The 3D view shows the model; the 2D plan shows a top-down render of the same model, so the two always
+match. The models are original geometry: no maker photos, renders or logos are used.
+
+- `js/models.js`: model engine (materials, textures, plan and thumbnail renders)
+- `js/models/*.js`: the models, one file per family, with the spec sizes at the top of each file
+- `js/gear-real.js`: the real-product library items (ids `rl-…`) and the model used by each generic item
+- Template "Rock band, real gear" shows them together.
+
 ## Project layout
 
 ```
