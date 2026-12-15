@@ -112,6 +112,9 @@
   R('ks28', 'L-Acoustics KS28 sub', 'sub', mm(1342), mm(700), mm(550), { kind: 'ks28' }, { art: 'sub', o: { label: 'KS28' } });
   R('jsub', 'd&b J-SUB', 'sub', mm(1100), mm(1062), mm(540), { kind: 'jsub' }, { art: 'sub', o: { label: 'J-SUB' } });
   R('sd12', 'DiGiCo SD12 (on FOH table)', 'deskphoto', mm(1124), mm(795), 30 + mm(389), { desk: 'sd12', table: 30 }, { art: 'mixer', o: { ch: 26 } });
+  R('q5', 'DiGiCo Quantum 5 (on FOH table)', 'deskphoto', mm(1465), mm(838), 30 + mm(458), { desk: 'q5', table: 30 }, { art: 'mixer', o: { ch: 37 } });
+  R('s31', 'DiGiCo S31 (on table)', 'deskphoto', mm(1023), mm(586), 30 + mm(295), { desk: 's31', table: 30 }, { art: 'mixer', o: { ch: 31 } });
+  R('s21', 'DiGiCo S21 (on table)', 'deskphoto', mm(763), mm(586), 30 + mm(295), { desk: 's21', table: 30 }, { art: 'mixer', o: { ch: 21 } });
   R('sd5', 'DiGiCo SD5 (on FOH table)', 'deskphoto', mm(1465), mm(838), 30 + mm(458), { desk: 'sd5', table: 30 }, { art: 'mixer', o: { ch: 37 } });
   R('sd10', 'DiGiCo SD10 (on FOH table)', 'deskphoto', mm(1398), mm(818), 30 + mm(285), { desk: 'sd10', table: 30 }, { art: 'mixer', o: { ch: 37 } });
   R('sd8', 'DiGiCo SD8 (on FOH table)', 'deskphoto', mm(1347), mm(811), 30 + mm(252), { desk: 'sd8', table: 30 }, { art: 'mixer', o: { ch: 37 } });

@@ -4,8 +4,8 @@
  * js/models/desk-photos.js as data URLs, so the app still works when opened
  * straight from disk (file:// pages can't read image pixels from files).
  *
- * The pictures are Mike's own photos of the desks, straightened (perspective
- * corrected) panel by panel. Run after changing any of them:
+ * The pictures are Mike's own photos / AI images of the desks, straightened
+ * and cropped panel by panel, with any maker logos blurred out. Run after changing any of them:
  *   node tools/build-desk-photos.js
  */
 const fs = require('fs');

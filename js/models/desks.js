@@ -31,15 +31,18 @@
     // artwork, no logos) on the measured side shapes. Sizes from DiGiCo's data
     // sheets; Quantum 638 has no published size yet, so it is estimated from
     // the Quantum 338 (same fader and screen count) and its side view.
-    q852: { W: 1767, D: 1075, H: 607, cheek: 30, shape: 'q852', body: 0x101215, cheekCol: 0x0c0d10, paint: { banks: [12, 12, 12, 4], screens: 3, accent: '#3dff6a', small: 12 } },
-    q638: { W: 1595, D: 865, H: 482, cheek: 28, shape: 'q638', body: 0x101215, cheekCol: 0x0c0d10, paint: { banks: [12, 12, 12, 2], screens: 3, accent: '#36c8ff' } },
-    q326: { W: 1124, D: 805, H: 482, cheek: 26, shape: 'q326', body: 0x101215, cheekCol: 0x0c0d10, paint: { banks: [12, 12, 2], screens: 2, accent: '#36c8ff' } },
-    q225: { W: 1124, D: 801, H: 436, cheek: 26, shape: 'q225', body: 0x101215, cheekCol: 0x0c0d10, paint: { banks: [12, 12, 1], screens: 1, accent: '#ff3f6e' } },
+    q852: { W: 1767, D: 1075, H: 607, cheek: 30, shape: 'q852', body: 0x101215, cheekCol: 0x0c0d10, tex: 'q852', led: '#3dff6a' },
+    q638: { W: 1595, D: 865, H: 482, cheek: 28, shape: 'q638', body: 0x101215, cheekCol: 0x0c0d10, tex: 'q638' },
+    q326: { W: 1124, D: 805, H: 482, cheek: 26, shape: 'q326', body: 0x101215, cheekCol: 0x0c0d10, tex: 'q326' },
+    q225: { W: 1124, D: 801, H: 436, cheek: 26, shape: 'q225', body: 0x101215, cheekCol: 0x0c0d10, tex: 'q225', led: '#3aa0ff' },
     q225ds: { W: 1124, D: 801, H: 436, cheek: 26, shape: 'q225', body: 0x101215, cheekCol: 0x0c0d10, paint: { banks: [12, 12, 1], screens: 2, accent: '#ff3f6e' } },
-    q112: { W: 440, D: 575, H: 324, cheek: 18, shape: 'q112', body: 0x111316, cheekCol: 0x0d0e11, paint: { banks: [12], screens: 1, accent: '#ffb13b' } },
+    q112: { W: 440, D: 575, H: 324, cheek: 18, shape: 'q112', body: 0x111316, cheekCol: 0x0d0e11, tex: 'q112', led: '#f5d33a' },
     // DiGiCo SD range (sizes from DiGiCo's pages; no side views published, so the
     // profiles follow their angle shots)
-    sd12: { W: 1124, D: 795, H: 389, cheek: 24, shape: 'q338', body: 0x1c1e22, cheekCol: 0x2a2d32, cheekMetal: 0.45, hoodCol: 0x8e9298, paint: { banks: [12, 12, 2], screens: 2, accent: '#3aa0ff' } },
+    sd12: { W: 1124, D: 795, H: 389, cheek: 24, shape: 'q338', body: 0x1c1e22, cheekCol: 0x2a2d32, cheekMetal: 0.45, hoodCol: 0x8e9298, tex: 'sd12' },
+    q5: { W: 1465, D: 838, H: 458, cheek: 34, shape: 'sd5', body: 0x16171a, cheekCol: 0x2b2e33, cheekMetal: 0.5, hoodCol: 0x8e9298, tex: 'q5' },
+    s31: { W: 1023, D: 586, H: 295, cheek: 24, shape: 'srail', body: 0x17181c, cheekCol: 0x1d1f23, cheekMetal: 0.4, hoodCol: 0xa9adb3, tex: 's31' },
+    s21: { W: 763, D: 586, H: 295, cheek: 24, shape: 'srail', body: 0x17181c, cheekCol: 0x1d1f23, cheekMetal: 0.4, hoodCol: 0xa9adb3, paint: { banks: [10, 10, 1], screens: 2, accent: '#3aa0ff' } },
     sd5: { W: 1465, D: 838, H: 458, cheek: 34, shape: 'sd5', body: 0x16171a, cheekCol: 0x15161a, hoodCol: 0x8e9298, paint: { banks: [12, 12, 12, 1], screens: 3, accent: '#3aa0ff' } },
     sd10: { W: 1398, D: 818, H: 285, cheek: 30, shape: 'flat', body: 0x17181c, cheekCol: 0x1d1f23, cheekMetal: 0.4, paint: { banks: [12, 12, 12, 1], screens: 1, accent: '#3aa0ff' } },
     sd8: { W: 1347, D: 811, H: 252, cheek: 30, shape: 'flat', body: 0x1a1b1f, cheekCol: 0x9fa3a8, cheekMetal: 0.7, paint: { banks: [12, 12, 12, 1], screens: 1, accent: '#3aa0ff' } },
@@ -125,7 +128,17 @@
       body: [[0.06, 0], [0.01, 0.12], [0, 0.29], [0.015, 0.44], 'A', 'B', 'C', [1, 0.95], [1, 0.03]],
       A: [0.05, 0.5], B: [0.52, 0.6], C: [0.95, 0.94],
     },
+    // S21 / S31: low desk with a silver rail across the back
+    srail: {
+      cheek: [[0, 0.3], [0.015, 0.45], [0.05, 0.52], [0.5, 0.6], [0.56, 0.68], [0.86, 0.9], [0.88, 1.0], [1, 1.0], [1, 0.05], [0.97, 0], [0.06, 0], [0.01, 0.12]],
+      body: [[0.06, 0], [0.01, 0.12], [0, 0.29], [0.015, 0.44], 'A', 'B', 'C', [0.87, 0.95], [1, 0.95], [1, 0.03]],
+      hood: [[0.86, 0.9], [0.88, 1.0], [1, 1.0], [1, 0.86], [0.92, 0.86]],
+      A: [0.05, 0.5], B: [0.5, 0.6], C: [0.86, 0.88],
+    },
     // SD5: the SD7-style body (nose, sweeping cheeks, rear arm, silver hood)
+    q5: { W: 1465, D: 838, H: 458, cheek: 34, shape: 'sd5', body: 0x16171a, cheekCol: 0x2b2e33, cheekMetal: 0.5, hoodCol: 0x8e9298, tex: 'q5' },
+    s31: { W: 1023, D: 586, H: 295, cheek: 24, shape: 'srail', body: 0x17181c, cheekCol: 0x1d1f23, cheekMetal: 0.4, hoodCol: 0xa9adb3, tex: 's31' },
+    s21: { W: 763, D: 586, H: 295, cheek: 24, shape: 'srail', body: 0x17181c, cheekCol: 0x1d1f23, cheekMetal: 0.4, hoodCol: 0xa9adb3, paint: { banks: [10, 10, 1], screens: 2, accent: '#3aa0ff' } },
     sd5: {
       cheek: [[0.27, 0], [0.235, 0.21], [0.1, 0.235], [0.03, 0.26], [0, 0.31], [0.01, 0.38], [0.04, 0.405], [0.3, 0.42], [0.5, 0.48], [0.6, 0.54], [0.75, 0.64], [0.82, 0.71], [0.86, 0.82], [0.88, 0.91], [0.9, 0.97], [0.93, 0.995], [0.97, 0.99], [0.99, 0.95], [0.98, 0.85], [0.955, 0.6], [0.935, 0.35], [0.93, 0]],
       body: [[0.27, 0], [0.235, 0.21], [0.1, 0.235], [0.03, 0.26], [0, 0.31], [0.012, 0.36], [0.035, 0.38], 'A', 'B', 'C', [0.86, 0.88], [0.93, 0.88], [0.93, 0]],
@@ -339,7 +352,7 @@
     if (sh.led) {
       // a thin lit line along the hood's front edge, end to end
       const [lz, ly] = q(sh.led);
-      const ac = new T.Color(sp.paint ? sp.paint.accent : '#2bb8f0');
+      const ac = new T.Color(sp.led || (sp.paint ? sp.paint.accent : '#2bb8f0'));
       const led = add(shell, new T.CylinderGeometry(0.22, 0.22, w - 1, 8), std(ac.getHex(), 0.3, 0, { emissive: ac.getHex(), emissiveIntensity: 1.6, key: 'led' + ac.getHex() }), 0, ly + 0.1, lz + 0.05);
       led.rotation.z = PI / 2;
     }
