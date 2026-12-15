@@ -278,3 +278,27 @@ table.list tr.hl td { background: var(--accent-soft); }
 .ch-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: middle; border: 1px solid rgba(0,0,0,.25); }
 .sb-colour { width: 22px; height: 22px; padding: 0; border: 1px solid var(--line, #d8cfc4); border-radius: 4px; margin-right: 4px; vertical-align: middle; background: none; }
 select[data-chbox] { min-width: 5.2em; }
+
+/* ------------------------------------------------------------ phones */
+.menu-btn, .edge-tab { display: none; }
+@media (max-width: 700px) {
+  .appbar { gap: 6px; padding: 0 8px 0 4px; }
+  .menu-btn { display: inline-flex; color: var(--ink); }
+  .brand .logo { width: 32px; height: 32px; }
+  .title-input { font-size: 14px; }
+  .appbar .primary { padding: 6px 12px; }
+  .workbench { position: relative; }
+  .rail, .drawer { position: absolute; top: 0; bottom: 0; z-index: 6; transition: transform .2s ease; }
+  .rail { left: 0; }
+  .drawer { left: 76px; width: min(330px, calc(100vw - 76px)); box-shadow: 8px 0 24px rgba(60,35,15,.18); }
+  .workbench.drawer-closed .drawer { margin-left: 0; transform: translateX(-120%); visibility: hidden; }
+  .workbench.bar-hidden .rail, .workbench.bar-hidden .drawer { transform: translateX(calc(-100% - 90px)); }
+  .canvas-wrap { flex: 1; width: 100%; }
+  .edge-tab {
+    position: absolute; left: 0; top: 50%; transform: translateY(-50%); z-index: 5; display: none;
+    width: 22px; height: 64px; padding: 0; border: 0; border-radius: 0 10px 10px 0; background: #3b2b20; color: #fff; font-size: 18px;
+  }
+  .workbench.bar-hidden .edge-tab { display: block; }
+  .inspector { max-width: calc(100vw - 24px); }
+}
+#canvas, #canvas * { touch-action: none; }

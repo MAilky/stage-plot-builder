@@ -9,6 +9,7 @@
 </head>
 <body>
   <header class="appbar">
+    <button id="btnMenu" class="icon-btn menu-btn" title="Show or hide the side panel" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <a class="brand" href="#" title="Stage Plot Builder"><svg class="logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Stage Plot Builder logo: a spanner with a microphone at the other end">
   <defs>
     <mask id="spbJaw">
@@ -48,6 +49,7 @@
 
   <input type="file" id="chanFile" accept=".csv,.tsv,.txt,.xlsx,.xls,.xlsm,.ods,.pdf" hidden />
   <main class="workbench" id="workbench">
+    <button id="edgeTab" class="edge-tab" title="Show the side panel" aria-label="Show the side panel">›</button>
     <nav class="rail" id="tabs" aria-label="Sections">
       <button data-tab="gear" title="Gear library: drag or click to add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4 7h6v10H4zM14 4h6v6h-6zM14 14h6v6h-6z"/></svg><span>Gear</span></button><button data-tab="stage" title="Stage size, shape, grid and venue plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M3 8l9-4 9 4-9 4zM3 8v8l9 4 9-4V8M12 12v8"/></svg><span>Stage</span></button><button data-tab="inputs" title="Input list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M5 3v18M12 3v18M19 3v18"/><rect x="3" y="13" width="4" height="3" rx="1"/><rect x="10" y="7" width="4" height="3" rx="1"/><rect x="17" y="15" width="4" height="3" rx="1"/></svg><span>Inputs</span></button><button data-tab="monitors" title="Monitor mixes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M3 17l4-9h10l4 9zM7 13h10"/></svg><span>Monitors</span></button><button data-tab="engineer" title="Sound engineer mode: cable runs, stage boxes and monitor world"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg><span>Sound engineer</span></button><button data-tab="info" title="Band, contact, notes and logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Show info</span></button>
       <div class="rail-spacer"></div>

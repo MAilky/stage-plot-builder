@@ -558,7 +558,46 @@
   let placingMW = false;
   const snapV = (v, e) => (state.settings.snap && !(e && e.altKey) ? Math.round(v / state.settings.snapStep) * state.settings.snapStep : v);
 
+  // Touch: one finger on an empty part of the plot slides the view, two
+  // fingers pinch to zoom (and slide). Fingers on gear still move it.
+  const touches = new Map();
+  let pinch = null;
+  function pinchStart() {
+    const [a, b] = [...touches.values()];
+    const r = svg.getBoundingClientRect();
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx: (a.x + b.x) / 2 - r.left, cy: (a.y + b.y) / 2 - r.top, s: view.s, vx: view.x, vy: view.y };
+  }
+  function pinchMove() {
+    const [a, b] = [...touches.values()];
+    const r = svg.getBoundingClientRect();
+    const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+    const cx = (a.x + b.x) / 2 - r.left, cy = (a.y + b.y) / 2 - r.top;
+    const ns = Math.max(view.fit * 0.1, Math.min(view.fit * 20, pinch.s * (d / pinch.d)));
+    // keep the world point that was under the fingers' midpoint under it now
+    const wx = pinch.vx + pinch.cx / pinch.s, wy = pinch.vy + pinch.cy / pinch.s;
+    view.s = ns;
+    view.x = wx - cx / ns;
+    view.y = wy - cy / ns;
+    renderCanvas();
+  }
+  // stop the phone's own page zoom/scroll from taking the gesture
+  ['touchstart', 'touchmove'].forEach((t) => svg.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
+  svg.addEventListener('gesturestart', (e) => e.preventDefault());
   svg.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2) {
+        // second finger: drop whatever the first finger started and pinch instead
+        // the first finger may have nudged gear before the second landed: put it back
+        if (drag && drag.mode === 'move' && drag.moved) { drag.origs.forEach((o) => { o.it.x = o.x; o.it.y = o.y; }); renderScene(); }
+        else if (drag && drag.moved && drag.mode !== 'pan' && drag.mode !== 'marquee') commit();
+        drag = null;
+        svg.setPointerCapture(e.pointerId);
+        pinchStart();
+        return;
+      }
+      if (touches.size > 2) return;
+    }
     const p = toWorld(e);
     svg.setPointerCapture(e.pointerId);
     // right-click (two-finger click on a Mac trackpad), middle button or Space + drag moves the view
@@ -617,16 +656,31 @@
       const movers = [...sel].map(getItem).filter((i) => i && !i.lock);
       drag = { mode: 'move', start: p, primary: getItem(id), origs: movers.map((i) => ({ it: i, x: i.x, y: i.y })), moved: false };
       renderOverlay();
-      renderPanel();
+      // on a phone, building the inspector mid-touch upsets a pinch: wait for the finger to lift
+      if (e.pointerType === 'touch') drag.panelLater = true;
+      else renderPanel();
       return;
     }
     if (!(e.shiftKey || e.ctrlKey || e.metaKey)) sel.clear();
+    if (e.pointerType === 'touch') {
+      drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y };
+      renderOverlay();
+      renderPanel();
+      return;
+    }
     drag = { mode: 'marquee', start: p, cur: null, base: new Set(sel) };
     renderOverlay();
     renderPanel();
   });
 
   svg.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch' && touches.has(e.pointerId)) {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch) {
+        if (touches.size >= 2) pinchMove();
+        return;
+      }
+    }
     const p = toWorld(e);
     lastPt = p;
     if (!drag) {
@@ -704,10 +758,19 @@
     }
   });
 
-  function endDrag() {
+  function endDrag(e) {
+    if (e && e.pointerType === 'touch') {
+      touches.delete(e.pointerId);
+      if (pinch) {
+        if (touches.size < 2) pinch = null;
+        drag = null;
+        return;
+      }
+    }
     if (!drag) return;
     const d = drag;
     drag = null;
+    if (d.panelLater) setTimeout(renderPanel, 0);
     svg.classList.remove('panning');
     if ((d.mode === 'move' || d.mode === 'resize' || d.mode === 'rotate' || d.mode === 'grotate' || d.mode === 'mw') && d.moved) commit();
     else {
@@ -1024,6 +1087,15 @@
 
   const TAB_TITLES = { gear: 'Gear', stage: 'Stage', inputs: 'Input list', monitors: 'Monitor mixes', engineer: 'Sound engineer', info: 'Show info' };
 
+  // Phones: the rail and drawer slide away into the left edge
+  const phoneMq = window.matchMedia('(max-width: 700px)');
+  function setPhoneBar(show) {
+    $('workbench').classList.toggle('bar-hidden', !show);
+    setTimeout(() => renderCanvas(), 220);
+  }
+  if (phoneMq.matches) $('workbench').classList.add('bar-hidden');
+  $('btnMenu').onclick = () => setPhoneBar($('workbench').classList.contains('bar-hidden'));
+  $('edgeTab').onclick = () => setPhoneBar(true);
   function setDrawer(open) {
     $('workbench').classList.toggle('drawer-closed', !open);
     document.querySelectorAll('#tabs button[data-tab]').forEach((b) => b.classList.toggle('on', open && b.dataset.tab === tab));
