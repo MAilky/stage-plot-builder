@@ -50,6 +50,38 @@
     return m;
   }
 
+  /*
+   * A front baffle facing +z: drivers behind a see-through perforated grille.
+   * The cabinet's own front face should sit 1.1" behind z (see cab()).
+   * parts: [{ cone: r, x, y } | { horn: [w, h], x, y } | { slot: [w, h], x, y }]
+   */
+  function front(g, w, h, cx, cy, z, parts) {
+    const f = new T.Group();
+    f.position.set(cx, cy, z - 1.05);
+    f.rotation.y = PI;
+    g.add(f);
+    const baffle = plane(f, w, h, std(0x0c0c0c, 0.95, 0, { key: 'baffle' }), 0, 0, -0.02);
+    baffle.rotation.y = PI;
+    parts.forEach((p) => {
+      if (p.cone) cone(f, p.cone, -p.x, p.y);
+      else if (p.horn) horn(f, p.horn[0], p.horn[1], -p.x, p.y);
+      else if (p.slot) box(f, p.slot[0], p.slot[1], 0.5, std(0x1e1e1e, 0.5, 0.2, { key: 'horn' }), -p.x, p.y, -0.25);
+    });
+    const gp = add(f, new T.PlaneGeometry(w, h), perfSee(Math.max(4, Math.round(w / 2.2))), 0, 0, -1.0);
+    gp.rotation.y = PI;
+    gp.renderOrder = 2;
+    const frame = std(0x151515, 0.5, 0.4, { key: 'grilleFrame' });
+    [-1, 1].forEach((sg) => {
+      box(f, w + 0.2, 0.5, 1.05, frame, 0, sg * (h / 2), -0.5);
+      box(f, 0.5, h + 0.2, 1.05, frame, sg * (w / 2), 0, -0.5);
+    });
+    return f;
+  }
+  // a cabinet: body set back so the grille sits flush at the front
+  function cab(g, w, h, d, mat, y = 0, r = 0.5) {
+    S.util.rbox(g, w, h, d - 1.1, r, mat, 0, y + h / 2, -0.55);
+  }
+
   /* wedges: the sloped face points upstage (-z) at the performer */
   S.define('wedge', {
     faceBack: true,
@@ -116,8 +148,12 @@
     const c = kind === 'kara' ? 0x3d3632 : 0x2a2a2b;
     const body = paint(c);
     const back = H * 0.72;
-    profileX(g, [[D / 2, 0], [D / 2, H], [-D / 2, H - (H - back) / 2], [-D / 2, (H - back) / 2]], w, body, 0.3);
-    plane(g, w - 1.2, H - 0.9, perf(), 0, H / 2, D / 2 + 0.05);
+    profileX(g, [[D / 2 - 1.1, 0], [D / 2 - 1.1, H], [-D / 2, H - (H - back) / 2], [-D / 2, (H - back) / 2]], w, body, 0.3);
+    const gw = w - 1.2, gh = H - 0.9;
+    const parts = kind === 'kara'
+      ? [{ cone: gh * 0.42, x: -gw * 0.3, y: 0 }, { cone: gh * 0.42, x: gw * 0.3, y: 0 }, { slot: [gw * 0.12, gh * 0.85], x: 0, y: 0 }]
+      : [{ cone: gh * 0.44, x: -gw * 0.3, y: 0 }, { cone: gh * 0.44, x: gw * 0.3, y: 0 }, { horn: [gw * 0.16, gh * 0.9], x: 0, y: 0 }];
+    front(g, gw, gh, 0, H / 2, D / 2, parts);
     // rigging plates at the four corners of the sides
     const steel = std(0x1a1a1a, 0.4, 0.8, { key: 'rigSteel' });
     [-1, 1].forEach((sx) => {
@@ -125,20 +161,26 @@
       box(g, 0.5, back * 0.9, 3, steel, sx * (w / 2 + 0.2), H / 2, -D / 2 + 2.5);
       box(g, 0.25, 1.2, D * 0.4, std(0x0e0e0e, 0.7), sx * (w / 2 + 0.05), H * 0.55, 0);
     });
-    if (kind === 'kara') {
-      // the DOSC slot down the middle shows faintly behind the grille
-      box(g, w * 0.12, H - 2, 0.1, std(0x080808, 0.9), 0, H / 2, D / 2 + 0.02);
-    }
   }
-  function sub(g, kind, w, H, D, y = 0) {
+  function sub(g, kind, w, H, D, y = 0, cones) {
     const sg = new T.Group();
     sg.position.y = y;
     g.add(sg);
     const c = kind === 'ks28' ? 0x3d3632 : 0x2a2a2b;
-    boxB(sg, w, H, D, paint(c), 0, 0, 0);
-    plane(sg, w - 1.4, H - 1.4, perf(), 0, H / 2, D / 2 + 0.05);
-    [-1, 1].forEach((sx) => box(sg, 0.3, 2, 8, std(0x0a0a0a, 0.7), sx * (w / 2 + 0.05), H * 0.6, 0));
+    cab(sg, w, H, D, paint(c), 0, 0.6);
+    const gw = w - 1.4, gh = H - 1.4;
+    const n = cones || (kind === 'gen' ? 1 : 2);
+    const r = Math.min(gh * 0.44, gw / n / 2 - 1);
+    const parts = [];
+    for (let i = 0; i < n; i++) parts.push({ cone: r, x: -gw / 2 + (gw / n) * (i + 0.5), y: 0 });
+    front(sg, gw, gh, 0, H / 2, D / 2, parts);
+    [-1, 1].forEach((sx) => {
+      box(sg, 0.3, 2, 8, std(0x0a0a0a, 0.7), sx * (w / 2 + 0.05), H * 0.6, 0);
+      box(sg, 0.25, 0.5, 6.5, MAT.satin(), sx * (w / 2 + 0.15), H * 0.6 + 0.6, 0);
+    });
     if (kind === 'ks28') [-1, 1].forEach((sx) => box(sg, 0.6, H - 4, 3, std(0x1a1a1a, 0.4, 0.8), sx * (w / 2 + 0.2), H / 2, D / 2 - 2));
+    // skids under the cabinet
+    [-1, 1].forEach((sx) => box(sg, 2, 0.6, D - 4, MAT.rubber(), sx * (w / 2 - 3), -0.2, -0.5));
   }
   const ELEM = { kara: [mm(733), mm(252), mm(500)], j8: [mm(1100), mm(360), mm(570)] };
   const SUB = { ks28: [mm(1342), mm(550), mm(700)], jsub: [mm(1100), mm(540), mm(1062)] };
@@ -208,7 +250,7 @@
       }
     },
   });
-  S.define('sub', { build: (g, o, w, h, d) => sub(g, o.kind || 'ks28', w, h, d) });
+  S.define('sub', { build: (g, o, w, h, d) => sub(g, o.kind || 'ks28', w, h, d, 0, o.cones) });
 
   // Two-way box on a pole or on the floor (generic tops and side fills).
   S.define('speaker', {
@@ -227,8 +269,20 @@
       bg.position.y = pole;
       g.add(bg);
       const bw = Math.min(w, o.boxW || w), bd = Math.min(d, o.boxD || d);
-      boxB(bg, bw, bh, bd, paint(0x232323), 0, 0, 0);
-      plane(bg, bw - 1, bh - 1, perf(), 0, bh / 2, bd / 2 + 0.05);
+      cab(bg, bw, bh, bd, paint(0x232323), 0, Math.min(1, bw / 12));
+      // two-way: woofer low, horn above
+      const gw = bw - 1.2, gh = bh - 1.2;
+      const r = Math.min(gw * 0.42, gh * 0.3);
+      front(bg, gw, gh, 0, bh / 2, bd / 2, [
+        { cone: r, x: 0, y: -gh / 2 + r + gh * 0.06 },
+        { horn: [gw * 0.62, Math.min(gh * 0.22, gh - 2 * r - gh * 0.16)], x: 0, y: gh / 2 - gh * 0.17 },
+      ]);
+      // handles on the sides and a pole cup underneath
+      [-1, 1].forEach((sx) => {
+        box(bg, 0.3, 1.6, 4.5, std(0x0a0a0a, 0.7), sx * (bw / 2 + 0.02), bh * 0.7, -0.5);
+        box(bg, 0.25, 0.45, 3.6, MAT.satin(), sx * (bw / 2 + 0.12), bh * 0.7 + 0.35, -0.5);
+      });
+      if (pole) cyl(bg, 1.1, 1.1, 1.2, MAT.satin(), 0, -1.1, -0.5, 14);
     },
   });
 

@@ -285,7 +285,8 @@
 
   ['wedge-12', 'wedge-15', 'Wedge monitor'].forEach((id) => use(id, 'wedge'));
   ['wedge-low', 'Low-profile wedge'].forEach((id) => use(id, 'wedge', { lip: 0.24 }));
-  ['sub-18', 'sub-218', 'Subwoofer (18in)', 'Column PA bass module'].forEach((id) => use(id, 'sub', { kind: 'ks28' }));
+  ['sub-18', 'Subwoofer (18in)', 'Column PA bass module'].forEach((id) => use(id, 'sub', { kind: 'gen', cones: 1 }));
+  use('sub-218', 'sub', { kind: 'gen', cones: 2 });
   ['pa-12', 'pa-15', 'frontfill', 'Smaller mains'].forEach((id) => use(id, 'speaker'));
   ['Speaker on stand'].forEach((id) => use(id, 'speaker', { pole: true, boxH: 26, boxW: 15, boxD: 14 }));
   use('line-array', 'linearray', { box: 'kara', n: 6, subs: 0 });

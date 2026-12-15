@@ -10,7 +10,29 @@
   const S = window.SP && window.SP.models;
   if (!S) return;
   const T = window.THREE;
-  const { std, MAT, add, box, boxB, cyl, rod, sphere, paintedPlate, M } = S.util;
+  const { std, MAT, add, box, boxB, cyl, rod, sphere, rbox, rrectShape, paintedPlate, M } = S.util;
+  // rounded box by its base
+  const rboxB = (g, w, h, d, r, mat, x, y, z) => rbox(g, w, h, d, r, mat, x, y + h / 2, z);
+  // key shapes, shared by every keyboard of the same key width
+  const keyGeo = new Map();
+  function keyGeos(ww, wl, bl) {
+    const k = ww.toFixed(3);
+    if (keyGeo.has(k)) return keyGeo.get(k);
+    const wg = new T.ExtrudeGeometry(rrectShape(ww * 0.93 - 0.08, 0.85 - 0.08, 0.04), { depth: wl - 0.08, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2, curveSegments: 3 });
+    wg.translate(0, 0.425, -(wl - 0.08) / 2);
+    const bs = new T.Shape();
+    const b0 = ww * 0.28, b1 = ww * 0.2;
+    bs.moveTo(-b0, 0);
+    bs.lineTo(b0, 0);
+    bs.lineTo(b1, 1.36);
+    bs.lineTo(-b1, 1.36);
+    bs.closePath();
+    const bg = new T.ExtrudeGeometry(bs, { depth: bl - 0.1, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.03, bevelSegments: 2 });
+    bg.translate(0, 0, -(bl - 0.1) / 2);
+    const r = { wg, bg };
+    keyGeo.set(k, r);
+    return r;
+  }
   const PI = Math.PI;
 
   const KEYS = {
@@ -42,24 +64,25 @@
     const wl = 5.9, bl = 3.7; // key lengths
     // chassis: lower case, then a raised panel behind the keys
     const zf = d / 2; // front edge
-    boxB(g, w, hk * 0.45, d, bodyMat, 0, y0, 0);
+    rboxB(g, w, hk * 0.45, d, 0.3, bodyMat, 0, y0, 0);
     const panelD = d - wl - 0.4;
-    boxB(g, w, hk, panelD, bodyMat, 0, y0, -d / 2 + panelD / 2);
-    [-1, 1].forEach((sx) => boxB(g, end, hk * 0.92, wl + 0.4, bodyMat, sx * (w / 2 - end / 2), y0, zf - (wl + 0.4) / 2));
-    if (left) boxB(g, left, hk * 0.92, wl + 0.4, bodyMat, -w / 2 + end + left / 2, y0, zf - (wl + 0.4) / 2);
+    rboxB(g, w, hk, panelD, 0.45, bodyMat, 0, y0, -d / 2 + panelD / 2);
+    [-1, 1].forEach((sx) => rboxB(g, end, hk * 0.92, wl + 0.4, 0.35, bodyMat, sx * (w / 2 - end / 2), y0, zf - (wl + 0.4) / 2));
+    if (left) rboxB(g, left, hk * 0.92, wl + 0.4, 0.35, bodyMat, -w / 2 + end + left / 2, y0, zf - (wl + 0.4) / 2);
     // keys
     const white = std(0xf6f4ee, 0.35, 0, { key: 'ivory' });
     const black = std(0x0a0a0a, 0.3, 0, { key: 'ebony' });
     const kx0 = -w / 2 + end + left;
     const ky = y0 + hk * 0.45;
     let wi = 0;
+    const kg = keyGeos(ww, wl, bl);
     for (let i = 0; i < spec.n; i++) {
       const s = spec.first + i;
       if (!isBlack(s)) {
-        boxB(g, ww * 0.93, 0.85, wl, white, kx0 + ww * (wi + 0.5), ky, zf - wl / 2 - 0.15);
+        add(g, kg.wg, white, kx0 + ww * (wi + 0.5), ky, zf - wl / 2 - 0.15);
         wi++;
       } else {
-        boxB(g, ww * 0.55, 1.4, bl, black, kx0 + ww * wi, ky + 0.5, zf - wl + bl / 2 - 0.1);
+        add(g, kg.bg, black, kx0 + ww * wi, ky + 0.5, zf - wl + bl / 2 - 0.1);
       }
     }
     // pitch stick and wheel
@@ -110,6 +133,21 @@
         }
       }
     }, 0, y0 + hk + 0.02, -d / 2 + panelD / 2, { rough: 0.35 });
+    // real knobs over the painted ones
+    const PX = 18, cw = Math.round(pw * PX), ch = Math.round(pd * PX);
+    const sections = nord ? 7 : 5;
+    const knobMat = std(0x0e0e0e, 0.4, 0.1, { key: 'kbKnob' });
+    const zc = -d / 2 + panelD / 2;
+    for (let sct = 0; sct < sections; sct++) {
+      const x0 = (cw * sct) / sections + 6, sw = cw / sections - 12;
+      const kr = Math.min(sw * 0.09, ch * 0.12) / PX;
+      for (let k = 0; k < 3; k++) {
+        const x = -pw / 2 + (x0 + sw * (0.2 + k * 0.3)) / PX, z = zc - pd / 2 + 0.4 * pd;
+        const kn = add(g, new T.CylinderGeometry(kr * 0.82, kr, 0.55, 28), knobMat, x, y0 + hk + 0.3, z);
+        add(g, new T.BoxGeometry(0.06, 0.02, kr * 0.7), std(0xeeeeee, 0.4, 0, { key: 'kbLine' }), x, y0 + hk + 0.58, z - kr * 0.4);
+        kn.castShadow = true;
+      }
+    }
   }
 
   function xStand(g, w, d, top) {
@@ -161,87 +199,6 @@
     },
   });
 
-  /* ---------------------------------------------------------- mics */
-
-  function mic(kind) {
-    if (kind === 'ldc' && S.ldcPart) return S.ldcPart();
-    const g = new T.Group(); // along -y from the clip, pointing down/forward
-    const blk = std(0x111111, 0.4, 0.3, { key: 'micBody' });
-    if (kind === 'cond') {
-      add(g, new T.CylinderGeometry(0.42, 0.42, 5.4, 16), std(0x2b2b2b, 0.3, 0.7, { key: 'pencil' }), 0, -2.7, 0);
-      add(g, new T.CylinderGeometry(0.4, 0.42, 1, 16), std(0x9a9a9a, 0.3, 1, { key: 'pencilGrille' }), 0, -5.9, 0);
-    } else if (kind === 'inst') {
-      add(g, new T.CylinderGeometry(0.62, 0.45, 5.5, 16), std(0x2a2b2e, 0.5, 0.4, { key: 'sm57' }), 0, -2.75, 0);
-      add(g, new T.CylinderGeometry(0.6, 0.62, 1.4, 16), std(0x1a1a1a, 0.6, 0.5, { key: 'sm57g' }), 0, -6.2, 0);
-    } else {
-      add(g, new T.CylinderGeometry(0.85, 0.5, 5, 16), blk, 0, -2.5, 0);
-      const ball = add(g, new T.SphereGeometry(1.0, 20, 12), std(0xb5b5b5, 0.35, 1, { key: 'ballGrille' }), 0, -5.6, 0);
-      ball.scale.y = 1.1;
-    }
-    // clip
-    add(g, new T.CylinderGeometry(0.7, 0.7, 1.4, 12), std(0x161616, 0.7), 0, 0.2, 0);
-    return g;
-  }
-
-  // Tripod boom stand: base at the front of the footprint, boom reaching back to the performer (-z).
-  S.define('micstand', {
-    build(G, o, w, h, d) {
-      const g = new T.Group();
-      G.add(g);
-      // booms that swing to one side: turn the stand so the boom reaches back and to that side
-      if (o.dir) g.rotation.y = o.dir === 'l' ? 0.75 : -0.75;
-      const m = MAT.satin();
-      const style = o.base || 'tripod';
-      const reach = o.boom === false ? 0 : Math.min(o.reach || 26, d * 0.75);
-      const bz = o.boom === false ? 0 : Math.min(d / 2 - 8, reach * 0.45); // base position
-      const micH = h;
-      // the boom pivots at the top of the upright and lifts toward the mic
-      const pivotH = o.boom === false ? micH - 3 : Math.max(10, micH - reach * 0.2 - 4);
-      if (style === 'round') {
-        cyl(g, 5.3, 5.5, 0.9, std(0x151515, 0.35, 0.5, { key: 'castBase' }), 0, 0, bz, 40);
-        cyl(g, 1.2, 1.6, 1.2, m, 0, 0.9, bz, 16);
-      } else {
-        const collarH = Math.min(9, pivotH * 0.25);
-        cyl(g, 0.85, 0.85, 1.6, std(0x1a1a1a, 0.4, 0.5, { key: 'collar' }), 0, collarH - 0.8, bz, 12);
-        for (let i = 0; i < 3; i++) {
-          const a = (i / 3) * PI * 2 + PI / 2;
-          const fx = Math.cos(a) * 12.5, fz = bz + Math.sin(a) * 12.5;
-          rod(g, [fx, 0.5, fz], [0, collarH, bz], 0.38, m, 8);
-          rod(g, [fx * 0.5, collarH * 0.45, bz + (fz - bz) * 0.5], [0, collarH * 0.9 + 3, bz], 0.25, m, 6);
-          sphere(g, 0.6, MAT.rubber(), fx, 0.5, fz, 8);
-        }
-      }
-      // upright: thick lower tube, thinner upper tube, clutch between
-      const lower = pivotH * 0.55;
-      cyl(g, 0.5, 0.5, lower, m, 0, 0, bz, 12);
-      cyl(g, 0.65, 0.65, 1.6, std(0x111111, 0.6), 0, lower - 0.4, bz, 12);
-      box(g, 3, 0.45, 0.45, std(0x111111, 0.6), 0, lower + 0.3, bz);
-      cyl(g, 0.4, 0.4, pivotH - lower, m, 0, lower, bz, 12);
-      if (o.boom === false) {
-        const mc = mic(o.mic || 'dyn');
-        mc.position.set(0, micH, bz);
-        mc.rotation.x = 2.3; // pointing up and back to the performer
-        g.add(mc);
-        return;
-      }
-      // boom joint
-      sphere(g, 0.9, std(0x111111, 0.5), 0, pivotH, bz, 12);
-      box(g, 0.6, 2.6, 0.6, std(0x111111, 0.5), 1, pivotH, bz);
-      const tipY = micH + 0.5, tipZ = bz - reach;
-      const dirY = tipY - pivotH, dirZ = tipZ - bz;
-      const L = Math.hypot(dirY, dirZ);
-      rod(g, [0, pivotH - (dirY / L) * 7, bz - (dirZ / L) * 7], [0, tipY, tipZ], 0.36, m, 10);
-      // counterweight on the back end
-      const cw = add(g, new T.CylinderGeometry(0.9, 0.9, 3, 16), std(0x111111, 0.5, 0.3), 0, pivotH - (dirY / L) * 7, bz - (dirZ / L) * 7);
-      cw.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(0, dirY / L, dirZ / L));
-      const mc = mic(o.mic || 'dyn');
-      mc.position.set(0, tipY, tipZ);
-      mc.rotation.x = o.mic === 'ldc' ? 0 : o.mic === 'cond' && h > 70 ? 0.3 : 1.25; // toward the performer; overheads point down
-      g.add(mc);
-    },
-  });
-
   S.keyboardPart = keyboard;
   S.xStand = xStand;
-  S.micPart = mic;
 })();
