@@ -55,26 +55,68 @@
       const hole = add(g, new T.CircleGeometry(r * 0.2, 32), std(0x050505, 0.9, 0, { key: 'port' }), r * 0.4, -depth / 2 - 0.08, -r * 0.3);
       hole.rotation.x = PI / 2;
     }
-    // hoops
-    const hoop = opts.woodHoops ? shellMat : MAT.chrome();
-    const hr = opts.woodHoops ? 0.45 : 0.22;
-    torus(g, r + 0.1, hr, hoop, 0, depth / 2 - 0.05, 0);
-    torus(g, r + 0.1, hr, hoop, 0, -depth / 2 + 0.05, 0);
-    if (opts.woodHoops) {
-      torus(g, r + 0.1, 0.5, hoop, 0, depth / 2 - 0.6, 0);
-      torus(g, r + 0.1, 0.5, hoop, 0, -depth / 2 + 0.6, 0);
-    }
-    // tube lugs
-    const n = opts.lugs || (dia <= 13 ? 6 : dia <= 16 ? 8 : 10);
+    // hoops: chrome triple-flange on the toms and snare, wooden hoops on the kick
     const chrome = MAT.chrome();
-    const lugLen = Math.max(depth - (opts.woodHoops ? 3 : 1.6), depth * 0.6);
+    const wood = !!opts.woodHoops;
+    const hoop = wood ? shellMat : chrome;
+    [1, -1].forEach((s) => {
+      const y = s * (depth / 2);
+      if (wood) {
+        add(g, new T.CylinderGeometry(r + 0.55, r + 0.55, 1.5, 64, 1, true), hoop, 0, y - s * 0.55, 0).material.side = T.DoubleSide;
+        torus(g, r + 0.3, 0.28, hoop, 0, y + s * 0.15, 0);
+        torus(g, r + 0.3, 0.28, hoop, 0, y - s * 1.25, 0);
+      } else {
+        torus(g, r + 0.12, 0.2, hoop, 0, y + s * 0.12, 0);
+        const fl = add(g, new T.CylinderGeometry(r + 0.32, r + 0.32, 0.9, 64, 1, true), hoop, 0, y - s * 0.3, 0);
+        fl.material.side = T.DoubleSide;
+        torus(g, r + 0.32, 0.08, hoop, 0, y - s * 0.75, 0);
+      }
+    });
+    // separate lugs with tension rods to both hoops
+    const n = opts.lugs || (dia <= 13 ? 6 : dia <= 16 ? 8 : 10);
+    const twin = !opts.snare && depth > 12;
+    const lugL = Math.min(2.4, depth * (twin ? 0.16 : 0.32));
+    const lugGeo = new T.CapsuleGeometry(0.34, lugL, 6, 16);
+    const rodTop = depth / 2 + (wood ? 0.05 : 0.35);
     for (let i = 0; i < n; i++) {
       const a = ((i + 0.5) / n) * PI * 2;
-      const x = Math.cos(a) * (r + 0.35), z = Math.sin(a) * (r + 0.35);
-      const tube = add(g, new T.CylinderGeometry(0.2, 0.2, lugLen, 8), chrome, x, 0, z);
-      [lugLen / 2, -lugLen / 2].forEach((y) => box(g, 0.6, 0.5, 0.6, chrome, Math.cos(a) * (r + 0.3), y * 0.92, Math.sin(a) * (r + 0.3)));
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const lr = r + 0.32;
+      const ys = twin ? [depth * 0.3, -depth * 0.3] : [0];
+      ys.forEach((y) => {
+        const l = add(g, lugGeo, chrome, ca * lr, y, sa * lr);
+        l.rotation.y = -a;
+        l.scale.set(0.75, 1, 1);
+      });
+      const tops = twin ? [[depth * 0.3 + lugL / 2, 1], [-depth * 0.3 - lugL / 2, -1]] : [[lugL / 2, 1], [-lugL / 2, -1]];
+      tops.forEach(([ly, s]) => {
+        const hy = s * rodTop;
+        const rr = r + (wood ? 0.75 : 0.5);
+        rod(g, [ca * rr, ly, sa * rr], [ca * rr, hy, sa * rr], 0.09, chrome, 8);
+        if (wood) {
+          // claw on the hoop and a T-handle rod
+          const cl = add(g, new T.BoxGeometry(0.5, 1.0, 0.45), chrome, ca * (r + 0.85), s * (depth / 2 - 0.4), sa * (r + 0.85));
+          cl.rotation.y = -a;
+          if (s > 0) rod(g, [ca * rr - sa * 0.6, hy + 0.3, sa * rr + ca * 0.6], [ca * rr + sa * 0.6, hy + 0.3, sa * rr - ca * 0.6], 0.1, chrome, 8);
+        } else {
+          // rod head above the hoop ear
+          cyl(g, 0.22, 0.22, 0.32, chrome, ca * rr, s > 0 ? hy : hy - 0.32, sa * rr, 12);
+          const ear = add(g, new T.BoxGeometry(0.55, 0.12, 0.7), chrome, ca * (r + 0.45), s * (depth / 2 + 0.2), sa * (r + 0.45));
+          ear.rotation.y = -a;
+        }
+      });
     }
-    if (opts.snare) box(g, 0.8, 2, 0.9, chrome, 0, 0, r + 0.6);
+    if (opts.snare) {
+      // strainer with its throw-off lever, butt plate opposite
+      const st = add(g, new T.CapsuleGeometry(0.4, 1.6, 6, 16), chrome, 0, -depth * 0.1, r + 0.65);
+      st.scale.set(1.3, 1, 0.8);
+      rod(g, [0, depth * 0.05, r + 0.95], [0.3, depth * 0.42, r + 1.25], 0.12, chrome, 10);
+      cyl(g, 0.25, 0.25, 0.3, MAT.black(), 0.3, depth * 0.42, r + 1.25, 16);
+      add(g, new T.BoxGeometry(0.9, 1.2, 0.4), chrome, 0, -depth * 0.2, -r - 0.5);
+      // wires showing through under the bottom head
+      const wires = add(g, new T.PlaneGeometry(r * 0.9, r * 1.6), std(0xbdbdbd, 0.3, 0.9, { key: 'snarewire' }), 0, -depth / 2 - 0.12, 0);
+      wires.rotation.x = PI / 2;
+    }
     return g;
   }
 
