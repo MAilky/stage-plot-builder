@@ -24,7 +24,7 @@
     return {
       v: 1,
       title: '',
-      stage: { w: 32 * 12, d: 20 * 12, shape: 'rect' },
+      stage: { w: 32 * 12, d: 20 * 12, shape: 'rect', height: 36 },
       settings: { units: 'ft', grid: true, snap: true, snapStep: 6, rotStep: 30, showLabels: true, labelSize: 6, showChannels: true, showDims: true },
       items: [],
       channels: [],
@@ -115,6 +115,7 @@
     $('btnRedo').disabled = !redoStack.length;
   }
   function scheduleSave() {
+    if (SP.view3d) SP.view3d.changed();
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
       try {
@@ -367,7 +368,7 @@
     svg.setAttribute('viewBox', `${f(view.x)} ${f(view.y)} ${f(W / view.s)} ${f(H / view.s)}`);
     const hair = 1 / view.s;
     svg.innerHTML =
-      `<rect x="${f(view.x - 10000)}" y="${f(view.y - 10000)}" width="40000" height="40000" fill="#ecece9"/>` +
+      `<rect x="${f(view.x - 10000)}" y="${f(view.y - 10000)}" width="40000" height="40000" fill="#e9dfd0"/>` +
       `<g id="scene">${sceneMarkup({ hair, grid: state.settings.grid, interactive: true, idp: 'c' })}</g>` +
       `<g id="overlay">${overlayMarkup()}</g>`;
     $('zoomLabel').textContent = Math.round((view.s / view.fit) * 100) + '%';
@@ -393,12 +394,12 @@
       const hnd = (name, x, y, cls = '') =>
         `<rect class="handle ${cls}" data-h="${name}" x="${f(x - hs / 2)}" y="${f(y - hs / 2)}" width="${f(hs)}" height="${f(hs)}" stroke-width="${f(1.5 * px)}"/>`;
       let h = '';
-      h += `<line x1="0" y1="${f(-hd)}" x2="0" y2="${f(-hd - 22 * px)}" stroke="#1f5eff" stroke-width="${f(1.5 * px)}"/>`;
+      h += `<line x1="0" y1="${f(-hd)}" x2="0" y2="${f(-hd - 22 * px)}" stroke="#d4743c" stroke-width="${f(1.5 * px)}"/>`;
       h += `<circle class="handle rot" data-h="rot" cx="0" cy="${f(-hd - 22 * px)}" r="${f(6 * px)}" stroke-width="${f(1.5 * px)}"/>`;
       [['nw', -hw, -hd], ['ne', hw, -hd], ['se', hw, hd], ['sw', -hw, hd]].forEach(([n, x, y]) => (h += hnd(n, x, y)));
       if (!it.aspect) [['n', 0, -hd], ['e', hw, 0], ['s', 0, hd], ['w', -hw, 0]].forEach(([n, x, y]) => (h += hnd(n, x, y)));
       // front marker: small triangle on the front edge so you can see which way it faces
-      h += `<path d="M ${f(-5 * px)} ${f(hd + 4 * px)} L ${f(5 * px)} ${f(hd + 4 * px)} L 0 ${f(hd + 11 * px)} Z" fill="#1f5eff" pointer-events="none"/>`;
+      h += `<path d="M ${f(-5 * px)} ${f(hd + 4 * px)} L ${f(5 * px)} ${f(hd + 4 * px)} L 0 ${f(hd + 11 * px)} Z" fill="#d4743c" pointer-events="none"/>`;
       out += `<g transform="translate(${f(it.x)} ${f(it.y)}) rotate(${f(it.rot)})">${h}</g>`;
     }
     if (drag && drag.mode === 'marquee' && drag.cur) {
@@ -944,6 +945,7 @@
       <div class="row one"><label class="fld"><span class="lbl">Shape</span><select id="sShape">
         ${[['rect', 'Rectangle'], ['rounded', 'Rounded corners'], ['curvedfront', 'Curved front'], ['trapezoid', 'Wider at the front'], ['ellipse', 'Oval / round']].map(([v, n]) => `<option value="${v}"${st.shape === v ? ' selected' : ''}>${n}</option>`).join('')}
       </select></label></div>
+      <div class="row">${numField('sH', 'Stage height (3D)', st.height ?? 36, { min: 0 })}<span></span></div>
       <p class="muted" style="font-size:12px">Thrusts, catwalks and round platforms are under Staging &amp; Risers in the library.</p>
       <h3>Units &amp; grid</h3>
       <div class="row"><label class="fld"><span class="lbl">Units</span><select id="sUnits"><option value="ft"${s.units === 'ft' ? ' selected' : ''}>Feet</option><option value="m"${s.units === 'm' ? ' selected' : ''}>Metres</option></select></label>
@@ -1037,6 +1039,7 @@
       case 'pRot': if (it && ok()) it.rot = ((num() % 360) + 360) % 360; break;
       case 'sW': if (ok() && num() > 0) state.stage.w = fromDisp(num()); break;
       case 'sD': if (ok() && num() > 0) state.stage.d = fromDisp(num()); break;
+      case 'sH': if (ok() && num() >= 0) state.stage.height = fromDisp(num()); break;
       case 'sLabelSize': state.settings.labelSize = num(); break;
       case 'bgW': if (state.bg && ok() && num() > 0) { const k = fromDisp(num()) / state.bg.w; state.bg.w *= k; state.bg.h *= k; } break;
       case 'bgX': if (state.bg && ok()) state.bg.x = fromDisp(num()); break;
@@ -1440,6 +1443,8 @@
   SP.app = {
     get state() { return state; },
     sceneMarkup,
+    itemArt,
+    aabb,
     worldBounds,
     getDef,
     getItem,

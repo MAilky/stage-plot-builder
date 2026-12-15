@@ -1,0 +1,635 @@
+/*
+ * 3D view. It is built from the same plot as the 2D plan (no separate data):
+ * each item becomes a simple model at its real width, depth and height, with
+ * its outline drawing on top. Gear placed on a riser, staging piece, table or
+ * road case sits on top of it. You edit in 2D; the 3D view follows.
+ *
+ * Axes: x = across the stage, y = up, z = toward the audience. Units: inches.
+ */
+(function () {
+  const SP = window.SP;
+  const app = SP.app;
+  const T = window.THREE;
+  const host = document.getElementById('view3d');
+  const svg2d = document.getElementById('canvas');
+  if (!T || !host) return;
+
+  const COLORS = {
+    floor: 0xd8c4a6,
+    stageSide: 0x6e4a33,
+    body: 0xf6efe4,
+    edge: 0x3b2b20,
+    pole: 0x5a4636,
+    person: 0xd9a27c,
+    personHead: 0xe7bc98,
+    bronze: 0xc9a25a,
+    shell: 0x9b5b36,
+  };
+
+  // How each kind of drawing is built in 3D.
+  const STYLE = {};
+  const set = (style, kinds) => kinds.split(' ').forEach((k) => (STYLE[k] = style));
+  set('solid', 'amp cab head case speaker sub linearray column wedge stairs piano organ leslie sofa lectern barrier di power powerstrip stagebox hazer mixer screen ledwall projector confidence cajon firstaid sandbag bench kick riser box choir');
+  set('cyl', 'drum throne stool timpani djembe extinguisher');
+  set('flat', 'rug drummat area text number arrow cable cableramp');
+  set('person', 'person');
+  set('truss', 'truss trusscorner');
+  set('table', 'table');
+  set('kit', 'drumkit ekit');
+  set('cymbal', 'cymbal hihat');
+  set('keys', 'keyboard');
+  set('shield', 'shield');
+  set('stagepiece', 'stage');
+  // everything else: a cut-out of the drawing held up on a stand at its height
+  const PLATFORM = new Set(['riser', 'stage', 'table', 'case', 'stairs']);
+
+  let renderer, scene, camera, root, sun;
+  let active = false;
+  let dirty = true;
+  const cam = { theta: 0.35, phi: 1.05, r: 600, tx: 0, ty: 30, tz: 0 };
+  const texCache = new Map();
+
+  function init() {
+    renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    if ('outputColorSpace' in renderer) renderer.outputColorSpace = T.SRGBColorSpace;
+    host.appendChild(renderer.domElement);
+    host.insertAdjacentHTML(
+      'beforeend',
+      `<div class="v3-tools">
+        <button data-cam="audience">Audience</button>
+        <button data-cam="top">Top</button>
+        <button data-cam="left">Stage left</button>
+        <button data-cam="right">Stage right</button>
+        <button data-cam="back">From the back</button>
+        <button data-cam="save" class="primary">Save image</button>
+      </div>
+      <div class="v3-help">Drag to orbit · right-drag or Shift+drag to pan · scroll to zoom. Edit in the 2D plan.</div>`
+    );
+    scene = new T.Scene();
+    camera = new T.PerspectiveCamera(40, 1, 5, 40000);
+    scene.add(new T.HemisphereLight(0xfff4e6, 0x8a6a4a, 1.1));
+    sun = new T.DirectionalLight(0xffffff, 1.6);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -0.0005;
+    scene.add(sun);
+    scene.add(sun.target);
+    root = new T.Group();
+    scene.add(root);
+    bindControls();
+    host.querySelector('.v3-tools').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-cam]');
+      if (!b) return;
+      if (b.dataset.cam === 'save') return saveImage();
+      preset(b.dataset.cam);
+    });
+    new ResizeObserver(() => active && resize()).observe(host);
+  }
+
+  /* -------------------------------------------------------------- camera */
+
+  function frame() {
+    const st = app.state.stage;
+    cam.tx = st.w / 2;
+    cam.tz = st.d / 2;
+    cam.ty = (st.height ?? 36) + 20;
+    cam.r = Math.max(st.w, st.d) * 1.2 + 100;
+  }
+  function preset(name) {
+    frame();
+    const P = {
+      audience: [0, 1.05],
+      top: [0, 0.02],
+      left: [-Math.PI / 2 + 0.25, 1.1],
+      right: [Math.PI / 2 - 0.25, 1.1],
+      back: [Math.PI - 0.2, 1.05],
+    }[name] || [0.35, 1.05];
+    cam.theta = P[0];
+    cam.phi = P[1];
+    render();
+  }
+  function placeCamera() {
+    const { theta, phi, r } = cam;
+    camera.position.set(cam.tx + r * Math.sin(phi) * Math.sin(theta), cam.ty + r * Math.cos(phi), cam.tz + r * Math.sin(phi) * Math.cos(theta));
+    camera.lookAt(cam.tx, cam.ty, cam.tz);
+  }
+
+  function bindControls() {
+    const el = renderer.domElement;
+    let drag = null;
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+    el.addEventListener('pointerdown', (e) => {
+      el.setPointerCapture(e.pointerId);
+      drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.button === 1 || e.shiftKey };
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      if (drag.pan) {
+        const k = cam.r / 700;
+        const cx = Math.cos(cam.theta), sx = Math.sin(cam.theta);
+        cam.tx -= (dx * cx - 0) * k;
+        cam.tz -= (-dx * sx) * k;
+        // move along the ground in the direction the camera looks
+        cam.tx -= dy * sx * k * -1;
+        cam.tz -= dy * cx * k * -1;
+      } else {
+        cam.theta -= dx * 0.006;
+        cam.phi = Math.max(0.02, Math.min(1.52, cam.phi - dy * 0.006));
+      }
+      render();
+    });
+    const end = () => (drag = null);
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        cam.r = Math.max(40, Math.min(20000, cam.r * Math.exp(e.deltaY * 0.0012)));
+        render();
+      },
+      { passive: false }
+    );
+  }
+
+  /* ------------------------------------------------------------ textures */
+
+  // Turn an item's outline drawing into a texture (transparent where empty).
+  function artTexture(it, def) {
+    const key = def.img ? 'img:' + def.img : it.ref + '|' + it.w.toFixed(1) + '|' + it.d.toFixed(1) + '|' + JSON.stringify(it.o);
+    if (texCache.has(key)) return texCache.get(key);
+    const k = Math.max(2, Math.min(14, 1400 / Math.max(it.w, it.d)));
+    const cw = Math.max(8, Math.round(it.w * k)), ch = Math.max(8, Math.round(it.d * k));
+    const canvas = document.createElement('canvas');
+    canvas.width = cw;
+    canvas.height = ch;
+    const tex = new T.CanvasTexture(canvas);
+    if ('colorSpace' in tex) tex.colorSpace = T.SRGBColorSpace;
+    tex.anisotropy = 4;
+    texCache.set(key, tex);
+    const img = new Image();
+    img.onload = () => {
+      canvas.getContext('2d').drawImage(img, 0, 0, cw, ch);
+      tex.needsUpdate = true;
+      render();
+    };
+    if (def.img) img.src = def.img;
+    else {
+      const pad = 0;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${cw}" height="${ch}" viewBox="${-pad} ${-pad} ${it.w + pad * 2} ${it.d + pad * 2}" preserveAspectRatio="none">${app.itemArt(it)}</svg>`;
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+    if (texCache.size > 400) texCache.delete(texCache.keys().next().value);
+    return tex;
+  }
+
+  function stageTexture(st) {
+    const k = Math.max(1, Math.min(6, 2400 / Math.max(st.w, st.d)));
+    const c = document.createElement('canvas');
+    c.width = Math.round(st.w * k);
+    c.height = Math.round(st.d * k);
+    const g = c.getContext('2d');
+    g.fillStyle = '#fbf7f0';
+    g.fillRect(0, 0, c.width, c.height);
+    for (let x = 12; x < st.w; x += 12) {
+      g.fillStyle = x % 60 === 0 ? '#d8c8b2' : '#ece2d4';
+      g.fillRect(x * k - 0.5, 0, 1, c.height);
+    }
+    for (let y = 12; y < st.d; y += 12) {
+      g.fillStyle = (st.d - y) % 60 === 0 ? '#d8c8b2' : '#ece2d4';
+      g.fillRect(0, (st.d - y) * k - 0.5, c.width, 1);
+    }
+    const tex = new T.CanvasTexture(c);
+    if ('colorSpace' in tex) tex.colorSpace = T.SRGBColorSpace;
+    return tex;
+  }
+
+  /* ------------------------------------------------------------- shapes */
+
+  function stageShape(st) {
+    const { w, d, shape } = st;
+    const s = new T.Shape();
+    if (shape === 'ellipse') s.absellipse(w / 2, d / 2, w / 2, d / 2, 0, Math.PI * 2, false);
+    else if (shape === 'rounded') {
+      const r = Math.min(w, d) * 0.08;
+      s.moveTo(r, 0); s.lineTo(w - r, 0); s.quadraticCurveTo(w, 0, w, r); s.lineTo(w, d - r); s.quadraticCurveTo(w, d, w - r, d);
+      s.lineTo(r, d); s.quadraticCurveTo(0, d, 0, d - r); s.lineTo(0, r); s.quadraticCurveTo(0, 0, r, 0);
+    } else if (shape === 'curvedfront') {
+      s.moveTo(0, 0); s.lineTo(w, 0); s.lineTo(w, d * 0.8); s.quadraticCurveTo(w / 2, d * 1.2, 0, d * 0.8); s.lineTo(0, 0);
+    } else if (shape === 'trapezoid') {
+      s.moveTo(w * 0.12, 0); s.lineTo(w * 0.88, 0); s.lineTo(w, d); s.lineTo(0, d); s.lineTo(w * 0.12, 0);
+    } else {
+      s.moveTo(0, 0); s.lineTo(w, 0); s.lineTo(w, d); s.lineTo(0, d); s.lineTo(0, 0);
+    }
+    return s;
+  }
+  function pieceShape(w, d, shape) {
+    const s = new T.Shape();
+    if (shape === 'angled') { s.moveTo(0, 0); s.lineTo(w, 0); s.lineTo(w * 0.75, d); s.lineTo(w * 0.25, d); }
+    else if (shape === 'roundend') { s.moveTo(0, 0); s.lineTo(w, 0); s.lineTo(w, d - w / 2); s.absarc(w / 2, d - w / 2, w / 2, 0, Math.PI, false); }
+    else if (shape === 'roundfront') { s.moveTo(0, 0); s.lineTo(w, 0); s.bezierCurveTo(w, d * 1.33, 0, d * 1.33, 0, 0); }
+    else if (shape === 'pointed') { s.moveTo(0, 0); s.lineTo(w, 0); s.lineTo(w / 2, d); }
+    else if (shape === 'round') s.absellipse(w / 2, d / 2, w / 2, d / 2, 0, Math.PI * 2, false);
+    else { s.moveTo(0, 0); s.lineTo(w, 0); s.lineTo(w, d); s.lineTo(0, d); }
+    return s;
+  }
+  // Extrude a plan shape (x, y-plan) upward by h, with its base at y = 0.
+  function extrudeUp(shape, h) {
+    const g = new T.ExtrudeGeometry(shape, { depth: Math.max(h, 0.2), bevelEnabled: false, curveSegments: 32 });
+    g.rotateX(Math.PI / 2);
+    g.translate(0, Math.max(h, 0.2), 0);
+    return g;
+  }
+
+  const mat = {};
+  function mats() {
+    if (mat.body) return mat;
+    mat.body = new T.MeshStandardMaterial({ color: COLORS.body, roughness: 0.85 });
+    mat.edge = new T.LineBasicMaterial({ color: COLORS.edge });
+    mat.pole = new T.MeshStandardMaterial({ color: COLORS.pole, roughness: 0.6, metalness: 0.2 });
+    mat.stageSide = new T.MeshStandardMaterial({ color: COLORS.stageSide, roughness: 0.9 });
+    mat.floor = new T.MeshStandardMaterial({ color: COLORS.floor, roughness: 1 });
+    mat.person = new T.MeshStandardMaterial({ color: COLORS.person, roughness: 0.8 });
+    mat.head = new T.MeshStandardMaterial({ color: COLORS.personHead, roughness: 0.8 });
+    mat.bronze = new T.MeshStandardMaterial({ color: COLORS.bronze, roughness: 0.35, metalness: 0.6 });
+    mat.shell = new T.MeshStandardMaterial({ color: COLORS.shell, roughness: 0.5 });
+    mat.drumHead = new T.MeshStandardMaterial({ color: 0xfbf6ee, roughness: 0.7 });
+    return mat;
+  }
+  function artMat(it, def, opts = {}) {
+    return new T.MeshStandardMaterial({ map: artTexture(it, def), transparent: !!opts.cutout, alphaTest: opts.cutout ? 0.4 : 0, side: opts.cutout ? T.DoubleSide : T.FrontSide, roughness: 0.85, color: 0xffffff });
+  }
+  function edges(geom) {
+    return new T.LineSegments(new T.EdgesGeometry(geom, 25), mats().edge);
+  }
+  function edgesAt(geo, y) {
+    const e = edges(geo);
+    e.position.y = y;
+    return e;
+  }
+  function shade(o) {
+    o.traverse((m) => {
+      if (m.isMesh) {
+        m.castShadow = true;
+        m.receiveShadow = true;
+      }
+    });
+    return o;
+  }
+
+  /* ------------------------------------------------------- drum parts */
+
+  function standPole(g, x, z, h, M) {
+    const pole = new T.Mesh(new T.CylinderGeometry(0.45, 0.45, h, 8), M.pole);
+    pole.position.set(x, h / 2, z);
+    g.add(pole);
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      const leg = new T.Mesh(new T.CylinderGeometry(0.35, 0.35, 13, 6), M.pole);
+      leg.position.set(x + Math.cos(a) * 5, 4, z + Math.sin(a) * 5);
+      leg.rotation.z = Math.cos(a) * 0.9;
+      leg.rotation.x = -Math.sin(a) * 0.9;
+      g.add(leg);
+    }
+  }
+  function drumAt(g, x, z, r, h, depth, M, legs) {
+    const shell = new T.Mesh(new T.CylinderGeometry(r, r, depth, 32), [M.shell, M.drumHead, M.drumHead]);
+    shell.position.set(x, h - depth / 2, z);
+    g.add(shell);
+    if (legs) {
+      for (let i = 0; i < 3; i++) {
+        const a = Math.PI * 0.25 + (i * Math.PI * 2) / 3;
+        const leg = new T.Mesh(new T.CylinderGeometry(0.4, 0.4, h - depth, 6), M.pole);
+        leg.position.set(x + Math.cos(a) * (r + 0.6), (h - depth) / 2, z + Math.sin(a) * (r + 0.6));
+        g.add(leg);
+      }
+    } else if (h - depth > 2) standPole(g, x, z, h - depth, M);
+  }
+  function cymbalAt(g, x, z, r, h, M, pole = true) {
+    const c = new T.Mesh(new T.CylinderGeometry(r * 0.25, r, 0.9, 40), M.bronze);
+    c.position.set(x, h, z);
+    g.add(c);
+    if (pole) standPole(g, x, z, h, M);
+  }
+  // Same layout as the 2D drawing in art.js, built from drums and cymbals.
+  function buildKit(g, it, M) {
+    const w = it.w, d = it.d, m = Math.min(w, d), o = it.o || {};
+    const X = (x) => (o.lefty ? w - x * w : x * w) - w / 2;
+    const Z = (y) => y * d - d / 2;
+    if (o.toms === undefined) {
+      // electronic kit: pads on a rack
+      const rack = new T.Mesh(new T.BoxGeometry(w * 0.7, 1.5, 1.5), M.pole);
+      rack.position.set(0, 30, Z(0.45));
+      g.add(rack);
+      [[0.3, 0.3], [0.68, 0.32], [0.42, 0.6], [0.58, 0.6], [0.22, 0.5]].forEach(([x, y]) => {
+        const pad = new T.Mesh(new T.CylinderGeometry(m * 0.08, m * 0.08, 1.2, 24), [M.pole, M.drumHead, M.pole]);
+        pad.position.set(X(x), 30, Z(y));
+        g.add(pad);
+      });
+      [[0.82, 0.35, 0.09, 38], [0.15, 0.75, 0.12, 42], [0.8, 0.75, 0.1, 44]].forEach(([x, y, r, h]) => cymbalAt(g, X(x), Z(y), m * r, h, M));
+      drumAt(g, X(0.5), Z(0.1), m * 0.1, 22, 4, M, true);
+      return;
+    }
+    drumAt(g, X(0.5), Z(0.1), m * 0.1, 22, 4, M, true); // throne
+    // kick lying on its side, head facing the audience
+    const kr = (w * 0.3) / 2;
+    const klen = d * 0.48 * 0.78;
+    const kick = new T.Mesh(new T.CylinderGeometry(kr, kr, klen, 40), [M.shell, M.drumHead, M.drumHead]);
+    kick.rotation.x = Math.PI / 2;
+    kick.position.set(X(0.5), kr, Z(0.2 + 0.48 * 0.22) + klen / 2);
+    g.add(kick);
+    drumAt(g, X(0.25), Z(0.34), m * 0.11, 22, 15, M, true); // floor tom
+    if (o.toms > 2) drumAt(g, X(0.13), Z(0.5), m * 0.1, 22, 14, M, true);
+    if (o.toms > 1) drumAt(g, X(0.4), Z(0.46), m * 0.075, kr * 2 + 6, 8, M, false);
+    drumAt(g, o.toms > 1 ? X(0.58) : X(0.5), Z(0.46), m * 0.08, kr * 2 + 7, 9, M, false);
+    drumAt(g, X(0.64), Z(0.3), m * 0.09, 25, 5.5, M, false); // snare
+    cymbalAt(g, X(0.84), Z(0.28), m * 0.1, 36, M); // hi-hat
+    cymbalAt(g, X(0.84), Z(0.28), m * 0.1, 35, M, false);
+    cymbalAt(g, X(0.16), Z(0.7), m * 0.14, 42, M); // ride
+    cymbalAt(g, X(0.78), Z(0.68), m * 0.12, 50, M); // crash
+    if (o.toms > 1) cymbalAt(g, X(0.38), Z(0.84), m * 0.11, 54, M);
+  }
+
+  /* -------------------------------------------------------------- build */
+
+  // Where an item rests: on the floor, the stage deck, or a platform under it.
+  function inStage(x, y) {
+    const st = app.state.stage;
+    if (st.shape === 'ellipse') return ((x - st.w / 2) / (st.w / 2)) ** 2 + ((y - st.d / 2) / (st.d / 2)) ** 2 <= 1;
+    return x >= 0 && x <= st.w && y >= 0 && y <= st.d * (st.shape === 'curvedfront' ? 1.1 : 1);
+  }
+  function inside(p, it) {
+    const t = (-it.rot * Math.PI) / 180;
+    const dx = p.x - it.x, dy = p.y - it.y;
+    const lx = dx * Math.cos(t) - dy * Math.sin(t), ly = dx * Math.sin(t) + dy * Math.cos(t);
+    return Math.abs(lx) <= it.w / 2 && Math.abs(ly) <= it.d / 2;
+  }
+
+  function build() {
+    const state = app.state;
+    const st = state.stage;
+    const H = st.height ?? 36;
+    const M = mats();
+    const shared = new Set(Object.values(M));
+    root.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      [].concat(o.material || []).forEach((m) => {
+        if (shared.has(m)) return;
+        // stage textures are made per build; gear textures are cached and kept
+        if (m.map && m.map.repeat && m.map.repeat.x !== 1) m.map.dispose();
+        m.dispose();
+      });
+    });
+    root.clear();
+
+    // floor
+    const floor = new T.Mesh(new T.PlaneGeometry(st.w * 8 + 2400, st.d * 8 + 2400), M.floor);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(st.w / 2, 0, st.d / 2);
+    floor.receiveShadow = true;
+    root.add(floor);
+
+    // stage deck
+    if (H > 0) {
+      const g = extrudeUp(stageShape(st), H);
+      const top = new T.MeshStandardMaterial({ map: stageTexture(st), roughness: 0.9 });
+      top.map.repeat.set(1 / st.w, 1 / st.d);
+      top.map.flipY = false;
+      top.map.needsUpdate = true;
+      const deck = new T.Mesh(g, [top, M.stageSide]);
+      deck.receiveShadow = true;
+      deck.castShadow = true;
+      root.add(deck);
+      root.add(edges(g));
+    } else {
+      const g = new T.ShapeGeometry(stageShape(st));
+      g.rotateX(Math.PI / 2);
+      const top = new T.MeshStandardMaterial({ map: stageTexture(st), roughness: 0.9, side: T.DoubleSide });
+      top.map.repeat.set(1 / st.w, 1 / st.d);
+      top.map.flipY = false;
+      const deck = new T.Mesh(g, top);
+      deck.position.y = 0.3;
+      deck.receiveShadow = true;
+      root.add(deck);
+    }
+
+    // items, bottom of the list first, so platforms are known before what sits on them
+    const platforms = [];
+    state.items.forEach((it) => {
+      const def = app.getDef(it.ref);
+      const style = def.img ? (def.free ? 'flat' : 'solid') : STYLE[def.art] || 'plate';
+      let base = inStage(it.x, it.y) ? H : 0;
+      platforms.forEach((p) => {
+        if (p.top > base && inside(it, p.it)) base = p.top;
+      });
+      base += it.elev || 0;
+      const g = new T.Group();
+      g.position.set(it.x, base, it.y);
+      g.rotation.y = (-it.rot * Math.PI) / 180;
+      const inner = new T.Group();
+      if (it.flip) inner.scale.x = -1;
+      g.add(inner);
+      const h = Math.max(it.h || 0, 0.5);
+      let top = base + h;
+
+      if (style === 'solid') {
+        const geo = new T.BoxGeometry(it.w, h, it.d);
+        const am = artMat(it, def);
+        // box faces: +x, -x, +y (top), -y, +z (front), -z
+        const m = new T.Mesh(geo, [M.body, M.body, am, M.body, M.body, M.body]);
+        m.position.y = h / 2;
+        inner.add(m, edgesAt(geo, m.position.y));
+      } else if (style === 'cyl') {
+        const r = Math.min(it.w, it.d) / 2;
+        const geo = new T.CylinderGeometry(r, r, h, 40);
+        const cap = artMat(it, def);
+        const m = new T.Mesh(geo, [M.body, cap, M.body]);
+        m.position.y = h / 2;
+        inner.add(m);
+        const ring = new T.Mesh(new T.TorusGeometry(r, 0.25, 6, 48), M.pole);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = h;
+        inner.add(ring);
+      } else if (style === 'flat') {
+        const plane = new T.Mesh(new T.PlaneGeometry(it.w, it.d), artMat(it, def, { cutout: true }));
+        plane.rotation.x = -Math.PI / 2;
+        plane.position.y = 0.4 + (it.h > 1 ? 0 : 0);
+        inner.add(plane);
+        top = base + 0.5;
+      } else if (style === 'shield') {
+        // clear panels standing on the same U-shaped line as the 2D drawing
+        const n = (it.o && it.o.panels) || 5;
+        const pts = [];
+        for (let i = 0; i <= n; i++) {
+          const a = (i / n) * Math.PI;
+          pts.push([-Math.cos(a) * (it.w / 2 - 1), 1 + Math.sin(a) * (it.d - 2) - it.d / 2]);
+        }
+        const glass = new T.MeshStandardMaterial({ color: 0xdfeef0, transparent: true, opacity: 0.35, side: T.DoubleSide, roughness: 0.1 });
+        for (let i = 0; i < n; i++) {
+          const [x1, z1] = pts[i], [x2, z2] = pts[i + 1];
+          const len = Math.hypot(x2 - x1, z2 - z1);
+          const geo = new T.PlaneGeometry(len, h);
+          const p = new T.Mesh(geo, glass);
+          p.position.set((x1 + x2) / 2, h / 2, (z1 + z2) / 2);
+          p.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+          const e = edges(geo);
+          e.position.copy(p.position);
+          e.rotation.copy(p.rotation);
+          inner.add(p, e);
+        }
+      } else if (style === 'kit') {
+        buildKit(inner, it, M);
+      } else if (style === 'cymbal') {
+        const r = Math.min(it.w, it.d * (def.art === 'hihat' ? 0.8 : 1)) / 2;
+        const z = def.art === 'hihat' ? it.d / 2 - r : 0;
+        cymbalAt(inner, 0, z, r, h, M);
+        if (def.art === 'hihat') cymbalAt(inner, 0, z, r, h - 1, M, false);
+      } else if (style === 'keys') {
+        // keyboard on an X-stand at playing height
+        const kh = 30;
+        const geo = new T.BoxGeometry(it.w, h, it.d);
+        const m = new T.Mesh(geo, [M.body, M.body, artMat(it, def), M.body, M.body, M.body]);
+        m.position.y = kh + h / 2;
+        inner.add(m, edgesAt(geo, kh + h / 2));
+        [-1, 1].forEach((side) => {
+          [-1, 1].forEach((tilt) => {
+            const leg = new T.Mesh(new T.CylinderGeometry(0.6, 0.6, kh * 1.25, 8), M.pole);
+            leg.position.set(side * it.w * 0.3, kh / 2, 0);
+            leg.rotation.x = tilt * 0.62;
+            inner.add(leg);
+          });
+        });
+        top = base + kh + h;
+      } else if (style === 'person') {
+        const bodyH = h * 0.8;
+        const body = new T.Mesh(new T.CylinderGeometry(it.w * 0.44, it.w * 0.2, bodyH, 24), M.person);
+        body.scale.z = Math.min(1, it.d / it.w + 0.1);
+        body.position.y = bodyH / 2;
+        const head = new T.Mesh(new T.SphereGeometry(Math.min(it.w * 0.2, 5), 24, 16), M.head);
+        head.position.y = bodyH + Math.min(it.w * 0.2, 5) * 1.05;
+        inner.add(body, head);
+        const nose = new T.Mesh(new T.ConeGeometry(1, 2.4, 10), M.head);
+        nose.rotation.x = Math.PI / 2;
+        nose.position.set(0, head.position.y, Math.min(it.w * 0.2, 5) + 0.8);
+        inner.add(nose);
+      } else if (style === 'truss') {
+        const geo = new T.BoxGeometry(it.w, h, it.d);
+        const am = artMat(it, def, { cutout: true });
+        const m = new T.Mesh(geo, am);
+        m.position.y = h / 2;
+        inner.add(m, edgesAt(geo, m.position.y));
+      } else if (style === 'table') {
+        const t = 1.5;
+        const geo = new T.BoxGeometry(it.w, t, it.d);
+        const m = new T.Mesh(geo, [M.body, M.body, artMat(it, def), M.body, M.body, M.body]);
+        m.position.y = h - t / 2;
+        inner.add(m, edgesAt(geo, m.position.y));
+        const lx = it.w / 2 - 3, lz = it.d / 2 - 3;
+        [[-lx, -lz], [lx, -lz], [-lx, lz], [lx, lz]].forEach(([x, z]) => {
+          const leg = new T.Mesh(new T.CylinderGeometry(0.9, 0.9, h - t, 8), M.pole);
+          leg.position.set(x, (h - t) / 2, z);
+          inner.add(leg);
+        });
+      } else if (style === 'stagepiece') {
+        const shape = pieceShape(it.w, it.d, (it.o && it.o.shape) || 'rect');
+        const geo = extrudeUp(shape, h);
+        geo.translate(-it.w / 2, 0, -it.d / 2);
+        const tm = new T.MeshStandardMaterial({ map: stageTexture({ w: it.w, d: it.d }), roughness: 0.9 });
+        tm.map.repeat.set(1 / it.w, 1 / it.d);
+        tm.map.offset.set(0, 0);
+        tm.map.flipY = false;
+        const m = new T.Mesh(geo, [tm, M.stageSide]);
+        inner.add(m, edges(geo));
+      } else {
+        // cut-out on a stand
+        const plane = new T.Mesh(new T.PlaneGeometry(it.w, it.d), artMat(it, def, { cutout: true }));
+        plane.rotation.x = -Math.PI / 2;
+        plane.position.y = h;
+        inner.add(plane);
+        if (h > 4) {
+          const pole = new T.Mesh(new T.CylinderGeometry(0.6, 0.6, h, 8), M.pole);
+          pole.position.y = h / 2;
+          inner.add(pole);
+          const foot = new T.Mesh(new T.CylinderGeometry(Math.min(it.w, it.d, 24) * 0.3, Math.min(it.w, it.d, 24) * 0.3, 0.6, 20), M.pole);
+          foot.position.y = 0.3;
+          inner.add(foot);
+        }
+      }
+      root.add(shade(g));
+      if (PLATFORM.has(def.art)) platforms.push({ it, top });
+    });
+
+    // sun and shadow area sized to the stage
+    const span = Math.max(st.w, st.d) * 1.4 + 200;
+    sun.position.set(st.w * 0.2, span, st.d + span * 0.5);
+    sun.target.position.set(st.w / 2, 0, st.d / 2);
+    const sc = sun.shadow.camera;
+    sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span; sc.near = 10; sc.far = span * 4;
+    sc.updateProjectionMatrix();
+    dirty = false;
+  }
+
+  function resize() {
+    const w = host.clientWidth, h = host.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    render();
+  }
+
+  let raf = 0;
+  function render() {
+    if (!active || raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      if (dirty) build();
+      placeCamera();
+      renderer.render(scene, camera);
+    });
+  }
+
+  function saveImage() {
+    if (dirty) build();
+    placeCamera();
+    renderer.render(scene, camera);
+    renderer.domElement.toBlob((b) => b && app.download(b, app.fileBase() + ' - 3D.png'), 'image/png');
+  }
+
+  function show(on) {
+    active = on;
+    host.classList.toggle('show', on);
+    document.getElementById('help').style.display = on ? 'none' : '';
+    document.getElementById('hud').style.display = on ? 'none' : '';
+    document.querySelectorAll('#viewSwitch button').forEach((b) => b.classList.toggle('on', (b.dataset.view === '3d') === on));
+    if (on) {
+      if (!renderer) {
+        init();
+        preset('audience');
+      }
+      dirty = true;
+      resize();
+    }
+    svg2d.style.visibility = on ? 'hidden' : '';
+  }
+
+  document.getElementById('viewSwitch').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-view]');
+    if (b) show(b.dataset.view === '3d');
+  });
+
+  SP.view3d = {
+    changed() {
+      dirty = true;
+      render();
+    },
+    show,
+    get active() { return active; },
+  };
+})();

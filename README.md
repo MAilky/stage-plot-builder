@@ -27,6 +27,10 @@ it also works if you host the folder on any static web host.
 - **Templates**: blank, four-piece band, acoustic duo, DJ set, worship band, festival stage.
 - **Export** to PDF (vector), PNG (150/300/600 dpi) or SVG on A5, A4, A3, A2, A1, US Letter or Tabloid,
   landscape or portrait, with title block, scale bar, scale ratio, and the input/monitor lists beside the plot or on a second page.
+- **3D view**: switch between "2D plan" and "3D view" above the canvas. Every item is shown at its real height,
+  standing on the stage deck (set its height on the Stage tab), risers, tables or road cases under it. Drum kits are
+  built from drums and cymbals; drum shields are clear panels; keyboards sit on stands. Orbit, pan, zoom, camera
+  presets, and Save image (PNG). You edit in 2D and the 3D view follows.
 - **Saving**: autosaves in the browser; Save/Open plot files (`.stageplot.json`).
 
 ## Project layout
@@ -39,16 +43,17 @@ js/library.js     the gear catalogue: names, real sizes, inputs
 js/templates.js   starting templates
 js/app.js         editor: state, canvas, dragging, panels, saving
 js/export.js      page layout and PDF / PNG / SVG export
-vendor/           jsPDF and svg2pdf.js (MIT) for vector PDF
+js/view3d.js      3D view
+vendor/           jsPDF and svg2pdf.js for vector PDF, three.js for 3D (all MIT)
 assets/gear/      put your own artwork here (see its README)
 ```
 
-## Adding a 3D view later
+## How the 2D and 3D views fit together
 
 The plot is stored as a plain model (`state.items` with centre position, width, depth, height, raise and rotation,
-all in inches). The 2D canvas is one renderer of it; a 3D view (for example with three.js) can read the same items and
-extrude each one to its height, without changing how plots are saved.
+all in inches). The 2D canvas (`js/app.js`) and the 3D view (`js/view3d.js`, using three.js) are both drawn from it.
+To change how a kind of item looks in 3D, edit the `STYLE` lists at the top of `js/view3d.js`.
 
 ## Licences
 
-`vendor/jspdf.umd.min.js` and `vendor/svg2pdf.umd.min.js` are MIT-licensed (see `vendor/LICENSE-*`).
+`vendor/jspdf.umd.min.js`, `vendor/svg2pdf.umd.min.js` and `vendor/three.min.js` (r159) are MIT-licensed (see `vendor/LICENSE-*`).

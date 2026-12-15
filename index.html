@@ -46,6 +46,11 @@
 
     <section class="canvas-wrap" id="canvasWrap">
       <svg id="canvas" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="view3d" id="view3d"></div>
+      <div class="view-switch" id="viewSwitch">
+        <button data-view="2d" class="on" title="Top-down plan you can edit">2D plan</button>
+        <button data-view="3d" title="Look around the stage in 3D">3D view</button>
+      </div>
       <div class="hud" id="hud"></div>
       <div class="help" id="help">
         Drag gear from the left onto the stage. Drag to move, corners to resize, the round handle to rotate (snaps to 12 clock positions; hold Shift for fine). Scroll to zoom, Space+drag or middle mouse to pan.
@@ -151,5 +156,7 @@
   <script src="js/templates.js"></script>
   <script src="js/app.js"></script>
   <script src="js/export.js"></script>
+  <script src="vendor/three.min.js"></script>
+  <script src="js/view3d.js"></script>
 </body>
 </html>
