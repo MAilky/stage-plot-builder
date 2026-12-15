@@ -549,11 +549,24 @@
     scene.environment = environment(renderer);
     scene.add(new T.HemisphereLight(0xffffff, 0x777777, 0.9));
     const sun = new T.DirectionalLight(0xffffff, 1.3);
-    sun.position.set(-0.35, 1, 0.45);
+    sun.position.set(-0.35, 1, 0.45).multiplyScalar(400);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -0.0004;
+    sun.shadow.radius = 4;
     scene.add(sun);
+    scene.add(sun.target);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    // invisible floor that only shows the shadows, so items sit on the plan
+    const catcher = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShadowMaterial({ opacity: 0.32 }));
+    catcher.rotation.x = -PI / 2;
+    catcher.position.y = 0.01;
+    catcher.receiveShadow = true;
+    scene.add(catcher);
     const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10000);
     cam.up.set(0, 0, -1);
-    pr = { renderer, scene, cam };
+    pr = { renderer, scene, cam, sun, catcher };
     return pr;
   }
 
@@ -567,13 +580,22 @@
     if (planCache.has(key)) return planCache.get(key);
     let url = null;
     try {
-      const { renderer, scene, cam } = planRenderer();
+      const { renderer, scene, cam, sun, catcher } = planRenderer();
       const big = Math.max(it.w, it.d);
       const k = Math.max(maxPx < 400 ? 0.5 : 3, Math.min(14, maxPx / big));
       const pw = Math.max(16, Math.round(it.w * k)), ph = Math.max(16, Math.round(it.d * k));
       renderer.setSize(pw, ph, false);
       const g = make(def, it, 'plan');
       scene.add(g);
+      // shadows sized to the item
+      const ext = Math.max(it.w, it.d) * 0.75 + (it.h || def.h || 10);
+      const sc = sun.shadow.camera;
+      sc.left = sc.bottom = -ext;
+      sc.right = sc.top = ext;
+      sc.near = 1;
+      sc.far = 1200;
+      sc.updateProjectionMatrix();
+      catcher.scale.set(it.w * 1.2, it.d * 1.2, 1);
       cam.left = -it.w / 2;
       cam.right = it.w / 2;
       cam.top = it.d / 2;
@@ -582,6 +604,16 @@
       cam.lookAt(0, 0, 0);
       cam.updateProjectionMatrix();
       renderer.setClearColor(0x000000, 0);
+      // pass 1 without the floor shadow gives the clean silhouette for the outline
+      catcher.visible = false;
+      renderer.render(scene, cam);
+      const sil = document.createElement('canvas');
+      sil.width = pw;
+      sil.height = ph;
+      const sx = sil.getContext('2d');
+      sx.drawImage(renderer.domElement, 0, 0);
+      // pass 2 with the soft floor shadow is the picture itself
+      catcher.visible = true;
       renderer.render(scene, cam);
       scene.remove(g);
       // outline: a dark copy grown by a pixel or two, under the picture
@@ -589,11 +621,6 @@
       c.width = pw;
       c.height = ph;
       const x = c.getContext('2d');
-      const sil = document.createElement('canvas');
-      sil.width = pw;
-      sil.height = ph;
-      const sx = sil.getContext('2d');
-      sx.drawImage(renderer.domElement, 0, 0);
       sx.globalCompositeOperation = 'source-in';
       sx.fillStyle = '#111';
       sx.fillRect(0, 0, pw, ph);
@@ -623,6 +650,18 @@
       scene.add(g);
       const box = new T.Box3().setFromObject(g);
       const sph = box.getBoundingSphere(new T.Sphere());
+      const { sun, catcher } = pr;
+      const sc = sun.shadow.camera;
+      const ext = sph.radius * 1.6;
+      sc.left = sc.bottom = -ext;
+      sc.right = sc.top = ext;
+      sc.near = 1;
+      sc.far = 1200;
+      sc.updateProjectionMatrix();
+      sun.target.position.set(sph.center.x, 0, sph.center.z);
+      sun.position.set(-0.35, 1, 0.45).multiplyScalar(400).add(sun.target.position);
+      catcher.scale.set(sph.radius * 3, sph.radius * 3, 1);
+      catcher.position.set(sph.center.x, Math.max(0.01, box.min.y + 0.01), sph.center.z);
       const cam = new T.OrthographicCamera(-sph.radius, sph.radius, sph.radius, -sph.radius, 0.1, sph.radius * 20);
       const dir = new T.Vector3(0.5, 0.55, REG[def.model].faceBack ? -1 : 1).normalize();
       cam.position.copy(sph.center).addScaledVector(dir, sph.radius * 6);
@@ -632,6 +671,9 @@
       renderer.setClearColor(0x000000, 0);
       renderer.render(scene, cam);
       scene.remove(g);
+      sun.target.position.set(0, 0, 0);
+      sun.position.set(-0.35, 1, 0.45).multiplyScalar(400);
+      catcher.position.set(0, 0.01, 0);
       url = renderer.domElement.toDataURL('image/png');
     } catch (e) {
       console.warn('thumb render failed', e);
