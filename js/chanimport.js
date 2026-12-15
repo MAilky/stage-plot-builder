@@ -229,6 +229,7 @@
         lines.push(cells.filter((c) => c.s));
       });
     }
+    if (lines.length < 2) throw new Error('That PDF has no readable text: it looks like a photo or a scan. Use a PDF saved from Excel, Numbers or Word, or the spreadsheet itself.');
     const asText = lines.map((l) => l.map((c) => c.s));
     const head = findHeader(asText);
     if (!head) return asText;
@@ -263,6 +264,7 @@
       if (!r.header) r.warn = 'No column headings found in the PDF, so names were guessed.';
       return r;
     }
+    if (/\.(jpe?g|png|heic|heif|gif|webp|tiff?|bmp)$/.test(name) || /^image\//.test(file.type)) throw new Error('Photos and scans can\'t be read. Upload a PDF saved from Excel, Numbers or Word, or the spreadsheet itself (Excel or CSV).');
     if (/\.(xlsx|xlsm|xls|ods|numbers)$/.test(name)) {
       const X = await loadXlsx();
       const wb = X.read(await file.arrayBuffer(), { type: 'array' });

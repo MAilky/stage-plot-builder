@@ -2032,8 +2032,8 @@
       <div class="btn-row"><button data-act="sbAdd" class="primary">+ Add stage box</button><button data-act="sbSpread" title="Move every box next to the inputs nearest it">Spread near the inputs</button></div>
       ${p.looms.length && p.mw ? `<p class="muted" style="font-size:12px;margin:4px 0 0">Box links in all: ${loomTotal} ${unit}.</p>` : ''}
       <h3>Channel list · ${p.inputs.length}</h3>
-      <div class="btn-row"><button data-act="chanUpload" title="PDF, Excel, CSV or TSV. Columns like Ch, Name, Mic, Stand, Box / Sat, Patch and Colour are picked up.">Upload channel list…</button></div>
-      <p class="muted" style="font-size:12px;margin:2px 0 6px">PDF, Excel or CSV with column headings such as Ch, Name, Mic, Box / Sat, Patch, Colour. It replaces the input list and sets up the boxes; Undo puts it back.</p>
+      <div class="btn-row"><button data-act="chanUpload" title="Text PDF, Excel, CSV or TSV only, no photos or scans. Columns like Ch, Name, Mic, Stand, Box / Sat, Patch and Colour are picked up.">Upload channel list…</button></div>
+      <p class="muted" style="font-size:12px;margin:2px 0 6px"><b>Clear files only:</b> a PDF saved from Excel, Numbers or Word, or the spreadsheet itself (Excel or CSV). Photos and scans won't work. It needs column headings such as Ch, Name, Mic, Box / Sat, Patch, Colour. It replaces the input list and sets up the boxes; Undo puts it back.</p>
       ${p.inputs.length ? `<table class="list"><thead><tr><th>Ch</th><th>Source</th><th>Box</th><th>Patch</th><th>Cable</th></tr></thead><tbody>${inRows}</tbody></table>${unpatched ? '' : ''}` : '<p class="empty">Inputs on the input list that belong to a piece on the plot show here.</p>'}
       <h3>Monitor sends · ${p.sends.length}</h3>
       ${p.sends.length ? `<table class="list"><thead><tr><th>Mix</th><th>To</th><th>Run</th><th>Cable</th></tr></thead><tbody>${sendRows}</tbody></table>` : `<p class="empty">${p.mw ? 'Wedges, fills and IEM packs with a mix show here.' : 'Add monitor world to work out the sends.'}</p>`}
