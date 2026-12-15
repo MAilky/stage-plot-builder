@@ -436,12 +436,17 @@
       root.add(deck);
     }
 
+    // worlds and wings, drape and backdrop, lighting rig (js/dressing3d.js)
+    if (SP.dressing3d) SP.dressing3d.build(T, root, state, H, M);
+
     // items, bottom of the list first, so platforms are known before what sits on them
     const platforms = [];
     state.items.forEach((it) => {
       const def = app.getDef(it.ref);
       const style = def.img ? (def.free ? 'flat' : 'solid') : STYLE[def.art] || 'plate';
       let base = inStage(it.x, it.y) ? H : 0;
+      const wd = SP.dressing3d && SP.dressing3d.worldAt(state, it.x, it.y);
+      if (wd) base = wd.h || 0;
       platforms.forEach((p) => {
         if (p.top > base && inside(it, p.it)) base = p.top;
       });

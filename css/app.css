@@ -261,3 +261,6 @@ table.list tr.hl td { background: var(--accent-soft); }
 .canvas-wrap.is3d .view-switch { border-left: 0; padding-left: 4px; }
 #canvas .group-box { stroke-dasharray: 6 4; }
 #canvas .group-box.grouped { stroke-dasharray: none; stroke-opacity: .7; }
+.world-card { border: 1px solid var(--line); border-radius: 10px; padding: 8px 8px 0; margin-bottom: 8px; background: #fff; }
+.world-card .row { margin-bottom: 6px; }
+.check-grid { display: grid; grid-template-columns: 1fr 1fr; }

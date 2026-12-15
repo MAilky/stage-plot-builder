@@ -260,6 +260,17 @@
       b.x2 = Math.max(b.x2, a.x2);
       b.y2 = Math.max(b.y2, a.y2 + (it.showLabel ? state.settings.labelSize * 2.5 : 0));
     });
+    trussLines().forEach(([, , y]) => {
+      b.x1 = Math.min(b.x1, -30);
+      b.x2 = Math.max(b.x2, st.w + 80);
+      b.y2 = Math.max(b.y2, y + 30);
+    });
+    (state.worlds || []).forEach((w) => {
+      b.x1 = Math.min(b.x1, w.x - w.w / 2);
+      b.x2 = Math.max(b.x2, w.x + w.w / 2);
+      b.y1 = Math.min(b.y1, w.y - w.d / 2);
+      b.y2 = Math.max(b.y2, w.y + w.d / 2);
+    });
     if (state.settings.showDims) {
       b.y1 = Math.min(b.y1, -28);
       b.x2 = Math.max(b.x2, st.w + 28);
@@ -382,6 +393,8 @@
       out += `<g clip-path="url(#${opts.idp}stageClip)">${g}</g>`;
     }
     out += `${stagePath()} fill="none" stroke="#111" stroke-width="${f(hair * 3)}"/>`;
+    out += worldsMarkup(hair, opts.interactive);
+    out += setMarkup(hair);
     // front of stage
     const fsz = Math.max(s.labelSize, Math.min(st.w / 40, 14));
     out += `<text x="${f(st.w / 2)}" y="${f(st.d + fsz * 1.6)}" font-family="Helvetica, Arial, sans-serif" font-size="${f(fsz)}" font-weight="bold" letter-spacing="${f(fsz * 0.15)}" text-anchor="middle" dominant-baseline="central" fill="#111">FRONT OF STAGE · AUDIENCE</text>`;
@@ -399,6 +412,7 @@
         ? `<g class="item${it.lock ? ' locked' : ''}" data-id="${it.id}">${itemMarkup(it)}</g>`
         : itemMarkup(it);
     });
+    out += cableMarkup(hair);
     state.items.forEach((it) => (out += annotationMarkup(it)));
     return out;
   }
@@ -514,6 +528,7 @@
 
   let drag = null;
   let spaceDown = false;
+  let placingMW = false;
   const snapV = (v, e) => (state.settings.snap && !(e && e.altKey) ? Math.round(v / state.settings.snapStep) * state.settings.snapStep : v);
 
   svg.addEventListener('pointerdown', (e) => {
@@ -525,6 +540,23 @@
       svg.classList.add('panning');
       e.preventDefault();
       return;
+    }
+    if (placingMW) {
+      placingMW = false;
+      svg.style.cursor = '';
+      const mw = monWorld() || addWorld('monitor');
+      mw.x = snapV(p.x, e);
+      mw.y = snapV(p.y, e);
+      commit();
+      return;
+    }
+    const wEl = e.target.closest('[data-world]');
+    if (wEl && !e.target.closest('.item')) {
+      const m = worlds().find((w) => w.id === wEl.dataset.world);
+      if (m) {
+        drag = { mode: 'mw', world: m, start: p, ox: m.x, oy: m.y, moved: false };
+        return;
+      }
     }
     const h = e.target.closest('[data-h]');
     if (h && h.dataset.h === 'grot' && sel.size > 1) {
@@ -604,6 +636,14 @@
       renderScene();
       return;
     }
+    if (drag.mode === 'mw') {
+      const m = drag.world;
+      m.x = snapV(drag.ox + p.x - drag.start.x, e);
+      m.y = snapV(drag.oy + p.y - drag.start.y, e);
+      drag.moved = true;
+      renderScene();
+      return;
+    }
     if (drag.mode === 'grotate') {
       let delta = ((Math.atan2(p.y - drag.cy, p.x - drag.cx) - drag.a0) * 180) / Math.PI;
       const step = e.shiftKey ? 1 : state.settings.rotStep;
@@ -634,7 +674,7 @@
     const d = drag;
     drag = null;
     svg.classList.remove('panning');
-    if ((d.mode === 'move' || d.mode === 'resize' || d.mode === 'rotate' || d.mode === 'grotate') && d.moved) commit();
+    if ((d.mode === 'move' || d.mode === 'resize' || d.mode === 'rotate' || d.mode === 'grotate' || d.mode === 'mw') && d.moved) commit();
     else {
       renderOverlay();
       if (d.mode === 'marquee') renderPanel();
@@ -945,7 +985,7 @@
 
   /* ---------------------------------------------------------------- panel */
 
-  const TAB_TITLES = { gear: 'Gear', stage: 'Stage', inputs: 'Input list', monitors: 'Monitor mixes', info: 'Show info' };
+  const TAB_TITLES = { gear: 'Gear', stage: 'Stage', inputs: 'Input list', monitors: 'Monitor mixes', engineer: 'Sound engineer', info: 'Show info' };
 
   function setDrawer(open) {
     $('workbench').classList.toggle('drawer-closed', !open);
@@ -999,6 +1039,7 @@
     if (tab === 'stage') body.innerHTML = stagePanel();
     else if (tab === 'inputs') body.innerHTML = inputsPanel();
     else if (tab === 'monitors') body.innerHTML = monitorsPanel();
+    else if (tab === 'engineer') body.innerHTML = engineerPanel();
     else if (tab === 'info') body.innerHTML = infoPanel();
     else body.innerHTML = '';
     // the inspector card floats over the plot while something is selected
@@ -1091,6 +1132,9 @@
       <div class="btn-row"><button data-act="dup">Duplicate</button><button data-act="${it.lock ? 'unlock' : 'lock'}">${it.lock ? 'Unlock' : 'Lock'}</button><button data-act="addinput">+ Input</button><button data-act="del" class="danger">Delete</button></div>`;
   }
 
+  const worldNum = (k, label, inches) =>
+    `<label class="fld"><span class="lbl">${label}</span><span class="unit-in"><input type="number" data-wf="${k}" step="${state.settings.units === 'm' ? 0.01 : 0.1}" value="${fmtNum(inches)}"/><span class="unit-tag">${unitTag()}</span></span></label>`;
+
   function stagePanel() {
     const s = state.settings, st = state.stage;
     const bg = state.bg;
@@ -1113,6 +1157,30 @@
       <label class="check"><input type="checkbox" id="sChannels" ${s.showChannels ? 'checked' : ''}/> Show channel and monitor numbers</label>
       <label class="check"><input type="checkbox" id="sDims" ${s.showDims ? 'checked' : ''}/> Show stage dimensions</label>
       <div class="row one"><label class="fld"><span class="lbl">Label size</span><input type="range" id="sLabelSize" min="3" max="16" step="0.5" value="${s.labelSize}"/></label></div>
+      <h3>Off-stage areas</h3>
+      <p class="muted" style="font-size:12px;margin-top:0">Wings and worlds beside the stage, each with its own floor height. Drag them on the plot.</p>
+      ${worlds().map((w) => `<div class="world-card" data-wid="${w.id}">
+        <div class="row" style="grid-template-columns:1fr auto"><input data-wf="label" value="${esc(w.label)}"/><button data-act="worldDel" data-id="${w.id}" class="danger" title="Remove">×</button></div>
+        <div class="row three">${worldNum('w', 'Width', w.w)}${worldNum('d', 'Depth', w.d)}${worldNum('h', 'Height', w.h)}</div>
+        <div class="row">${worldNum('lx', 'Left edge from stage left', w.x - w.w / 2)}${worldNum('fy', 'Front edge from stage front', state.stage.d - w.y - w.d / 2)}</div>
+      </div>`).join('')}
+      <div class="btn-row"><button data-act="worldAdd" data-kind="monitor">+ Monitor world</button><button data-act="worldAdd" data-kind="lighting">+ Lighting world</button><button data-act="worldAdd" data-kind="foh">+ FOH</button><button data-act="worldAdd" data-kind="wing">+ Wing</button></div>
+      <h3>Backdrop</h3>
+      <label class="check"><input type="checkbox" id="setDrape" ${setd().drape ? 'checked' : ''}/> Black upstage drape</label>
+      <div class="btn-row"><button data-act="backdropUpload">${setd().backdrop ? 'Replace backdrop picture' : 'Upload backdrop picture'}</button>${setd().backdrop ? '<button data-act="backdropRemove" class="danger">Remove</button>' : ''}</div>
+      ${setd().backdrop ? `<img class="logo-prev" src="${setd().backdrop.img}" alt="Backdrop"/>` : ''}
+      <div class="row"><label class="fld"><span class="lbl">Picture fit</span><select id="setFit">${[['fit', 'Fit (whole picture, centred)'], ['fill', 'Fill (crop to cover)'], ['stretch', 'Stretch to the drape'], ['tile', 'Tile']].map(([v, n]) => `<option value="${v}"${setd().fit === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>${numField('setH', 'Drape height', setd().height, { min: 1 })}</div>
+      <p class="muted" style="font-size:12px;margin:0">Shows in the 3D view along the back of the stage. The picture sits on the black drape.</p>
+      <h3>Lighting rig</h3>
+      <div class="check-grid">
+        <label class="check"><input type="checkbox" id="rigUs" ${rig().us ? 'checked' : ''}/> Upstage truss</label>
+        <label class="check"><input type="checkbox" id="rigMs" ${rig().ms ? 'checked' : ''}/> Mid-stage truss</label>
+        <label class="check"><input type="checkbox" id="rigDs" ${rig().ds ? 'checked' : ''}/> Downstage truss</label>
+        <label class="check"><input type="checkbox" id="rigFront" ${rig().front ? 'checked' : ''}/> Front truss (FOH)</label>
+      </div>
+      <label class="check"><input type="checkbox" id="rigBeams" ${rig().beams ? 'checked' : ''}/> Light beams in the 3D view</label>
+      <div class="row three">${numField('rigTrim', 'Trim height', rig().trim, { min: 1 })}<label class="fld"><span class="lbl">Lights per truss</span><input type="number" id="rigPer" min="2" max="16" step="1" value="${rig().perTruss}"/></label><label class="fld"><span class="lbl">Colour</span><select id="rigColour">${[['warm', 'Warm white'], ['cool', 'Cool white'], ['amber', 'Amber'], ['blue', 'Blue'], ['magenta', 'Magenta'], ['mixed', 'Mixed']].map(([v, n]) => `<option value="${v}"${rig().colour === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
+      <p class="muted" style="font-size:12px;margin:0">A generic rig to make the stage picture; trim is measured from the stage deck.</p>
       <h3>Venue floor plan</h3>
       <p class="muted" style="font-size:12px;margin-top:0">Put a picture of the venue's plan behind the stage, then set how wide it is in real life so it lines up to scale.</p>
       <div class="btn-row"><button data-act="bgUpload">${bg ? 'Replace image' : 'Upload image'}</button>${bg ? '<button data-act="bgRemove" class="danger">Remove</button>' : ''}</div>
@@ -1208,7 +1276,29 @@
       case 'iEmail': state.info.email = t.value; break;
       case 'iDate': state.info.date = t.value; break;
       case 'iNotes': state.info.notes = t.value; break;
+      case 'eEnds': if (ok() && num() >= 0) eng().ends = fromDisp(num()); break;
+      case 'setH': if (ok() && num() > 0) setd().height = fromDisp(num()); break;
+      case 'rigTrim': if (ok() && num() > 0) rig().trim = fromDisp(num()); break;
+      case 'rigPer': if (ok() && num() >= 2) rig().perTruss = Math.min(16, Math.round(num())); break;
       default: {
+        const wrow = t.closest('[data-wid]');
+        if (wrow && t.dataset.wf) {
+          const w = worlds().find((x) => x.id === wrow.dataset.wid);
+          if (w) {
+            if (t.dataset.wf === 'label') w.label = t.value;
+            else if (ok()) {
+              const v = fromDisp(num());
+              const k = t.dataset.wf;
+              if (k === 'lx') w.x = v + w.w / 2;
+              else if (k === 'fy') w.y = state.stage.d - v - w.d / 2;
+              else if (k === 'h') w.h = Math.max(0, v);
+              else if (v > 0) w[k] = v;
+            }
+          }
+          renderScene();
+          pendingCommit = true;
+          return;
+        }
         const row = t.closest('tr');
         if (row && t.dataset.f) {
           const list = row.dataset.ch ? state.channels : state.mixes;
@@ -1241,6 +1331,17 @@
       case 'sLabels': s.showLabels = t.checked; break;
       case 'sChannels': s.showChannels = t.checked; break;
       case 'sDims': s.showDims = t.checked; break;
+      case 'eShow': eng().show = t.checked; break;
+      case 'setDrape': setd().drape = t.checked; break;
+      case 'setFit': setd().fit = t.value; break;
+      case 'rigUs': rig().us = t.checked; break;
+      case 'rigMs': rig().ms = t.checked; break;
+      case 'rigDs': rig().ds = t.checked; break;
+      case 'rigFront': rig().front = t.checked; break;
+      case 'rigBeams': rig().beams = t.checked; break;
+      case 'rigColour': rig().colour = t.value; break;
+      case 'eSpare': eng().spare = +t.value; break;
+      case 'eLabels': eng().labels = t.value; break;
     }
     pendingCommit = false;
     // keep focus in text boxes: don't rebuild the panel for typed values
@@ -1310,7 +1411,7 @@
     const act = t.closest('[data-act]');
     if (!act) return;
     e.preventDefault();
-    doAction(act.dataset.act, items);
+    doAction(act.dataset.act, items, act);
   });
 
   function syncMixName(it) {
@@ -1320,7 +1421,7 @@
     });
   }
 
-  function doAction(a, items) {
+  function doAction(a, items, el) {
     const step = state.settings.rotStep;
     const unlocked = items.filter((i) => !i.lock);
     const bx = (i) => aabb(i);
@@ -1353,6 +1454,11 @@
         break;
       }
       case 'csvInputs': return downloadCSV();
+      case 'engCsv': return downloadCableCSV();
+      case 'gotoStage': return setTab('stage');
+      case 'worldAdd': addWorld(el.dataset.kind); break;
+      case 'worldDel': state.worlds = worlds().filter((w) => w.id !== el.dataset.id); break;
+      case 'engPlace': if (!monWorld()) addWorld('monitor'); placingMW = true; svg.style.cursor = 'crosshair'; toast('Click on the plot where monitor world goes'); return;
       case 'alignL': { const v = Math.min(...items.map((i) => bx(i).x1)); unlocked.forEach((i) => (i.x += v - bx(i).x1)); break; }
       case 'alignR': { const v = Math.max(...items.map((i) => bx(i).x2)); unlocked.forEach((i) => (i.x += v - bx(i).x2)); break; }
       case 'alignC': { const v = items.reduce((s, i) => s + i.x, 0) / items.length; unlocked.forEach((i) => (i.x = v)); break; }
@@ -1374,6 +1480,8 @@
         fitView();
       }, 2400);
       case 'bgRemove': state.bg = null; break;
+      case 'backdropUpload': return pickImage((url, img) => { setd().backdrop = { img: url, ar: img.naturalWidth / img.naturalHeight }; setd().drape = true; commit(); }, 2400);
+      case 'backdropRemove': setd().backdrop = null; break;
       case 'logoUpload': return pickImage((url) => { state.info.logo = url; commit(); }, 800);
       case 'logoRemove': state.info.logo = null; break;
     }
@@ -1407,6 +1515,256 @@
       r.readAsDataURL(file);
     };
     input.click();
+  }
+
+  /* ------------------------------------------------- sound engineer mode */
+  // Cable runs: every input goes to the nearest stage box, every stage box to
+  // monitor world, and monitor world out to each wedge / fill / IEM. Runs go
+  // across the stage first and then up or down it (an L shape), the way cable
+  // is laid along the deck.
+
+  const CABLE_M = [1, 2, 3, 5, 10, 15, 20, 25, 30, 50];
+  const CABLE_FT = [3, 6, 10, 15, 20, 25, 30, 50, 75, 100];
+  const LOOM_M = [10, 15, 20, 25, 30, 50, 75, 100];
+  const LOOM_FT = [25, 50, 75, 100, 150, 200, 300];
+
+  function eng() {
+    if (!state.eng) state.eng = { show: true, labels: 'boxes', spare: 10, ends: 24 };
+    return state.eng;
+  }
+
+  // Off-stage areas: monitor world, lighting world, wings. Each has a size and
+  // a floor height, and sits beside (or below) the stage on the venue floor.
+  const WORLD_KINDS = {
+    monitor: { label: 'Monitor world', w: 12 * 12, d: 8 * 12 },
+    lighting: { label: 'Lighting world', w: 10 * 12, d: 8 * 12 },
+    foh: { label: 'FOH', w: 16 * 12, d: 10 * 12 },
+    wing: { label: 'Wing', w: 16 * 12, d: 16 * 12 },
+  };
+  function worlds() {
+    if (!state.worlds) state.worlds = [];
+    return state.worlds;
+  }
+  function addWorld(kind) {
+    const k = WORLD_KINDS[kind];
+    const st = state.stage;
+    const n = worlds().filter((w) => w.kind === kind).length;
+    const left = kind !== 'lighting';
+    const wd = { id: uid('w'), kind, label: k.label + (n ? ' ' + (n + 1) : ''), w: k.w, d: k.d, h: kind === 'foh' ? 0 : st.height || 0 };
+    if (kind === 'foh') Object.assign(wd, { x: st.w / 2, y: st.d + 60 * 12 });
+    else Object.assign(wd, { x: left ? -k.w / 2 - 24 : st.w + k.w / 2 + 24, y: Math.min(st.d - k.d / 2, k.d / 2 + 24 + n * (k.d + 24)) });
+    worlds().push(wd);
+    return wd;
+  }
+  const inWorld = (p, w) => Math.abs(p.x - w.x) <= w.w / 2 && Math.abs(p.y - w.y) <= w.d / 2;
+  function floorHeightAt(p) {
+    const w = worlds().find((w) => inWorld(p, w));
+    if (w) return w.h || 0;
+    const st = state.stage;
+    return p.x >= 0 && p.x <= st.w && p.y >= 0 && p.y <= st.d ? st.height || 0 : 0;
+  }
+  const monWorld = () => worlds().find((w) => w.kind === 'monitor') || null;
+
+  // Set dressing: a backdrop picture or a black drape on the upstage edge, and
+  // a generic lighting rig of trusses with lights on them.
+  function setd() {
+    if (!state.set) state.set = { drape: false, backdrop: null, fit: 'fit', height: 16 * 12 };
+    return state.set;
+  }
+  function rig() {
+    if (!state.rig) state.rig = { us: false, ms: false, ds: false, front: false, beams: true, trim: 22 * 12, colour: 'warm', perTruss: 6 };
+    return state.rig;
+  }
+  // truss lines across the stage: [key, label, y]
+  function trussLines() {
+    const r = state.rig;
+    if (!r) return [];
+    const d = state.stage.d;
+    const out = [];
+    if (r.us) out.push(['us', 'US TRUSS', 30]);
+    if (r.ms) out.push(['ms', 'MS TRUSS', d / 2]);
+    if (r.ds) out.push(['ds', 'DS TRUSS', d - 30]);
+    if (r.front) out.push(['front', 'FRONT TRUSS', d + 12 * 12]);
+    return out;
+  }
+  function setMarkup(hair) {
+    let s = '';
+    const st = state.stage;
+    const sd = state.set;
+    if (sd && (sd.drape || sd.backdrop)) {
+      const lab = sd.backdrop ? 'BACKDROP' : 'UPSTAGE DRAPE';
+      s += `<rect x="0" y="-5" width="${f(st.w)}" height="5" fill="${sd.backdrop ? '#7a5a40' : '#111'}"/>`;
+      s += `<text x="${f(st.w * 0.12)}" y="-10" font-family="Helvetica, Arial, sans-serif" font-size="6" font-weight="bold" text-anchor="middle" fill="#333">${lab}</text>`;
+    }
+    const r = state.rig;
+    trussLines().forEach(([k, lab, y]) => {
+      const x1 = -24, x2 = st.w + 24, h = 12;
+      let z = '';
+      for (let x = x1; x < x2; x += 12) z += `M${f(x)} ${f(y - h / 2)} L${f(Math.min(x + 12, x2))} ${f(y + h / 2)} `;
+      s += `<g opacity="0.75"><rect x="${f(x1)}" y="${f(y - h / 2)}" width="${f(x2 - x1)}" height="${h}" fill="none" stroke="#555" stroke-width="${f(Math.max(hair * 1.5, 0.6))}"/><path d="${z}" fill="none" stroke="#888" stroke-width="${f(Math.max(hair, 0.4))}"/>`;
+      const n = Math.max(2, r.perTruss || 6);
+      for (let i = 0; i < n; i++) {
+        const x = (st.w * (i + 0.5)) / n;
+        s += `<circle cx="${f(x)}" cy="${f(y + h / 2 + 7)}" r="5.5" fill="#fff" stroke="#333" stroke-width="${f(Math.max(hair * 1.5, 0.6))}"/><path d="M${f(x - 2.5)} ${f(y + h / 2 + 7)} h5" stroke="#333" stroke-width="0.8"/>`;
+      }
+      s += `<text x="${f(x2 + 4)}" y="${f(y)}" font-family="Helvetica, Arial, sans-serif" font-size="6" font-weight="bold" dominant-baseline="central" fill="#555">${lab}</text></g>`;
+    });
+    return s;
+  }
+
+  function worldsMarkup(hair, interactive) {
+    let s = '';
+    worlds().forEach((w) => {
+      const x = w.x - w.w / 2, y = w.y - w.d / 2;
+      const fs = Math.max(6, Math.min(10, w.w / 14));
+      s += `<g${interactive ? ` class="world" data-world="${w.id}" style="cursor:move"` : ''}>`;
+      s += `<rect x="${f(x)}" y="${f(y)}" width="${f(w.w)}" height="${f(w.d)}" fill="#f4efe8" stroke="#5a3a22" stroke-width="${f(Math.max(hair * 2, 0.8))}" stroke-dasharray="8 4"/>`;
+      s += `<text x="${f(w.x)}" y="${f(y + fs * 1.4)}" font-family="Helvetica, Arial, sans-serif" font-size="${f(fs)}" font-weight="bold" text-anchor="middle" dominant-baseline="central" fill="#5a3a22">${esc(w.label.toUpperCase())}</text>`;
+      s += `<text x="${f(w.x)}" y="${f(y + fs * 2.7)}" font-family="Helvetica, Arial, sans-serif" font-size="${f(fs * 0.75)}" text-anchor="middle" dominant-baseline="central" fill="#5a3a22">${esc(fmtLen(w.w))} × ${esc(fmtLen(w.d))} · ${w.h ? esc(fmtLen(w.h)) + ' high' : 'floor level'}</text>`;
+      s += '</g>';
+    });
+    return s;
+  }
+  const isBox = (it) => {
+    const d = getDef(it.ref);
+    return d.art === 'stagebox' || /stage ?box|stagerack|sub-?snake|\bdl\d{2,}|sd-?rack|mini-?rack/i.test(d.name || '');
+  };
+  function boxCapacity(it) {
+    const d = getDef(it.ref);
+    const m = /(\d+)\s*(?:ch|channel)/i.exec((it.label || '') + ' ' + (d.name || ''));
+    if (m) return +m[1];
+    const o = { ...(d.o || {}), ...(it.o || {}) };
+    return o.cols && o.rows ? o.cols * o.rows : 16;
+  }
+  const manhattan = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+  // real cable length in inches: the run plus spare plus a tail at each end;
+  // a drop off the front or side of the deck adds the stage height
+  function cableLen(a, b) {
+    const e = eng();
+    const drop = Math.abs(floorHeightAt(a) - floorHeightAt(b));
+    return manhattan(a, b) * (1 + (e.spare || 0) / 100) + (e.ends || 0) + drop;
+  }
+  function pickSize(inches, loom) {
+    const metric = state.settings.units === 'm';
+    const list = metric ? (loom ? LOOM_M : CABLE_M) : loom ? LOOM_FT : CABLE_FT;
+    const v = metric ? inches / IN_PER_M : inches / 12;
+    const hit = list.find((x) => x >= v - 1e-6);
+    if (hit === undefined) {
+      const top = list[list.length - 1];
+      const n = Math.ceil(v / top);
+      return { n, size: top, label: `${n} × ${top}${metric ? ' m' : ' ft'}` };
+    }
+    return { n: 1, size: hit, label: `${hit}${metric ? ' m' : ' ft'}` };
+  }
+
+  function cablePlan() {
+    const mwA = monWorld();
+    const mw = mwA ? { x: mwA.x, y: mwA.y } : { x: state.stage.w / 2, y: -48 };
+    const boxes = state.items.filter(isBox);
+    const used = new Map(boxes.map((b) => [b.id, 0]));
+    const inputs = [];
+    state.channels.forEach((c, i) => {
+      const src = c.itemId && getItem(c.itemId);
+      if (!src || isBox(src)) return;
+      let box = null;
+      const byDist = boxes.slice().sort((p, q) => manhattan(src, p) - manhattan(src, q));
+      box = byDist.find((b) => used.get(b.id) < boxCapacity(b)) || byDist[0] || null;
+      if (box) used.set(box.id, used.get(box.id) + 1);
+      const to = box || mw;
+      const len = cableLen(src, to);
+      inputs.push({ ch: i + 1, name: c.name, src, box, from: { x: src.x, y: src.y }, to: { x: to.x, y: to.y }, len, cable: pickSize(len) });
+    });
+    const looms = boxes.map((b) => {
+      const len = cableLen(b, mw);
+      return { box: b, used: used.get(b.id), cap: boxCapacity(b), from: { x: b.x, y: b.y }, to: mw, len, cable: pickSize(len, true) };
+    });
+    const sends = [];
+    state.mixes.forEach((m, i) => {
+      const it = m.itemId && getItem(m.itemId);
+      if (!it) return;
+      const len = cableLen(mw, it);
+      sends.push({ mix: i + 1, name: m.name, it, from: mw, to: { x: it.x, y: it.y }, len, cable: pickSize(len) });
+    });
+    // pull list: how many of each length to bring
+    const pull = {};
+    const add = (kind, c) => {
+      const k = kind + '|' + c.size;
+      pull[k] = (pull[k] || 0) + c.n;
+    };
+    inputs.forEach((r) => add('Mic / line (XLR)', r.cable));
+    sends.forEach((r) => add('Monitor send', r.cable));
+    looms.forEach((r) => add('Multicore / stage box link', r.cable));
+    return { mw, mwA, boxes, inputs, looms, sends, pull };
+  }
+
+  function cableMarkup(hair) {
+    const e = state.eng;
+    if (!(e && e.show) && tab !== 'engineer') return '';
+    if (!monWorld()) return '';
+    const plan = cablePlan();
+    const L = (r, cls, w, dash) => {
+      const mid = { x: r.to.x, y: r.from.y };
+      return `<path d="M${f(r.from.x)} ${f(r.from.y)} H${f(r.to.x)} V${f(r.to.y)}" fill="none" stroke="${cls}" stroke-width="${f(w)}"${dash ? ` stroke-dasharray="${dash}"` : ''} stroke-linejoin="round" opacity="0.85"/>` + (r.label ? lenTag(mid, r.label, cls) : '');
+    };
+    const lenTag = (p, t, c) => {
+      const w = t.length * 3.6 + 6;
+      return `<g transform="translate(${f(p.x)} ${f(p.y)})"><rect x="${f(-w / 2)}" y="-5" width="${f(w)}" height="10" rx="2" fill="#fff" stroke="${c}" stroke-width="0.6"/><text y="0" font-family="Helvetica, Arial, sans-serif" font-size="6.5" text-anchor="middle" dominant-baseline="central" fill="#222">${esc(t)}</text></g>`;
+    };
+    const lab = (e && e.labels) || 'boxes';
+    const all = lab === 'all';
+    let s = '<g class="cables" pointer-events="none">';
+    plan.inputs.forEach((r) => (s += L({ ...r, label: all ? r.cable.label : '' }, '#d4743c', Math.max(hair * 1.5, 0.8), '3 2')));
+    plan.sends.forEach((r) => (s += L({ ...r, label: all ? r.cable.label : '' }, '#3f7f8c', Math.max(hair * 1.5, 0.8), '5 2')));
+    plan.looms.forEach((r) => (s += L({ ...r, label: lab !== 'none' ? r.cable.label : '' }, '#5a3a22', Math.max(hair * 4, 2.2))));
+    s += '</g>';
+    return s;
+  }
+
+  function engineerPanel() {
+    const e = eng();
+    const p = cablePlan();
+    const unit = state.settings.units === 'm' ? 'm' : 'ft';
+    const box = (b) => esc(b.label || getDef(b.ref).name);
+    const inRows = p.inputs.map((r) => `<tr><td class="num">${r.ch}</td><td>${esc(r.name)}</td><td>${r.box ? box(r.box) : '<i>mon world</i>'}</td><td>${fmtLen(r.len)}</td><td><b>${r.cable.label}</b></td></tr>`).join('');
+    const loomRows = p.looms.map((r) => `<tr class="${r.used > r.cap ? 'hl' : ''}"><td><span class="src" data-pick="${r.box.id}" style="padding:0;color:var(--ink)">${box(r.box)}</span></td><td>${r.used}/${r.cap}</td><td>${fmtLen(r.len)}</td><td><b>${r.cable.label}</b></td></tr>`).join('');
+    const sendRows = p.sends.map((r) => `<tr><td class="num">M${r.mix}</td><td>${esc(r.name)}</td><td>${fmtLen(r.len)}</td><td><b>${r.cable.label}</b></td></tr>`).join('');
+    const pull = Object.entries(p.pull)
+      .sort()
+      .map(([k, n]) => { const [kind, size] = k.split('|'); return `<tr><td>${esc(kind)}</td><td>${size} ${unit}</td><td><b>× ${n}</b></td></tr>`; })
+      .join('');
+    const total = p.inputs.concat(p.sends).reduce((s, r) => s + r.cable.size * r.cable.n, 0);
+    const loomTotal = p.looms.reduce((s, r) => s + r.cable.size * r.cable.n, 0);
+    return `<p class="muted" style="font-size:12px;margin:0 0 6px">Place monitor world and your stage boxes. Each input runs to its nearest stage box, each box runs to monitor world, and monitor world feeds each wedge. Runs go across, then up or down the stage.</p>
+      <h3>Monitor world</h3>
+      ${p.mwA ? `<p style="margin:0 0 6px"><b>${esc(p.mwA.label)}</b> · ${fmtLen(p.mwA.w)} × ${fmtLen(p.mwA.d)} · ${p.mwA.h ? fmtLen(p.mwA.h) + ' high' : 'floor level'}</p>
+      <div class="btn-row"><button data-act="engPlace">Click on the plot to move it</button><button data-act="gotoStage">Size and height…</button></div>
+      <p class="muted" style="font-size:12px;margin:0">Or drag it on the plot. Height differences between the deck, the wings and the floor are added to every run.</p>` : `<p class="empty">No monitor world yet.</p><div class="btn-row"><button data-act="worldAdd" data-kind="monitor" class="primary">+ Add monitor world</button></div>`}
+      <h3>Allowances</h3>
+      <div class="row"><label class="fld"><span class="lbl">Spare on every run</span><select id="eSpare">${[0, 5, 10, 15, 20, 25].map((v) => `<option value="${v}"${e.spare === v ? ' selected' : ''}>${v}%</option>`).join('')}</select></label>${numField('eEnds', 'Tails (both ends)', e.ends, { min: 0 })}</div>
+      <h3>On the plot</h3>
+      <label class="check"><input type="checkbox" id="eShow" ${e.show ? 'checked' : ''}/> Show cable runs (also in exports)</label>
+      <div class="row one"><label class="fld"><span class="lbl">Length labels</span><select id="eLabels">${[['boxes', 'Stage box runs only'], ['all', 'Every run'], ['none', 'None']].map(([v, n]) => `<option value="${v}"${e.labels === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
+      <h3>Infrastructure · stage boxes to monitor world</h3>
+      ${p.looms.length ? `<table class="list"><thead><tr><th>Stage box</th><th>Used</th><th>Run</th><th>Cable</th></tr></thead><tbody>${loomRows}</tbody></table><p class="muted" style="font-size:12px">Total multicore: ${loomTotal} ${unit}</p>` : '<p class="empty">No stage boxes yet. Add one from Power, DI &amp; Stageboxes; until then inputs run straight to monitor world.</p>'}
+      <h3>Inputs · ${p.inputs.length}</h3>
+      ${p.inputs.length ? `<table class="list"><thead><tr><th>Ch</th><th>Source</th><th>To</th><th>Run</th><th>Cable</th></tr></thead><tbody>${inRows}</tbody></table>` : '<p class="empty">Inputs on the input list that belong to a piece on the plot show here.</p>'}
+      <h3>Monitor sends · ${p.sends.length}</h3>
+      ${p.sends.length ? `<table class="list"><thead><tr><th>Mix</th><th>To</th><th>Run</th><th>Cable</th></tr></thead><tbody>${sendRows}</tbody></table>` : '<p class="empty">Wedges, fills and IEM packs with a mix show here.</p>'}
+      <h3>Pull list</h3>
+      ${pull ? `<table class="list"><tbody>${pull}</tbody></table><p class="muted" style="font-size:12px">Signal cable: ${total} ${unit} in all.</p>` : '<p class="empty">Nothing to pull yet.</p>'}
+      <div class="btn-row"><button data-act="engCsv">Download cable list (CSV)</button></div>`;
+  }
+
+  function downloadCableCSV() {
+    const p = cablePlan();
+    const q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+    let csv = 'Type,Ref,From,To,Run,Cable\n';
+    p.looms.forEach((r) => (csv += ['Multicore', '', q(r.box.label || getDef(r.box.ref).name), 'Monitor world', q(fmtLen(r.len)), q(r.cable.label)].join(',') + '\n'));
+    p.inputs.forEach((r) => (csv += ['Input', r.ch, q(r.name), q(r.box ? r.box.label || getDef(r.box.ref).name : 'Monitor world'), q(fmtLen(r.len)), q(r.cable.label)].join(',') + '\n'));
+    p.sends.forEach((r) => (csv += ['Monitor send', 'M' + r.mix, 'Monitor world', q(r.name), q(fmtLen(r.len)), q(r.cable.label)].join(',') + '\n'));
+    csv += '\nPull list\nType,Length,Quantity\n';
+    Object.entries(p.pull).sort().forEach(([k, n]) => { const [kind, size] = k.split('|'); csv += [q(kind), q(size + (state.settings.units === 'm' ? ' m' : ' ft')), n].join(',') + '\n'; });
+    download(new Blob([csv], { type: 'text/csv' }), fileBase() + ' - cable list.csv');
   }
 
   function downloadCSV() {

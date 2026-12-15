@@ -1,0 +1,202 @@
+/*
+ * 3D set dressing for the stage: off-stage worlds and wings at their own
+ * height, a black upstage drape with an optional backdrop picture, and a
+ * generic lighting rig (trusses, fixtures and soft light beams).
+ * view3d.js calls SP.dressing3d.build() on every rebuild.
+ */
+(function () {
+  const SP = window.SP;
+  const texCache = new Map();
+  const COLOURS = {
+    warm: [0xffd9a0],
+    cool: [0xe6f0ff],
+    amber: [0xffa040],
+    blue: [0x4a6dff],
+    magenta: [0xff3fb4],
+    mixed: [0xffa040, 0x4a6dff, 0xff3fb4, 0xffd9a0, 0x3fd0ff],
+  };
+
+  function drapeTexture(T) {
+    if (texCache.has('drape')) return texCache.get('drape');
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 8;
+    const g = c.getContext('2d');
+    for (let x = 0; x < 256; x++) {
+      const v = 14 + Math.round(10 * (0.5 + 0.5 * Math.sin((x / 256) * Math.PI * 2 * 6)));
+      g.fillStyle = `rgb(${v},${v},${v + 2})`;
+      g.fillRect(x, 0, 1, 8);
+    }
+    const t = new T.CanvasTexture(c);
+    t.wrapS = T.RepeatWrapping;
+    if ('colorSpace' in t) t.colorSpace = T.SRGBColorSpace;
+    texCache.set('drape', t);
+    return t;
+  }
+
+  function imageTexture(T, url) {
+    if (texCache.has(url)) return texCache.get(url);
+    const t = new T.TextureLoader().load(url, () => window.dispatchEvent(new Event('sp:models-ready')));
+    if ('colorSpace' in t) t.colorSpace = T.SRGBColorSpace;
+    t.anisotropy = 4;
+    texCache.set(url, t);
+    return t;
+  }
+
+  function addWorlds(T, root, state, mats) {
+    (state.worlds || []).forEach((w) => {
+      const h = Math.max(w.h || 0, 0.4);
+      const geo = new T.BoxGeometry(w.w, h, w.d);
+      const top = new T.MeshStandardMaterial({ color: 0x2a2623, roughness: 0.9 });
+      const m = new T.Mesh(geo, [mats.stageSide, mats.stageSide, top, mats.stageSide, mats.stageSide, mats.stageSide]);
+      m.position.set(w.x, h / 2, w.y);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      root.add(m);
+      const e = new T.LineSegments(new T.EdgesGeometry(geo), mats.edge);
+      e.position.copy(m.position);
+      root.add(e);
+    });
+  }
+
+  function addDrape(T, root, state, H) {
+    const sd = state.set;
+    if (!sd || !(sd.drape || sd.backdrop)) return;
+    const st = state.stage;
+    const W = st.w + 24, Hh = sd.height || 192;
+    const tex = drapeTexture(T).clone();
+    tex.needsUpdate = true;
+    tex.repeat.set(W / 96, 1);
+    const drape = new T.Mesh(new T.PlaneGeometry(W, Hh), new T.MeshStandardMaterial({ map: tex, roughness: 1, color: 0xffffff }));
+    drape.position.set(st.w / 2, H + Hh / 2, -4);
+    drape.receiveShadow = true;
+    root.add(drape);
+    if (!sd.backdrop) return;
+    const base = imageTexture(T, sd.backdrop.img);
+    const t = base.clone();
+    t.needsUpdate = true;
+    const ar = sd.backdrop.ar || 16 / 9;
+    let pw = W, ph = Hh;
+    const pAr = W / Hh;
+    if (sd.fit === 'fit') {
+      if (ar > pAr) ph = W / ar;
+      else pw = Hh * ar;
+    } else if (sd.fit === 'fill') {
+      if (ar > pAr) {
+        t.repeat.set(pAr / ar, 1);
+        t.offset.set((1 - pAr / ar) / 2, 0);
+      } else {
+        t.repeat.set(1, ar / pAr);
+        t.offset.set(0, (1 - ar / pAr) / 2);
+      }
+    } else if (sd.fit === 'tile') {
+      t.wrapS = t.wrapT = T.RepeatWrapping;
+      t.repeat.set(W / (Hh * ar), 1);
+    }
+    const pic = new T.Mesh(new T.PlaneGeometry(pw, ph), new T.MeshStandardMaterial({ map: t, roughness: 0.95, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.25 }));
+    pic.position.set(st.w / 2, H + Hh - ph / 2 - (Hh - ph) / 2, -3);
+    root.add(pic);
+  }
+
+  function truss(T, len, mats) {
+    const g = new T.Group();
+    const s = 12, r = 0.9;
+    const chord = new T.CylinderGeometry(r, r, len, 6);
+    chord.rotateZ(Math.PI / 2);
+    [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([a, b]) => {
+      const m = new T.Mesh(chord, mats.truss);
+      m.position.set(0, (a * s) / 2, (b * s) / 2);
+      m.castShadow = true;
+      g.add(m);
+    });
+    const pts = [];
+    for (let x = -len / 2; x < len / 2; x += s) {
+      const x2 = Math.min(x + s, len / 2);
+      [[-1], [1]].forEach(([b]) => {
+        pts.push(x, -s / 2, (b * s) / 2, x2, s / 2, (b * s) / 2);
+      });
+      [[-1], [1]].forEach(([a]) => {
+        pts.push(x, (a * s) / 2, -s / 2, x2, (a * s) / 2, s / 2);
+      });
+    }
+    const lg = new T.BufferGeometry();
+    lg.setAttribute('position', new T.Float32BufferAttribute(pts, 3));
+    g.add(new T.LineSegments(lg, mats.lace));
+    return g;
+  }
+
+  function addRig(T, root, state, H, mats) {
+    const r = state.rig;
+    if (!r || !(r.us || r.ms || r.ds || r.front)) return;
+    const st = state.stage;
+    const lines = [];
+    if (r.us) lines.push({ z: 30, kind: 'us' });
+    if (r.ms) lines.push({ z: st.d / 2, kind: 'ms' });
+    if (r.ds) lines.push({ z: st.d - 30, kind: 'ds' });
+    if (r.front) lines.push({ z: st.d + 144, kind: 'front' });
+    const y = H + (r.trim || 264);
+    const len = st.w + 48;
+    const cols = COLOURS[r.colour] || COLOURS.warm;
+    let real = 0;
+    const maxReal = 10;
+    const fixture = new T.CylinderGeometry(5, 6, 13, 12);
+    lines.forEach((ln, li) => {
+      const t = truss(T, len, mats);
+      t.position.set(st.w / 2, y, ln.z);
+      root.add(t);
+      const n = Math.max(2, Math.min(16, r.perTruss || 6));
+      for (let i = 0; i < n; i++) {
+        const x = (st.w * (i + 0.5)) / n;
+        const pos = new T.Vector3(x, y - 14, ln.z);
+        // aim: front truss lights the downstage area; overhead trusses fan over the deck
+        const aimZ = ln.kind === 'front' ? st.d * 0.55 : ln.kind === 'us' ? st.d * 0.45 : ln.z + (ln.kind === 'ds' ? -40 : 30);
+        const aimX = st.w / 2 + (x - st.w / 2) * (ln.kind === 'front' ? 0.8 : 0.6);
+        const target = new T.Vector3(aimX, H, aimZ);
+        const body = new T.Mesh(fixture, mats.fixture);
+        body.position.copy(pos);
+        body.lookAt(target);
+        body.rotateX(Math.PI / 2);
+        body.castShadow = true;
+        root.add(body);
+        if (!r.beams) continue;
+        const colour = cols[(i + li) % cols.length];
+        const dir = target.clone().sub(pos);
+        const dist = dir.length();
+        const angle = ln.kind === 'front' ? 0.22 : 0.18;
+        // soft visible beam
+        const coneGeo = new T.ConeGeometry(Math.tan(angle) * dist, dist, 32, 1, true);
+        coneGeo.translate(0, -dist / 2, 0);
+        const cone = new T.Mesh(coneGeo, new T.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.05, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
+        cone.position.copy(pos);
+        cone.quaternion.setFromUnitVectors(new T.Vector3(0, -1, 0), dir.clone().normalize());
+        root.add(cone);
+        // a limited number of real lights so the deck shows the pools
+        if (real < maxReal && (n <= 5 || i % 2 === 0)) {
+          real++;
+          const sp = new T.SpotLight(colour, 1.1, 0, angle * 1.15, 0.6, 0);
+          sp.position.copy(pos);
+          sp.target.position.copy(target);
+          root.add(sp);
+          root.add(sp.target);
+        }
+      }
+    });
+  }
+
+  function build(T, root, state, H, baseMats) {
+    const mats = Object.assign({}, baseMats);
+    mats.truss = mats.truss || new T.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.35, metalness: 0.8 });
+    mats.lace = mats.lace || new T.LineBasicMaterial({ color: 0x9aa0a6 });
+    mats.fixture = mats.fixture || new T.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.5, metalness: 0.3 });
+    addWorlds(T, root, state, mats);
+    addDrape(T, root, state, H);
+    addRig(T, root, state, H, mats);
+  }
+
+  // height of the floor under a point: inside an off-stage area it is that area's height
+  function worldAt(state, x, y) {
+    return (state.worlds || []).find((w) => Math.abs(x - w.x) <= w.w / 2 && Math.abs(y - w.y) <= w.d / 2) || null;
+  }
+
+  SP.dressing3d = { build, worldAt };
+})();
