@@ -252,7 +252,9 @@
     const keep = {};
     ['exFormat', 'exPaper', 'exOrient', 'exLists', 'exDpi'].forEach((k) => (keep[k] = $(k).value));
     ['exGrid', 'exScaleBar'].forEach((k) => (keep[k] = $(k).checked));
-    localStorage.setItem('spb.export', JSON.stringify(keep));
+    try {
+      localStorage.setItem('spb.export', JSON.stringify(keep));
+    } catch (e) {}
     const btn = $('exGo');
     btn.disabled = true;
     btn.textContent = 'Working…';
