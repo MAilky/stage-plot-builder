@@ -13,12 +13,22 @@
   const V = (x, y, z) => new T.Vector3(x, y, z);
 
   const MATS = {
-    skin: () => std(0xb9b1a6, 0.65, 0, { key: 'mannequin' }),
+    skin: () => std(0xc4a084, 0.6, 0, { key: 'skin' }),
     shirt: (c) => std(c || 0x2a2a2e, 0.85, 0, { key: 'shirt' + (c || '') }),
     legs: (c) => std(c || 0x26344d, 0.9, 0, { key: 'jeans' + (c || '') }),
     shoe: () => std(0x111111, 0.6, 0, { key: 'shoe' }),
     hair: () => std(0x2a2018, 0.8, 0, { key: 'hair' }),
+    belt: () => std(0x1a1410, 0.5, 0.1, { key: 'belt' }),
   };
+  // body of revolution between two points: prof = [[radius, t 0..1], ...]
+  function shell(g, a, b, prof, mat, sz = 1) {
+    const len = a.distanceTo(b);
+    const m = add(g, new T.LatheGeometry(prof.map(([r, t]) => new T.Vector2(Math.max(0.001, r), t * len)), 28), mat);
+    m.position.copy(a);
+    m.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize());
+    m.scale.z = sz;
+    return m;
+  }
 
   // capsule between two points
   function limb(g, a, b, r, mat) {
@@ -40,8 +50,14 @@
     bend.sub(dir.clone().multiplyScalar(bend.dot(dir))).normalize();
     const elbow = Sh.clone().addScaledVector(dir, a).addScaledVector(bend, hgt);
     limb(g, Sh, elbow, r, mats.shirt);
-    limb(g, elbow, hand, r * 0.85, mats.skin);
-    sphere(g, r * 1.1, mats.skin, hand.x, hand.y, hand.z, 10);
+    limb(g, elbow, hand, r * 0.8, mats.skin);
+    // sleeve cuff at the elbow, then a mitten-shaped hand along the forearm
+    sphere(g, r * 1.02, mats.shirt, elbow.x, elbow.y, elbow.z, 14);
+    const fd = hand.clone().sub(elbow).normalize();
+    const hm = add(g, new T.CapsuleGeometry(r * 0.75, r * 1.5, 4, 10), mats.skin);
+    hm.position.copy(hand).addScaledVector(fd, r * 0.9);
+    hm.quaternion.setFromUnitVectors(V(0, 1, 0), fd);
+    hm.scale.set(1.25, 1, 0.65);
     return hand;
   }
   function leg(g, Hp, Ft, L1, L2, r, mats, kneeFwd = 1) {
@@ -79,21 +95,47 @@
     const chest = hip.clone().add(V(0, torsoL * Math.cos(lean), torsoL * Math.sin(lean)));
     const neck = chest.clone().add(V(0, 2.4 * k, 0.4 * k * Math.sin(lean)));
     const head = neck.clone().add(V(0, 4.6 * k, 0.6 * k));
-    // torso: tapered shirt
-    const t = limb(g, hip.clone().add(V(0, 2 * k, 0)), chest.clone().add(V(0, -1.5 * k, 0)), (f ? 4.2 : 4.6) * k, mats.shirt);
-    t.scale.set(1, 1, 0.62);
-    // shoulders bar and pelvis
+    // torso: a shaped shirt, broad at the chest and narrower at the waist
+    const tb = hip.clone().add(V(0, -1 * k, 0)), tt = neck.clone().add(V(0, -1.2 * k, 0));
+    const cw = (f ? 5.4 : 6.6) * k;
+    shell(g, tb, tt, [[0, 0], [(f ? 4.6 : 4.4) * k, 0.02], [(f ? 4.7 : 4.5) * k, 0.18], [(f ? 4.0 : 4.6) * k, 0.4], [cw, 0.72], [cw * 0.98, 0.84], [cw * 0.72, 0.95], [1.6 * k, 1]], mats.shirt, 0.6);
+    // shoulders: rounded caps over the joints
     const shL = chest.clone().add(V(shW, -1 * k, 0)), shR = chest.clone().add(V(-shW, -1 * k, 0));
-    limb(g, shL, shR, 2.1 * k, mats.shirt);
+    [shL, shR].forEach((p) => {
+      const c = sphere(g, 2.3 * k, mats.shirt, p.x, p.y, p.z, 16);
+      c.scale.set(1.1, 0.9, 1);
+    });
+    limb(g, shL.clone().add(V(-1.5 * k, 0.4 * k, 0)), shR.clone().add(V(1.5 * k, 0.4 * k, 0)), 1.9 * k, mats.shirt).scale.z = 0.8;
     const pel = limb(g, hip.clone().add(V(hipW, 0, 0)), hip.clone().add(V(-hipW, 0, 0)), 3 * k, mats.legs);
     pel.scale.z = 0.9;
-    limb(g, chest, neck, 1.3 * k, mats.skin);
-    const hd = sphere(g, 4.1 * k, mats.skin, head.x, head.y, head.z, 20);
-    hd.scale.set(0.85, 1.05, 0.95);
-    // hair: a cap, longer and tied back for the slimmer build
-    const hair = sphere(g, 4.3 * k, MATS.hair(), head.x, head.y + 0.6 * k, head.z - 0.5 * k, 16);
-    hair.scale.set(0.88, 0.95, 0.95);
-    if (f) limb(g, head.clone().add(V(0, -1 * k, -3.4 * k)), head.clone().add(V(0, -7 * k, -3.6 * k)), 1.6 * k, MATS.hair());
+    // belt
+    const bl = add(g, new T.TorusGeometry((f ? 4.5 : 4.4) * k, 0.45 * k, 6, 28), MATS.belt(), hip.x, hip.y + 1.6 * k, hip.z);
+    bl.rotation.x = PI / 2;
+    bl.scale.y = 0.62;
+    limb(g, chest, neck, 1.35 * k, mats.skin);
+    const hd = sphere(g, 4.1 * k, mats.skin, head.x, head.y, head.z, 28);
+    hd.scale.set(0.82, 1.05, 0.95);
+    // jaw, nose and ears give the head a direction without drawing a face
+    const jaw = sphere(g, 2.6 * k, mats.skin, head.x, head.y - 2.2 * k, head.z + 1.2 * k, 16);
+    jaw.scale.set(1.05, 0.9, 1);
+    const nose = add(g, new T.ConeGeometry(0.55 * k, 1.5 * k, 8), mats.skin, head.x, head.y - 0.3 * k, head.z + 3.9 * k);
+    nose.rotation.x = PI / 2 + 0.35;
+    [-1, 1].forEach((sx) => {
+      const e = sphere(g, 0.8 * k, mats.skin, head.x + sx * 3.4 * k, head.y - 0.2 * k, head.z - 0.2 * k, 10);
+      e.scale.set(0.45, 1.1, 0.8);
+    });
+    // hair: a smooth cap over the crown and back of the head, longer for the slimmer build
+    const hairM = MATS.hair();
+    const hs = [0.82 * 4.1 * k + 0.3 * k, 1.05 * 4.1 * k + 0.3 * k, 0.95 * 4.1 * k + 0.3 * k];
+    const capTop = add(g, new T.SphereGeometry(1, 30, 12, 0, PI * 2, 0, PI * 0.4), hairM, head.x, head.y, head.z);
+    capTop.scale.set(hs[0], hs[1], hs[2]);
+    const capBack = add(g, new T.SphereGeometry(1, 30, 12, PI, PI, PI * 0.38, PI * 0.3), hairM, head.x, head.y, head.z);
+    capBack.scale.set(hs[0], hs[1], hs[2]);
+    if (f) {
+      const back = add(g, new T.CapsuleGeometry(3.2 * k, 5 * k, 4, 14), hairM, head.x, head.y - 3.2 * k, head.z - 1.9 * k);
+      back.scale.set(1.15, 1, 0.55);
+      back.rotation.x = 0.12;
+    }
     // legs
     const L1 = 17.5 * k, L2 = 16.5 * k;
     [1, -1].forEach((s) => {
@@ -152,7 +194,7 @@
     },
     vocal(g, H, o) {
       const k = H / 68;
-      const P0 = { l: V(2 * k, 56 * k, 7 * k), r: V(-6 * k, 37 * k, 2 * k) };
+      const P0 = { l: V(2 * k, 56 * k, 7 * k), r: V(-9.5 * k, 33 * k, 2.5 * k) };
       const P = figure(g, H, { ...o, arms: P0 });
       // handheld mic at the mouth
       const m = new T.Group();

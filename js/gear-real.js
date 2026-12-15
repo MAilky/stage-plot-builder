@@ -101,8 +101,8 @@
   R('km-oh', 'Overhead condenser on tall boom', 'micstand', 30, 44, 80, { mic: 'cond', reach: 34 }, { art: 'mic', ...IN(['OH', 'Condenser', 'Tall boom']) });
 
   C('Monitors');
-  R('db-m2', 'd&b M2 wedge (2×12" + 1.4")', 'wedge', mm(680), mm(560), mm(419), {}, { art: 'wedge', mon: true });
-  R('db-m4', 'd&b M4 wedge (15" coax)', 'wedge', mm(580), mm(505), mm(363), { lip: 0.24 }, { art: 'wedge', mon: true });
+  R('db-m2', 'd&b M2 wedge (2×12" + 1.4")', 'wedge', mm(680), mm(560), mm(419), { twin: true }, { art: 'wedge', mon: true });
+  R('db-m4', 'd&b M4 wedge (15" coax)', 'wedge', mm(580), mm(505), mm(363), { lip: 0.24, coax: true }, { art: 'wedge', mon: true });
   R('sidefill-kara', 'Side fill: 3 × Kara II on a KS28', 'linearray', mm(1342), mm(700), 53, { box: 'kara', n: 3, subs: 1 }, { art: 'speaker', mon: true, o: { label: 'SIDEFILL' } });
 
   C('PA');
@@ -111,13 +111,30 @@
   R('j8-flown', 'd&b J8 array, flown (12 boxes)', 'linearray', mm(1100), mm(570), 330, { box: 'j8', n: 12, flown: true }, { art: 'linearray', o: { label: 'J8' } });
   R('ks28', 'L-Acoustics KS28 sub', 'sub', mm(1342), mm(700), mm(550), { kind: 'ks28' }, { art: 'sub', o: { label: 'KS28' } });
   R('jsub', 'd&b J-SUB', 'sub', mm(1100), mm(1062), mm(540), { kind: 'jsub' }, { art: 'sub', o: { label: 'J-SUB' } });
-  R('sd12', 'DiGiCo SD12 (on FOH table)', 'digico', mm(1124), mm(795), 30 + mm(389), { desk: 'sd12', table: 30 }, { art: 'mixer', o: { ch: 26 } });
+  R('sd12', 'DiGiCo SD12 (on FOH table)', 'deskphoto', mm(1124), mm(795), 30 + mm(389), { desk: 'sd12', table: 30 }, { art: 'mixer', o: { ch: 26 } });
+  R('q5', 'DiGiCo Quantum 5 (on FOH table)', 'deskphoto', mm(1465), mm(838), 30 + mm(458), { desk: 'q5', table: 30 }, { art: 'mixer', o: { ch: 37 } });
+  R('s31', 'DiGiCo S31 (on table)', 'deskphoto', mm(1023), mm(586), 30 + mm(295), { desk: 's31', table: 30 }, { art: 'mixer', o: { ch: 31 } });
+  R('s21', 'DiGiCo S21 (on table)', 'deskphoto', mm(763), mm(586), 30 + mm(295), { desk: 's21', table: 30 }, { art: 'mixer', o: { ch: 21 } });
+  R('sd5', 'DiGiCo SD5 (on FOH table)', 'deskphoto', mm(1465), mm(838), 30 + mm(458), { desk: 'sd5', table: 30 }, { art: 'mixer', o: { ch: 37 } });
+  R('sd10', 'DiGiCo SD10 (on FOH table)', 'deskphoto', mm(1398), mm(818), 30 + mm(285), { desk: 'sd10', table: 30 }, { art: 'mixer', o: { ch: 37 } });
+  R('sd8', 'DiGiCo SD8 (on FOH table)', 'deskphoto', mm(1347), mm(811), 30 + mm(252), { desk: 'sd8', table: 30 }, { art: 'mixer', o: { ch: 37 } });
+  R('sd9', 'DiGiCo SD9 (on FOH table)', 'deskphoto', mm(878), mm(785), 30 + mm(262), { desk: 'sd9', table: 30 }, { art: 'mixer', o: { ch: 25 } });
+  R('sd11', 'DiGiCo SD11 (on table)', 'deskphoto', mm(483), mm(577), 30 + mm(232), { desk: 'sd11', table: 30 }, { art: 'mixer', o: { ch: 13 } });
   // These four wear photos of the real desks (Mike's own), see js/models/desks.js
   R('q338', 'DiGiCo Quantum 338 (on FOH table)', 'deskphoto', mm(1595), mm(805), 30 + mm(482), { desk: 'q338', table: 30 }, { art: 'mixer', o: { ch: 38 } });
   R('sd7', 'DiGiCo SD7 Quantum (on FOH table)', 'deskphoto', mm(1496), mm(875), 30 + mm(503), { desk: 'sd7', table: 30 }, { art: 'mixer', o: { ch: 52 } });
   R('s5000', 'Allen & Heath dLive S5000 (on table)', 'deskphoto', mm(1115.4), mm(728.5), 30 + mm(413), { desk: 's5000', table: 30 }, { art: 'mixer', o: { ch: 28 } });
   R('c1500', 'Allen & Heath dLive C1500 (on table)', 'deskphoto', mm(485), mm(665), 30 + mm(325), { desk: 'c1500', table: 30 }, { art: 'mixer', o: { ch: 12 } });
-  R('q852', 'DiGiCo Quantum 852 (on FOH table)', 'digico', mm(1767), mm(1075), 30 + mm(607), { desk: 'q852', table: 30 }, { art: 'mixer', o: { ch: 52 } });
+  R('q852', 'DiGiCo Quantum 852 (on FOH table)', 'deskphoto', mm(1767), mm(1075), 30 + mm(607), { desk: 'q852', table: 30 }, { art: 'mixer', o: { ch: 52 } });
+  R('q638', 'DiGiCo Quantum 638 (on FOH table)', 'deskphoto', mm(1595), mm(865), 30 + mm(482), { desk: 'q638', table: 30 }, { art: 'mixer', o: { ch: 38 } });
+  R('q326', 'DiGiCo Quantum 326 (on FOH table)', 'deskphoto', mm(1124), mm(805), 30 + mm(482), { desk: 'q326', table: 30 }, { art: 'mixer', o: { ch: 26 } });
+  R('q326t', 'DiGiCo Quantum 326T theatre (on FOH table)', 'deskphoto', mm(1124), mm(805), 30 + mm(482), { desk: 'q326', table: 30 }, { art: 'mixer', o: { ch: 26 } });
+  R('q338t', 'DiGiCo Quantum 338T theatre (on FOH table)', 'deskphoto', mm(1595), mm(805), 30 + mm(482), { desk: 'q338', table: 30 }, { art: 'mixer', o: { ch: 38 } });
+  R('q225', 'DiGiCo Quantum 225 (on FOH table)', 'deskphoto', mm(1124), mm(801), 30 + mm(436), { desk: 'q225', table: 30 }, { art: 'mixer', o: { ch: 25 } });
+  R('q225t', 'DiGiCo Quantum 225T theatre (on FOH table)', 'deskphoto', mm(1124), mm(801), 30 + mm(436), { desk: 'q225', table: 30 }, { art: 'mixer', o: { ch: 25 } });
+  R('q225ds', 'DiGiCo Quantum 225DS (on FOH table)', 'deskphoto', mm(1124), mm(801), 30 + mm(436), { desk: 'q225ds', table: 30 }, { art: 'mixer', o: { ch: 25 } });
+  R('q112', 'DiGiCo Quantum 112 (on table)', 'deskphoto', mm(440), mm(575), 30 + mm(324), { desk: 'q112', table: 30 }, { art: 'mixer', o: { ch: 12 } });
+  R('q7', 'DiGiCo Quantum 7 (on FOH table)', 'deskphoto', mm(1496), mm(875), 30 + mm(503), { desk: 'sd7', table: 30 }, { art: 'mixer', o: { ch: 52 } });
 
   C('Cases & Furniture');
   R('rack12-double', 'Rack case 12U double-wide, on castors (lid off)', 'rackcase', 45, 24, 27, { bays: 2, open: true }, { art: 'case', free: true, o: { label: '12U ×2' } });
@@ -489,8 +506,8 @@
   P('g-violinist', 'violin');
   P('g-cellist', 'cello');
 
-  use('mon-desk', 'digico', { desk: 'sd12', table: 30 });
-  use('Mixing console', 'digico', { desk: 'sd12' });
+  use('mon-desk', 'deskphoto', { desk: 'sd12', table: 30 });
+  use('Mixing console', 'deskphoto', { desk: 'sd12' });
 
   ['case-s', 'case-l', 'trunk', 'Flight case'].forEach((id) => use(id, 'trunk'));
   ['rack-case', 'iem-rack', 'rf-rack', 'Equipment rack'].forEach((id, i) => use(id, 'rackcase', { open: true, seed: i }));

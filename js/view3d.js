@@ -83,6 +83,10 @@
     renderer.toneMappingExposure = 1.0;
     camera = new T.PerspectiveCamera(40, 1, 5, 40000);
     scene.add(new T.HemisphereLight(0xfff4e6, 0x8a6a4a, 1.1));
+    // soft front fill from the audience side, so the faces of dark backline read
+    const fill = new T.DirectionalLight(0xfff3e2, 0.5);
+    fill.position.set(0.4, 0.6, 1).multiplyScalar(3000);
+    scene.add(fill);
     sun = new T.DirectionalLight(0xffffff, 1.6);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
