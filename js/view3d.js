@@ -612,6 +612,8 @@
     });
   }
 
+  window.addEventListener('sp:models-ready', () => render());
+
   function saveImage() {
     if (dirty) build();
     placeCamera();

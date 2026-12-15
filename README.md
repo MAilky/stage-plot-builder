@@ -75,3 +75,13 @@ To change how a kind of item looks in 3D, edit the `STYLE` lists at the top of `
 ## Licences
 
 `vendor/jspdf.umd.min.js`, `vendor/svg2pdf.umd.min.js` and `vendor/three.min.js` (r159) are MIT-licensed (see `vendor/LICENSE-*`).
+
+### Desks from photos
+
+The DiGiCo Quantum 338 and SD7 and the Allen & Heath dLive S5000 and C1500
+wear Mike's own photos of those desks. Each worksurface panel (faders,
+screens, SD7 meter bridge) is straightened from the photo and laid on a body
+built to the maker's published size (`js/models/desks.js`, model `deskphoto`).
+The straightened pictures are in `assets/gear/desks/`; after changing one, run
+`node tools/build-desk-photos.js` to repack them into `js/models/desk-photos.js`
+(data URLs, so the app still works when opened straight from disk).

@@ -1431,6 +1431,16 @@
 
   new ResizeObserver(() => renderCanvas()).observe(wrap);
 
+  // Desk photo textures decode after start-up: redraw the plan and the library pictures once they are in.
+  window.addEventListener('sp:models-ready', () => {
+    renderCanvas();
+    document.querySelectorAll('img[data-mref][src]').forEach((i) => {
+      const n = i.cloneNode();
+      n.removeAttribute('src');
+      i.replaceWith(n);
+    });
+  });
+
   // Boot
   (function boot() {
     let restored = false;

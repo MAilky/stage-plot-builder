@@ -444,7 +444,37 @@
     return plane(g, w, h, mat, x, y, z);
   }
 
-  const U = { mm, rng, std, MAT, tex, burstTex, canvasTex, noise, add, box, boxB, cyl, rod, sphere, torus, rbox, rrectShape, profileX, plane, plate, lathe, paintedPlate, paintedFace, M };
+  // A texture from one of the packed desk photos (SP.deskPhotos, data URLs).
+  // Pictures decode in the background; once all are in, cached plan and
+  // library pictures are dropped and 'sp:models-ready' is sent so the app redraws.
+  let photoPending = 0;
+  function photoTex(key) {
+    let t = texCache.get('photo|' + key);
+    if (t) return t;
+    const src = SP.deskPhotos && SP.deskPhotos[key];
+    t = new T.Texture();
+    if ('colorSpace' in t) t.colorSpace = T.SRGBColorSpace;
+    t.anisotropy = 8;
+    texCache.set('photo|' + key, t);
+    if (!src) return t;
+    const img = new Image();
+    photoPending++;
+    img.onload = () => {
+      t.image = img;
+      t.needsUpdate = true;
+      if (--photoPending === 0) {
+        planCache.clear();
+        thumbCache.clear();
+        window.dispatchEvent(new Event('sp:models-ready'));
+      }
+    };
+    img.onerror = () => photoPending--;
+    img.src = src;
+    return t;
+  }
+  const photosReady = () => photoPending === 0;
+
+  const U = { mm, rng, std, MAT, tex, burstTex, canvasTex, noise, add, box, boxB, cyl, rod, sphere, torus, rbox, rrectShape, profileX, plane, plate, lathe, paintedPlate, paintedFace, M, photoTex };
 
   /* ----------------------------------------------------------- registry */
 
@@ -629,5 +659,5 @@
   }
   lazyThumbs();
 
-  SP.models = { define, make, planImage, thumbImage, environment, has: (n) => !!REG[n], util: U, shared, registry: REG };
+  SP.models = { define, make, planImage, thumbImage, environment, photosReady, has: (n) => !!REG[n], util: U, shared, registry: REG };
 })();
