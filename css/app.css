@@ -264,3 +264,16 @@ table.list tr.hl td { background: var(--accent-soft); }
 .world-card { border: 1px solid var(--line); border-radius: 10px; padding: 8px 8px 0; margin-bottom: 8px; background: #fff; }
 .world-card .row { margin-bottom: 6px; }
 .check-grid { display: grid; grid-template-columns: 1fr 1fr; }
+
+/* per-area metres / feet switch */
+.lib-search-row { display: flex; gap: 8px; align-items: center; }
+.lib-search-row input { flex: 1; min-width: 0; }
+.units-bar { display: flex; justify-content: flex-end; margin: -4px 0 8px; }
+.unit-switch { display: inline-flex; border: 1px solid var(--line, #d8cfc4); border-radius: 999px; overflow: hidden; background: #fff; flex: none; }
+.unit-switch button { border: 0; border-radius: 0; padding: 4px 11px; font-size: 12px; font-weight: 600; background: transparent; color: var(--muted); min-width: 0; }
+.unit-switch button.on { background: var(--accent); color: #fff; }
+.eng-settings { margin-top: 14px; border-top: 1px solid var(--line, #e3dbd0); padding-top: 8px; }
+.eng-settings summary { cursor: pointer; font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+#canvas .sbox:hover rect { stroke: var(--accent, #d4743c); stroke-width: 1.5; }
+.ch-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: middle; border: 1px solid rgba(0,0,0,.25); }
+.sb-colour { width: 22px; height: 22px; padding: 0; border: 1px solid var(--line, #d8cfc4); border-radius: 4px; margin-right: 4px; vertical-align: middle; background: none; }

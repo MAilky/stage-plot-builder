@@ -59,19 +59,46 @@
 
   /* --------------------------------------------------------------- units */
 
+  // Each part of the app can show metres or feet on its own (decks are often
+  // in feet, cable in metres). `curUnits` is set while a panel is drawn or
+  // read; everywhere else (the plot, exports) uses the Stage setting.
+  let curUnits = null;
+  const U = () => curUnits || state.settings.units;
+  function areaUnits(a) {
+    const ub = state.settings.unitsBy || {};
+    if (a === 'stage') return state.settings.units;
+    return ub[a] || (a === 'engineer' ? 'm' : state.settings.units);
+  }
+  function inUnits(a, fn) {
+    const prev = curUnits;
+    curUnits = areaUnits(a);
+    try {
+      return fn();
+    } finally {
+      curUnits = prev;
+    }
+  }
+  const unitSwitch = (a) => {
+    const u = areaUnits(a);
+    return `<div class="unit-switch" data-units-area="${a}" title="Show this section in metres or feet"><button data-u="m" class="${u === 'm' ? 'on' : ''}">m</button><button data-u="ft" class="${u === 'ft' ? 'on' : ''}">ft</button></div>`;
+  };
+
   function toDisp(inches) {
-    return state.settings.units === 'm' ? inches / IN_PER_M : inches / 12;
+    return U() === 'm' ? inches / IN_PER_M : inches / 12;
   }
   function fromDisp(v) {
-    return state.settings.units === 'm' ? v * IN_PER_M : v * 12;
+    return U() === 'm' ? v * IN_PER_M : v * 12;
   }
   function fmtNum(inches) {
     const v = toDisp(inches);
-    return state.settings.units === 'm' ? (Math.round(v * 100) / 100).toString() : (Math.round(v * 100) / 100).toString();
+    return (Math.round(v * 100) / 100).toString();
   }
-  const unitTag = () => (state.settings.units === 'm' ? 'm' : 'ft');
+  const unitTag = () => (U() === 'm' ? 'm' : 'ft');
   function fmtLen(inches) {
-    if (state.settings.units === 'm') return (Math.round((inches / IN_PER_M) * 100) / 100).toFixed(2) + ' m';
+    if (U() === 'm') {
+      const cm = Math.round((inches / IN_PER_M) * 100);
+      return Math.abs(cm) < 100 ? cm + ' cm' : (cm / 100).toFixed(2) + ' m';
+    }
     const total = Math.round(inches);
     const ftp = Math.floor(total / 12), inp = total % 12;
     return inp ? `${ftp}' ${inp}"` : `${ftp}'`;
@@ -412,7 +439,7 @@
         ? `<g class="item${it.lock ? ' locked' : ''}" data-id="${it.id}">${itemMarkup(it)}</g>`
         : itemMarkup(it);
     });
-    out += cableMarkup(hair);
+    out += cableMarkup(hair, opts.interactive);
     state.items.forEach((it) => (out += annotationMarkup(it)));
     return out;
   }
@@ -549,6 +576,14 @@
       mw.y = snapV(p.y, e);
       commit();
       return;
+    }
+    const sbEl = e.target.closest('[data-sbox]');
+    if (sbEl) {
+      const b = eng().boxes.find((x) => x.id === sbEl.dataset.sbox);
+      if (b) {
+        drag = { mode: 'mw', world: b, start: p, ox: b.x, oy: b.y, moved: false };
+        return;
+      }
     }
     const wEl = e.target.closest('[data-world]');
     if (wEl && !e.target.closest('.item')) {
@@ -921,12 +956,14 @@
   }
 
   function sizeLabel(def) {
-    return `${fmtLen(def.w)} × ${fmtLen(def.d)}`;
+    return inUnits('gear', () => `${fmtLen(def.w)} × ${fmtLen(def.d)}`);
   }
 
   let libCat = null; // category chip that is picked; null = first category
 
   function renderLibrary() {
+    const gu = areaUnits('gear');
+    document.querySelectorAll('#libUnits [data-u]').forEach((x) => x.classList.toggle('on', x.dataset.u === gu));
     const q = $('libSearch').value.trim().toLowerCase();
     const all = SP.library.concat(Object.values(customLib));
     const cats = [...new Set([...new Set(Object.values(customLib).map((d) => d.cat))].concat(SP.categories))].filter((c) => all.some((d) => d.cat === c)).sort((x, y) => x.localeCompare(y));
@@ -1014,6 +1051,21 @@
     renderOverlay();
     renderPanel();
   };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('.unit-switch [data-u]');
+    if (!b) return;
+    const a = b.closest('.unit-switch').dataset.unitsArea;
+    const s = state.settings;
+    if (a === 'stage') s.units = b.dataset.u;
+    else s.unitsBy = { ...(s.unitsBy || {}), [a]: b.dataset.u };
+    if (a === 'gear') {
+      document.querySelectorAll('#libUnits [data-u]').forEach((x) => x.classList.toggle('on', x.dataset.u === b.dataset.u));
+    }
+    renderLibrary();
+    commit({ quiet: true });
+    renderAll();
+  });
+  $('chanFile').addEventListener('change', (e) => { const fl = e.target.files[0]; if (fl) importChannelList(fl); });
   $('btnHelp').onclick = () => ($('help').hidden = !$('help').hidden);
   $('help').addEventListener('click', (e) => {
     if (e.target.closest('[data-close-help]')) $('help').hidden = true;
@@ -1030,16 +1082,17 @@
   });
 
   const numField = (id, label, inches, opts = {}) =>
-    `<label class="fld"><span class="lbl">${label}</span><span class="unit-in"><input type="number" id="${id}" step="${opts.step || (state.settings.units === 'm' ? 0.01 : 0.1)}" value="${fmtNum(inches)}"${opts.min !== undefined ? ` min="${opts.min}"` : ''}/><span class="unit-tag">${unitTag()}</span></span></label>`;
+    `<label class="fld"><span class="lbl">${label}</span><span class="unit-in"><input type="number" id="${id}" step="${opts.step || (U() === 'm' ? 0.01 : 0.1)}" value="${fmtNum(inches)}"${opts.min !== undefined ? ` min="${opts.min}"` : ''}/><span class="unit-tag">${unitTag()}</span></span></label>`;
   const textField = (id, label, val, ph = '') =>
     `<label class="fld"><span class="lbl">${label}</span><input id="${id}" value="${esc(val || '')}" placeholder="${esc(ph)}"/></label>`;
 
   function renderPanel() {
     const body = $('drawerBody');
-    if (tab === 'stage') body.innerHTML = stagePanel();
+    const sw = (a, html) => `<div class="units-bar">${unitSwitch(a)}</div>` + inUnits(a, () => html());
+    if (tab === 'stage') body.innerHTML = sw('stage', stagePanel);
     else if (tab === 'inputs') body.innerHTML = inputsPanel();
     else if (tab === 'monitors') body.innerHTML = monitorsPanel();
-    else if (tab === 'engineer') body.innerHTML = engineerPanel();
+    else if (tab === 'engineer') body.innerHTML = sw('engineer', engineerPanel);
     else if (tab === 'info') body.innerHTML = infoPanel();
     else body.innerHTML = '';
     // the inspector card floats over the plot while something is selected
@@ -1047,7 +1100,7 @@
     $('inspector').hidden = !items.length;
     if (items.length) {
       $('inspTitle').textContent = items.length === 1 ? items[0].label || getDef(items[0].ref).name : selGroup(items) ? `Group of ${items.length}` : `${items.length} items selected`;
-      $('inspectBody').innerHTML = itemPanel();
+      $('inspectBody').innerHTML = `<div class="units-bar">${unitSwitch('item')}</div>` + inUnits('item', itemPanel);
     }
     updateHud();
   }
@@ -1133,7 +1186,7 @@
   }
 
   const worldNum = (k, label, inches) =>
-    `<label class="fld"><span class="lbl">${label}</span><span class="unit-in"><input type="number" data-wf="${k}" step="${state.settings.units === 'm' ? 0.01 : 0.1}" value="${fmtNum(inches)}"/><span class="unit-tag">${unitTag()}</span></span></label>`;
+    `<label class="fld"><span class="lbl">${label}</span><span class="unit-in"><input type="number" data-wf="${k}" step="${U() === 'm' ? 0.01 : 0.1}" value="${fmtNum(inches)}"/><span class="unit-tag">${unitTag()}</span></span></label>`;
 
   function stagePanel() {
     const s = state.settings, st = state.stage;
@@ -1147,7 +1200,7 @@
       <div class="row">${numField('sH', 'Stage height (3D)', st.height ?? 36, { min: 0 })}<span></span></div>
       <p class="muted" style="font-size:12px">Thrusts, catwalks and round platforms are under Staging &amp; Risers in the library.</p>
       <h3>Units &amp; grid</h3>
-      <div class="row"><label class="fld"><span class="lbl">Units</span><select id="sUnits"><option value="ft"${s.units === 'ft' ? ' selected' : ''}>Feet</option><option value="m"${s.units === 'm' ? ' selected' : ''}>Metres</option></select></label>
+      <div class="row">
       <label class="fld"><span class="lbl">Snap step</span><select id="sSnapStep">${[[1, '1"'], [3, '3"'], [6, '6"'], [12, '1 ft']].map(([v, n]) => `<option value="${v}"${s.snapStep === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
       <label class="check"><input type="checkbox" id="sGrid" ${s.grid ? 'checked' : ''}/> Show 1 ft grid (bold every 5 ft)</label>
       <label class="check"><input type="checkbox" id="sSnap" ${s.snap ? 'checked' : ''}/> Snap to grid</label>
@@ -1236,7 +1289,10 @@
 
   // Panel events
   // the drawer and the inspector card share one set of handlers
-  const panel = { addEventListener: (type, fn) => ['drawerBody', 'inspectBody'].forEach((id) => $(id).addEventListener(type, fn)) };
+  const panel = {
+    addEventListener: (type, fn) =>
+      ['drawerBody', 'inspectBody'].forEach((id) => $(id).addEventListener(type, (e) => inUnits(id === 'inspectBody' ? 'item' : tab, () => fn(e)))),
+  };
   panel.addEventListener('input', (e) => {
     const t = e.target;
     const it = sel.size === 1 ? getItem([...sel][0]) : null;
@@ -1281,6 +1337,26 @@
       case 'rigTrim': if (ok() && num() > 0) rig().trim = fromDisp(num()); break;
       case 'rigPer': if (ok() && num() >= 2) rig().perTruss = Math.min(16, Math.round(num())); break;
       default: {
+        const sbr = t.closest('[data-sb]');
+        if (sbr && t.dataset.sbf) {
+          const b = eng().boxes.find((x) => x.id === sbr.dataset.sb);
+          if (b) {
+            if (t.dataset.sbf === 'name') b.name = t.value;
+            else if (t.dataset.sbf === 'colour') b.colour = t.value;
+            else b.ch = +t.value;
+          }
+          renderScene();
+          pendingCommit = true;
+          return;
+        }
+        const chr = t.closest('[data-chb]');
+        if (chr && t.dataset.chbox) {
+          const c = state.channels.find((x) => x.id === chr.dataset.chb);
+          if (c) c.box = t.value || null;
+          renderScene();
+          pendingCommit = true;
+          return;
+        }
         const wrow = t.closest('[data-wid]');
         if (wrow && t.dataset.wf) {
           const w = worlds().find((x) => x.id === wrow.dataset.wid);
@@ -1323,7 +1399,6 @@
       case 'pAspect': if (it) it.aspect = t.checked; break;
       case 'pFlip': if (it) it.flip = t.checked; break;
       case 'sShape': state.stage.shape = t.value; break;
-      case 'sUnits': s.units = t.value; renderLibrary(); break;
       case 'sSnapStep': s.snapStep = +t.value; break;
       case 'sGrid': s.grid = t.checked; break;
       case 'sSnap': s.snap = t.checked; break;
@@ -1342,6 +1417,7 @@
       case 'rigColour': rig().colour = t.value; break;
       case 'eSpare': eng().spare = +t.value; break;
       case 'eLabels': eng().labels = t.value; break;
+      case 'eRoute': eng().route = t.value; break;
     }
     pendingCommit = false;
     // keep focus in text boxes: don't rebuild the panel for typed values
@@ -1457,6 +1533,10 @@
       case 'engCsv': return downloadCableCSV();
       case 'gotoStage': return setTab('stage');
       case 'worldAdd': addWorld(el.dataset.kind); break;
+      case 'sbAdd': { const bx = eng().boxes; const p = boxSpots(bx.length + 1)[bx.length]; let n = bx.length + 1; while (bx.some((b) => b.name === 'SB' + n)) n++; bx.push({ ...newBox(n - 1, p) }); break; }
+      case 'sbDel': { const e = eng(); e.boxes = e.boxes.filter((b) => b.id !== el.dataset.id); state.channels.forEach((c) => { if (c.box === el.dataset.id) c.box = null; }); break; }
+      case 'sbSpread': spreadBoxes(); break;
+      case 'chanUpload': $('chanFile').value = ''; $('chanFile').click(); return;
       case 'worldDel': state.worlds = worlds().filter((w) => w.id !== el.dataset.id); break;
       case 'engPlace': if (!monWorld()) addWorld('monitor'); placingMW = true; svg.style.cursor = 'crosshair'; toast('Click on the plot where monitor world goes'); return;
       case 'alignL': { const v = Math.min(...items.map((i) => bx(i).x1)); unlocked.forEach((i) => (i.x += v - bx(i).x1)); break; }
@@ -1528,10 +1608,7 @@
   const LOOM_M = [10, 15, 20, 25, 30, 50, 75, 100];
   const LOOM_FT = [25, 50, 75, 100, 150, 200, 300];
 
-  function eng() {
-    if (!state.eng) state.eng = { show: true, labels: 'boxes', spare: 10, ends: 24 };
-    return state.eng;
-  }
+
 
   // Off-stage areas: monitor world, lighting world, wings. Each has a size and
   // a floor height, and sits beside (or below) the stage on the venue floor.
@@ -1625,27 +1702,160 @@
     });
     return s;
   }
+  // Library stage boxes are just drawings; the cable maths uses the engineer's
+  // own stage boxes (state.eng.boxes) so the two never fight.
   const isBox = (it) => {
     const d = getDef(it.ref);
     return d.art === 'stagebox' || /stage ?box|stagerack|sub-?snake|\bdl\d{2,}|sd-?rack|mini-?rack/i.test(d.name || '');
   };
-  function boxCapacity(it) {
-    const d = getDef(it.ref);
-    const m = /(\d+)\s*(?:ch|channel)/i.exec((it.label || '') + ' ' + (d.name || ''));
-    if (m) return +m[1];
-    const o = { ...(d.o || {}), ...(it.o || {}) };
-    return o.cols && o.rows ? o.cols * o.rows : 16;
+  const BOX_SIZES = [8, 12, 16, 24, 32, 48];
+  const BOX_W = 20, BOX_D = 14;
+  function lightColour(hex) {
+    const m = /^#([0-9a-f]{6})$/i.exec(hex || '');
+    if (!m) return false;
+    const n = parseInt(m[1], 16);
+    return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 160;
+  }
+  // Read a channel list file and rebuild the inputs and stage boxes from it.
+  async function importChannelList(file) {
+    let res;
+    try {
+      res = await SP.chanImport.readFile(file);
+    } catch (err) {
+      toast(err.message || 'Could not read that file.');
+      return;
+    }
+    if (!res.channels.length) { toast('No channels found in that file.'); return; }
+    const norm = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const old = state.channels.slice();
+    const taken = new Set();
+    const match = (name) => {
+      const n = norm(name);
+      let m = old.find((o) => !taken.has(o.id) && norm(o.name) === n);
+      if (!m && n.length > 2) m = old.find((o) => !taken.has(o.id) && o.itemId && norm(o.name).length > 2 && (n.includes(norm(o.name)) || norm(o.name).includes(n)));
+      if (m) { taken.add(m.id); return m; }
+      // same first word as a channel already on the plot ("Kick Out" -> the kit, "Bass Mic" -> the bass amp)
+      const w = String(name || '').toLowerCase().split(/[^a-z0-9]+/)[0];
+      if (w && w.length > 1) return old.find((o) => o.itemId && String(o.name).toLowerCase().split(/[^a-z0-9]+/)[0] === w) || null;
+      return null;
+    };
+    const e = eng();
+    let boxes = e.boxes;
+    if (res.boxes.length) {
+      boxes = res.boxes.map((b, i) => {
+        const prev = e.boxes[i];
+        const p = prev ? { x: prev.x, y: prev.y } : boxSpots(i + 1)[i];
+        return { id: uid('sb'), name: b.name, ch: b.ch, colour: b.colour || null, x: p.x, y: p.y };
+      });
+    }
+    const chans = res.channels.map((r) => {
+      const m = match(r.name);
+      const b = r.box && boxes.find((x) => x.name === r.box);
+      return { id: uid('c'), itemId: m ? m.itemId : null, name: r.name, mic: r.mic || (m && m.mic) || '', stand: r.stand || (m && m.stand) || '', notes: r.notes || (m && m.notes) || '', colour: r.colour || (m && m.colour) || null, box: b ? b.id : null };
+    });
+    // a box goes next to the gear its channels come from, where that gear is on the plot
+    if (res.boxes.length) {
+      boxes.forEach((b) => {
+        const src = chans.filter((c) => c.box === b.id && c.itemId).map((c) => getItem(c.itemId)).filter(Boolean);
+        if (!src.length) return;
+        b.x = src.reduce((t, s) => t + s.x, 0) / src.length;
+        b.y = Math.max(BOX_D, Math.min(...src.map((s) => s.y)) - 30);
+      });
+      e.boxes = boxes;
+    }
+    state.channels = chans;
+    commit();
+    renderAll();
+    const linked = chans.filter((c) => c.itemId).length;
+    toast(`Read ${chans.length} channels${res.boxes.length ? ' into ' + res.boxes.length + ' stage boxes' : ''}. ${linked} matched gear on the plot. Undo puts the old list back.`);
+  }
+  const sboxes = () => eng().boxes;
+  function sourcesOnStage() {
+    return state.channels.map((c) => c.itemId && getItem(c.itemId)).filter((it) => it && !isBox(it));
+  }
+  // where satellite boxes usually live: along the upstage edge, the two sides
+  // and one downstage for the vocal mics and wedges
+  function boxSpots(n) {
+    const st = state.stage, w = st.w, d = st.d, m = 18;
+    const base = [
+      [w * 0.2, m], [w * 0.5, m], [w * 0.8, m],
+      [m, d * 0.55], [w - m, d * 0.55], [w / 2, d - m],
+    ];
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const b = base[i % base.length];
+      const k = Math.floor(i / base.length);
+      out.push({ x: b[0] + k * 30, y: b[1] + (b[1] < d / 2 ? k * 24 : -k * 24) });
+    }
+    return out;
+  }
+  function newBox(i, p) {
+    return { id: uid('sb'), name: 'SB' + (i + 1), ch: 12, x: p.x, y: p.y };
+  }
+  // move the boxes to the middle of the inputs near them (a few rounds of
+  // k-means), then tuck each one just upstage of its group
+  function spreadBoxes() {
+    const bx = sboxes();
+    const src = sourcesOnStage();
+    if (!bx.length) return;
+    boxSpots(bx.length).forEach((p, i) => Object.assign(bx[i], p));
+    if (src.length < 2) return;
+    let groups = [];
+    for (let r = 0; r < 12; r++) {
+      groups = bx.map(() => []);
+      src.forEach((s) => {
+        let bi = 0, bd = Infinity;
+        bx.forEach((b, i) => { const dd = Math.hypot(s.x - b.x, s.y - b.y); if (dd < bd) { bd = dd; bi = i; } });
+        groups[bi].push(s);
+      });
+      bx.forEach((b, i) => {
+        const g = groups[i];
+        if (!g.length) return;
+        b.x = g.reduce((t, s) => t + s.x, 0) / g.length;
+        b.y = g.reduce((t, s) => t + s.y, 0) / g.length;
+      });
+    }
+    const st = state.stage;
+    bx.forEach((b, i) => {
+      if (!groups[i].length) return;
+      const top = Math.min(...groups[i].map((s) => s.y));
+      b.y = Math.max(BOX_D, top - 30);
+      b.x = Math.min(st.w - BOX_W / 2, Math.max(BOX_W / 2, b.x));
+    });
+  }
+  function eng() {
+    if (!state.eng) state.eng = { show: true, labels: 'boxes', spare: 10, ends: 24 };
+    const e = state.eng;
+    if (!e.route) e.route = 'edge';
+    if (!e.boxes) {
+      e.boxes = boxSpots(6).map((p, i) => newBox(i, p));
+      if (sourcesOnStage().length >= 2) spreadBoxes();
+    }
+    return e;
   }
   const manhattan = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+  // A long run goes to the nearer of the upstage or downstage edge, along it,
+  // and back in (or off to monitor world): how cable is really dressed.
+  const LANE = 9;
+  function routePts(a, b, off = 0) {
+    const e = eng();
+    if (e.route === 'direct') return [a, { x: b.x, y: a.y }, b];
+    const st = state.stage;
+    const lanes = [LANE + off, st.d - LANE - off];
+    const cost = (y) => Math.abs(a.y - y) + Math.abs(b.y - y);
+    const y = cost(lanes[0]) <= cost(lanes[1]) ? lanes[0] : lanes[1];
+    return [a, { x: a.x, y }, { x: b.x, y }, b];
+  }
+  const ptsLen = (pts) => pts.slice(1).reduce((t, p, i) => t + Math.abs(p.x - pts[i].x) + Math.abs(p.y - pts[i].y), 0);
   // real cable length in inches: the run plus spare plus a tail at each end;
-  // a drop off the front or side of the deck adds the stage height
-  function cableLen(a, b) {
+  // a drop off the front or side of the deck adds the height difference
+  function runLen(a, b, pts) {
     const e = eng();
     const drop = Math.abs(floorHeightAt(a) - floorHeightAt(b));
-    return manhattan(a, b) * (1 + (e.spare || 0) / 100) + (e.ends || 0) + drop;
+    return ptsLen(pts) * (1 + (e.spare || 0) / 100) + (e.ends || 0) + drop;
   }
   function pickSize(inches, loom) {
-    const metric = state.settings.units === 'm';
+    const metric = areaUnits('engineer') === 'm';
     const list = metric ? (loom ? LOOM_M : CABLE_M) : loom ? LOOM_FT : CABLE_FT;
     const v = metric ? inches / IN_PER_M : inches / 12;
     const hit = list.find((x) => x >= v - 1e-6);
@@ -1658,114 +1868,168 @@
   }
 
   function cablePlan() {
+    const e = eng();
     const mwA = monWorld();
-    const mw = mwA ? { x: mwA.x, y: mwA.y } : { x: state.stage.w / 2, y: -48 };
-    const boxes = state.items.filter(isBox);
+    const mw = mwA ? { x: mwA.x, y: mwA.y } : null;
+    const boxes = e.boxes;
     const used = new Map(boxes.map((b) => [b.id, 0]));
     const inputs = [];
     state.channels.forEach((c, i) => {
       const src = c.itemId && getItem(c.itemId);
-      if (!src || isBox(src)) return;
-      let box = null;
-      const byDist = boxes.slice().sort((p, q) => manhattan(src, p) - manhattan(src, q));
-      box = byDist.find((b) => used.get(b.id) < boxCapacity(b)) || byDist[0] || null;
-      if (box) used.set(box.id, used.get(box.id) + 1);
+      if (src && isBox(src)) return;
+      let box = c.box && boxes.find((b) => b.id === c.box);
+      const manual = !!box;
+      if (!src) {
+        // on the list but not on the plot: patched, but no run to measure
+        let patch = null;
+        if (box) { patch = used.get(box.id) + 1; used.set(box.id, patch); }
+        inputs.push({ c, ch: i + 1, name: c.name, src: null, box, manual, patch, pts: null, len: 0, cable: null, off: true });
+        return;
+      }
+      if (!box) {
+        const byDist = boxes.slice().sort((p, q) => manhattan(src, p) - manhattan(src, q));
+        box = byDist.find((b) => used.get(b.id) < b.ch) || byDist[0] || null;
+      }
+      let patch = null;
+      if (box) { patch = used.get(box.id) + 1; used.set(box.id, patch); }
       const to = box || mw;
-      const len = cableLen(src, to);
-      inputs.push({ ch: i + 1, name: c.name, src, box, from: { x: src.x, y: src.y }, to: { x: to.x, y: to.y }, len, cable: pickSize(len) });
+      if (!to) { inputs.push({ c, ch: i + 1, name: c.name, src, box: null, manual, patch, pts: null, len: 0, cable: null }); return; }
+      // a mic to its local box is a short direct run; straight to monitor world goes round the edge
+      const pts = box ? [src, { x: to.x, y: src.y }, to] : routePts(src, to);
+      const len = runLen(src, to, pts);
+      inputs.push({ c, ch: i + 1, name: c.name, src, box, manual, patch, pts, len, cable: pickSize(len) });
     });
-    const looms = boxes.map((b) => {
-      const len = cableLen(b, mw);
-      return { box: b, used: used.get(b.id), cap: boxCapacity(b), from: { x: b.x, y: b.y }, to: mw, len, cable: pickSize(len, true) };
+    const looms = boxes.map((b, bi) => {
+      const n = used.get(b.id);
+      if (!mw) return { box: b, used: n, cap: b.ch, pts: null, len: 0, cable: null };
+      // each link gets its own lane so the runs read as a dressed bundle
+      const pts = routePts(b, mw, bi * 3);
+      const len = runLen(b, mw, pts);
+      return { box: b, used: n, cap: b.ch, pts, len, cable: pickSize(len, true) };
     });
     const sends = [];
-    state.mixes.forEach((m, i) => {
-      const it = m.itemId && getItem(m.itemId);
-      if (!it) return;
-      const len = cableLen(mw, it);
-      sends.push({ mix: i + 1, name: m.name, it, from: mw, to: { x: it.x, y: it.y }, len, cable: pickSize(len) });
-    });
+    if (mw) {
+      state.mixes.forEach((m, i) => {
+        const it = m.itemId && getItem(m.itemId);
+        if (!it) return;
+        const pts = routePts(mw, it, -4 - (i % 3) * 2);
+        const len = runLen(mw, it, pts);
+        sends.push({ mix: i + 1, name: m.name, it, pts, len, cable: pickSize(len) });
+      });
+    }
     // pull list: how many of each length to bring
     const pull = {};
     const add = (kind, c) => {
+      if (!c) return;
       const k = kind + '|' + c.size;
       pull[k] = (pull[k] || 0) + c.n;
     };
     inputs.forEach((r) => add('Mic / line (XLR)', r.cable));
     sends.forEach((r) => add('Monitor send', r.cable));
-    looms.forEach((r) => add('Multicore / stage box link', r.cable));
+    looms.filter((r) => r.used).forEach((r) => add('Stage box link (multi)', r.cable));
     return { mw, mwA, boxes, inputs, looms, sends, pull };
   }
 
-  function cableMarkup(hair) {
+  function cableMarkup(hair, interactive) {
     const e = state.eng;
     if (!(e && e.show) && tab !== 'engineer') return '';
-    if (!monWorld()) return '';
+    return inUnits('engineer', () => cableMarkup_(hair, interactive));
+  }
+  function cableMarkup_(hair, interactive) {
+    const e = eng();
     const plan = cablePlan();
-    const L = (r, cls, w, dash) => {
-      const mid = { x: r.to.x, y: r.from.y };
-      return `<path d="M${f(r.from.x)} ${f(r.from.y)} H${f(r.to.x)} V${f(r.to.y)}" fill="none" stroke="${cls}" stroke-width="${f(w)}"${dash ? ` stroke-dasharray="${dash}"` : ''} stroke-linejoin="round" opacity="0.85"/>` + (r.label ? lenTag(mid, r.label, cls) : '');
-    };
     const lenTag = (p, t, c) => {
       const w = t.length * 3.6 + 6;
       return `<g transform="translate(${f(p.x)} ${f(p.y)})"><rect x="${f(-w / 2)}" y="-5" width="${f(w)}" height="10" rx="2" fill="#fff" stroke="${c}" stroke-width="0.6"/><text y="0" font-family="Helvetica, Arial, sans-serif" font-size="6.5" text-anchor="middle" dominant-baseline="central" fill="#222">${esc(t)}</text></g>`;
     };
-    const lab = (e && e.labels) || 'boxes';
+    const line = (r, col, w, dash, label, firstLeg) => {
+      if (!r.pts) return '';
+      const d = 'M' + r.pts.map((p) => `${f(p.x)} ${f(p.y)}`).join(' L');
+      // label sits on the leg out of the box, or else the middle of the longest leg
+      let best = 0, mid = r.pts[0];
+      const l0 = Math.abs(r.pts[1].x - r.pts[0].x) + Math.abs(r.pts[1].y - r.pts[0].y);
+      if (firstLeg && l0 > 30) { best = Infinity; mid = { x: (r.pts[0].x + r.pts[1].x) / 2, y: (r.pts[0].y + r.pts[1].y) / 2 }; }
+      r.pts.slice(1).forEach((p, i) => { const q = r.pts[i]; const l = Math.abs(p.x - q.x) + Math.abs(p.y - q.y); if (l > best) { best = l; mid = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }; } });
+      return `<path d="${d}" fill="none" stroke="${col}" stroke-width="${f(w)}"${dash ? ` stroke-dasharray="${dash}"` : ''} stroke-linejoin="round" opacity="0.85"/>` + (label ? lenTag(mid, label, col) : '');
+    };
+    const lab = e.labels || 'boxes';
     const all = lab === 'all';
     let s = '<g class="cables" pointer-events="none">';
-    plan.inputs.forEach((r) => (s += L({ ...r, label: all ? r.cable.label : '' }, '#d4743c', Math.max(hair * 1.5, 0.8), '3 2')));
-    plan.sends.forEach((r) => (s += L({ ...r, label: all ? r.cable.label : '' }, '#3f7f8c', Math.max(hair * 1.5, 0.8), '5 2')));
-    plan.looms.forEach((r) => (s += L({ ...r, label: lab !== 'none' ? r.cable.label : '' }, '#5a3a22', Math.max(hair * 4, 2.2))));
+    plan.inputs.forEach((r) => (s += line(r, '#d4743c', Math.max(hair * 1.5, 0.8), '3 2', all && r.cable ? r.cable.label : '')));
+    plan.sends.forEach((r) => (s += line(r, '#3f7f8c', Math.max(hair * 1.5, 0.8), '5 2', all ? r.cable.label : '')));
+    plan.looms.filter((r) => r.used).forEach((r) => (s += line(r, '#5a3a22', Math.max(hair * 4, 2.2), '', lab !== 'none' && r.cable ? r.cable.label : '', true)));
     s += '</g>';
+    plan.looms.forEach((r) => {
+      const b = r.box;
+      const over = r.used > r.cap;
+      s += `<g${interactive ? ` class="sbox" data-sbox="${b.id}" style="cursor:move"` : ''} transform="translate(${f(b.x)} ${f(b.y)})">`;
+      const fill = b.colour || '#3b2b20';
+      const ink = lightColour(fill) ? '#111' : '#fff';
+      s += `<rect x="${-BOX_W / 2}" y="${-BOX_D / 2}" width="${BOX_W}" height="${BOX_D}" rx="1.5" fill="${fill}" stroke="${over ? '#b3261e' : '#111'}" stroke-width="${f(over ? 1.6 : Math.max(hair, 0.5))}"/>`;
+      s += `<text y="-1.6" font-family="Helvetica, Arial, sans-serif" font-size="5.2" font-weight="bold" text-anchor="middle" dominant-baseline="central" fill="${ink}">${esc(b.name)}</text>`;
+      s += `<text y="3.8" font-family="Helvetica, Arial, sans-serif" font-size="3.6" text-anchor="middle" dominant-baseline="central" fill="${ink}" opacity="0.8">${r.used}/${r.cap}</text></g>`;
+    });
     return s;
   }
 
   function engineerPanel() {
     const e = eng();
     const p = cablePlan();
-    const unit = state.settings.units === 'm' ? 'm' : 'ft';
-    const box = (b) => esc(b.label || getDef(b.ref).name);
-    const inRows = p.inputs.map((r) => `<tr><td class="num">${r.ch}</td><td>${esc(r.name)}</td><td>${r.box ? box(r.box) : '<i>mon world</i>'}</td><td>${fmtLen(r.len)}</td><td><b>${r.cable.label}</b></td></tr>`).join('');
-    const loomRows = p.looms.map((r) => `<tr class="${r.used > r.cap ? 'hl' : ''}"><td><span class="src" data-pick="${r.box.id}" style="padding:0;color:var(--ink)">${box(r.box)}</span></td><td>${r.used}/${r.cap}</td><td>${fmtLen(r.len)}</td><td><b>${r.cable.label}</b></td></tr>`).join('');
-    const sendRows = p.sends.map((r) => `<tr><td class="num">M${r.mix}</td><td>${esc(r.name)}</td><td>${fmtLen(r.len)}</td><td><b>${r.cable.label}</b></td></tr>`).join('');
+    const unit = U() === 'm' ? 'm' : 'ft';
+    const cab = (c) => (c ? `<b>${c.label}</b>` : '<span class="muted">–</span>');
+    const boxRows = p.looms.map((r) => `<tr data-sb="${r.box.id}" class="${r.used > r.cap ? 'hl' : ''}"><td style="white-space:nowrap"><input type="color" data-sbf="colour" value="${r.box.colour || '#3b2b20'}" title="Box colour" class="sb-colour"/><input data-sbf="name" value="${esc(r.box.name)}" style="width:4.5em"/></td><td><select data-sbf="ch">${BOX_SIZES.map((n) => `<option value="${n}"${r.box.ch === n ? ' selected' : ''}>${n}</option>`).join('')}</select></td><td>${r.used}/${r.cap}</td><td>${r.used ? cab(r.cable) : '<span class="muted">not used</span>'}</td><td><button class="icon-btn" data-act="sbDel" data-id="${r.box.id}" title="Remove this box">×</button></td></tr>`).join('');
+    const boxOpts = (r) => `<option value="">Auto${!r.manual && r.box ? ': ' + esc(r.box.name) : ''}</option>` + p.boxes.map((b) => `<option value="${b.id}"${r.manual && r.box === b ? ' selected' : ''}>${esc(b.name)}</option>`).join('');
+    const inRows = p.inputs.map((r) => `<tr data-chb="${r.c.id}"><td class="num">${r.ch}</td><td>${r.c.colour ? `<span class="ch-dot" style="background:${esc(r.c.colour)}"></span>` : ''}${esc(r.name)}${r.off ? ' <span class="muted" title="Not on the plot, so no cable length">·&nbsp;not on plot</span>' : ''}</td><td><select data-chbox="1">${boxOpts(r)}</select></td><td>${r.box ? esc(r.box.name) + '-' + r.patch : '<i>mon world</i>'}</td><td>${cab(r.cable)}</td></tr>`).join('');
+    const sendRows = p.sends.map((r) => `<tr><td class="num">M${r.mix}</td><td>${esc(r.name)}</td><td>${fmtLen(r.len)}</td><td>${cab(r.cable)}</td></tr>`).join('');
     const pull = Object.entries(p.pull)
       .sort()
       .map(([k, n]) => { const [kind, size] = k.split('|'); return `<tr><td>${esc(kind)}</td><td>${size} ${unit}</td><td><b>× ${n}</b></td></tr>`; })
       .join('');
-    const total = p.inputs.concat(p.sends).reduce((s, r) => s + r.cable.size * r.cable.n, 0);
-    const loomTotal = p.looms.reduce((s, r) => s + r.cable.size * r.cable.n, 0);
-    return `<p class="muted" style="font-size:12px;margin:0 0 6px">Place monitor world and your stage boxes. Each input runs to its nearest stage box, each box runs to monitor world, and monitor world feeds each wedge. Runs go across, then up or down the stage.</p>
+    const total = p.inputs.concat(p.sends).reduce((s, r) => s + (r.cable ? r.cable.size * r.cable.n : 0), 0);
+    const loomTotal = p.looms.filter((r) => r.used && r.cable).reduce((s, r) => s + r.cable.size * r.cable.n, 0);
+    const unpatched = p.inputs.filter((r) => !r.box).length;
+    return `<p class="muted" style="font-size:12px;margin:0 0 6px">1. Put monitor world down. 2. Drag the stage boxes (SB1, SB2…) to where they sit on stage. Every input patches into its nearest box; each box runs to monitor world along the upstage or downstage edge.</p>
       <h3>Monitor world</h3>
       ${p.mwA ? `<p style="margin:0 0 6px"><b>${esc(p.mwA.label)}</b> · ${fmtLen(p.mwA.w)} × ${fmtLen(p.mwA.d)} · ${p.mwA.h ? fmtLen(p.mwA.h) + ' high' : 'floor level'}</p>
-      <div class="btn-row"><button data-act="engPlace">Click on the plot to move it</button><button data-act="gotoStage">Size and height…</button></div>
-      <p class="muted" style="font-size:12px;margin:0">Or drag it on the plot. Height differences between the deck, the wings and the floor are added to every run.</p>` : `<p class="empty">No monitor world yet.</p><div class="btn-row"><button data-act="worldAdd" data-kind="monitor" class="primary">+ Add monitor world</button></div>`}
-      <h3>Allowances</h3>
-      <div class="row"><label class="fld"><span class="lbl">Spare on every run</span><select id="eSpare">${[0, 5, 10, 15, 20, 25].map((v) => `<option value="${v}"${e.spare === v ? ' selected' : ''}>${v}%</option>`).join('')}</select></label>${numField('eEnds', 'Tails (both ends)', e.ends, { min: 0 })}</div>
-      <h3>On the plot</h3>
-      <label class="check"><input type="checkbox" id="eShow" ${e.show ? 'checked' : ''}/> Show cable runs (also in exports)</label>
-      <div class="row one"><label class="fld"><span class="lbl">Length labels</span><select id="eLabels">${[['boxes', 'Stage box runs only'], ['all', 'Every run'], ['none', 'None']].map(([v, n]) => `<option value="${v}"${e.labels === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
-      <h3>Infrastructure · stage boxes to monitor world</h3>
-      ${p.looms.length ? `<table class="list"><thead><tr><th>Stage box</th><th>Used</th><th>Run</th><th>Cable</th></tr></thead><tbody>${loomRows}</tbody></table><p class="muted" style="font-size:12px">Total multicore: ${loomTotal} ${unit}</p>` : '<p class="empty">No stage boxes yet. Add one from Power, DI &amp; Stageboxes; until then inputs run straight to monitor world.</p>'}
-      <h3>Inputs · ${p.inputs.length}</h3>
-      ${p.inputs.length ? `<table class="list"><thead><tr><th>Ch</th><th>Source</th><th>To</th><th>Run</th><th>Cable</th></tr></thead><tbody>${inRows}</tbody></table>` : '<p class="empty">Inputs on the input list that belong to a piece on the plot show here.</p>'}
+      <div class="btn-row"><button data-act="engPlace">Click on the plot to move it</button><button data-act="gotoStage">Size and height…</button></div>` : `<p class="empty">No monitor world yet, so no box links or monitor sends.</p><div class="btn-row"><button data-act="worldAdd" data-kind="monitor" class="primary">+ Add monitor world</button></div>`}
+      <h3>Stage boxes · ${p.boxes.length}</h3>
+      ${p.boxes.length ? `<table class="list"><thead><tr><th>Box</th><th>Inputs</th><th>Used</th><th>Link to mon world</th><th></th></tr></thead><tbody>${boxRows}</tbody></table>` : '<p class="empty">No stage boxes: every input runs to monitor world.</p>'}
+      <div class="btn-row"><button data-act="sbAdd" class="primary">+ Add stage box</button><button data-act="sbSpread" title="Move every box next to the inputs nearest it">Spread near the inputs</button></div>
+      ${p.looms.length && p.mw ? `<p class="muted" style="font-size:12px;margin:4px 0 0">Box links in all: ${loomTotal} ${unit}.</p>` : ''}
+      <h3>Channel list · ${p.inputs.length}</h3>
+      <div class="btn-row"><button data-act="chanUpload" title="CSV, TSV or Excel. Columns like Ch, Name, Mic, Stand, Box / Sat, Patch and Colour are picked up.">Upload channel list…</button></div>
+      <p class="muted" style="font-size:12px;margin:2px 0 6px">CSV or Excel with columns such as Ch, Name, Mic, Box / Sat, Patch, Colour. It replaces the input list and sets up the boxes; Undo puts it back.</p>
+      ${p.inputs.length ? `<table class="list"><thead><tr><th>Ch</th><th>Source</th><th>Box</th><th>Patch</th><th>Cable</th></tr></thead><tbody>${inRows}</tbody></table>${unpatched ? '' : ''}` : '<p class="empty">Inputs on the input list that belong to a piece on the plot show here.</p>'}
       <h3>Monitor sends · ${p.sends.length}</h3>
-      ${p.sends.length ? `<table class="list"><thead><tr><th>Mix</th><th>To</th><th>Run</th><th>Cable</th></tr></thead><tbody>${sendRows}</tbody></table>` : '<p class="empty">Wedges, fills and IEM packs with a mix show here.</p>'}
+      ${p.sends.length ? `<table class="list"><thead><tr><th>Mix</th><th>To</th><th>Run</th><th>Cable</th></tr></thead><tbody>${sendRows}</tbody></table>` : `<p class="empty">${p.mw ? 'Wedges, fills and IEM packs with a mix show here.' : 'Add monitor world to work out the sends.'}</p>`}
       <h3>Pull list</h3>
       ${pull ? `<table class="list"><tbody>${pull}</tbody></table><p class="muted" style="font-size:12px">Signal cable: ${total} ${unit} in all.</p>` : '<p class="empty">Nothing to pull yet.</p>'}
-      <div class="btn-row"><button data-act="engCsv">Download cable list (CSV)</button></div>`;
+      <div class="btn-row"><button data-act="engCsv">Download cable list (CSV)</button></div>
+      <details class="eng-settings"><summary>Run settings</summary>
+        <div class="row one"><label class="fld"><span class="lbl">Long runs go</span><select id="eRoute"><option value="edge"${e.route === 'edge' ? ' selected' : ''}>To the upstage or downstage edge, along, back in</option><option value="direct"${e.route === 'direct' ? ' selected' : ''}>Straight across, then up or down</option></select></label></div>
+        <div class="row"><label class="fld"><span class="lbl">Spare on every run</span><select id="eSpare">${[0, 5, 10, 15, 20, 25].map((v) => `<option value="${v}"${e.spare === v ? ' selected' : ''}>${v}%</option>`).join('')}</select></label>${numField('eEnds', 'Tails (both ends)', e.ends, { min: 0 })}</div>
+        <label class="check"><input type="checkbox" id="eShow" ${e.show ? 'checked' : ''}/> Show boxes and cable runs on the plot (also in exports)</label>
+        <div class="row one"><label class="fld"><span class="lbl">Length labels</span><select id="eLabels">${[['boxes', 'Stage box links only'], ['all', 'Every run'], ['none', 'None']].map(([v, n]) => `<option value="${v}"${e.labels === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
+        <p class="muted" style="font-size:12px;margin:4px 0 0">Height differences between the deck, the wings and the floor are added to every run.</p>
+      </details>`;
   }
 
   function downloadCableCSV() {
+    return inUnits('engineer', downloadCableCSV_);
+  }
+  function downloadCableCSV_() {
     const p = cablePlan();
     const q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
-    let csv = 'Type,Ref,From,To,Run,Cable\n';
-    p.looms.forEach((r) => (csv += ['Multicore', '', q(r.box.label || getDef(r.box.ref).name), 'Monitor world', q(fmtLen(r.len)), q(r.cable.label)].join(',') + '\n'));
-    p.inputs.forEach((r) => (csv += ['Input', r.ch, q(r.name), q(r.box ? r.box.label || getDef(r.box.ref).name : 'Monitor world'), q(fmtLen(r.len)), q(r.cable.label)].join(',') + '\n'));
-    p.sends.forEach((r) => (csv += ['Monitor send', 'M' + r.mix, 'Monitor world', q(r.name), q(fmtLen(r.len)), q(r.cable.label)].join(',') + '\n'));
+    const cl = (c) => (c ? c.label : '');
+    let csv = 'Type,Ref,From,To,Patch,Run,Cable\n';
+    p.looms.filter((r) => r.used).forEach((r) => (csv += ['Stage box link', '', q(r.box.name), 'Monitor world', q(r.used + '/' + r.cap), q(r.cable ? fmtLen(r.len) : ''), q(cl(r.cable))].join(',') + '\n'));
+    p.inputs.forEach((r) => (csv += ['Input', r.ch, q(r.name), q(r.box ? r.box.name : 'Monitor world'), q(r.box ? r.box.name + '-' + r.patch : ''), q(r.cable ? fmtLen(r.len) : ''), q(cl(r.cable))].join(',') + '\n'));
+    p.sends.forEach((r) => (csv += ['Monitor send', 'M' + r.mix, 'Monitor world', q(r.name), '', q(fmtLen(r.len)), q(cl(r.cable))].join(',') + '\n'));
     csv += '\nPull list\nType,Length,Quantity\n';
-    Object.entries(p.pull).sort().forEach(([k, n]) => { const [kind, size] = k.split('|'); csv += [q(kind), q(size + (state.settings.units === 'm' ? ' m' : ' ft')), n].join(',') + '\n'; });
+    Object.entries(p.pull).sort().forEach(([k, n]) => { const [kind, size] = k.split('|'); csv += [q(kind), q(size + (U() === 'm' ? ' m' : ' ft')), n].join(',') + '\n'; });
     download(new Blob([csv], { type: 'text/csv' }), fileBase() + ' - cable list.csv');
   }
+
 
   function downloadCSV() {
     const q = (v) => `"${String(v || '').replace(/"/g, '""')}"`;

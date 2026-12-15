@@ -108,3 +108,10 @@ items to models is in `js/gear-real.js`.
 ### DiGiCo range (desk shapes)
 
 Each Quantum desk (`js/models/desks.js`, `SHAPES`) has its side shape traced from a side view of the desk. The makers' pictures are used only to measure the shape and are never put on a model. The Quantum 852, 638, 338, 326, 225, 112, 7 (also used for the SD7), Quantum 5, SD12 and S31 carry Mike's own top-view pictures of each desk (AI images he made; any maker logos or wordmarks blurred out), cropped into fader and screen panels in assets/gear/desks/. The 225DS, SD5, SD10, SD8, SD9, SD11 and S21 have drawn worksurfaces (fader banks and screens, no logos) in the right fader and screen counts. Sizes come from DiGiCo's data sheets; the 638 has no published size, so it is estimated from the 338.
+
+## Sound engineer mode
+
+- Each section has its own **m / ft** switch at the top. Cable runs default to metres and UK stock lengths; the stage can stay in feet.
+- Six satellite stage boxes (SB1–SB6) are put down by default. Drag them on the plot, add more, set their size (8–48 inputs) and colour, or use *Spread near the inputs*.
+- Inputs patch into the nearest box (or a box you pick). Box links and monitor sends run to the nearer of the upstage or downstage edge, along it, then back in or off to monitor world.
+- *Upload channel list…* reads CSV, TSV or Excel (columns like Ch, Name, Mic, Stand, Box / Sat, Patch, Colour) and rebuilds the input list and stage boxes. Excel is read with SheetJS (vendor/xlsx.mini.min.js, Apache-2.0), loaded only when needed.
