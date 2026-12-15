@@ -48,13 +48,15 @@
 
   const HEAD = {
     ch: /^(ch|chan|channel|input|inp|in|#|no|num|number|ch\s*no|ch\s*#|input\s*no)\.?$/i,
-    name: /^(name|source|instrument|inst|description|desc|label|channel name|input name|what)/i,
+    name: /^(name|source|instrument|inst|item|description|desc|label|channel name|input name|what)/i,
+    pos: /^(position|pos|location|loc|where|area|stage pos)/i,
+    phantom: /^(48\s*v|phantom|\+48|p48|48)$/i,
     mic: /(mic|^di$|d\.i|transducer|pickup|model)/i,
     stand: /stand/i,
-    box: /(box|^sat|satellite|stage\s*rack|rack|snake|split|sub|location|^loc|^sb$|stage\s*input)/i,
+    box: /(box|^sat|satellite|stage\s*rack|rack|snake|split|^sub|^sb$|stage\s*input)/i,
     patch: /(patch|socket|port|^line$|input\s*on\s*box|box\s*ch|box\s*input|stage\s*ch)/i,
     colour: /colou?r/i,
-    notes: /(note|comment|remark|insert|phantom|48v)/i,
+    notes: /(note|comment|remark|insert)/i,
   };
 
   function findHeader(rows) {
@@ -66,7 +68,7 @@
         const t = String(cell || '').trim();
         if (!t || t.length > 30) return;
         // order matters: patch before box, ch last-ish
-        for (const k of ['colour', 'stand', 'patch', 'box', 'mic', 'notes', 'name', 'ch']) {
+        for (const k of ['phantom', 'colour', 'stand', 'pos', 'patch', 'box', 'mic', 'notes', 'name', 'ch']) {
           if (map[k] === undefined && HEAD[k].test(t)) { map[k] = ci; score++; break; }
         }
       });
@@ -78,7 +80,8 @@
   // "SB1-03", "A.12", "Sat 2 / 7", "2:5" -> box + socket
   function splitPatch(v) {
     const s = String(v || '').trim();
-    const m = /^(.*?[A-Za-z0-9])\s*[-./:]\s*(\d{1,2})$/.exec(s);
+    // "Red 1", "Sat 2 / 7", "A.12", "SB1-03"
+    const m = /^(.*?[A-Za-z0-9])\s*[-./:]\s*(\d{1,2})$/.exec(s) || /^([A-Za-z][A-Za-z ]*?[A-Za-z])\s+(\d{1,2})$/.exec(s);
     if (m && !/^\d+$/.test(s)) return { box: m[1].trim(), patch: +m[2] };
     return null;
   }
@@ -88,6 +91,8 @@
     if (/^\d+$/.test(s)) return 'SB' + +s;
     const m = /^(?:sat(?:ellite)?|box|stage\s*box|sb|rack)\s*#?\s*([0-9]+|[a-z])$/i.exec(s);
     if (m) return 'SB' + m[1].toUpperCase();
+    // a colour-coded box ("Red", "Light Blue") keeps its colour name
+    if (colourOf(s) && /^[a-z ]+$/i.test(s)) return s.replace(/\b[a-z]/g, (c) => c.toUpperCase()).slice(0, 12);
     return s.toUpperCase().slice(0, 10);
   }
 
@@ -117,7 +122,6 @@
     rows.slice(start).forEach((r) => {
       const name = get(r, 'name');
       if (!name) return;
-      if (/^(spare|unused|n\/?a|-+)$/i.test(name)) return;
       let box = '', patch = null;
       const pv = get(r, 'patch'), bv = get(r, 'box');
       const sp = splitPatch(pv) || splitPatch(bv);
@@ -127,9 +131,18 @@
         if (/^\d+$/.test(pv)) patch = +pv;
       }
       const chn = parseInt(get(r, 'ch'), 10);
-      channels.push({ ch: isNaN(chn) ? null : chn, name, mic: get(r, 'mic'), stand: get(r, 'stand'), notes: get(r, 'notes'), box, patch, colour: colourOf(get(r, 'colour')), colourName: get(r, 'colour') });
+      const ph = get(r, 'phantom');
+      const notes = [ph && !/^(no|n|-|0|off)$/i.test(ph) ? '48V' : '', get(r, 'notes')].filter(Boolean).join(' · ');
+      channels.push({ ch: isNaN(chn) ? null : chn, name, mic: get(r, 'mic'), stand: get(r, 'stand'), notes, pos: get(r, 'pos'), box, patch, colour: colourOf(get(r, 'colour')) || (box ? colourOf(box) : null), colourName: get(r, 'colour') });
     });
     channels.sort((a, b) => (a.ch == null || b.ch == null ? 0 : a.ch - b.ch));
+    // keep the file's channel numbers: fill gaps with spares, drop spares at the end
+    const SPARE = /^(spare|unused|n\/?a|-+)(\s*\d+)?$/i;
+    for (let i = 1; i < channels.length; i++) {
+      const p = channels[i - 1].ch, c = channels[i].ch;
+      if (p != null && c != null && c - p > 1 && c - p < 64) channels.splice(i, 0, { ch: p + 1, name: 'Spare', mic: '', stand: '', notes: '', box: '', patch: null, colour: null });
+    }
+    while (channels.length && SPARE.test(channels[channels.length - 1].name)) channels.pop();
     // boxes in first-seen order, sized to fit
     const boxes = [];
     channels.forEach((c) => {
@@ -144,7 +157,7 @@
       const need = Math.max(b.n, b.top);
       b.ch = BOX_SIZES.find((s) => s >= need) || 48;
       const top = Object.entries(b.colours).sort((p, q) => q[1] - p[1])[0];
-      b.colour = top ? top[0] : null;
+      b.colour = top ? top[0] : colourOf(b.name);
     });
     return { channels, boxes, map, header: !!head };
   }
@@ -163,9 +176,93 @@
     return xlsxLoading;
   }
 
+
+  let pdfLoading = null;
+  function loadPdf() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (!pdfLoading)
+      pdfLoading = new Promise((ok, no) => {
+        const s = document.createElement('script');
+        s.src = 'vendor/pdf.min.js';
+        s.onload = () => {
+          const lib = window.pdfjsLib;
+          lib.GlobalWorkerOptions.workerSrc = new URL('vendor/pdf.worker.min.js', document.baseURI).href;
+          ok(lib);
+        };
+        s.onerror = () => no(new Error('Could not load the PDF reader'));
+        document.head.appendChild(s);
+      });
+    return pdfLoading;
+  }
+
+  // Turn the text on each PDF page into table rows: group words into lines by
+  // height on the page, join words that sit close together into cells, then
+  // line the cells up under the header row's columns.
+  async function pdfRows(file) {
+    const lib = await loadPdf();
+    const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
+    const lines = [];
+    for (let pn = 1; pn <= Math.min(doc.numPages, 20); pn++) {
+      const page = await doc.getPage(pn);
+      const tc = await page.getTextContent();
+      const items = tc.items
+        .filter((t) => t.str && t.str.trim())
+        .map((t) => ({ s: t.str, x: t.transform[4], y: t.transform[5], w: t.width, h: Math.abs(t.transform[3]) || 8 }));
+      items.sort((a, b) => b.y - a.y || a.x - b.x);
+      const pl = [];
+      items.forEach((it) => {
+        const l = pl.find((L) => Math.abs(L.y - it.y) < Math.max(2, it.h * 0.45));
+        if (l) l.items.push(it);
+        else pl.push({ y: it.y, items: [it] });
+      });
+      pl.sort((a, b) => b.y - a.y);
+      pl.forEach((L) => {
+        L.items.sort((a, b) => a.x - b.x);
+        const cells = [];
+        L.items.forEach((it) => {
+          const c = cells[cells.length - 1];
+          const gap = c ? it.x - (c.x2) : Infinity;
+          if (c && gap < it.h * 0.4) { c.s += (gap > it.h * 0.15 ? ' ' : '') + it.s; c.x2 = it.x + it.w; }
+          else cells.push({ s: it.s, x: it.x, x2: it.x + it.w });
+        });
+        cells.forEach((c) => (c.s = c.s.replace(/\s+/g, ' ').trim()));
+        lines.push(cells.filter((c) => c.s));
+      });
+    }
+    const asText = lines.map((l) => l.map((c) => c.s));
+    const head = findHeader(asText);
+    if (!head) return asText;
+    // column edges from the header, each column runs from halfway between headings
+    const hc = lines[head.idx];
+    const starts = hc.map((c) => c.x);
+    const edges = starts.map((x, i) => (i === 0 ? -Infinity : (hc[i - 1].x2 + x) / 2));
+    const headTxt = asText[head.idx].join('|').toLowerCase();
+    const out = [asText[head.idx]];
+    lines.slice(head.idx + 1).forEach((l, k) => {
+      if (asText[head.idx + 1 + k].join('|').toLowerCase() === headTxt) return; // header repeated on the next page
+      const row = hc.map(() => '');
+      l.forEach((c) => {
+        // a cell belongs to the column whose span it overlaps most
+        let best = 0, bo = -Infinity;
+        hc.forEach((h, i) => {
+          const lo = edges[i], hi = i + 1 < hc.length ? edges[i + 1] : Infinity;
+          const o = Math.min(c.x2, hi) - Math.max(c.x, lo);
+          if (o > bo) { bo = o; best = i; }
+        });
+        row[best] = row[best] ? row[best] + ' ' + c.s : c.s;
+      });
+      out.push(row);
+    });
+    return out;
+  }
+
   async function readFile(file) {
     const name = (file.name || '').toLowerCase();
-    if (/\.pdf$/.test(name)) throw new Error('PDF channel lists can\'t be read yet. Save it as Excel or CSV and try again.');
+    if (/\.pdf$/.test(name) || file.type === 'application/pdf') {
+      const r = interpret(await pdfRows(file));
+      if (!r.header) r.warn = 'No column headings found in the PDF, so names were guessed.';
+      return r;
+    }
     if (/\.(xlsx|xlsm|xls|ods|numbers)$/.test(name)) {
       const X = await loadXlsx();
       const wb = X.read(await file.arrayBuffer(), { type: 'array' });

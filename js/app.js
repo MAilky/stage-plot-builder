@@ -1716,6 +1716,27 @@
     const n = parseInt(m[1], 16);
     return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 160;
   }
+  // "Drums", "Bass", "Keys Riser USL", "Off SR", "DSC" -> a point on the plot.
+  // The audience is at the bottom of the plot, so stage right is on the left.
+  function posPoint(text) {
+    const st = state.stage;
+    const s = String(text || '').toLowerCase();
+    const skip = /^(off|on|riser|stage|the|and|left|right|centre|center|side|wing|[udm]s[lrc]?|s[lrc])$/;
+    const words = s.split(/[^a-z]+/).filter((w) => w.length > 2 && !skip.test(w));
+    for (const w of words) {
+      const stem = w.replace(/s$/, '');
+      const it = state.items.find((i) => ((i.label || '') + ' ' + (getDef(i.ref).name || '')).toLowerCase().includes(stem));
+      if (it) return { x: it.x, y: it.y, item: true };
+    }
+    let x = st.w / 2, y = st.d / 2, hit = false;
+    if (/\b([udm]?sr|stage right)\b/.test(s)) { x = st.w * 0.15; hit = true; }
+    if (/\b([udm]?sl|stage left)\b/.test(s)) { x = st.w * 0.85; hit = true; }
+    if (/\b(us[lrc]?|upstage)\b/.test(s)) { y = st.d * 0.15; hit = true; }
+    if (/\b(ds[lrc]?|downstage)\b/.test(s)) { y = st.d - 30; hit = true; }
+    if (/\b(ms[lrc]?|midstage)\b/.test(s)) { y = st.d / 2; hit = true; }
+    if (/\boff\b/.test(s) && x !== st.w / 2) { x = x < st.w / 2 ? -30 : st.w + 30; hit = true; }
+    return hit ? { x, y } : null;
+  }
   // Read a channel list file and rebuild the inputs and stage boxes from it.
   async function importChannelList(file) {
     let res;
@@ -1753,13 +1774,27 @@
       const b = r.box && boxes.find((x) => x.name === r.box);
       return { id: uid('c'), itemId: m ? m.itemId : null, name: r.name, mic: r.mic || (m && m.mic) || '', stand: r.stand || (m && m.stand) || '', notes: r.notes || (m && m.notes) || '', colour: r.colour || (m && m.colour) || null, box: b ? b.id : null };
     });
-    // a box goes next to the gear its channels come from, where that gear is on the plot
+    // a box goes where most of its channels are: the Position column first
+    // ("Drums", "Off SR", "Keys Riser USL"), else the gear they matched on the plot
     if (res.boxes.length) {
+      const taken = [];
       boxes.forEach((b) => {
-        const src = chans.filter((c) => c.box === b.id && c.itemId).map((c) => getItem(c.itemId)).filter(Boolean);
-        if (!src.length) return;
-        b.x = src.reduce((t, s) => t + s.x, 0) / src.length;
-        b.y = Math.max(BOX_D, Math.min(...src.map((s) => s.y)) - 30);
+        const rows = res.channels.filter((r) => r.box === b.name);
+        const votes = {};
+        rows.forEach((r) => r.pos && (votes[r.pos.trim().toLowerCase()] = (votes[r.pos.trim().toLowerCase()] || 0) + 1));
+        const top = Object.entries(votes).sort((p, q) => q[1] - p[1])[0];
+        let pt = top ? posPoint(top[0]) : null;
+        if (!pt) {
+          const src = chans.filter((c) => c.box === b.id && c.itemId).map((c) => getItem(c.itemId)).filter(Boolean);
+          if (src.length) pt = { x: src.reduce((t, s) => t + s.x, 0) / src.length, y: Math.min(...src.map((s) => s.y)), item: true };
+        }
+        if (!pt) return;
+        let x = pt.x, y = pt.item ? Math.max(BOX_D, pt.y - 30) : pt.y;
+        // boxes for the same spot sit side by side
+        while (taken.some((q) => Math.abs(q.x - x) < BOX_W + 4 && Math.abs(q.y - y) < BOX_D + 4)) x += BOX_W + 6;
+        taken.push({ x, y });
+        b.x = x;
+        b.y = y;
       });
       e.boxes = boxes;
     }
@@ -1767,7 +1802,7 @@
     commit();
     renderAll();
     const linked = chans.filter((c) => c.itemId).length;
-    toast(`Read ${chans.length} channels${res.boxes.length ? ' into ' + res.boxes.length + ' stage boxes' : ''}. ${linked} matched gear on the plot. Undo puts the old list back.`);
+    toast(`${res.warn ? res.warn + ' ' : ''}Read ${chans.length} channels${res.boxes.length ? ' into ' + res.boxes.length + ' stage boxes' : ''}. ${linked} matched gear on the plot. Undo puts the old list back.`);
   }
   const sboxes = () => eng().boxes;
   function sourcesOnStage() {
@@ -1979,7 +2014,7 @@
     const cab = (c) => (c ? `<b>${c.label}</b>` : '<span class="muted">–</span>');
     const boxRows = p.looms.map((r) => `<tr data-sb="${r.box.id}" class="${r.used > r.cap ? 'hl' : ''}"><td style="white-space:nowrap"><input type="color" data-sbf="colour" value="${r.box.colour || '#3b2b20'}" title="Box colour" class="sb-colour"/><input data-sbf="name" value="${esc(r.box.name)}" style="width:4.5em"/></td><td><select data-sbf="ch">${BOX_SIZES.map((n) => `<option value="${n}"${r.box.ch === n ? ' selected' : ''}>${n}</option>`).join('')}</select></td><td>${r.used}/${r.cap}</td><td>${r.used ? cab(r.cable) : '<span class="muted">not used</span>'}</td><td><button class="icon-btn" data-act="sbDel" data-id="${r.box.id}" title="Remove this box">×</button></td></tr>`).join('');
     const boxOpts = (r) => `<option value="">Auto${!r.manual && r.box ? ': ' + esc(r.box.name) : ''}</option>` + p.boxes.map((b) => `<option value="${b.id}"${r.manual && r.box === b ? ' selected' : ''}>${esc(b.name)}</option>`).join('');
-    const inRows = p.inputs.map((r) => `<tr data-chb="${r.c.id}"><td class="num">${r.ch}</td><td>${r.c.colour ? `<span class="ch-dot" style="background:${esc(r.c.colour)}"></span>` : ''}${esc(r.name)}${r.off ? ' <span class="muted" title="Not on the plot, so no cable length">·&nbsp;not on plot</span>' : ''}</td><td><select data-chbox="1">${boxOpts(r)}</select></td><td>${r.box ? esc(r.box.name) + '-' + r.patch : '<i>mon world</i>'}</td><td>${cab(r.cable)}</td></tr>`).join('');
+    const inRows = p.inputs.map((r) => `<tr data-chb="${r.c.id}"><td class="num">${r.ch}</td><td>${r.c.colour ? `<span class="ch-dot" style="background:${esc(r.c.colour)}"></span>` : ''}${esc(r.name)}${r.off ? ' <span class="muted" title="Not on the plot, so no cable length">·&nbsp;not on plot</span>' : ''}</td><td><select data-chbox="1">${boxOpts(r)}</select></td><td>${r.box ? esc(r.box.name) + '-' + r.patch : r.off ? '<span class="muted">–</span>' : '<i>mon world</i>'}</td><td>${cab(r.cable)}</td></tr>`).join('');
     const sendRows = p.sends.map((r) => `<tr><td class="num">M${r.mix}</td><td>${esc(r.name)}</td><td>${fmtLen(r.len)}</td><td>${cab(r.cable)}</td></tr>`).join('');
     const pull = Object.entries(p.pull)
       .sort()
@@ -1997,8 +2032,8 @@
       <div class="btn-row"><button data-act="sbAdd" class="primary">+ Add stage box</button><button data-act="sbSpread" title="Move every box next to the inputs nearest it">Spread near the inputs</button></div>
       ${p.looms.length && p.mw ? `<p class="muted" style="font-size:12px;margin:4px 0 0">Box links in all: ${loomTotal} ${unit}.</p>` : ''}
       <h3>Channel list · ${p.inputs.length}</h3>
-      <div class="btn-row"><button data-act="chanUpload" title="CSV, TSV or Excel. Columns like Ch, Name, Mic, Stand, Box / Sat, Patch and Colour are picked up.">Upload channel list…</button></div>
-      <p class="muted" style="font-size:12px;margin:2px 0 6px">CSV or Excel with columns such as Ch, Name, Mic, Box / Sat, Patch, Colour. It replaces the input list and sets up the boxes; Undo puts it back.</p>
+      <div class="btn-row"><button data-act="chanUpload" title="PDF, Excel, CSV or TSV. Columns like Ch, Name, Mic, Stand, Box / Sat, Patch and Colour are picked up.">Upload channel list…</button></div>
+      <p class="muted" style="font-size:12px;margin:2px 0 6px">PDF, Excel or CSV with column headings such as Ch, Name, Mic, Box / Sat, Patch, Colour. It replaces the input list and sets up the boxes; Undo puts it back.</p>
       ${p.inputs.length ? `<table class="list"><thead><tr><th>Ch</th><th>Source</th><th>Box</th><th>Patch</th><th>Cable</th></tr></thead><tbody>${inRows}</tbody></table>${unpatched ? '' : ''}` : '<p class="empty">Inputs on the input list that belong to a piece on the plot show here.</p>'}
       <h3>Monitor sends · ${p.sends.length}</h3>
       ${p.sends.length ? `<table class="list"><thead><tr><th>Mix</th><th>To</th><th>Run</th><th>Cable</th></tr></thead><tbody>${sendRows}</tbody></table>` : `<p class="empty">${p.mw ? 'Wedges, fills and IEM packs with a mix show here.' : 'Add monitor world to work out the sends.'}</p>`}

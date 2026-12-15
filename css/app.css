@@ -277,3 +277,4 @@ table.list tr.hl td { background: var(--accent-soft); }
 #canvas .sbox:hover rect { stroke: var(--accent, #d4743c); stroke-width: 1.5; }
 .ch-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: middle; border: 1px solid rgba(0,0,0,.25); }
 .sb-colour { width: 22px; height: 22px; padding: 0; border: 1px solid var(--line, #d8cfc4); border-radius: 4px; margin-right: 4px; vertical-align: middle; background: none; }
+select[data-chbox] { min-width: 5.2em; }
