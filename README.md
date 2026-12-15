@@ -38,13 +38,31 @@ it also works if you host the folder on any static web host.
   presets, and Save image (PNG). You edit in 2D and the 3D view follows.
 - **Saving**: autosaves in the browser; Save/Open plot files (`.stageplot.json`).
 
+## Real-product gear models
+
+Most gear now has a detailed 3D model built in code (`js/models/`), shaped and sized from the makers'
+published specs: Prolyte LiteDeck-style risers, Gibson/Fender-style guitars and basses, Fender, Vox,
+Marshall and Ampeg-style amps and cabs, drum kits in classic finishes, LP-style congas, a Musser-style
+vibraphone, Nord keyboards, K&M-style mic stands, d&b M2/M4 wedges, L-Acoustics Kara II and d&b J8
+arrays with subs, DiGiCo SD12 / Quantum 338 / Quantum 852 desks, flight cases and Pioneer DJ gear.
+The 3D view shows the model; the 2D plan shows a top-down render of the same model, so the two always
+match. The models are original geometry: no maker photos, renders or logos are used.
+
+- `js/models.js`: model engine (materials, textures, plan and thumbnail renders)
+- `js/models/*.js`: the models, one file per family, with the spec sizes at the top of each file
+- `js/gear-real.js`: the real-product library items (ids `rl-…`) and the model used by each generic item
+- Template "Rock band, real gear" shows them together.
+
 ## Project layout
 
 ```
 index.html        page layout
 css/app.css       styles
 js/art.js         outline drawings (one function per kind of item)
+js/art-catalog.js outline drawings for the 270-item gear list
 js/library.js     the gear catalogue: names, real sizes, inputs
+js/catalog.js     the 270-item gear list, added into the library
+tools/            node tools/build-gear-svgs.js writes assets/gear/catalog/*.svg
 js/templates.js   starting templates
 js/app.js         editor: state, canvas, dragging, panels, saving
 js/export.js      page layout and PDF / PNG / SVG export
@@ -62,3 +80,13 @@ To change how a kind of item looks in 3D, edit the `STYLE` lists at the top of `
 ## Licences
 
 `vendor/jspdf.umd.min.js`, `vendor/svg2pdf.umd.min.js` and `vendor/three.min.js` (r159) are MIT-licensed (see `vendor/LICENSE-*`).
+
+### Desks from photos
+
+The DiGiCo Quantum 338 and SD7 and the Allen & Heath dLive S5000 and C1500
+wear Mike's own photos of those desks. Each worksurface panel (faders,
+screens, SD7 meter bridge) is straightened from the photo and laid on a body
+built to the maker's published size (`js/models/desks.js`, model `deskphoto`).
+The straightened pictures are in `assets/gear/desks/`; after changing one, run
+`node tools/build-desk-photos.js` to repack them into `js/models/desk-photos.js`
+(data URLs, so the app still works when opened straight from disk).

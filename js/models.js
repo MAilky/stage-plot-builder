@@ -1,0 +1,663 @@
+/*
+ * Detailed 3D models of real stage gear, built from the makers' published
+ * sizes. Each model is ORIGINAL geometry made here in code (no photos, renders
+ * or logos from the makers): it is shaped and coloured to read as the product
+ * it is named after, at its real size.
+ *
+ * The same model draws both views:
+ *   - the 3D view (js/view3d.js) places it on the stage;
+ *   - the 2D plan uses a top-down render of it (SP.models.planImage), so the
+ *     plan and the 3D view always match.
+ *
+ * Units: inches. Axes: x = across (stage right to left as the audience sees
+ * it, +x to their right), y = up, z = toward the audience. A model is built
+ * centred on x = z = 0 with its base at y = 0, filling width w (x), height h
+ * (y) and depth d (z). The side facing the audience is +z.
+ *
+ * Library items use a model with `model: 'name'` and options in `mo`.
+ */
+(function () {
+  const SP = (window.SP = window.SP || {});
+  const T = window.THREE;
+  if (!T) return;
+
+  const mm = (v) => v / 25.4;
+  const PI = Math.PI;
+
+  /* ------------------------------------------------------------ helpers */
+
+  // Small seeded random so textures and rack gear look the same every time.
+  function rng(seed) {
+    let s = seed >>> 0 || 1;
+    return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  }
+
+  const shared = new Set(); // materials and textures kept for reuse
+  const matCache = new Map();
+  function M(key, make) {
+    let m = matCache.get(key);
+    if (!m) {
+      m = make();
+      m.userData.shared = true;
+      matCache.set(key, m);
+      shared.add(m);
+    }
+    return m;
+  }
+  const std = (color, rough = 0.6, metal = 0, extra = {}) =>
+    M(`s|${color}|${rough}|${metal}|${JSON.stringify(Object.keys(extra))}|${extra.key || ''}`, () => {
+      const o = { color, roughness: rough, metalness: metal, ...extra };
+      delete o.key;
+      return new T.MeshStandardMaterial(o);
+    });
+  const MAT = {
+    chrome: () => std(0xeeeeee, 0.12, 1),
+    alu: () => std(0xc9ccd0, 0.35, 0.9),
+    brushed: () => std(0xb7bbc0, 0.45, 0.8),
+    black: () => std(0x151515, 0.6, 0.1),
+    satin: () => std(0x1d1d1f, 0.45, 0.35), // black stand finish
+    rubber: () => std(0x0d0d0d, 0.95, 0),
+    tolex: () => std(0x1a1a1a, 0.85, 0, { map: tex('tolex'), key: 'tolex' }),
+    white: () => std(0xf2f2ee, 0.5, 0),
+    bronze: () => std(0xd7a64a, 0.28, 1, { map: tex('cymbal'), key: 'cym' }),
+    head: () => std(0xf3efe4, 0.75, 0, { map: tex('coated'), key: 'head' }),
+    glass: () => std(0x0b0f14, 0.08, 0.2, { key: 'glass' }),
+  };
+
+  /* ----------------------------------------------------------- textures */
+
+  const texCache = new Map();
+  function canvasTex(key, w, h, draw, repeat) {
+    let t = texCache.get(key);
+    if (t) return t;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    draw(c.getContext('2d'), w, h);
+    t = new T.CanvasTexture(c);
+    if ('colorSpace' in t) t.colorSpace = T.SRGBColorSpace;
+    t.anisotropy = 8;
+    if (repeat) {
+      t.wrapS = t.wrapT = T.RepeatWrapping;
+      t.repeat.set(repeat[0], repeat[1]);
+    }
+    t.userData = { shared: true };
+    texCache.set(key, t);
+    return t;
+  }
+  function noise(g, w, h, n, a, seed = 7, light = false) {
+    const r = rng(seed);
+    for (let i = 0; i < n; i++) {
+      g.fillStyle = light ? `rgba(255,255,255,${r() * a})` : `rgba(0,0,0,${r() * a})`;
+      g.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2);
+    }
+  }
+
+  const TEX = {
+    tolex: () =>
+      canvasTex('tolex', 256, 256, (g, w, h) => {
+        g.fillStyle = '#ffffff';
+        g.fillRect(0, 0, w, h);
+        noise(g, w, h, 9000, 0.22, 3);
+        noise(g, w, h, 3000, 0.4, 5, true);
+      }, [6, 6]),
+    coated: () =>
+      canvasTex('coated', 256, 256, (g, w, h) => {
+        g.fillStyle = '#ffffff';
+        g.fillRect(0, 0, w, h);
+        noise(g, w, h, 6000, 0.08, 11);
+      }),
+    cymbal: () =>
+      canvasTex('cymbal', 512, 512, (g, w) => {
+        const c = w / 2;
+        g.fillStyle = '#d9a845';
+        g.fillRect(0, 0, w, w);
+        for (let r = 4; r < c; r += 2.2) {
+          g.strokeStyle = `rgba(${(r * 13) % 2 ? 255 : 90},${(r * 13) % 2 ? 230 : 60},${(r * 13) % 2 ? 160 : 20},${0.12 + ((r * 7) % 5) / 30})`;
+          g.lineWidth = 1.2;
+          g.beginPath();
+          g.arc(c, c, r, 0, PI * 2);
+          g.stroke();
+        }
+      }),
+    // grille cloths
+    grilleFender: () =>
+      canvasTex('gF', 256, 256, (g, w, h) => {
+        g.fillStyle = '#b9b7b0';
+        g.fillRect(0, 0, w, h);
+        for (let y = 0; y < h; y += 4) {
+          g.fillStyle = 'rgba(60,60,60,0.45)';
+          g.fillRect(0, y, w, 1);
+        }
+        for (let x = 0; x < w; x += 4) {
+          g.fillStyle = 'rgba(40,40,40,0.35)';
+          g.fillRect(x, 0, 1, h);
+        }
+        noise(g, w, h, 1400, 0.9, 9, true); // silver sparkle
+      }, [5, 5]),
+    grilleVox: () =>
+      canvasTex('gV', 256, 256, (g, w, h) => {
+        g.fillStyle = '#3c2a1e';
+        g.fillRect(0, 0, w, h);
+        g.strokeStyle = '#a47c55';
+        g.lineWidth = 3;
+        const s = 32;
+        for (let i = -h; i < w + h; i += s) {
+          g.beginPath();
+          g.moveTo(i, 0);
+          g.lineTo(i + h, h);
+          g.moveTo(i + h, 0);
+          g.lineTo(i, h);
+          g.stroke();
+        }
+        g.strokeStyle = 'rgba(0,0,0,0.5)';
+        g.lineWidth = 1;
+        for (let y = 0; y < h; y += 3) {
+          g.beginPath();
+          g.moveTo(0, y);
+          g.lineTo(w, y);
+          g.stroke();
+        }
+      }, [4, 4]),
+    grilleBasket: () =>
+      canvasTex('gB', 256, 256, (g, w, h) => {
+        g.fillStyle = '#121212';
+        g.fillRect(0, 0, w, h);
+        const s = 16;
+        for (let y = 0; y < h; y += s)
+          for (let x = 0; x < w; x += s) {
+            const across = ((x + y) / s) % 2 === 0;
+            g.fillStyle = 'rgba(150,150,140,0.35)';
+            for (let k = 2; k < s; k += 4) {
+              if (across) g.fillRect(x + 1, y + k, s - 2, 1.5);
+              else g.fillRect(x + k, y + 1, 1.5, s - 2);
+            }
+          }
+      }, [6, 6]),
+    grilleBlack: () =>
+      canvasTex('gK', 256, 256, (g, w, h) => {
+        g.fillStyle = '#161616';
+        g.fillRect(0, 0, w, h);
+        for (let y = 0; y < h; y += 3) {
+          g.fillStyle = 'rgba(80,80,80,0.35)';
+          g.fillRect(0, y, w, 1);
+        }
+        noise(g, w, h, 2000, 0.15, 4, true);
+      }, [6, 6]),
+    // perforated steel grille (pro loudspeakers)
+    perf: () =>
+      canvasTex('perf', 128, 128, (g, w, h) => {
+        g.fillStyle = '#4a4a4d';
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = '#0a0a0a';
+        const s = 8;
+        for (let y = 0; y < h + s; y += s * 0.87)
+          for (let x = ((y / (s * 0.87)) % 2) * (s / 2); x < w + s; x += s) {
+            g.beginPath();
+            g.arc(x, y, 2.6, 0, PI * 2);
+            g.fill();
+          }
+      }, [10, 10]),
+    blackDeck: () =>
+      canvasTex('deck', 512, 256, (g, w, h) => {
+        g.fillStyle = '#202020';
+        g.fillRect(0, 0, w, h);
+        noise(g, w, h, 14000, 0.25, 21);
+        noise(g, w, h, 5000, 0.07, 22, true);
+      }),
+    laminate: () =>
+      canvasTex('lam', 256, 256, (g, w, h) => {
+        g.fillStyle = '#262626';
+        g.fillRect(0, 0, w, h);
+        const r = rng(31);
+        for (let i = 0; i < 2500; i++) {
+          g.fillStyle = `rgba(0,0,0,${0.25 * r()})`;
+          g.fillRect(r() * w, r() * h, 2, 2);
+        }
+        for (let i = 0; i < 900; i++) {
+          g.fillStyle = `rgba(255,255,255,${0.06 * r()})`;
+          g.fillRect(r() * w, r() * h, 2, 2);
+        }
+      }, [3, 3]),
+    rosewood: () =>
+      canvasTex('rw', 64, 512, (g, w, h) => {
+        g.fillStyle = '#3a2216';
+        g.fillRect(0, 0, w, h);
+        const r = rng(41);
+        for (let i = 0; i < 80; i++) {
+          g.strokeStyle = `rgba(${r() < 0.5 ? '20,10,5' : '90,50,30'},0.5)`;
+          g.lineWidth = 1 + r() * 2;
+          const x = r() * w;
+          g.beginPath();
+          g.moveTo(x, 0);
+          g.bezierCurveTo(x + 6, h * 0.3, x - 6, h * 0.7, x + 2, h);
+          g.stroke();
+        }
+      }),
+    maple: () =>
+      canvasTex('mp', 64, 512, (g, w, h) => {
+        g.fillStyle = '#e3c48e';
+        g.fillRect(0, 0, w, h);
+        const r = rng(43);
+        for (let i = 0; i < 60; i++) {
+          g.strokeStyle = `rgba(160,110,50,${0.15 + r() * 0.2})`;
+          g.lineWidth = 1;
+          const x = r() * w;
+          g.beginPath();
+          g.moveTo(x, 0);
+          g.lineTo(x + (r() - 0.5) * 10, h);
+          g.stroke();
+        }
+      }),
+    woodStave: () =>
+      canvasTex('stave', 512, 128, (g, w, h) => {
+        const r = rng(51);
+        const n = 12;
+        for (let i = 0; i < n; i++) {
+          const v = 0.8 + r() * 0.35;
+          g.fillStyle = `rgb(${Math.round(150 * v)},${Math.round(86 * v)},${Math.round(44 * v)})`;
+          g.fillRect((i * w) / n, 0, w / n, h);
+          g.fillStyle = 'rgba(40,20,10,0.6)';
+          g.fillRect((i * w) / n, 0, 1.5, h);
+          for (let k = 0; k < 8; k++) {
+            g.fillStyle = `rgba(80,40,20,${r() * 0.25})`;
+            g.fillRect((i * w) / n + r() * (w / n), 0, 1, h);
+          }
+        }
+      }),
+    sparkleRed: () =>
+      canvasTex('spR', 256, 256, (g, w, h) => {
+        g.fillStyle = '#8e0f14';
+        g.fillRect(0, 0, w, h);
+        noise(g, w, h, 5000, 0.9, 61, true);
+        noise(g, w, h, 5000, 0.4, 62);
+      }, [4, 1]),
+    oyster: () =>
+      canvasTex('oys', 512, 256, (g, w, h) => {
+        g.fillStyle = '#18181a';
+        g.fillRect(0, 0, w, h);
+        const r = rng(71);
+        for (let i = 0; i < 160; i++) {
+          const x = r() * w, y = r() * h, rr = 10 + r() * 40;
+          const gr = g.createRadialGradient(x, y, 0, x, y, rr);
+          gr.addColorStop(0, `rgba(200,200,210,${0.18 + r() * 0.25})`);
+          gr.addColorStop(1, 'rgba(200,200,210,0)');
+          g.fillStyle = gr;
+          g.beginPath();
+          g.ellipse(x, y, rr * 1.8, rr * 0.5, r() * PI, 0, PI * 2);
+          g.fill();
+        }
+      }, [2, 1]),
+    vibeBar: () =>
+      canvasTex('vb', 64, 256, (g, w, h) => {
+        g.fillStyle = '#c8ccd2';
+        g.fillRect(0, 0, w, h);
+        for (let y = 0; y < h; y += 2) {
+          g.fillStyle = `rgba(255,255,255,${0.15 + ((y * 7) % 5) / 25})`;
+          g.fillRect(0, y, w, 1);
+        }
+      }),
+  };
+  function tex(name) {
+    return TEX[name]();
+  }
+
+  // Lacquered guitar finishes, painted as a burst from the middle of the body.
+  function burstTex(kind) {
+    return canvasTex('burst|' + kind, 512, 512, (g, w, h) => {
+      const cx = w / 2, cy = h * 0.42;
+      const gr = g.createRadialGradient(cx, cy, 0, cx, cy, w * 0.62);
+      const stops = {
+        cherry: [[0, '#f0b24a'], [0.45, '#d8892e'], [0.72, '#a3331b'], [1, '#4a0f08']],
+        tobacco: [[0, '#e9b04a'], [0.45, '#c0702a'], [0.78, '#3d1d0c'], [1, '#120804']],
+        three: [[0, '#f4c64a'], [0.42, '#d98a1f'], [0.62, '#8a2410'], [0.8, '#1d0a05'], [1, '#0a0503']],
+        honey: [[0, '#f2c873'], [0.6, '#d9a04e'], [1, '#8a5420']],
+        white: [[0, '#f1ede1'], [1, '#e2dccb']],
+        black: [[0, '#151515'], [1, '#080808']],
+        red: [[0, '#c4161c'], [1, '#7a0a0e']],
+        blonde: [[0, '#f1d9a0'], [1, '#d9b26a']],
+        natural: [[0, '#e3c48e'], [1, '#b88a4d']],
+      }[kind] || [[0, '#999'], [1, '#666']];
+      stops.forEach(([o, c]) => gr.addColorStop(o, c));
+      g.fillStyle = gr;
+      g.fillRect(0, 0, w, h);
+      if (kind === 'cherry' || kind === 'tobacco' || kind === 'honey') {
+        // flamed maple figure
+        const r = rng(91);
+        for (let i = 0; i < 70; i++) {
+          const y = r() * h;
+          g.strokeStyle = `rgba(${r() < 0.5 ? '255,220,150' : '90,30,10'},${0.05 + r() * 0.08})`;
+          g.lineWidth = 2 + r() * 5;
+          g.beginPath();
+          g.moveTo(0, y);
+          g.bezierCurveTo(w * 0.3, y - 20, w * 0.7, y + 20, w, y);
+          g.stroke();
+        }
+      }
+    });
+  }
+
+  /* --------------------------------------------------------- geometry */
+
+  function add(g, geo, mat, x = 0, y = 0, z = 0) {
+    const m = new T.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    g.add(m);
+    return m;
+  }
+  // Box by its centre.
+  const box = (g, w, h, d, mat, x, y, z) => add(g, new T.BoxGeometry(w, h, d), mat, x, y, z);
+  // Box by its base: x, z centre, y bottom.
+  const boxB = (g, w, h, d, mat, x, y, z) => box(g, w, h, d, mat, x, y + h / 2, z);
+  function cyl(g, rt, rb, h, mat, x, y, z, seg = 24) {
+    return add(g, new T.CylinderGeometry(rt, rb, h, seg), mat, x, y + h / 2, z);
+  }
+  // Rod between two points.
+  const UP = new T.Vector3(0, 1, 0);
+  function rod(g, a, b, r, mat, seg = 10) {
+    const A = new T.Vector3(...a), B = new T.Vector3(...b);
+    const len = A.distanceTo(B);
+    const m = add(g, new T.CylinderGeometry(r, r, len, seg), mat);
+    m.position.copy(A).add(B).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(UP, B.clone().sub(A).normalize());
+    return m;
+  }
+  function sphere(g, r, mat, x, y, z, seg = 16) {
+    return add(g, new T.SphereGeometry(r, seg, Math.max(8, seg / 2)), mat, x, y, z);
+  }
+  function torus(g, R, r, mat, x, y, z, rotX = PI / 2, seg = 48) {
+    const m = add(g, new T.TorusGeometry(R, r, 8, seg), mat, x, y, z);
+    m.rotation.x = rotX;
+    return m;
+  }
+  function rrectShape(w, h, r) {
+    const s = new T.Shape();
+    const x = -w / 2, y = -h / 2;
+    r = Math.min(r, w / 2, h / 2);
+    s.moveTo(x + r, y);
+    s.lineTo(x + w - r, y);
+    s.quadraticCurveTo(x + w, y, x + w, y + r);
+    s.lineTo(x + w, y + h - r);
+    s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    s.lineTo(x + r, y + h);
+    s.quadraticCurveTo(x, y + h, x, y + h - r);
+    s.lineTo(x, y + r);
+    s.quadraticCurveTo(x, y, x + r, y);
+    return s;
+  }
+  // Rounded-edge box (cabinet), centred, with bevel radius r.
+  function rbox(g, w, h, d, r, mat, x, y, z) {
+    const b = Math.min(r, w / 4, h / 4, d / 4);
+    const geo = new T.ExtrudeGeometry(rrectShape(w - b * 2, h - b * 2, b * 0.6), {
+      depth: d - b * 2,
+      bevelEnabled: true,
+      bevelThickness: b,
+      bevelSize: b,
+      bevelSegments: 3,
+      curveSegments: 6,
+    });
+    geo.translate(0, 0, -(d - b * 2) / 2);
+    return add(g, geo, mat, x, y, z);
+  }
+  // A shape in the y-z plane (side profile, [z, y] points) extruded across x.
+  function profileX(g, pts, w, mat, bevel = 0) {
+    const s = new T.Shape();
+    pts.forEach(([z, y], i) => (i ? s.lineTo(z, y) : s.moveTo(z, y)));
+    // (bevel is kept as a soft edge on the two side faces only, so the profile stays exact)
+    const geo = new T.ExtrudeGeometry(s, {
+      depth: w - bevel * 2,
+      bevelEnabled: bevel > 0,
+      bevelThickness: bevel,
+      bevelSize: 0,
+      bevelOffset: 0,
+      bevelSegments: 1,
+    });
+    // shape x -> world z, shape y -> world y, extrude z -> world x
+    geo.rotateY(-PI / 2);
+    geo.translate((w - bevel * 2) / 2, 0, 0);
+    return add(g, geo, mat);
+  }
+  // A plane facing +z, by centre.
+  function plane(g, w, h, mat, x, y, z) {
+    return add(g, new T.PlaneGeometry(w, h), mat, x, y, z);
+  }
+  // A flat plane lying face up.
+  function plate(g, w, d, mat, x, y, z) {
+    const m = add(g, new T.PlaneGeometry(w, d), mat, x, y, z);
+    m.rotation.x = -PI / 2;
+    return m;
+  }
+  function lathe(g, pts, mat, x, y, z, seg = 40) {
+    return add(g, new T.LatheGeometry(pts.map(([r, h]) => new T.Vector2(r, h)), seg), mat, x, y, z);
+  }
+  // Mesh with a texture painted by a function, on a face-up plate.
+  function paintedPlate(g, w, d, key, px, draw, x, y, z, opts = {}) {
+    const t = canvasTex(key, Math.round(w * px), Math.round(d * px), (c, cw, ch) => draw(c, cw, ch, px));
+    const mat = M('pp|' + key, () => new T.MeshStandardMaterial({ map: t, roughness: opts.rough ?? 0.5, metalness: opts.metal ?? 0.1 }));
+    return plate(g, w, d, mat, x, y, z);
+  }
+  function paintedFace(g, w, h, key, px, draw, x, y, z, opts = {}) {
+    const t = canvasTex(key, Math.round(w * px), Math.round(h * px), (c, cw, ch) => draw(c, cw, ch, px));
+    const mat = M('pf|' + key, () => new T.MeshStandardMaterial({ map: t, roughness: opts.rough ?? 0.5, metalness: opts.metal ?? 0.1, emissive: opts.glow ? 0xffffff : 0x000000, emissiveMap: opts.glow ? t : null, emissiveIntensity: opts.glow || 0 }));
+    return plane(g, w, h, mat, x, y, z);
+  }
+
+  // A texture from one of the packed desk photos (SP.deskPhotos, data URLs).
+  // Pictures decode in the background; once all are in, cached plan and
+  // library pictures are dropped and 'sp:models-ready' is sent so the app redraws.
+  let photoPending = 0;
+  function photoTex(key) {
+    let t = texCache.get('photo|' + key);
+    if (t) return t;
+    const src = SP.deskPhotos && SP.deskPhotos[key];
+    t = new T.Texture();
+    if ('colorSpace' in t) t.colorSpace = T.SRGBColorSpace;
+    t.anisotropy = 8;
+    texCache.set('photo|' + key, t);
+    if (!src) return t;
+    const img = new Image();
+    photoPending++;
+    img.onload = () => {
+      t.image = img;
+      t.needsUpdate = true;
+      if (--photoPending === 0) {
+        planCache.clear();
+        thumbCache.clear();
+        window.dispatchEvent(new Event('sp:models-ready'));
+      }
+    };
+    img.onerror = () => photoPending--;
+    img.src = src;
+    return t;
+  }
+  const photosReady = () => photoPending === 0;
+
+  const U = { mm, rng, std, MAT, tex, burstTex, canvasTex, noise, add, box, boxB, cyl, rod, sphere, torus, rbox, rrectShape, profileX, plane, plate, lathe, paintedPlate, paintedFace, M, photoTex };
+
+  /* ----------------------------------------------------------- registry */
+
+  const REG = {};
+  // def: { build(o, w, h, d, pose) -> Group }
+  function define(name, def) {
+    REG[name] = def;
+  }
+
+  const protoCache = new Map();
+  // Build (or reuse) the model for a placed item. Returns a new Group the caller may move.
+  function make(def, it, pose = '3d') {
+    const mdl = REG[def.model];
+    if (!mdl) return null;
+    const o = { ...(def.mo || {}), ...(it.mo || {}) };
+    const w = it.w, d = it.d, h = Math.max(it.h || def.h || 1, 0.5);
+    const key = def.model + '|' + pose + '|' + [w, h, d].map((v) => v.toFixed(2)).join(',') + '|' + JSON.stringify(o);
+    let p = protoCache.get(key);
+    if (!p) {
+      p = new T.Group();
+      mdl.build(p, o, w, h, d, pose);
+      p.traverse((m) => {
+        if (m.isMesh) {
+          m.userData.shared = true;
+          m.castShadow = true;
+          m.receiveShadow = true;
+        }
+      });
+      protoCache.set(key, p);
+      if (protoCache.size > 300) protoCache.delete(protoCache.keys().next().value);
+    }
+    return p.clone();
+  }
+
+  /* ---------------------------------------------------- environment */
+
+  let envTex = null;
+  function environment(renderer) {
+    if (envTex) return envTex;
+    const pm = new T.PMREMGenerator(renderer);
+    const s = new T.Scene();
+    // A simple room: warm walls, a bright ceiling and two soft boxes, for reflections on metal.
+    const room = new T.Mesh(new T.BoxGeometry(100, 50, 100), new T.MeshBasicMaterial({ color: 0x5a5048, side: T.BackSide }));
+    room.position.y = 20;
+    s.add(room);
+    const lamp = (w, h, x, y, z, c, ry = 0, rx = 0) => {
+      const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: c, side: T.DoubleSide }));
+      m.position.set(x, y, z);
+      m.rotation.set(rx, ry, 0);
+      s.add(m);
+    };
+    lamp(60, 60, 0, 44, 0, 0xffffff, 0, PI / 2);
+    lamp(30, 20, -48, 20, 10, 0xfff1dc, PI / 2);
+    lamp(30, 20, 48, 15, -10, 0xdfe8ff, -PI / 2);
+    lamp(100, 10, 0, -4, 0, 0x2a2420, 0, PI / 2);
+    envTex = pm.fromScene(s, 0.04).texture;
+    pm.dispose();
+    return envTex;
+  }
+
+  /* --------------------------------------------------- plan renders */
+
+  let pr = null; // plan renderer
+  function planRenderer() {
+    if (pr) return pr;
+    const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(1);
+    if ('outputColorSpace' in renderer) renderer.outputColorSpace = T.SRGBColorSpace;
+    renderer.toneMapping = T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    const scene = new T.Scene();
+    scene.environment = environment(renderer);
+    scene.add(new T.HemisphereLight(0xffffff, 0x777777, 0.9));
+    const sun = new T.DirectionalLight(0xffffff, 1.3);
+    sun.position.set(-0.35, 1, 0.45);
+    scene.add(sun);
+    const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10000);
+    cam.up.set(0, 0, -1);
+    pr = { renderer, scene, cam };
+    return pr;
+  }
+
+  const planCache = new Map();
+  // Top-down picture of an item's model, as a PNG data URL with a fine outline.
+  // Returns null if the item has no model or WebGL is unavailable.
+  function planImage(def, it, maxPx = 1400) {
+    if (!REG[def.model]) return null;
+    const o = { ...(def.mo || {}), ...(it.mo || {}) };
+    const key = def.model + '|' + maxPx + '|' + [it.w, it.h || def.h, it.d].map((v) => (+v).toFixed(1)).join(',') + '|' + JSON.stringify(o);
+    if (planCache.has(key)) return planCache.get(key);
+    let url = null;
+    try {
+      const { renderer, scene, cam } = planRenderer();
+      const big = Math.max(it.w, it.d);
+      const k = Math.max(maxPx < 400 ? 0.5 : 3, Math.min(14, maxPx / big));
+      const pw = Math.max(16, Math.round(it.w * k)), ph = Math.max(16, Math.round(it.d * k));
+      renderer.setSize(pw, ph, false);
+      const g = make(def, it, 'plan');
+      scene.add(g);
+      cam.left = -it.w / 2;
+      cam.right = it.w / 2;
+      cam.top = it.d / 2;
+      cam.bottom = -it.d / 2;
+      cam.position.set(0, 2000, 0);
+      cam.lookAt(0, 0, 0);
+      cam.updateProjectionMatrix();
+      renderer.setClearColor(0x000000, 0);
+      renderer.render(scene, cam);
+      scene.remove(g);
+      // outline: a dark copy grown by a pixel or two, under the picture
+      const c = document.createElement('canvas');
+      c.width = pw;
+      c.height = ph;
+      const x = c.getContext('2d');
+      const sil = document.createElement('canvas');
+      sil.width = pw;
+      sil.height = ph;
+      const sx = sil.getContext('2d');
+      sx.drawImage(renderer.domElement, 0, 0);
+      sx.globalCompositeOperation = 'source-in';
+      sx.fillStyle = '#111';
+      sx.fillRect(0, 0, pw, ph);
+      const r = Math.max(1, Math.round(k / 7));
+      for (let a = 0; a < 8; a++) x.drawImage(sil, Math.round(Math.cos((a * PI) / 4) * r), Math.round(Math.sin((a * PI) / 4) * r));
+      x.drawImage(renderer.domElement, 0, 0);
+      url = c.toDataURL('image/png');
+    } catch (e) {
+      console.warn('plan render failed', e);
+    }
+    planCache.set(key, url);
+    if (planCache.size > 400) planCache.delete(planCache.keys().next().value);
+    return url;
+  }
+
+  // Three-quarter "product shot" of a library item, for the library tiles.
+  const thumbCache = new Map();
+  function thumbImage(def, px = 160) {
+    if (!REG[def.model]) return null;
+    const key = def.id + '|' + px;
+    if (thumbCache.has(key)) return thumbCache.get(key);
+    let url = null;
+    try {
+      const { renderer, scene } = planRenderer();
+      renderer.setSize(px, px, false);
+      const g = make(def, def, '3d');
+      scene.add(g);
+      const box = new T.Box3().setFromObject(g);
+      const sph = box.getBoundingSphere(new T.Sphere());
+      const cam = new T.OrthographicCamera(-sph.radius, sph.radius, sph.radius, -sph.radius, 0.1, sph.radius * 20);
+      const dir = new T.Vector3(0.5, 0.55, REG[def.model].faceBack ? -1 : 1).normalize();
+      cam.position.copy(sph.center).addScaledVector(dir, sph.radius * 6);
+      cam.lookAt(sph.center);
+      cam.zoom = 1.08;
+      cam.updateProjectionMatrix();
+      renderer.setClearColor(0x000000, 0);
+      renderer.render(scene, cam);
+      scene.remove(g);
+      url = renderer.domElement.toDataURL('image/png');
+    } catch (e) {
+      console.warn('thumb render failed', e);
+    }
+    thumbCache.set(key, url);
+    return url;
+  }
+
+  // Library tiles use <img data-mref="item id">; fill them in when they come into view.
+  function lazyThumbs() {
+    if (!window.IntersectionObserver || !window.MutationObserver) return;
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (!e.isIntersecting) return;
+        const img = e.target;
+        io.unobserve(img);
+        const def = SP.libraryById && SP.libraryById[img.dataset.mref];
+        const url = def && thumbImage(def);
+        if (url) img.src = url;
+      });
+    });
+    const scan = (root) => root.querySelectorAll && root.querySelectorAll('img[data-mref]:not([src])').forEach((i) => io.observe(i));
+    new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && scan(n)))).observe(document.documentElement, { childList: true, subtree: true });
+    if (document.body) scan(document.body);
+  }
+  lazyThumbs();
+
+  SP.models = { define, make, planImage, thumbImage, environment, photosReady, has: (n) => !!REG[n], util: U, shared, registry: REG };
+})();

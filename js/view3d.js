@@ -40,6 +40,15 @@
   set('keys', 'keyboard');
   set('shield', 'shield');
   set('stagepiece', 'stage');
+  // gear catalogue drawings (js/art-catalog.js)
+  set('solid', 'ampx rotary sidefill rackcase rackunit cdplayer epad stompbox bodypack baffle curtain concertbd grandp harpsichord organ2 epsuitcase cimbalom glock wedge2 columnpa');
+  set('cyl', 'drumtop ropedrum goblet matka barstool');
+  set('person', 'player');
+  set('kit', 'kit');
+  set('keys', 'kbonstand kbdouble eplegs portorgan monosynth mellotron clav');
+  set('cymbal', 'cymbalstand');
+  set('truss', 'trusstri');
+  set('flat', 'cableicon ports');
   // everything else: a cut-out of the drawing held up on a stand at its height
   const PLATFORM = new Set(['riser', 'stage', 'table', 'case', 'stairs']);
 
@@ -69,6 +78,9 @@
       <div class="v3-help">Drag to orbit · right-drag or Shift+drag to slide · scroll or pinch to zoom. Edit gear in the Plan view.</div>`
     );
     scene = new T.Scene();
+    if (SP.models) scene.environment = SP.models.environment(renderer);
+    renderer.toneMapping = T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
     camera = new T.PerspectiveCamera(40, 1, 5, 40000);
     scene.add(new T.HemisphereLight(0xfff4e6, 0x8a6a4a, 1.1));
     sun = new T.DirectionalLight(0xffffff, 1.6);
@@ -378,9 +390,10 @@
     const M = mats();
     const shared = new Set(Object.values(M));
     root.traverse((o) => {
+      if (o.userData.shared) return; // part of a cached gear model (js/models.js)
       if (o.geometry) o.geometry.dispose();
       [].concat(o.material || []).forEach((m) => {
-        if (shared.has(m)) return;
+        if (shared.has(m) || m.userData.shared) return;
         // stage textures are made per build; gear textures are cached and kept
         if (m.map && m.map.repeat && m.map.repeat.x !== 1) m.map.dispose();
         m.dispose();
@@ -438,7 +451,11 @@
       const h = Math.max(it.h || 0, 0.5);
       let top = base + h;
 
-      if (style === 'solid') {
+      const model = def.model && SP.models && SP.models.has(def.model) ? SP.models.make(def, it, '3d') : null;
+      if (model) {
+        // detailed model of the real product (js/models/)
+        inner.add(model);
+      } else if (style === 'solid') {
         const geo = new T.BoxGeometry(it.w, h, it.d);
         const am = artMat(it, def);
         // box faces: +x, -x, +y (top), -y, +z (front), -z
@@ -594,6 +611,8 @@
       renderer.render(scene, camera);
     });
   }
+
+  window.addEventListener('sp:models-ready', () => render());
 
   function saveImage() {
     if (dirty) build();

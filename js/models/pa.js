@@ -1,0 +1,392 @@
+/*
+ * Stage monitors, PA and mixing desks.
+ *   d&b M2 wedge: 680 × 419 × 560 mm (W × H × D), 2×12" + 1.4", marine ply, rigid metal grille
+ *   d&b M4 wedge: 580 × 363 × 505 mm, 15"/1.3" coaxial
+ *   L-Acoustics Kara II: 733 × 252 × 500 mm, 2×8" + 3" DOSC, dark grey-brown (Pantone 426 C)
+ *   d&b J8: 1100 × 360 × 570 mm; J-SUB: 1100 × 540 × 1062 mm
+ *   L-Acoustics KS28 sub: 1342 × 550 × 700 mm
+ *   DiGiCo SD12: 1124 × 795 × 389 mm, 26 faders, 2 × 15" screens
+ *   DiGiCo Quantum 338: 1595 × 805 × 482 mm, 38 faders, 3 × 17" screens
+ *   DiGiCo Quantum 852: 1767 × 1075 × 607 mm, 52 faders, 3 × 21.3" screens + meterbridges
+ * No logos or wordmarks.
+ */
+(function () {
+  const S = window.SP && window.SP.models;
+  if (!S) return;
+  const T = window.THREE;
+  const { mm, std, MAT, tex, add, box, boxB, cyl, rod, profileX, plane, paintedPlate, paintedFace, canvasTex, M } = S.util;
+  const PI = Math.PI;
+
+  const perf = () => M('perfGrille', () => new T.MeshStandardMaterial({ map: tex('perf'), roughness: 0.6, metalness: 0.5 }));
+  const paint = (c) => std(c, 0.85, 0.05, { key: 'paint' + c, map: tex('tolex') });
+
+  /* wedges: the sloped face points upstage (-z) at the performer */
+  S.define('wedge', {
+    faceBack: true,
+    build(g, o, w, h, d) {
+      const body = paint(o.color || 0x262626);
+      const lip = h * (o.lip ?? 0.2);
+      const crest = d / 2 - d * (o.crest ?? 0.14);
+      const pts = [[d / 2, 0], [d / 2, h * 0.9], [crest, h], [-d / 2, lip], [-d / 2, 0]];
+      profileX(g, pts, w, body, 0.6);
+      // grille on the sloped face
+      const len = Math.hypot(crest + d / 2, h - lip);
+      const ang = Math.atan2(h - lip, crest + d / 2);
+      const face = new T.Group();
+      face.position.set(0, (h + lip) / 2, (crest - d / 2) / 2);
+      face.rotation.x = PI / 2 - ang;
+      g.add(face);
+      const gp = add(face, new T.PlaneGeometry(w - 1.6, len - 1.6), perf(), 0, 0, 0.08);
+      gp.rotation.y = PI; // face -z side (upstage)
+      gp.position.z = -0.08;
+      const frame = std(0x151515, 0.5, 0.4, { key: 'grilleFrame' });
+      [-1, 1].forEach((s) => {
+        box(face, w - 1.4, 0.5, 0.4, frame, 0, s * (len / 2 - 0.8), -0.15);
+        box(face, 0.5, len - 1.4, 0.4, frame, s * (w / 2 - 0.8), 0, -0.15);
+      });
+      // recessed side handles
+      [-1, 1].forEach((sx) => box(g, 0.3, 1.6, 5, std(0x0a0a0a, 0.7), sx * (w / 2 + 0.02), h * 0.45, d * 0.12));
+      // connector plate on the back
+      box(g, 4, 3, 0.2, std(0x333333, 0.4, 0.6), 0, h * 0.45, d / 2 + 0.1);
+    },
+  });
+
+  /* line array element, side profile slightly trapezoid (front taller) */
+  function element(g, kind, w, H, D) {
+    const c = kind === 'kara' ? 0x3d3632 : 0x2a2a2b;
+    const body = paint(c);
+    const back = H * 0.72;
+    profileX(g, [[D / 2, 0], [D / 2, H], [-D / 2, H - (H - back) / 2], [-D / 2, (H - back) / 2]], w, body, 0.3);
+    plane(g, w - 1.2, H - 0.9, perf(), 0, H / 2, D / 2 + 0.05);
+    // rigging plates at the four corners of the sides
+    const steel = std(0x1a1a1a, 0.4, 0.8, { key: 'rigSteel' });
+    [-1, 1].forEach((sx) => {
+      box(g, 0.5, H * 0.9, 3, steel, sx * (w / 2 + 0.2), H / 2, D / 2 - 2);
+      box(g, 0.5, back * 0.9, 3, steel, sx * (w / 2 + 0.2), H / 2, -D / 2 + 2.5);
+      box(g, 0.25, 1.2, D * 0.4, std(0x0e0e0e, 0.7), sx * (w / 2 + 0.05), H * 0.55, 0);
+    });
+    if (kind === 'kara') {
+      // the DOSC slot down the middle shows faintly behind the grille
+      box(g, w * 0.12, H - 2, 0.1, std(0x080808, 0.9), 0, H / 2, D / 2 + 0.02);
+    }
+  }
+  function sub(g, kind, w, H, D, y = 0) {
+    const sg = new T.Group();
+    sg.position.y = y;
+    g.add(sg);
+    const c = kind === 'ks28' ? 0x3d3632 : 0x2a2a2b;
+    boxB(sg, w, H, D, paint(c), 0, 0, 0);
+    plane(sg, w - 1.4, H - 1.4, perf(), 0, H / 2, D / 2 + 0.05);
+    [-1, 1].forEach((sx) => box(sg, 0.3, 2, 8, std(0x0a0a0a, 0.7), sx * (w / 2 + 0.05), H * 0.6, 0));
+    if (kind === 'ks28') [-1, 1].forEach((sx) => box(sg, 0.6, H - 4, 3, std(0x1a1a1a, 0.4, 0.8), sx * (w / 2 + 0.2), H / 2, D / 2 - 2));
+  }
+  const ELEM = { kara: [mm(733), mm(252), mm(500)], j8: [mm(1100), mm(360), mm(570)] };
+  const SUB = { ks28: [mm(1342), mm(550), mm(700)], jsub: [mm(1100), mm(540), mm(1062)] };
+
+  S.define('linearray', {
+    build(g, o, w, h, d) {
+      const kind = o.box || 'kara';
+      const [ew, eh, ed] = ELEM[kind];
+      const n = o.n || 8;
+      const subW = o.flown ? 0 : SUB[o.sub || (kind === 'kara' ? 'ks28' : 'jsub')][0];
+      const s = w / Math.max(ew, subW); // allow resizing
+      const root = new T.Group();
+      root.scale.setScalar(s);
+      g.add(root);
+      const splay = o.splay || [0, 0, 1, 1, 2, 3, 5, 7.5, 10, 10, 10, 10, 10, 10, 10, 10];
+      if (o.flown) {
+        // hang from a bumper; h is the height of the bumper
+        const top = h / s;
+        const steel = std(0x1a1a1a, 0.4, 0.8, { key: 'rigSteel' });
+        boxB(root, ew + 2, 2.4, ed + 2, steel, 0, top, 0);
+        [-1, 1].forEach((sx) => rod(root, [sx * ew * 0.3, top + 2.4, 0], [sx * ew * 0.3, top + 90, 0], 0.25, steel, 6));
+        let pivot = new T.Group();
+        pivot.position.set(0, top, ed / 2);
+        root.add(pivot);
+        let tilt = -(o.tilt || 2) * (PI / 180);
+        for (let i = 0; i < n; i++) {
+          tilt += ((splay[i] || 10) * PI) / 180 * (i ? 1 : 0);
+          const p = new T.Group();
+          p.rotation.x = i ? ((splay[i] || 10) * PI) / 180 : -(o.tilt || 2) * (PI / 180);
+          pivot.add(p);
+          const e = new T.Group();
+          e.position.set(0, -eh, -ed / 2);
+          p.add(e);
+          element(e, kind, ew, eh, ed);
+          const next = new T.Group();
+          next.position.set(0, -eh, 0);
+          p.add(next);
+          pivot = next;
+        }
+        return;
+      }
+      // ground stack on subs, elements angled up toward the audience
+      let y = 0;
+      const subKind = o.sub || (kind === 'kara' ? 'ks28' : 'jsub');
+      const [sw, sh, sd] = SUB[subKind];
+      for (let i = 0; i < (o.subs ?? 1); i++) {
+        sub(root, subKind, Math.max(sw, ew), sh, sd, y);
+        y += sh;
+      }
+      boxB(root, ew + 1, 1.2, ed + 1, std(0x1a1a1a, 0.4, 0.8, { key: 'rigSteel' }), 0, y, 0);
+      y += 1.2;
+      let pivot = new T.Group();
+      pivot.position.set(0, y, ed / 2);
+      root.add(pivot);
+      for (let i = 0; i < n; i++) {
+        const p = new T.Group();
+        p.rotation.x = -((i ? Math.min(splay[i] || 2, 3) : 0) * PI) / 180;
+        pivot.add(p);
+        const e = new T.Group();
+        e.position.set(0, 0, -ed / 2);
+        p.add(e);
+        element(e, kind, ew, eh, ed);
+        const next = new T.Group();
+        next.position.set(0, eh, 0);
+        p.add(next);
+        pivot = next;
+      }
+    },
+  });
+  S.define('sub', { build: (g, o, w, h, d) => sub(g, o.kind || 'ks28', w, h, d) });
+
+  // Two-way box on a pole or on the floor (generic tops and side fills).
+  S.define('speaker', {
+    build(g, o, w, h, d) {
+      const pole = o.pole ? Math.max(0, h - o.boxH) : 0;
+      const bh = h - pole;
+      if (pole) {
+        const m = MAT.satin();
+        for (let i = 0; i < 3; i++) {
+          const a = (i / 3) * PI * 2 + PI / 2;
+          rod(g, [Math.cos(a) * 20, 0.4, Math.sin(a) * 20], [0, 22, 0], 0.5, m);
+        }
+        cyl(g, 0.7, 0.7, pole, m, 0, 0, 0, 12);
+      }
+      const bg = new T.Group();
+      bg.position.y = pole;
+      g.add(bg);
+      const bw = Math.min(w, o.boxW || w), bd = Math.min(d, o.boxD || d);
+      boxB(bg, bw, bh, bd, paint(0x232323), 0, 0, 0);
+      plane(bg, bw - 1, bh - 1, perf(), 0, bh / 2, bd / 2 + 0.05);
+    },
+  });
+
+  /* ---------------------------------------------------------- desks */
+
+  /*
+   * DiGiCo-style desks. Each fader bank (12 channel strips) sits under its own
+   * touch screen; every strip has a 100 mm motor fader, a small colour TFT,
+   * select/solo/mute keys and two encoders with LED rings. A padded wrist rest
+   * runs along the front. Screens lean back at the rear of the worksurface.
+   */
+  const DESK = {
+    // banks: fader strips per bank, each with a screen of [width, height] inches above it
+    sd12: { banks: [12, 12], master: 2, screen: [12, 9], screens: 2, lip: 0.2, back: 0.34, body: 0x1b1c1f, surf: '#34373c', accent: 0x2f7bff },
+    q338: { banks: [12, 12, 12], master: 2, screen: [14.6, 9.1], screens: 3, lip: 0.18, back: 0.3, body: 0x141416, surf: '#2c2e33', accent: 0x7a5cff, floating: true },
+    q852: { banks: [12, 12, 12], master: 4, small: 12, screen: [18.6, 10.5], screens: 3, lip: 0.16, back: 0.28, body: 0x121214, surf: '#2a2c31', accent: 0x7a5cff, floating: true, meter: true },
+  };
+  const TFT = ['#2f6fd6', '#2fb46b', '#e0a32f', '#d0453a', '#8e5ad6', '#1fb0a8', '#d66fb0', '#6fa0d6'];
+
+  // Paint one bank of strips (or the master section). Canvas top = back of the desk.
+  function bankPicture(c, cw, ch, n, seed, surf) {
+    const r = S.util.rng(seed);
+    c.fillStyle = surf;
+    c.fillRect(0, 0, cw, ch);
+    const sw = cw / n;
+    for (let i = 0; i < n; i++) {
+      const x0 = i * sw, cx = x0 + sw / 2;
+      // strip separators
+      c.fillStyle = 'rgba(0,0,0,0.35)';
+      c.fillRect(x0, 0, 1, ch);
+      // encoder area (rings drawn as LED arcs)
+      [0.1, 0.24].forEach((y) => {
+        c.strokeStyle = '#11161d';
+        c.lineWidth = sw * 0.08;
+        c.beginPath();
+        c.arc(cx, ch * y, sw * 0.32, PI * 0.75, PI * 2.25);
+        c.stroke();
+        c.strokeStyle = '#47a8ff';
+        c.beginPath();
+        c.arc(cx, ch * y, sw * 0.32, PI * 0.75, PI * (0.75 + 0.3 + r() * 1.2));
+        c.stroke();
+      });
+      // small colour TFT with a channel name bar
+      const col = TFT[Math.floor(r() * TFT.length)];
+      c.fillStyle = '#05070a';
+      c.fillRect(x0 + sw * 0.1, ch * 0.34, sw * 0.8, ch * 0.1);
+      c.fillStyle = col;
+      c.fillRect(x0 + sw * 0.13, ch * 0.35, sw * 0.74, ch * 0.03);
+      c.fillStyle = 'rgba(220,230,255,0.75)';
+      c.fillRect(x0 + sw * 0.2, ch * 0.4, sw * 0.6, ch * 0.012);
+      // keys: select (lit in the channel colour), solo, mute
+      [[0.47, col], [0.52, r() < 0.15 ? '#f2c230' : '#4a4d53'], [0.57, r() < 0.2 ? '#e0392b' : '#4a4d53']].forEach(([y, k]) => {
+        c.fillStyle = k;
+        c.fillRect(x0 + sw * 0.18, ch * y, sw * 0.64, ch * 0.035);
+      });
+      // fader slot, scale and meter
+      c.fillStyle = '#050506';
+      c.fillRect(cx - sw * 0.05, ch * 0.63, sw * 0.1, ch * 0.33);
+      c.fillStyle = 'rgba(255,255,255,0.35)';
+      for (let t = 0; t <= 8; t++) c.fillRect(x0 + sw * 0.16, ch * (0.64 + t * 0.039), sw * 0.14, 1);
+      const lv = 0.2 + r() * 0.7;
+      for (let t = 0; t < 14; t++) {
+        c.fillStyle = t / 14 < lv ? (t > 11 ? '#ff4d3a' : t > 9 ? '#ffd23a' : '#3ad46a') : '#1a2420';
+        c.fillRect(x0 + sw * 0.76, ch * (0.95 - t * 0.023), sw * 0.09, ch * 0.016);
+      }
+    }
+  }
+  // A touch screen showing a mixer channel view.
+  function screenPicture(c, cw, ch, seed) {
+    const r = S.util.rng(seed);
+    c.fillStyle = '#0a0d13';
+    c.fillRect(0, 0, cw, ch);
+    c.fillStyle = '#1b2433';
+    c.fillRect(0, 0, cw, ch * 0.07);
+    const n = 12, sw = cw / n;
+    for (let i = 0; i < n; i++) {
+      const x = i * sw + 2, w = sw - 4;
+      const col = TFT[Math.floor(r() * TFT.length)];
+      c.fillStyle = col;
+      c.fillRect(x, ch * 0.09, w, ch * 0.05);
+      // EQ curve box
+      c.fillStyle = '#101824';
+      c.fillRect(x, ch * 0.16, w, ch * 0.16);
+      c.strokeStyle = '#5fc1ff';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      for (let k = 0; k <= 10; k++) c.lineTo(x + (k * w) / 10, ch * (0.24 + Math.sin(k * 0.8 + i) * 0.03 * r()));
+      c.stroke();
+      // dynamics and routing blocks
+      c.fillStyle = '#141d2b';
+      c.fillRect(x, ch * 0.34, w, ch * 0.12);
+      c.fillStyle = r() < 0.5 ? '#2fb46b' : '#3a4a5c';
+      c.fillRect(x + 2, ch * 0.36, w * 0.4, ch * 0.03);
+      // aux sends as small knobs
+      for (let k = 0; k < 4; k++) {
+        c.strokeStyle = '#47a8ff';
+        c.beginPath();
+        c.arc(x + w / 2, ch * (0.53 + k * 0.08), Math.min(w * 0.28, ch * 0.03), PI * 0.75, PI * (0.8 + r() * 1.4));
+        c.stroke();
+      }
+      // fader and meter
+      c.fillStyle = '#202a38';
+      c.fillRect(x + w * 0.2, ch * 0.84, w * 0.15, ch * 0.14);
+      const lv = 0.3 + r() * 0.6;
+      const g = c.createLinearGradient(0, ch, 0, ch * 0.82);
+      g.addColorStop(0, '#29d65a');
+      g.addColorStop(0.7, '#e6d23a');
+      g.addColorStop(1, '#e64a3a');
+      c.fillStyle = g;
+      c.fillRect(x + w * 0.6, ch * 0.98 - ch * 0.14 * lv, w * 0.2, ch * 0.14 * lv);
+    }
+  }
+
+  S.define('digico', {
+    build(g, o, w, h, d) {
+      const sp = DESK[o.desk || 'sd12'];
+      let y0 = 0;
+      if (o.table) {
+        // plain production table: black top on four legs
+        const th = o.table;
+        boxB(g, w + 6, 1.4, d + 4, std(0x161616, 0.7, 0, { key: 'tableTop' }), 0, th - 1.4, 0);
+        [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => cyl(g, 0.9, 0.9, th - 1.4, MAT.satin(), sx * (w / 2), 0, sz * (d / 2 - 1), 10)));
+        boxB(g, w, 1.2, 1, MAT.satin(), 0, 6, -d / 2 + 1);
+        y0 = th;
+      }
+      const H = h - y0;
+      const body = std(sp.body, 0.5, 0.3, { key: 'desk' + sp.body });
+      const cheek = std(0x0c0c0d, 0.45, 0.4, { key: 'deskCheek' });
+      const lip = H * sp.lip, back = H * sp.back;
+      const zf = d / 2, surfD = d * 0.62, zb = zf - surfD;
+      const raise = sp.floating ? 2.2 : 0;
+      // chassis, lifted on a recessed plinth on the "floating" models
+      if (raise) {
+        boxB(g, w - 8, raise, d - 8, std(0x050505, 0.8), 0, y0, -1);
+        box(g, w - 8.4, 0.3, 0.2, std(sp.accent, 0.3, 0, { emissive: sp.accent, emissiveIntensity: 1.2, key: 'glow' + sp.accent }), 0, y0 + raise * 0.5, d / 2 - 5);
+      }
+      const cw = w - 3.2; // between the end cheeks
+      const prof = profileX(g, [[zf, 0], [zf, lip], [zb, back], [-d / 2, back + 1], [-d / 2, 0]], cw, body, 0.3);
+      prof.position.y = y0 + raise;
+      // end cheeks, a little taller than the surface
+      [-1, 1].forEach((sx) => {
+        const ch = profileX(g, [[zf + 0.3, 0], [zf + 0.3, lip + 0.9], [zb, back + 1.1], [-d / 2, back + 2], [-d / 2, 0]], 1.6, cheek, 0.4);
+        ch.position.set(sx * (w / 2 - 0.8), y0 + raise, 0);
+      });
+      // worksurface group: local x across, local -z up the slope, local +y out of the surface
+      const slope = Math.atan2(back - lip, surfD);
+      const L = Math.hypot(back - lip, surfD);
+      const surf = new T.Group();
+      surf.position.set(0, y0 + raise + lip, zf);
+      surf.rotation.x = slope;
+      g.add(surf);
+      // padded wrist rest along the front
+      const rest = add(surf, new T.CylinderGeometry(1.1, 1.1, cw - 0.4, 16), std(0x0e0e0f, 0.9, 0, { key: 'rest' }), 0, 0.3, -1.4);
+      rest.rotation.z = PI / 2;
+      rest.scale.set(1, 1, 1.4);
+      // banks and master section across the width
+      const total = sp.banks.reduce((a, b) => a + b, 0) + sp.master;
+      const gap = 1.4;
+      const sw = (cw - 1.6 - gap * sp.banks.length) / total;
+      const v0 = 3.2, vL = L - v0 - 0.4; // painted area along the slope
+      const capMat = std(0xcfd2d6, 0.35, 0.4, { key: 'faderCap2' });
+      const knobMat = std(0x101010, 0.4, 0.2, { key: 'knob2' });
+      const lvl = S.util.rng(5);
+      let x = -cw / 2 + 0.8;
+      const sections = sp.banks.map((n) => ({ n, screen: true })).concat([{ n: sp.master, screen: false }]);
+      sections.forEach((sec, si) => {
+        const bw = sec.n * sw;
+        const cx = x + bw / 2;
+        const pic = paintedPlate(surf, bw, vL, `bank|${o.desk || 'sd12'}|${si}|${sec.n}`, 34, (c, cwp, chp) => bankPicture(c, cwp, chp, sec.n, 21 + si * 5, sp.surf), cx, 0.02, -(v0 + vL / 2), { rough: 0.55, metal: 0.25 });
+        for (let i = 0; i < sec.n; i++) {
+          const sx = x + sw * (i + 0.5);
+          // fader cap somewhere along its travel (canvas 0.63..0.96 from the back)
+          const t = 0.66 + lvl() * 0.27;
+          const fv = v0 + vL * (1 - t);
+          box(surf, sw * 0.5, 0.75, 0.8, capMat, sx - sw * 0.03, 0.4, -fv);
+          // encoders
+          [0.1, 0.24].forEach((ty) => cyl(surf, sw * 0.17, sw * 0.19, 0.7, knobMat, sx, 0, -(v0 + vL * (1 - ty)), 14));
+        }
+        // screen over this bank, leaning back at the rear of the surface
+        if (sec.screen) {
+          const [scw, sch] = sp.screen;
+          const sW = Math.min(scw, bw - 0.6), sH = (sch * sW) / scw;
+          const scr = new T.Group();
+          scr.position.set(cx, y0 + raise + back + 0.6, zb - 0.8);
+          scr.rotation.x = -0.32;
+          g.add(scr);
+          boxB(scr, sW + 1.2, sH + 1.6, 1.1, std(0x0b0b0c, 0.4, 0.3, { key: 'bezel' }), 0, 0, 0);
+          paintedFace(scr, sW, sH, `scr|${o.desk || 'sd12'}|${si}`, 40, (c, cwp, chp) => screenPicture(c, cwp, chp, 31 + si), 0, 0.9 + sH / 2, 0.57, { glow: 0.9, rough: 0.12 });
+          // stand behind the screen
+          boxB(g, sW * 0.4, 1.4, 3, body, cx, y0 + raise + back, zb - 2.2);
+        }
+        x += bw + (si < sp.banks.length ? gap : 0);
+      });
+      // meterbridge along the back on the big desk
+      if (sp.meter) {
+        const mb = new T.Group();
+        mb.position.set(0, y0 + raise + back + 1, -d / 2 + 1.2);
+        g.add(mb);
+        boxB(mb, cw - 2, 2.6, 1.4, std(0x0b0b0c, 0.4, 0.3, { key: 'bezel' }), 0, 0, 0);
+        paintedFace(mb, cw - 3, 1.9, 'meterbridge2', 24, (c, cwp, chp) => {
+          c.fillStyle = '#05070a';
+          c.fillRect(0, 0, cwp, chp);
+          const r = S.util.rng(77);
+          const n = 48;
+          for (let i = 0; i < n; i++) {
+            const lv = 0.2 + r() * 0.7;
+            const xx = (i * cwp) / n + 2;
+            c.fillStyle = TFT[i % TFT.length];
+            c.fillRect(xx, 1, cwp / n - 4, chp * 0.12);
+            c.fillStyle = '#1f2a1f';
+            c.fillRect(xx + 2, chp * 0.2, cwp / n - 8, chp * 0.75);
+            c.fillStyle = lv > 0.8 ? '#e64a3a' : '#29d65a';
+            c.fillRect(xx + 2, chp * 0.95 - chp * 0.75 * lv, cwp / n - 8, chp * 0.75 * lv);
+          }
+        }, 0, 1.3, 0.72, { glow: 0.9 });
+      }
+      // accent light along the front edge
+      box(g, cw - 2, 0.2, 0.1, std(sp.accent, 0.3, 0, { emissive: sp.accent, emissiveIntensity: 1, key: 'glow' + sp.accent }), 0, y0 + raise + lip * 0.35, zf + 0.06);
+    },
+  });
+})();
