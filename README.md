@@ -104,3 +104,7 @@ brass, saxes, woodwinds, harp, accordion, bagpipes), `world-perc.js`
 (timpani, glock, chimes, gong, pans, tabla, hand drums) and `people.js`
 (plain jointed figures posed with their instruments). Mapping from library
 items to models is in `js/gear-real.js`.
+
+### DiGiCo range (desk shapes)
+
+Each Quantum desk (`js/models/desks.js`, `SHAPES`) has its side shape traced from a side view of the desk. The makers' pictures are used only to measure the shape and are never put on a model. The Quantum 852, 638, 338, 326, 225, 112, 7 (also used for the SD7), Quantum 5, SD12 and S31 carry Mike's own top-view pictures of each desk (AI images he made; any maker logos or wordmarks blurred out), cropped into fader and screen panels in assets/gear/desks/. The 225DS, SD5, SD10, SD8, SD9, SD11 and S21 have drawn worksurfaces (fader banks and screens, no logos) in the right fader and screen counts. Sizes come from DiGiCo's data sheets; the 638 has no published size, so it is estimated from the 338.
