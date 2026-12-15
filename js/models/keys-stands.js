@@ -10,7 +10,29 @@
   const S = window.SP && window.SP.models;
   if (!S) return;
   const T = window.THREE;
-  const { std, MAT, add, box, boxB, cyl, rod, sphere, paintedPlate, M } = S.util;
+  const { std, MAT, add, box, boxB, cyl, rod, sphere, rbox, rrectShape, paintedPlate, M } = S.util;
+  // rounded box by its base
+  const rboxB = (g, w, h, d, r, mat, x, y, z) => rbox(g, w, h, d, r, mat, x, y + h / 2, z);
+  // key shapes, shared by every keyboard of the same key width
+  const keyGeo = new Map();
+  function keyGeos(ww, wl, bl) {
+    const k = ww.toFixed(3);
+    if (keyGeo.has(k)) return keyGeo.get(k);
+    const wg = new T.ExtrudeGeometry(rrectShape(ww * 0.93 - 0.08, 0.85 - 0.08, 0.04), { depth: wl - 0.08, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2, curveSegments: 3 });
+    wg.translate(0, 0.425, -(wl - 0.08) / 2);
+    const bs = new T.Shape();
+    const b0 = ww * 0.28, b1 = ww * 0.2;
+    bs.moveTo(-b0, 0);
+    bs.lineTo(b0, 0);
+    bs.lineTo(b1, 1.36);
+    bs.lineTo(-b1, 1.36);
+    bs.closePath();
+    const bg = new T.ExtrudeGeometry(bs, { depth: bl - 0.1, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.03, bevelSegments: 2 });
+    bg.translate(0, 0, -(bl - 0.1) / 2);
+    const r = { wg, bg };
+    keyGeo.set(k, r);
+    return r;
+  }
   const PI = Math.PI;
 
   const KEYS = {
@@ -42,24 +64,25 @@
     const wl = 5.9, bl = 3.7; // key lengths
     // chassis: lower case, then a raised panel behind the keys
     const zf = d / 2; // front edge
-    boxB(g, w, hk * 0.45, d, bodyMat, 0, y0, 0);
+    rboxB(g, w, hk * 0.45, d, 0.3, bodyMat, 0, y0, 0);
     const panelD = d - wl - 0.4;
-    boxB(g, w, hk, panelD, bodyMat, 0, y0, -d / 2 + panelD / 2);
-    [-1, 1].forEach((sx) => boxB(g, end, hk * 0.92, wl + 0.4, bodyMat, sx * (w / 2 - end / 2), y0, zf - (wl + 0.4) / 2));
-    if (left) boxB(g, left, hk * 0.92, wl + 0.4, bodyMat, -w / 2 + end + left / 2, y0, zf - (wl + 0.4) / 2);
+    rboxB(g, w, hk, panelD, 0.45, bodyMat, 0, y0, -d / 2 + panelD / 2);
+    [-1, 1].forEach((sx) => rboxB(g, end, hk * 0.92, wl + 0.4, 0.35, bodyMat, sx * (w / 2 - end / 2), y0, zf - (wl + 0.4) / 2));
+    if (left) rboxB(g, left, hk * 0.92, wl + 0.4, 0.35, bodyMat, -w / 2 + end + left / 2, y0, zf - (wl + 0.4) / 2);
     // keys
     const white = std(0xf6f4ee, 0.35, 0, { key: 'ivory' });
     const black = std(0x0a0a0a, 0.3, 0, { key: 'ebony' });
     const kx0 = -w / 2 + end + left;
     const ky = y0 + hk * 0.45;
     let wi = 0;
+    const kg = keyGeos(ww, wl, bl);
     for (let i = 0; i < spec.n; i++) {
       const s = spec.first + i;
       if (!isBlack(s)) {
-        boxB(g, ww * 0.93, 0.85, wl, white, kx0 + ww * (wi + 0.5), ky, zf - wl / 2 - 0.15);
+        add(g, kg.wg, white, kx0 + ww * (wi + 0.5), ky, zf - wl / 2 - 0.15);
         wi++;
       } else {
-        boxB(g, ww * 0.55, 1.4, bl, black, kx0 + ww * wi, ky + 0.5, zf - wl + bl / 2 - 0.1);
+        add(g, kg.bg, black, kx0 + ww * wi, ky + 0.5, zf - wl + bl / 2 - 0.1);
       }
     }
     // pitch stick and wheel
@@ -110,6 +133,21 @@
         }
       }
     }, 0, y0 + hk + 0.02, -d / 2 + panelD / 2, { rough: 0.35 });
+    // real knobs over the painted ones
+    const PX = 18, cw = Math.round(pw * PX), ch = Math.round(pd * PX);
+    const sections = nord ? 7 : 5;
+    const knobMat = std(0x0e0e0e, 0.4, 0.1, { key: 'kbKnob' });
+    const zc = -d / 2 + panelD / 2;
+    for (let sct = 0; sct < sections; sct++) {
+      const x0 = (cw * sct) / sections + 6, sw = cw / sections - 12;
+      const kr = Math.min(sw * 0.09, ch * 0.12) / PX;
+      for (let k = 0; k < 3; k++) {
+        const x = -pw / 2 + (x0 + sw * (0.2 + k * 0.3)) / PX, z = zc - pd / 2 + 0.4 * pd;
+        const kn = add(g, new T.CylinderGeometry(kr * 0.82, kr, 0.55, 28), knobMat, x, y0 + hk + 0.3, z);
+        add(g, new T.BoxGeometry(0.06, 0.02, kr * 0.7), std(0xeeeeee, 0.4, 0, { key: 'kbLine' }), x, y0 + hk + 0.58, z - kr * 0.4);
+        kn.castShadow = true;
+      }
+    }
   }
 
   function xStand(g, w, d, top) {
