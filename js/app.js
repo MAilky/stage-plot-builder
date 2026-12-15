@@ -25,7 +25,7 @@
       v: 1,
       title: '',
       stage: { w: 32 * 12, d: 20 * 12, shape: 'rect', height: 36 },
-      settings: { units: 'ft', grid: true, snap: true, snapStep: 6, rotStep: 30, showLabels: true, labelSize: 6, showChannels: true, showDims: true },
+      settings: { units: 'ft', grid: true, snap: true, snapStep: 6, rotStep: 15, showLabels: true, labelSize: 6, showChannels: true, showDims: true },
       items: [],
       channels: [],
       mixes: [],
@@ -191,11 +191,13 @@
 
   function duplicateItems(ids, dx = 24, dy = 24) {
     const out = [];
+    const newGroup = {};
     ids.forEach((id) => {
       const src = getItem(id);
       if (!src) return;
       const copy = clone(src);
       copy.id = uid('i');
+      if (copy.group) copy.group = newGroup[copy.group] || (newGroup[copy.group] = uid('g'));
       copy.x += dx;
       copy.y += dy;
       copy.lock = false;
@@ -213,6 +215,39 @@
     const hw = (it.w / 2) * c + (it.d / 2) * s;
     const hd = (it.w / 2) * s + (it.d / 2) * c;
     return { x1: it.x - hw, y1: it.y - hd, x2: it.x + hw, y2: it.y + hd };
+  }
+
+  // Groups: items that share a `group` id are picked, moved and rotated together.
+  function withGroups(ids) {
+    const out = new Set(ids);
+    const groups = new Set(state.items.filter((i) => out.has(i.id) && i.group).map((i) => i.group));
+    if (groups.size) state.items.forEach((i) => i.group && groups.has(i.group) && out.add(i.id));
+    return out;
+  }
+  function selBounds(items) {
+    const bs = items.map(aabb);
+    return { x1: Math.min(...bs.map((b) => b.x1)), y1: Math.min(...bs.map((b) => b.y1)), x2: Math.max(...bs.map((b) => b.x2)), y2: Math.max(...bs.map((b) => b.y2)) };
+  }
+  // the one group the selection is exactly made of, if any
+  function selGroup(items) {
+    const g = items.length > 1 && items[0].group;
+    return g && items.every((i) => i.group === g) && state.items.filter((i) => i.group === g).length === items.length ? g : null;
+  }
+  // turn items about a point by `delta` degrees clockwise, starting from saved positions
+  function rotateAbout(origs, delta, cx, cy) {
+    const a = (delta * Math.PI) / 180, c = Math.cos(a), sn = Math.sin(a);
+    origs.forEach((o) => {
+      const dx = o.x - cx, dy = o.y - cy;
+      o.it.x = cx + dx * c - dy * sn;
+      o.it.y = cy + dx * sn + dy * c;
+      o.it.rot = (((o.rot + delta) % 360) + 360) % 360;
+    });
+  }
+  function rotateSelection(items, delta) {
+    const unlocked = items.filter((i) => !i.lock);
+    if (unlocked.length < 2) return unlocked.forEach((i) => (i.rot = (((i.rot + delta) % 360) + 360) % 360));
+    const b = selBounds(unlocked);
+    rotateAbout(unlocked.map((i) => ({ it: i, x: i.x, y: i.y, rot: i.rot })), delta, (b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2);
   }
 
   function worldBounds(pad = 36) {
@@ -407,6 +442,17 @@
       h += `<path d="M ${f(-5 * px)} ${f(hd + 4 * px)} L ${f(5 * px)} ${f(hd + 4 * px)} L 0 ${f(hd + 11 * px)} Z" fill="#d4743c" pointer-events="none"/>`;
       out += `<g transform="translate(${f(it.x)} ${f(it.y)}) rotate(${f(it.rot)})">${h}</g>`;
     }
+    const movable = items.filter((i) => !i.lock);
+    if (items.length > 1 && movable.length > 1) {
+      const b = drag && drag.mode === 'grotate' ? null : selBounds(movable);
+      if (b) {
+        const cx = (b.x1 + b.x2) / 2;
+        const grouped = selGroup(items);
+        out += `<rect class="sel-box group-box${grouped ? ' grouped' : ''}" x="${f(b.x1 - 6 * px)}" y="${f(b.y1 - 6 * px)}" width="${f(b.x2 - b.x1 + 12 * px)}" height="${f(b.y2 - b.y1 + 12 * px)}" stroke-width="${f(1.5 * px)}"/>`;
+        out += `<line x1="${f(cx)}" y1="${f(b.y1 - 6 * px)}" x2="${f(cx)}" y2="${f(b.y1 - 30 * px)}" stroke="#d4743c" stroke-width="${f(1.5 * px)}"/>`;
+        out += `<circle class="handle rot" data-h="grot" cx="${f(cx)}" cy="${f(b.y1 - 30 * px)}" r="${f(7 * px)}" stroke-width="${f(1.5 * px)}"><title>Drag to rotate the selection</title></circle>`;
+      }
+    }
     if (drag && drag.mode === 'marquee' && drag.cur) {
       const x = Math.min(drag.start.x, drag.cur.x), y = Math.min(drag.start.y, drag.cur.y);
       out += `<rect class="marquee" x="${f(x)}" y="${f(y)}" width="${f(Math.abs(drag.cur.x - drag.start.x))}" height="${f(Math.abs(drag.cur.y - drag.start.y))}" stroke-width="${f(px)}"/>`;
@@ -420,7 +466,7 @@
     if (items.length === 1) {
       const it = items[0];
       t = `${esc(it.label || getDef(it.ref).name)} · ${fmtLen(it.w)} × ${fmtLen(it.d)} · ${clockLabel(it.rot)}`;
-    } else if (items.length > 1) t = `${items.length} items selected`;
+    } else if (items.length > 1) t = selGroup(items) ? `Group of ${items.length}` : `${items.length} items selected`;
     if (pt || lastPt) {
       const p = pt || lastPt;
       t += (t ? ' · ' : '') + `${fmtLen(Math.max(0, p.x))} from left, ${fmtLen(Math.max(0, state.stage.d - p.y))} from front`;
@@ -430,11 +476,8 @@
   let lastPt = null;
 
   function clockLabel(rot) {
-    // the clock hour the item's front points to (6 o'clock = facing the audience)
-    const deg = (((rot + 180) % 360) + 360) % 360;
-    const h = Math.round(deg / 30) % 12 || 12;
-    const exact = Math.abs(deg / 30 - Math.round(deg / 30)) < 0.01;
-    return `facing ${exact ? '' : '~'}${h} o'clock`;
+    // rotation in degrees, clockwise; 0° = front faces the audience
+    return `rotated ${Math.round(rot * 10) / 10}°`;
   }
 
   /* -------------------------------------------------------------- view */
@@ -484,6 +527,13 @@
       return;
     }
     const h = e.target.closest('[data-h]');
+    if (h && h.dataset.h === 'grot' && sel.size > 1) {
+      const items = [...sel].map(getItem).filter((i) => i && !i.lock);
+      const b = selBounds(items);
+      const cx = (b.x1 + b.x2) / 2, cy = (b.y1 + b.y2) / 2;
+      drag = { mode: 'grotate', cx, cy, a0: Math.atan2(p.y - cy, p.x - cx), origs: items.map((i) => ({ it: i, x: i.x, y: i.y, rot: i.rot })), moved: false };
+      return;
+    }
     if (h && sel.size === 1) {
       const it = getItem([...sel][0]);
       drag = { mode: h.dataset.h === 'rot' ? 'rotate' : 'resize', handle: h.dataset.h, it, orig: clone(it), start: p, moved: false };
@@ -492,10 +542,11 @@
     const g = e.target.closest('.item');
     if (g) {
       const id = g.dataset.id;
+      const members = withGroups([id]);
       if (e.shiftKey || e.ctrlKey || e.metaKey) {
-        if (sel.has(id)) sel.delete(id);
-        else sel.add(id);
-      } else if (!sel.has(id)) sel = new Set([id]);
+        if (sel.has(id)) members.forEach((m) => sel.delete(m));
+        else members.forEach((m) => sel.add(m));
+      } else if (!sel.has(id)) sel = members;
       const movers = [...sel].map(getItem).filter((i) => i && !i.lock);
       drag = { mode: 'move', start: p, primary: getItem(id), origs: movers.map((i) => ({ it: i, x: i.x, y: i.y })), moved: false };
       renderOverlay();
@@ -553,6 +604,18 @@
       renderScene();
       return;
     }
+    if (drag.mode === 'grotate') {
+      let delta = ((Math.atan2(p.y - drag.cy, p.x - drag.cx) - drag.a0) * 180) / Math.PI;
+      const step = e.shiftKey ? 1 : state.settings.rotStep;
+      delta = Math.round(delta / step) * step;
+      rotateAbout(drag.origs, delta, drag.cx, drag.cy);
+      drag.delta = delta;
+      drag.moved = true;
+      renderScene();
+      renderOverlay();
+      $('hud').textContent = `Turning ${drag.origs.length} items ${Math.round(((delta % 360) + 360) % 360)}°`;
+      return;
+    }
     if (drag.mode === 'marquee') {
       drag.cur = p;
       const x1 = Math.min(drag.start.x, p.x), x2 = Math.max(drag.start.x, p.x);
@@ -561,6 +624,7 @@
       state.items.forEach((it) => {
         if (it.x >= x1 && it.x <= x2 && it.y >= y1 && it.y <= y2) sel.add(it.id);
       });
+      sel = withGroups(sel);
       renderOverlay();
     }
   });
@@ -570,7 +634,7 @@
     const d = drag;
     drag = null;
     svg.classList.remove('panning');
-    if ((d.mode === 'move' || d.mode === 'resize' || d.mode === 'rotate') && d.moved) commit();
+    if ((d.mode === 'move' || d.mode === 'resize' || d.mode === 'rotate' || d.mode === 'grotate') && d.moved) commit();
     else {
       renderOverlay();
       if (d.mode === 'marquee') renderPanel();
@@ -714,6 +778,13 @@
       sel = new Set(state.items.map((i) => i.id));
       renderOverlay();
       renderPanel();
+    } else if (mod && e.key.toLowerCase() === 'g') {
+      e.preventDefault();
+      if (items.length > 1) {
+        if (e.shiftKey || selGroup(items)) items.forEach((i) => delete i.group);
+        else { const g = uid('g'); items.forEach((i) => (i.group = g)); }
+        commit();
+      }
     } else if (mod && e.key.toLowerCase() === 'd') {
       e.preventDefault();
       if (items.length) {
@@ -725,9 +796,11 @@
     } else if (mod && e.key.toLowerCase() === 'v') {
       if (!clipboard || !clipboard.length) return;
       const ids = [];
+      const newGroup = {};
       clipboard.forEach(({ it, ch, mx }) => {
         const c = clone(it);
         c.id = uid('i');
+        if (c.group) c.group = newGroup[c.group] || (newGroup[c.group] = uid('g'));
         c.x += 24;
         c.y += 24;
         state.items.push(c);
@@ -754,7 +827,7 @@
     } else if (e.key.toLowerCase() === 'r' && !mod) {
       if (!items.length) return;
       const step = state.settings.rotStep;
-      items.forEach((i) => !i.lock && (i.rot = (((i.rot + (e.shiftKey ? -step : step)) % 360) + 360) % 360));
+      rotateSelection(items, e.shiftKey ? -step : step);
       commit();
     } else if (e.key.startsWith('Arrow')) {
       if (!items.length) return;
@@ -816,7 +889,7 @@
   function renderLibrary() {
     const q = $('libSearch').value.trim().toLowerCase();
     const all = SP.library.concat(Object.values(customLib));
-    const cats = [...new Set([...new Set(Object.values(customLib).map((d) => d.cat))].concat(SP.categories))].filter((c) => all.some((d) => d.cat === c));
+    const cats = [...new Set([...new Set(Object.values(customLib).map((d) => d.cat))].concat(SP.categories))].filter((c) => all.some((d) => d.cat === c)).sort((x, y) => x.localeCompare(y));
     if (!libCat || !cats.includes(libCat)) libCat = cats[0];
     $('libChips').innerHTML = cats
       .map((c) => `<button data-cat="${esc(c)}" class="${!q && c === libCat ? 'on' : ''}">${esc(c)}</button>`)
@@ -932,23 +1005,35 @@
     const items = [...sel].map(getItem).filter(Boolean);
     $('inspector').hidden = !items.length;
     if (items.length) {
-      $('inspTitle').textContent = items.length === 1 ? items[0].label || getDef(items[0].ref).name : `${items.length} items`;
+      $('inspTitle').textContent = items.length === 1 ? items[0].label || getDef(items[0].ref).name : selGroup(items) ? `Group of ${items.length}` : `${items.length} items selected`;
       $('inspectBody').innerHTML = itemPanel();
     }
     updateHud();
   }
 
-  function clockPicker(rot) {
-    let h = '<div class="clock">';
-    const facing = (((rot + 180) % 360) + 360) % 360;
-    for (let i = 1; i <= 12; i++) {
-      const a = (i * 30 * Math.PI) / 180;
-      const x = 75 + Math.sin(a) * 60, y = 75 - Math.cos(a) * 60;
-      const on = Math.abs(((i * 30) % 360) - facing) < 0.5;
-      h += `<button style="left:${x}px;top:${y}px" class="${on ? 'on' : ''}" data-clock="${i}" title="Face ${i} o'clock">${i}</button>`;
+  // 360° dial: the pointer shows which way the item's front faces on the plan
+  // (straight down = towards the audience = 0°). Drag it round to rotate.
+  function dialPicker(rot) {
+    let ticks = '';
+    for (let d = 0; d < 360; d += 15) {
+      const r1 = d % 90 === 0 ? 58 : d % 45 === 0 ? 62 : 65;
+      const a = (d * Math.PI) / 180;
+      const x1 = -Math.sin(a) * r1, y1 = Math.cos(a) * r1, x2 = -Math.sin(a) * 69, y2 = Math.cos(a) * 69;
+      ticks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" class="${d % 90 === 0 ? 'major' : ''}"/>`;
     }
-    h += `<div class="hand" style="transform: rotate(${facing + 180}deg)"></div><div class="center"></div></div>`;
-    return h;
+    const lbl = (d, t) => {
+      const a = (d * Math.PI) / 180;
+      return `<text x="${(-Math.sin(a) * 47).toFixed(1)}" y="${(Math.cos(a) * 47 + 4).toFixed(1)}">${t}</text>`;
+    };
+    return `<div class="dial" data-dial title="Drag the pointer to rotate. Hold Shift for single degrees.">
+      <svg viewBox="-80 -80 160 160">
+        <circle r="72" class="ring"/>${ticks}
+        ${lbl(0, '0°')}${lbl(90, '90°')}${lbl(180, '180°')}${lbl(270, '270°')}
+        <text y="79" class="aud">audience</text>
+        <g class="ptr" style="transform: rotate(${rot}deg)"><line x1="0" y1="0" x2="0" y2="52"/><path d="M0 64 L-7 50 L7 50 Z"/><circle cy="57" r="10" class="grab"/></g>
+        <circle r="5" class="hub"/>
+      </svg>
+    </div>`;
   }
 
   function itemPanel() {
@@ -956,15 +1041,23 @@
     if (!items.length) {
       return `<p class="empty">Nothing selected.<br/>Click an item on the stage to edit it, or drag gear in from the library on the left.</p>
       <h3>Shortcuts</h3>
-      <p class="muted" style="line-height:1.6;font-size:12px">R / Shift+R rotate one clock position<br/>Arrows nudge 1", Shift+arrows 1 ft<br/>Ctrl+D duplicate · Ctrl+C / Ctrl+V copy and paste<br/>Delete removes · Ctrl+Z undo · Ctrl+A select all<br/>[ ] send back / bring forward<br/>Shift-click or drag a box to select several<br/>Hold Alt while dragging to turn off snapping<br/>Double-click an item to rename it</p>`;
+      <p class="muted" style="line-height:1.6;font-size:12px">R / Shift+R rotate by the rotation step<br/>Arrows nudge 1", Shift+arrows 1 ft<br/>Ctrl+D duplicate · Ctrl+C / Ctrl+V copy and paste<br/>Delete removes · Ctrl+Z undo · Ctrl+A select all<br/>[ ] send back / bring forward<br/>Shift-click or drag a box to select several; Ctrl/Cmd+G groups them<br/>Hold Alt while dragging to turn off snapping<br/>Double-click an item to rename it</p>`;
     }
     if (items.length > 1) {
-      return `<h3>${items.length} items selected</h3>
+      const grouped = selGroup(items);
+      const someGrouped = items.some((i) => i.group);
+      return `<h3>${grouped ? 'Group' : 'Selection'}</h3>
+      <div class="btn-row">${grouped ? '<button data-act="ungroup">Ungroup</button>' : '<button data-act="group" class="primary">Group</button>'}${!grouped && someGrouped ? '<button data-act="ungroup">Ungroup all</button>' : ''}</div>
+      <p class="muted" style="font-size:12px;margin:2px 0 0">${grouped ? 'Click any piece to pick up the whole group. Ungroup to edit pieces on their own.' : 'Group these to move and turn them as one piece.'}</p>
+      <h3>Rotate as one</h3>
+      ${dialPicker(items[0].rot)}
+      <div class="btn-row" style="justify-content:center"><button data-act="rotL">⟲ ${state.settings.rotStep}°</button><button data-act="rot90L">⟲ 90°</button><button data-act="rot180">180°</button><button data-act="rot90R">⟳ 90°</button><button data-act="rotR">⟳ ${state.settings.rotStep}°</button></div>
+      <h3>Align and space</h3>
       <div class="btn-row"><button data-act="alignL">Align left</button><button data-act="alignC">Centre</button><button data-act="alignR">Align right</button></div>
       <div class="btn-row"><button data-act="alignT">Align top</button><button data-act="alignM">Middle</button><button data-act="alignB">Align bottom</button></div>
       <div class="btn-row"><button data-act="distH">Space evenly ↔</button><button data-act="distV">Space evenly ↕</button></div>
       <h3>Arrange</h3>
-      <div class="btn-row"><button data-act="rotL">⟲ Rotate</button><button data-act="rotR">⟳ Rotate</button><button data-act="front">To front</button><button data-act="back">To back</button></div>
+      <div class="btn-row"><button data-act="front">To front</button><button data-act="back">To back</button></div>
       <div class="btn-row"><button data-act="dup">Duplicate</button><button data-act="lock">Lock</button><button data-act="unlock">Unlock</button><button data-act="del" class="danger">Delete</button></div>`;
     }
     const it = items[0];
@@ -984,12 +1077,12 @@
       <div class="row">${numField('pH', 'Height', it.h, { min: 0 })}${numField('pE', 'Raised by', it.elev || 0, { min: 0 })}</div>
       <label class="check"><input type="checkbox" id="pAspect" ${it.aspect ? 'checked' : ''}/> Lock proportions when resizing</label>
       <div class="btn-row"><button data-act="realsize" title="Back to the library's real-world size">Reset to real size</button></div>
-      <h3>Rotation · front faces</h3>
-      ${clockPicker(it.rot)}
+      <h3>Rotation</h3>
+      ${dialPicker(it.rot)}
       <div class="row three">
-        <button data-act="rotL">⟲ 1 hr</button>
+        <button data-act="rotL" title="Rotate anticlockwise">⟲ ${state.settings.rotStep}°</button>
         <label class="fld"><span class="unit-in"><input type="number" id="pRot" step="1" value="${Math.round(it.rot * 10) / 10}"/><span class="unit-tag">°</span></span></label>
-        <button data-act="rotR">⟳ 1 hr</button>
+        <button data-act="rotR" title="Rotate clockwise">⟳ ${state.settings.rotStep}°</button>
       </div>
       <label class="check"><input type="checkbox" id="pFlip" ${it.flip ? 'checked' : ''}/> Mirror (left/right)</label>
       ${nCh ? `<h3>Inputs</h3><p class="muted" style="font-size:12px;margin:0">Adds ${nCh} channel${nCh > 1 ? 's' : ''} (${channelNumbers(it.id)}) to the input list. <a href="#" data-act="gotoInputs">Edit inputs</a></p>` : ''}
@@ -1014,7 +1107,7 @@
       <label class="fld"><span class="lbl">Snap step</span><select id="sSnapStep">${[[1, '1"'], [3, '3"'], [6, '6"'], [12, '1 ft']].map(([v, n]) => `<option value="${v}"${s.snapStep === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
       <label class="check"><input type="checkbox" id="sGrid" ${s.grid ? 'checked' : ''}/> Show 1 ft grid (bold every 5 ft)</label>
       <label class="check"><input type="checkbox" id="sSnap" ${s.snap ? 'checked' : ''}/> Snap to grid</label>
-      <div class="row one"><label class="fld"><span class="lbl">Rotation steps</span><select id="sRot">${[[30, '12 clock positions (30°)'], [15, '24 positions (15°)'], [45, '8 positions (45°)'], [5, '5°'], [1, 'Free (1°)']].map(([v, n]) => `<option value="${v}"${s.rotStep === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
+      <div class="row one"><label class="fld"><span class="lbl">Rotation steps</span><select id="sRot">${[[1, 'Free (1°)'], [5, '5°'], [15, '15°'], [30, '30°'], [45, '45°'], [90, '90°']].map(([v, n]) => `<option value="${v}"${s.rotStep === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
       <h3>Labels</h3>
       <label class="check"><input type="checkbox" id="sLabels" ${s.showLabels ? 'checked' : ''}/> Show item labels</label>
       <label class="check"><input type="checkbox" id="sChannels" ${s.showChannels ? 'checked' : ''}/> Show channel and monitor numbers</label>
@@ -1157,16 +1250,44 @@
     if (rebuild) renderPanel();
   });
 
+  panel.addEventListener('pointerdown', (e) => {
+    const dial = e.target.closest('[data-dial]');
+    if (!dial || e.button !== 0) return;
+    const items = [...sel].map(getItem).filter((i) => i && !i.lock);
+    if (!items.length) return;
+    e.preventDefault();
+    const ptr = dial.querySelector('.ptr');
+    const box = dial.getBoundingClientRect();
+    const cx = box.left + box.width / 2, cy = box.top + box.height / 2;
+    const start = items.map((i) => i.rot);
+    const origs = items.map((i) => ({ it: i, x: i.x, y: i.y, rot: i.rot }));
+    const gb = items.length > 1 ? selBounds(items) : null;
+    const move = (ev) => {
+      let deg = (Math.atan2(-(ev.clientX - cx), ev.clientY - cy) * 180) / Math.PI;
+      const step = ev.shiftKey ? 1 : state.settings.rotStep;
+      deg = (((Math.round(deg / step) * step) % 360) + 360) % 360;
+      if (gb) rotateAbout(origs, deg - start[0], (gb.x1 + gb.x2) / 2, (gb.y1 + gb.y2) / 2);
+      else items[0].rot = deg;
+      ptr.style.transform = `rotate(${deg}deg)`;
+      const box2 = $('pRot');
+      if (box2) box2.value = Math.round(deg * 10) / 10;
+      renderScene();
+      renderOverlay();
+      updateHud();
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      commit();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    move(e);
+  });
+
   panel.addEventListener('click', (e) => {
     const t = e.target;
-    const clockBtn = t.closest('[data-clock]');
     const items = [...sel].map(getItem).filter(Boolean);
-    if (clockBtn) {
-      const h = +clockBtn.dataset.clock;
-      items.forEach((i) => (i.rot = (((h * 30 - 180) % 360) + 360) % 360));
-      commit();
-      return;
-    }
     const pick = t.closest('[data-pick]');
     if (pick) {
       sel = new Set([pick.dataset.pick]);
@@ -1204,8 +1325,13 @@
     const unlocked = items.filter((i) => !i.lock);
     const bx = (i) => aabb(i);
     switch (a) {
-      case 'rotL': unlocked.forEach((i) => (i.rot = (((i.rot - step) % 360) + 360) % 360)); break;
-      case 'rotR': unlocked.forEach((i) => (i.rot = (i.rot + step) % 360)); break;
+      case 'rotL': rotateSelection(items, -step); break;
+      case 'rotR': rotateSelection(items, step); break;
+      case 'rot90L': rotateSelection(items, -90); break;
+      case 'rot90R': rotateSelection(items, 90); break;
+      case 'rot180': rotateSelection(items, 180); break;
+      case 'group': { const g = uid('g'); items.forEach((i) => (i.group = g)); toast(`Grouped ${items.length} items`); break; }
+      case 'ungroup': items.forEach((i) => delete i.group); toast('Ungrouped'); break;
       case 'front': case 'back': case 'up': case 'down': return reorder(a);
       case 'dup': sel = new Set(duplicateItems(items.map((i) => i.id))); break;
       case 'lock': items.forEach((i) => (i.lock = true)); break;

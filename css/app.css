@@ -95,11 +95,14 @@ button.ghost:hover { background: var(--accent-soft); border-color: transparent; 
 .lib-pane { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .lib-head { padding: 0 12px 8px 16px; display: grid; gap: 8px; }
 .lib-head input[type='search'] { border-radius: 999px; padding: 7px 14px; }
-.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chips { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); margin: 0 -12px 0 -16px; }
 .chips button {
-  font-size: 12px; padding: 3px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--line); color: var(--ink);
+  text-align: left; font-size: 12.5px; padding: 6px 10px 6px 16px; border: 0; border-radius: 0; border-bottom: 1px solid var(--line);
+  background: transparent; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.chips button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.chips button:nth-child(odd) { border-right: 1px solid var(--line); }
+.chips button:hover { background: var(--accent-soft); }
+.chips button.on { background: var(--accent); color: #fff; font-weight: 600; }
 .lib-list { overflow-y: auto; flex: 1; padding: 4px 8px 12px 12px; border-top: 1px solid var(--line); }
 .lib-sec { font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--accent-strong); margin: 12px 4px 4px; }
 .lib-row {
@@ -180,12 +183,18 @@ button.ghost:hover { background: var(--accent-soft); border-color: transparent; 
 .btn-row button { font-size: 12px; padding: 4px 8px; }
 .empty { color: var(--muted); padding: 12px 0; line-height: 1.5; }
 
-.clock { position: relative; width: 150px; height: 150px; margin: 4px auto 8px; border-radius: 50%; border: 1px solid var(--line); }
-.clock button {
-  position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; padding: 0; font-size: 11px;
-}
-.clock .hand { position: absolute; left: 50%; top: 50%; width: 2px; height: 52px; background: var(--accent); transform-origin: 50% 0; border-radius: 1px; pointer-events: none; }
-.clock .center { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: var(--accent); }
+.dial { width: 170px; height: 170px; margin: 2px auto 8px; touch-action: none; cursor: grab; user-select: none; }
+.dial:active { cursor: grabbing; }
+.dial svg { width: 100%; height: 100%; overflow: visible; }
+.dial .ring { fill: #fff; stroke: var(--line); stroke-width: 1.5; }
+.dial line { stroke: #cdb9a3; stroke-width: 1; }
+.dial line.major { stroke: var(--muted); stroke-width: 1.6; }
+.dial text { font-size: 9px; fill: var(--muted); text-anchor: middle; }
+.dial text.aud { font-size: 8px; letter-spacing: .6px; text-transform: uppercase; fill: var(--accent-strong); }
+.dial .ptr line { stroke: var(--accent); stroke-width: 3; stroke-linecap: round; }
+.dial .ptr path { fill: var(--accent); }
+.dial .ptr .grab { fill: var(--accent); fill-opacity: .18; stroke: var(--accent); stroke-width: 1.2; }
+.dial .hub { fill: var(--accent-strong); }
 
 table.list { width: 100%; border-collapse: collapse; font-size: 12px; }
 table.list th { text-align: left; font-weight: 600; color: var(--muted); padding: 4px 3px; border-bottom: 1px solid var(--line); }
@@ -250,3 +259,5 @@ table.list tr.hl td { background: var(--accent-soft); }
 .v3-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); pointer-events: none; }
 .canvas-wrap.is3d .zoom-group, .canvas-wrap.is3d .dock-group:first-child { display: none; }
 .canvas-wrap.is3d .view-switch { border-left: 0; padding-left: 4px; }
+#canvas .group-box { stroke-dasharray: 6 4; }
+#canvas .group-box.grouped { stroke-dasharray: none; stroke-opacity: .7; }
