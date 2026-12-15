@@ -40,6 +40,15 @@
   set('keys', 'keyboard');
   set('shield', 'shield');
   set('stagepiece', 'stage');
+  // gear catalogue drawings (js/art-catalog.js)
+  set('solid', 'ampx rotary sidefill rackcase rackunit cdplayer epad stompbox bodypack baffle curtain concertbd grandp harpsichord organ2 epsuitcase cimbalom glock wedge2 columnpa');
+  set('cyl', 'drumtop ropedrum goblet matka barstool');
+  set('person', 'player');
+  set('kit', 'kit');
+  set('keys', 'kbonstand kbdouble eplegs portorgan monosynth mellotron clav');
+  set('cymbal', 'cymbalstand');
+  set('truss', 'trusstri');
+  set('flat', 'cableicon ports');
   // everything else: a cut-out of the drawing held up on a stand at its height
   const PLATFORM = new Set(['riser', 'stage', 'table', 'case', 'stairs']);
 

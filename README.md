@@ -39,7 +39,10 @@ it also works if you host the folder on any static web host.
 index.html        page layout
 css/app.css       styles
 js/art.js         outline drawings (one function per kind of item)
+js/art-catalog.js outline drawings for the 270-item gear list
 js/library.js     the gear catalogue: names, real sizes, inputs
+js/catalog.js     the 270-item gear list, added into the library
+tools/            node tools/build-gear-svgs.js writes assets/gear/catalog/*.svg
 js/templates.js   starting templates
 js/app.js         editor: state, canvas, dragging, panels, saving
 js/export.js      page layout and PDF / PNG / SVG export

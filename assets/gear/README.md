@@ -17,3 +17,17 @@ The drawing is stretched to the item's real size (30" × 14" here), so it always
 stays true to scale. Items without `img` keep using the built-in outline drawings.
 
 You can also add artwork without editing code: in the app, click **＋ My icon**.
+
+## Built-in catalogue art (`catalog/`)
+
+`catalog/` holds one SVG per item of the stage gear list (270 items), drawn in the
+same outline style at real size (1 unit = 1 inch). They are generated from the
+drawing code in `js/art-catalog.js` and the item list in `js/catalog.js`:
+
+```
+node tools/build-gear-svgs.js
+```
+
+That also rewrites `catalog/contact-sheet.html`, a numbered page of every drawing
+for review. To replace one with your own artwork, add `img` to that item in
+`js/catalog.js`.

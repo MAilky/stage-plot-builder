@@ -794,7 +794,10 @@
   A.area = (w, h, sw, o) => rect(0, 0, w, h, st(sw * 0.8, 'none').replace('stroke-linecap="round"', `stroke-dasharray="${f(sw * 5)} ${f(sw * 3)}"`), 2) + (o.text ? fitText(w / 2, h / 2, o.text, w * 0.8, h * 0.4, 14) : '');
 
   SP.art = A;
-  SP.artUtil = { swFor, fitText, text, esc, f };
+  SP.artUtil = {
+    swFor, fitText, text, esc, f, np, INK, st, ln, rect, circ, ell, line, path, poly, pline,
+    guitarLike, drumShell, cymbal, kick, personTop, wedgeTop, speakerTop, ampTop, keyboardTop, micStand, trussStraight,
+  };
 
   // Draw a library-style item at its size. Returns an SVG string of the art.
   SP.drawArt = function (kind, w, h, opts = {}) {
