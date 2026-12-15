@@ -19,11 +19,12 @@
     shoe: () => std(0x111111, 0.6, 0, { key: 'shoe' }),
     hair: () => std(0x2a2018, 0.8, 0, { key: 'hair' }),
     belt: () => std(0x1a1410, 0.5, 0.1, { key: 'belt' }),
+    sole: () => std(0x3a3835, 0.8, 0, { key: 'sole' }),
   };
   // body of revolution between two points: prof = [[radius, t 0..1], ...]
   function shell(g, a, b, prof, mat, sz = 1) {
     const len = a.distanceTo(b);
-    const m = add(g, new T.LatheGeometry(prof.map(([r, t]) => new T.Vector2(Math.max(0.001, r), t * len)), 28), mat);
+    const m = add(g, new T.LatheGeometry(prof.map(([r, t]) => new T.Vector2(Math.max(0.001, r), t * len)), 40), mat);
     m.position.copy(a);
     m.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize());
     m.scale.z = sz;
@@ -33,47 +34,103 @@
   // capsule between two points
   function limb(g, a, b, r, mat) {
     const len = a.distanceTo(b);
-    const m = add(g, new T.CapsuleGeometry(r, Math.max(0.01, len), 4, 12), mat);
+    const m = add(g, new T.CapsuleGeometry(r, Math.max(0.01, len), 6, 20), mat);
     m.position.copy(a).add(b).multiplyScalar(0.5);
     m.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize());
     return m;
   }
+  // tapered, rounded limb segment from a (radius r1) to b (radius r2), with an optional bulge
+  function taper(g, a, b, r1, r2, mat, bulge = 1.04, sz = 1) {
+    const dir = b.clone().sub(a).normalize();
+    const A = a.clone().addScaledVector(dir, -r1 * 0.55), B = b.clone().addScaledVector(dir, r2 * 0.55);
+    const mid = ((r1 + r2) / 2) * bulge;
+    return shell(g, A, B, [[0, 0], [r1 * 0.62, 0.025], [r1 * 0.92, 0.08], [r1, 0.16], [mid, 0.42], [(mid + r2) / 2, 0.66], [r2, 0.86], [r2 * 0.9, 0.93], [r2 * 0.6, 0.98], [0, 1]], mat, sz);
+  }
+  // hand along a forearm direction: palm, closed fingers and a thumb
+  function hand(g, wrist, fd, side, k, mats, grip) {
+    const h = new T.Group();
+    h.position.copy(wrist);
+    h.quaternion.setFromUnitVectors(V(0, 1, 0), fd);
+    g.add(h);
+    const palm = add(h, new T.CapsuleGeometry(0.62 * k, 1.5 * k, 6, 16), mats.skin, 0, 1.25 * k, 0);
+    palm.scale.set(1.45, 1, 0.62);
+    const fing = add(h, new T.CapsuleGeometry(0.52 * k, 1.3 * k, 6, 16), mats.skin, 0, 2.9 * k, 0.25 * k);
+    fing.scale.set(1.5, 1, 0.7);
+    fing.rotation.x = grip ? PI / 2 : 0.85;
+    fing.position.z = grip ? 0.2 * k : 0.55 * k;
+    fing.position.y = grip ? 1.9 * k : 2.7 * k;
+    if (grip) fing.scale.set(1.5, 1, 1.25);
+    const th = add(h, new T.CapsuleGeometry(0.3 * k, 1.1 * k, 4, 12), mats.skin, side * 0.85 * k, 1.5 * k, 0.4 * k);
+    th.rotation.z = -side * 0.55;
+    th.rotation.x = 0.4;
+    return h;
+  }
   // two-bone reach: from shoulder S toward hand H with upper/lower lengths; elbow bends out/down
-  function arm(g, Sh, Hd, L1, L2, side, r, mats) {
+  function arm(g, Sh, Hd, L1, L2, side, r, mats, k, grip) {
     const d = Math.min(Hd.distanceTo(Sh), L1 + L2 - 0.01);
     const dir = Hd.clone().sub(Sh).normalize();
-    const hand = Sh.clone().addScaledVector(dir, d);
+    const wrist = Sh.clone().addScaledVector(dir, d);
     const a = (L1 * L1 + d * d - L2 * L2) / (2 * d);
     const hgt = Math.sqrt(Math.max(0, L1 * L1 - a * a));
     // bend toward down-and-out
     let bend = V(side * 0.6, -1, -0.2);
     bend.sub(dir.clone().multiplyScalar(bend.dot(dir))).normalize();
     const elbow = Sh.clone().addScaledVector(dir, a).addScaledVector(bend, hgt);
-    limb(g, Sh, elbow, r, mats.shirt);
-    limb(g, elbow, hand, r * 0.8, mats.skin);
-    // sleeve cuff at the elbow, then a mitten-shaped hand along the forearm
-    sphere(g, r * 1.02, mats.shirt, elbow.x, elbow.y, elbow.z, 14);
-    const fd = hand.clone().sub(elbow).normalize();
-    const hm = add(g, new T.CapsuleGeometry(r * 0.75, r * 1.5, 4, 10), mats.skin);
-    hm.position.copy(hand).addScaledVector(fd, r * 0.9);
-    hm.quaternion.setFromUnitVectors(V(0, 1, 0), fd);
-    hm.scale.set(1.25, 1, 0.65);
-    return hand;
+    // T-shirt sleeve over the top of the upper arm, then bare arm
+    const ud = elbow.clone().sub(Sh).normalize();
+    const sleeveEnd = Sh.clone().addScaledVector(ud, L1 * 0.5);
+    taper(g, Sh, elbow, r * 0.98, r * 0.74, mats.skin, 1.02);
+    const sl = shell(g, Sh.clone().addScaledVector(ud, -r * 0.6), sleeveEnd, [[0, 0], [r * 0.8, 0.06], [r * 1.12, 0.22], [r * 1.18, 0.6], [r * 1.2, 0.96], [r * 1.1, 1], [0, 1]], mats.shirt);
+    sl.castShadow = true;
+    taper(g, elbow, wrist, r * 0.76, r * 0.52, mats.skin, 1.12);
+    const fd = wrist.clone().sub(elbow).normalize();
+    hand(g, wrist.clone().addScaledVector(fd, -0.2 * k), fd, side, k, mats, grip);
+    wrist.fd = fd;
+    return wrist;
   }
-  function leg(g, Hp, Ft, L1, L2, r, mats, kneeFwd = 1) {
+  function leg(g, Hp, Ft, L1, L2, r, mats, kneeFwd = 1, yaw = 0) {
     const d = Math.min(Ft.distanceTo(Hp), L1 + L2 - 0.01);
     const dir = Ft.clone().sub(Hp).normalize();
-    const foot = Hp.clone().addScaledVector(dir, d);
+    const ankle = Hp.clone().addScaledVector(dir, d);
     const a = (L1 * L1 + d * d - L2 * L2) / (2 * d);
     const hgt = Math.sqrt(Math.max(0, L1 * L1 - a * a));
-    let bend = V(0, 0.2, kneeFwd);
+    let bend = V(Math.sin(yaw) * 0.3, 0.2, kneeFwd);
     bend.sub(dir.clone().multiplyScalar(bend.dot(dir))).normalize();
     const knee = Hp.clone().addScaledVector(dir, a).addScaledVector(bend, hgt);
-    limb(g, Hp, knee, r, mats.legs);
-    limb(g, knee, foot, r * 0.85, mats.legs);
-    const shoe = add(g, new T.CapsuleGeometry(r * 0.7, r * 2.2, 4, 8), mats.shoe, foot.x, foot.y, foot.z + r * 1.2);
-    shoe.rotation.x = PI / 2;
+    // jeans: full thigh, knee, then a straight leg to a hem over the shoe
+    taper(g, Hp, knee, r * 1.18, r * 0.84, mats.legs, 1.02);
+    sphere(g, r * 0.8, mats.legs, knee.x, knee.y, knee.z, 24);
+    taper(g, knee, ankle, r * 0.86, r * 0.74, mats.legs, 1.05);
+    // shoe: rounded upper on a thin sole, toe out a little
+    const k = r / 2.5;
+    const sh = new T.Group();
+    sh.position.set(ankle.x, 0, ankle.z);
+    sh.rotation.y = yaw;
+    g.add(sh);
+    const up = add(sh, new T.CapsuleGeometry(1.55 * k, 6.4 * k, 6, 18), mats.shoe, 0, 1.55 * k, 1.9 * k);
+    up.rotation.x = PI / 2;
+    up.scale.set(1, 1, 0.78);
+    const sole = add(sh, new T.CapsuleGeometry(1.62 * k, 6.5 * k, 4, 18), MATS.sole(), 0, 0.42 * k, 1.9 * k);
+    sole.rotation.x = PI / 2;
+    sole.scale.set(1.02, 1, 0.26);
     return knee;
+  }
+
+  // unit head: an egg, narrower at the jaw with the chin forward (+z = face)
+  function headGeo(ws, hs, p0, pl, t0, tl) {
+    const geo = new T.SphereGeometry(1, ws, hs, p0, pl, t0, tl);
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      let x = p.getX(i) * 0.8, y = p.getY(i) * 1.08, z = p.getZ(i) * 0.93;
+      if (y < 0) {
+        const t = -y;
+        x *= 1 - 0.28 * t;
+        z = z * (1 - 0.12 * t) + t * 0.2;
+      }
+      p.setXYZ(i, x, y, z);
+    }
+    geo.computeVertexNormals();
+    return geo;
   }
 
   /*
@@ -89,12 +146,12 @@
     const shW = (f ? 6.6 : 7.6) * k, hipW = (f ? 3.9 : 3.6) * k;
     const sit = o.sit || 0;
     const hipY = sit ? sit + 1.5 * k : 35 * k;
-    const torsoL = 19.5 * k;
+    const torsoL = 20.8 * k;
     const lean = o.lean || 0;
     const hip = V(0, hipY, sit ? -2 * k : 0);
     const chest = hip.clone().add(V(0, torsoL * Math.cos(lean), torsoL * Math.sin(lean)));
-    const neck = chest.clone().add(V(0, 2.4 * k, 0.4 * k * Math.sin(lean)));
-    const head = neck.clone().add(V(0, 4.6 * k, 0.6 * k));
+    const neck = chest.clone().add(V(0, 1.9 * k, 0.4 * k * Math.sin(lean)));
+    const head = neck.clone().add(V(0, 4.5 * k, 0.6 * k));
     // torso: a shaped shirt, broad at the chest and narrower at the waist
     const tb = hip.clone().add(V(0, -1 * k, 0)), tt = neck.clone().add(V(0, -1.2 * k, 0));
     const cw = (f ? 5.4 : 6.6) * k;
@@ -102,52 +159,51 @@
     // shoulders: rounded caps over the joints
     const shL = chest.clone().add(V(shW, -1 * k, 0)), shR = chest.clone().add(V(-shW, -1 * k, 0));
     [shL, shR].forEach((p) => {
-      const c = sphere(g, 2.3 * k, mats.shirt, p.x, p.y, p.z, 16);
-      c.scale.set(1.1, 0.9, 1);
+      const c = sphere(g, 2.05 * k, mats.shirt, p.x - Math.sign(p.x) * 0.3 * k, p.y + 0.2 * k, p.z, 32);
+      c.scale.set(1.05, 0.95, 1.05);
     });
-    limb(g, shL.clone().add(V(-1.5 * k, 0.4 * k, 0)), shR.clone().add(V(1.5 * k, 0.4 * k, 0)), 1.9 * k, mats.shirt).scale.z = 0.8;
-    const pel = limb(g, hip.clone().add(V(hipW, 0, 0)), hip.clone().add(V(-hipW, 0, 0)), 3 * k, mats.legs);
+    limb(g, shL.clone().add(V(-1.5 * k, 0.4 * k, 0)), shR.clone().add(V(1.5 * k, 0.4 * k, 0)), 1.9 * k, mats.shirt).scale.z = 0.75;
+    const pel = limb(g, hip.clone().add(V(hipW, 0, 0)), hip.clone().add(V(-hipW, 0, 0)), 2.75 * k, mats.legs);
     pel.scale.z = 0.9;
     // belt
-    const bl = add(g, new T.TorusGeometry((f ? 4.5 : 4.4) * k, 0.45 * k, 6, 28), MATS.belt(), hip.x, hip.y + 1.6 * k, hip.z);
+    const bl = add(g, new T.TorusGeometry((f ? 4.5 : 4.4) * k, 0.45 * k, 10, 48), MATS.belt(), hip.x, hip.y + 1.6 * k, hip.z);
     bl.rotation.x = PI / 2;
     bl.scale.y = 0.62;
-    limb(g, chest, neck, 1.35 * k, mats.skin);
-    const hd = sphere(g, 4.1 * k, mats.skin, head.x, head.y, head.z, 28);
-    hd.scale.set(0.82, 1.05, 0.95);
-    // jaw, nose and ears give the head a direction without drawing a face
-    const jaw = sphere(g, 2.6 * k, mats.skin, head.x, head.y - 2.2 * k, head.z + 1.2 * k, 16);
-    jaw.scale.set(1.05, 0.9, 1);
-    const nose = add(g, new T.ConeGeometry(0.55 * k, 1.5 * k, 8), mats.skin, head.x, head.y - 0.3 * k, head.z + 3.9 * k);
-    nose.rotation.x = PI / 2 + 0.35;
+    taper(g, chest.clone().add(V(0, 0.4 * k, 0)), neck.clone().add(V(0, 1.2 * k, 0)), 1.85 * k, 1.6 * k, mats.skin, 1);
+    // head: one smooth shape, narrower and forward at the jaw
+    const HR = 4.1 * k;
+    const hd = add(g, headGeo(48, 36, 0, PI * 2, 0, PI), mats.skin, head.x, head.y, head.z);
+    hd.scale.setScalar(HR);
+    const nose = add(g, new T.ConeGeometry(0.5 * k, 1.4 * k, 16), mats.skin, head.x, head.y - 0.5 * k, head.z + 3.95 * k);
+    nose.rotation.x = PI / 2 + 0.4;
     [-1, 1].forEach((sx) => {
-      const e = sphere(g, 0.8 * k, mats.skin, head.x + sx * 3.4 * k, head.y - 0.2 * k, head.z - 0.2 * k, 10);
+      const e = sphere(g, 0.8 * k, mats.skin, head.x + sx * 3.3 * k, head.y - 0.3 * k, head.z - 0.3 * k, 16);
       e.scale.set(0.45, 1.1, 0.8);
     });
-    // hair: a smooth cap over the crown and back of the head, longer for the slimmer build
+    // hair: follows the head, crown plus the back and sides
     const hairM = MATS.hair();
-    const hs = [0.82 * 4.1 * k + 0.3 * k, 1.05 * 4.1 * k + 0.3 * k, 0.95 * 4.1 * k + 0.3 * k];
-    const capTop = add(g, new T.SphereGeometry(1, 30, 12, 0, PI * 2, 0, PI * 0.4), hairM, head.x, head.y, head.z);
-    capTop.scale.set(hs[0], hs[1], hs[2]);
-    const capBack = add(g, new T.SphereGeometry(1, 30, 12, PI, PI, PI * 0.38, PI * 0.3), hairM, head.x, head.y, head.z);
-    capBack.scale.set(hs[0], hs[1], hs[2]);
+    const capTop = add(g, headGeo(48, 16, 0, PI * 2, 0, PI * 0.36), hairM, head.x, head.y, head.z);
+    capTop.scale.setScalar(HR * 1.07);
+    const capBack = add(g, headGeo(48, 16, PI * 0.95, PI * 1.1, PI * 0.3, PI * 0.33), hairM, head.x, head.y, head.z);
+    capBack.scale.setScalar(HR * 1.06);
     if (f) {
-      const back = add(g, new T.CapsuleGeometry(3.2 * k, 5 * k, 4, 14), hairM, head.x, head.y - 3.2 * k, head.z - 1.9 * k);
+      const back = add(g, new T.CapsuleGeometry(3.2 * k, 5 * k, 8, 24), hairM, head.x, head.y - 3.2 * k, head.z - 1.9 * k);
       back.scale.set(1.15, 1, 0.55);
       back.rotation.x = 0.12;
     }
     // legs
-    const L1 = 17.5 * k, L2 = 16.5 * k;
+    const L1 = (sit ? 17.5 : 16.6) * k, L2 = (sit ? 16 : 14.8) * k;
     [1, -1].forEach((s) => {
       const hp = hip.clone().add(V(s * hipW, -1 * k, 0));
-      const ft = sit ? V(s * (hipW + 1.5 * k), 1.6 * k, hip.z + 15 * k) : V(s * (hipW + 0.8 * k), 1.6 * k, 0.5 * k);
-      leg(g, hp, ft, L1, L2, 2.5 * k, mats, 1);
+      // standing: weight on one foot, the other a little forward and turned out
+      const ft = sit ? V(s * (hipW + 1.5 * k), 3 * k, hip.z + 15 * k) : V(s * (hipW + 1.1 * k), 3 * k, (s > 0 ? 1.8 : -0.6) * k);
+      leg(g, hp, ft, L1, L2, 2.5 * k, mats, 1, s * (sit ? 0.08 : 0.2));
     });
     // arms
     const A1 = 11.5 * k, A2 = 11 * k;
-    const def = (s) => chest.clone().add(V(s * (shW + 1.5 * k), -21 * k, 1.5 * k));
-    const handL = arm(g, shL, (o.arms && o.arms.l) || def(1), A1, A2, 1, 1.7 * k, mats);
-    const handR = arm(g, shR, (o.arms && o.arms.r) || def(-1), A1, A2, -1, 1.7 * k, mats);
+    const def = (s) => chest.clone().add(V(s * (shW + 1.2 * k), -19.5 * k, 3 * k));
+    const handL = arm(g, shL, (o.arms && o.arms.l) || def(1), A1, A2, 1, 1.7 * k, mats, k, o.grip && o.grip.l);
+    const handR = arm(g, shR, (o.arms && o.arms.r) || def(-1), A1, A2, -1, 1.7 * k, mats, k, o.grip && o.grip.r);
     return { k, hip, chest, head, shL, shR, handL, handR };
   }
 
@@ -194,16 +250,24 @@
     },
     vocal(g, H, o) {
       const k = H / 68;
-      const P0 = { l: V(2 * k, 56 * k, 7 * k), r: V(-9.5 * k, 33 * k, 2.5 * k) };
-      const P = figure(g, H, { ...o, arms: P0 });
-      // handheld mic at the mouth
+      const P0 = { l: V(1.5 * k, 53.5 * k, 9 * k), r: V(-9 * k, 35 * k, 4 * k) };
+      const P = figure(g, H, { ...o, arms: P0, grip: { l: true } });
       const m = new T.Group();
-      m.position.copy(P.handL);
       g.add(m);
-      const r = 0.75 * k;
-      const body = rod(m, [0, 0, 0], [-1.5 * k, 3 * k, 2.5 * k], r, std(0x161616, 0.4, 0.3, { key: 'micBody' }));
-      sphere(m, 1.0 * k, std(0xb5b5b5, 0.35, 1, { key: 'ballGrille' }), -1.8 * k, 3.6 * k, 3 * k, 14);
-      return body;
+      if (!S.micPart) return m;
+      // handheld vocal mic gripped in the fist, grille just in front of the mouth
+      const mc = S.micPart('dyn');
+      mc.children.slice(1).forEach((c) => c.removeFromParent()); // no clip in the hand
+      const body = mc.children[0];
+      body.children[body.children.length - 1].removeFromParent();
+      body.scale.setScalar(k);
+      m.add(body);
+      const mouth = P.head.clone().add(V(0, -2.4 * k, 3.6 * k));
+      const dir = mouth.clone().sub(P.handL).normalize().add(P.handL.fd).normalize();
+      const palm = P.handL.clone().addScaledVector(P.handL.fd, 1.7 * k);
+      body.position.copy(palm).addScaledVector(dir, 0.8 * k);
+      body.quaternion.setFromUnitVectors(V(0, -1, 0), dir);
+      return m;
     },
     guitar(g, H, o) {
       const k = H / 68;
