@@ -117,7 +117,16 @@
   R('sd7', 'DiGiCo SD7 Quantum (on FOH table)', 'deskphoto', mm(1496), mm(875), 30 + mm(503), { desk: 'sd7', table: 30 }, { art: 'mixer', o: { ch: 52 } });
   R('s5000', 'Allen & Heath dLive S5000 (on table)', 'deskphoto', mm(1115.4), mm(728.5), 30 + mm(413), { desk: 's5000', table: 30 }, { art: 'mixer', o: { ch: 28 } });
   R('c1500', 'Allen & Heath dLive C1500 (on table)', 'deskphoto', mm(485), mm(665), 30 + mm(325), { desk: 'c1500', table: 30 }, { art: 'mixer', o: { ch: 12 } });
-  R('q852', 'DiGiCo Quantum 852 (on FOH table)', 'digico', mm(1767), mm(1075), 30 + mm(607), { desk: 'q852', table: 30 }, { art: 'mixer', o: { ch: 52 } });
+  R('q852', 'DiGiCo Quantum 852 (on FOH table)', 'deskphoto', mm(1767), mm(1075), 30 + mm(607), { desk: 'q852', table: 30 }, { art: 'mixer', o: { ch: 52 } });
+  R('q638', 'DiGiCo Quantum 638 (on FOH table)', 'deskphoto', mm(1595), mm(865), 30 + mm(482), { desk: 'q638', table: 30 }, { art: 'mixer', o: { ch: 38 } });
+  R('q326', 'DiGiCo Quantum 326 (on FOH table)', 'deskphoto', mm(1124), mm(805), 30 + mm(482), { desk: 'q326', table: 30 }, { art: 'mixer', o: { ch: 26 } });
+  R('q326t', 'DiGiCo Quantum 326T theatre (on FOH table)', 'deskphoto', mm(1124), mm(805), 30 + mm(482), { desk: 'q326', table: 30 }, { art: 'mixer', o: { ch: 26 } });
+  R('q338t', 'DiGiCo Quantum 338T theatre (on FOH table)', 'deskphoto', mm(1595), mm(805), 30 + mm(482), { desk: 'q338', table: 30 }, { art: 'mixer', o: { ch: 38 } });
+  R('q225', 'DiGiCo Quantum 225 (on FOH table)', 'deskphoto', mm(1124), mm(801), 30 + mm(436), { desk: 'q225', table: 30 }, { art: 'mixer', o: { ch: 25 } });
+  R('q225t', 'DiGiCo Quantum 225T theatre (on FOH table)', 'deskphoto', mm(1124), mm(801), 30 + mm(436), { desk: 'q225', table: 30 }, { art: 'mixer', o: { ch: 25 } });
+  R('q225ds', 'DiGiCo Quantum 225DS (on FOH table)', 'deskphoto', mm(1124), mm(801), 30 + mm(436), { desk: 'q225ds', table: 30 }, { art: 'mixer', o: { ch: 25 } });
+  R('q112', 'DiGiCo Quantum 112 (on table)', 'deskphoto', mm(440), mm(575), 30 + mm(324), { desk: 'q112', table: 30 }, { art: 'mixer', o: { ch: 12 } });
+  R('q7', 'DiGiCo Quantum 7 (on FOH table)', 'deskphoto', mm(1496), mm(875), 30 + mm(503), { desk: 'sd7', table: 30 }, { art: 'mixer', o: { ch: 52 } });
 
   C('Cases & Furniture');
   R('rack12-double', 'Rack case 12U double-wide, on castors (lid off)', 'rackcase', 45, 24, 27, { bays: 2, open: true }, { art: 'case', free: true, o: { label: '12U ×2' } });
