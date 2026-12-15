@@ -7,7 +7,7 @@
 (function () {
   const S = window.SP && window.SP.models;
   if (!S) return;
-  const { std, MAT, tex, box, boxB, cyl, rod, M } = S.util;
+  const { std, MAT, tex, add, box, boxB, cyl, rod, M } = S.util;
   const T = window.THREE;
 
   const FRAME = 4; // side frame depth (in)
@@ -129,6 +129,56 @@
       const x = w / 2 - 1;
       rod(g, [x, 0, d / 2 - 1], [x, 36, d / 2 - 1], 0.7, alu);
       rod(g, [x, 36, d / 2 - 1], [x, h + 36, -d / 2 + 1], 0.7, alu);
+    },
+  });
+
+  // Stage extensions (thrust, catwalk, rounded / pointed fronts, round platform):
+  // a black deck in the outline, with a black skirt and a thin edge line.
+  const PI = Math.PI;
+  function outline(kind, w, d) {
+    const s = new T.Shape();
+    const x0 = -w / 2, x1 = w / 2, z0 = -d / 2, z1 = d / 2; // shape y = world -z, so z1 (audience) = -y
+    const P = (x, z) => [x, -z];
+    if (kind === 'round') {
+      s.absellipse(0, 0, w / 2, d / 2, 0, PI * 2, false);
+      return s;
+    }
+    s.moveTo(...P(x0, z0));
+    s.lineTo(...P(x1, z0));
+    if (kind === 'angled') {
+      s.lineTo(...P(x1 - w * 0.25, z1));
+      s.lineTo(...P(x0 + w * 0.25, z1));
+    } else if (kind === 'roundend') {
+      s.lineTo(...P(x1, z1 - w / 2));
+      s.absarc(0, -(z1 - w / 2), w / 2, 0, -PI, true);
+    } else if (kind === 'rounded') {
+      s.lineTo(...P(x1, z0 + d * 0.15));
+      s.quadraticCurveTo(...P(0, z1 + d * 0.85), ...P(x0, z0 + d * 0.15));
+    } else if (kind === 'pointed') {
+      s.lineTo(...P(x1, z0 + d * 0.2));
+      s.lineTo(...P(0, z1));
+      s.lineTo(...P(x0, z0 + d * 0.2));
+    } else {
+      s.lineTo(...P(x1, z1));
+      s.lineTo(...P(x0, z1));
+    }
+    s.lineTo(...P(x0, z0));
+    return s;
+  }
+  S.define('stagedeck', {
+    build(g, o, w, h, d) {
+      const sh = outline(o.shape || 'rect', w, d);
+      const geo = new T.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 32 });
+      geo.rotateX(-PI / 2);
+      const skirt = std(0x0c0c0c, 0.95, 0, { key: 'skirtFabric' });
+      const top = std(0x1b1b1b, 0.7, 0, { map: tex('blackDeck'), key: 'deckTop' });
+      add(g, geo, [top, skirt]);
+      // white edge line (gaffer) just inside the top
+      // white edge tape just inside the outline
+      const pts = outline(o.shape || 'rect', w - 3, d - 3).getPoints(64).map((p) => new T.Vector3(p.x, h + 0.1, -p.y));
+      const path = new T.CurvePath();
+      for (let i = 0; i < pts.length - 1; i++) if (pts[i].distanceTo(pts[i + 1]) > 0.01) path.add(new T.LineCurve3(pts[i], pts[i + 1]));
+      add(g, new T.TubeGeometry(path, Math.max(64, path.curves.length * 2), 0.5, 4, true), std(0xd9d6cf, 0.6, 0, { key: 'edgeTape' }));
     },
   });
 })();

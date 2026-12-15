@@ -90,3 +90,17 @@ built to the maker's published size (`js/models/desks.js`, model `deskphoto`).
 The straightened pictures are in `assets/gear/desks/`; after changing one, run
 `node tools/build-desk-photos.js` to repack them into `js/models/desk-photos.js`
 (data URLs, so the app still works when opened straight from disk).
+
+### General pass (all gear except lighting)
+
+Every library item except lighting and rigging, cable icons and plan markers
+now has a 3D model, so the plan and the 3D view match. New model files:
+`pianos.js` (grand, upright, organ, rotary, vintage keys, stands, bench),
+`backline.js` (guitar stands/racks, pedalboards, e-kit, shields, DI, power,
+stage boxes, ramps, IEM packs, mics, music stands, column PA, fills),
+`furniture.js` (chairs, tables, sofa, lamp, plant, lectern, video, venue and
+safety items, curtains, barrier), `orchestra.js` (violin family, folk strings,
+brass, saxes, woodwinds, harp, accordion, bagpipes), `world-perc.js`
+(timpani, glock, chimes, gong, pans, tabla, hand drums) and `people.js`
+(plain jointed figures posed with their instruments). Mapping from library
+items to models is in `js/gear-real.js`.

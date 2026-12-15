@@ -18,6 +18,10 @@
     76: { first: 4, n: 76 }, // E
     73: { first: 4, n: 73 }, // E
     61: { first: 0, n: 61 }, // C
+    64: { first: 9, n: 64 }, // A (Wurlitzer-style)
+    60: { first: 5, n: 60 }, // F (clavinet)
+    44: { first: 5, n: 44 }, // F (combo organ)
+    37: { first: 0, n: 37 },
     49: { first: 0, n: 49 },
     25: { first: 0, n: 25 },
   };
@@ -160,6 +164,7 @@
   /* ---------------------------------------------------------- mics */
 
   function mic(kind) {
+    if (kind === 'ldc' && S.ldcPart) return S.ldcPart();
     const g = new T.Group(); // along -y from the clip, pointing down/forward
     const blk = std(0x111111, 0.4, 0.3, { key: 'micBody' });
     if (kind === 'cond') {
@@ -231,10 +236,12 @@
       cw.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(0, dirY / L, dirZ / L));
       const mc = mic(o.mic || 'dyn');
       mc.position.set(0, tipY, tipZ);
-      mc.rotation.x = o.mic === 'cond' && h > 70 ? 0.3 : 1.25; // toward the performer; overheads point down
+      mc.rotation.x = o.mic === 'ldc' ? 0 : o.mic === 'cond' && h > 70 ? 0.3 : 1.25; // toward the performer; overheads point down
       g.add(mc);
     },
   });
 
   S.keyboardPart = keyboard;
+  S.xStand = xStand;
+  S.micPart = mic;
 })();
