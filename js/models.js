@@ -57,7 +57,7 @@
     black: () => std(0x151515, 0.6, 0.1),
     satin: () => std(0x1d1d1f, 0.45, 0.35), // black stand finish
     rubber: () => std(0x0d0d0d, 0.95, 0),
-    tolex: () => std(0x1a1a1a, 0.85, 0, { map: tex('tolex'), key: 'tolex' }),
+    tolex: () => std(0x202020, 0.72, 0, { map: tex('tolex'), bumpMap: tex('tolex'), bumpScale: 0.6, key: 'tolex' }),
     white: () => std(0xf2f2ee, 0.5, 0),
     bronze: () => std(0xd7a64a, 0.28, 1, { map: tex('cymbal'), key: 'cym' }),
     head: () => std(0xf3efe4, 0.75, 0, { map: tex('coated'), key: 'head' }),
@@ -176,13 +176,18 @@
       }, [6, 6]),
     grilleBlack: () =>
       canvasTex('gK', 256, 256, (g, w, h) => {
-        g.fillStyle = '#161616';
+        // black speaker cloth: a fine weave with a slight silvery thread
+        g.fillStyle = '#1c1c1c';
         g.fillRect(0, 0, w, h);
         for (let y = 0; y < h; y += 3) {
-          g.fillStyle = 'rgba(80,80,80,0.35)';
+          g.fillStyle = 'rgba(120,120,120,0.42)';
           g.fillRect(0, y, w, 1);
         }
-        noise(g, w, h, 2000, 0.15, 4, true);
+        for (let x = 0; x < w; x += 3) {
+          g.fillStyle = 'rgba(95,95,95,0.22)';
+          g.fillRect(x, 0, 1, h);
+        }
+        noise(g, w, h, 2500, 0.18, 4, true);
       }, [6, 6]),
     // perforated steel grille (pro loudspeakers)
     perf: () =>
@@ -195,6 +200,20 @@
           for (let x = ((y / (s * 0.87)) % 2) * (s / 2); x < w + s; x += s) {
             g.beginPath();
             g.arc(x, y, 2.6, 0, PI * 2);
+            g.fill();
+          }
+      }, [10, 10]),
+    // the same hole pattern as an alpha map (white = steel, black = hole)
+    perfA: () =>
+      canvasTex('perfA', 128, 128, (g, w, h) => {
+        g.fillStyle = '#ffffff';
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = '#000000';
+        const s = 8;
+        for (let y = 0; y < h + s; y += s * 0.87)
+          for (let x = ((y / (s * 0.87)) % 2) * (s / 2); x < w + s; x += s) {
+            g.beginPath();
+            g.arc(x, y, 3, 0, PI * 2);
             g.fill();
           }
       }, [10, 10]),
@@ -511,9 +530,12 @@
 
   /* ---------------------------------------------------- environment */
 
-  let envTex = null;
-  function environment(renderer) {
-    if (envTex) return envTex;
+  const envTexs = {};
+  // kind 'plan': for straight-down renders the ceiling soft box is dimmed, or every
+  // glossy top (guitars, keyboards, lacquer) would mirror it and wash out white
+  function environment(renderer, kind = 'room') {
+    if (envTexs[kind]) return envTexs[kind];
+    const plan = kind === 'plan';
     const pm = new T.PMREMGenerator(renderer);
     const s = new T.Scene();
     // A simple room: warm walls, a bright ceiling and two soft boxes, for reflections on metal.
@@ -526,13 +548,17 @@
       m.rotation.set(rx, ry, 0);
       s.add(m);
     };
-    lamp(60, 60, 0, 44, 0, 0xffffff, 0, PI / 2);
+    lamp(60, 60, 0, 44, 0, plan ? 0x6a655f : 0xffffff, 0, PI / 2);
     lamp(30, 20, -48, 20, 10, 0xfff1dc, PI / 2);
     lamp(30, 20, 48, 15, -10, 0xdfe8ff, -PI / 2);
+    // a big soft box in front (toward the audience) and a strip behind, so dark
+    // faces pick up a sheen and black tolex, grilles and paint read as materials
+    lamp(56, 22, 0, 22, 48, 0xf4eee6, PI);
+    lamp(70, 6, 0, 30, -48, 0xbfc6d0);
     lamp(100, 10, 0, -4, 0, 0x2a2420, 0, PI / 2);
-    envTex = pm.fromScene(s, 0.04).texture;
+    envTexs[kind] = pm.fromScene(s, 0.04).texture;
     pm.dispose();
-    return envTex;
+    return envTexs[kind];
   }
 
   /* --------------------------------------------------- plan renders */
@@ -548,12 +574,33 @@
     const scene = new T.Scene();
     scene.environment = environment(renderer);
     scene.add(new T.HemisphereLight(0xffffff, 0x777777, 0.9));
+    // soft fill from the front-right so the shadow side of dark gear is not crushed
+    const fill = new T.DirectionalLight(0xfff6ea, 0.55);
+    fill.position.set(0.6, 0.5, 1).multiplyScalar(400);
+    scene.add(fill);
+    // plan only: an angled key light, so flat glossy tops do not mirror the light straight back
+    const key = new T.DirectionalLight(0xffffff, 0);
+    key.position.set(-0.6, 1, 0.75).multiplyScalar(400);
+    scene.add(key);
     const sun = new T.DirectionalLight(0xffffff, 1.3);
-    sun.position.set(-0.35, 1, 0.45);
+    sun.position.set(-0.35, 1, 0.45).multiplyScalar(400);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -0.0004;
+    sun.shadow.radius = 4;
     scene.add(sun);
+    scene.add(sun.target);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    // invisible floor that only shows the shadows, so items sit on the plan
+    const catcher = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShadowMaterial({ opacity: 0.32 }));
+    catcher.rotation.x = -PI / 2;
+    catcher.position.y = 0.01;
+    catcher.receiveShadow = true;
+    scene.add(catcher);
     const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10000);
     cam.up.set(0, 0, -1);
-    pr = { renderer, scene, cam };
+    pr = { renderer, scene, cam, sun, catcher, key };
     return pr;
   }
 
@@ -567,13 +614,28 @@
     if (planCache.has(key)) return planCache.get(key);
     let url = null;
     try {
-      const { renderer, scene, cam } = planRenderer();
+      const { renderer, scene, cam, sun, catcher } = planRenderer();
+      scene.environment = environment(renderer, 'plan');
       const big = Math.max(it.w, it.d);
       const k = Math.max(maxPx < 400 ? 0.5 : 3, Math.min(14, maxPx / big));
       const pw = Math.max(16, Math.round(it.w * k)), ph = Math.max(16, Math.round(it.d * k));
       renderer.setSize(pw, ph, false);
       const g = make(def, it, 'plan');
       scene.add(g);
+      // shadows sized to the item
+      const ext = Math.max(it.w, it.d) * 0.75 + (it.h || def.h || 10);
+      const sc = sun.shadow.camera;
+      sc.left = sc.bottom = -ext;
+      sc.right = sc.top = ext;
+      sc.near = 1;
+      sc.far = 1200;
+      sc.updateProjectionMatrix();
+      catcher.scale.set(it.w * 1.2, it.d * 1.2, 1);
+      catcher.material.opacity = 0.24;
+      // light from almost overhead, so tall parts (cymbals, booms) give tight contact shadows
+      sun.position.set(-0.06, 1, 0.08).multiplyScalar(400);
+      sun.intensity = 0.45;
+      pr.key.intensity = 0.95;
       cam.left = -it.w / 2;
       cam.right = it.w / 2;
       cam.top = it.d / 2;
@@ -582,6 +644,16 @@
       cam.lookAt(0, 0, 0);
       cam.updateProjectionMatrix();
       renderer.setClearColor(0x000000, 0);
+      // pass 1 without the floor shadow gives the clean silhouette for the outline
+      catcher.visible = false;
+      renderer.render(scene, cam);
+      const sil = document.createElement('canvas');
+      sil.width = pw;
+      sil.height = ph;
+      const sx = sil.getContext('2d');
+      sx.drawImage(renderer.domElement, 0, 0);
+      // pass 2 with the soft floor shadow is the picture itself
+      catcher.visible = true;
       renderer.render(scene, cam);
       scene.remove(g);
       // outline: a dark copy grown by a pixel or two, under the picture
@@ -589,11 +661,6 @@
       c.width = pw;
       c.height = ph;
       const x = c.getContext('2d');
-      const sil = document.createElement('canvas');
-      sil.width = pw;
-      sil.height = ph;
-      const sx = sil.getContext('2d');
-      sx.drawImage(renderer.domElement, 0, 0);
       sx.globalCompositeOperation = 'source-in';
       sx.fillStyle = '#111';
       sx.fillRect(0, 0, pw, ph);
@@ -618,11 +685,27 @@
     let url = null;
     try {
       const { renderer, scene } = planRenderer();
+      scene.environment = environment(renderer);
       renderer.setSize(px, px, false);
       const g = make(def, def, '3d');
       scene.add(g);
       const box = new T.Box3().setFromObject(g);
       const sph = box.getBoundingSphere(new T.Sphere());
+      const { sun, catcher } = pr;
+      const sc = sun.shadow.camera;
+      const ext = sph.radius * 1.6;
+      sc.left = sc.bottom = -ext;
+      sc.right = sc.top = ext;
+      sc.near = 1;
+      sc.far = 1200;
+      sc.updateProjectionMatrix();
+      sun.target.position.set(sph.center.x, 0, sph.center.z);
+      sun.position.set(-0.35, 1, 0.45).multiplyScalar(400).add(sun.target.position);
+      catcher.scale.set(sph.radius * 3, sph.radius * 3, 1);
+      catcher.material.opacity = 0.32;
+      sun.intensity = 1.3;
+      pr.key.intensity = 0;
+      catcher.position.set(sph.center.x, Math.max(0.01, box.min.y + 0.01), sph.center.z);
       const cam = new T.OrthographicCamera(-sph.radius, sph.radius, sph.radius, -sph.radius, 0.1, sph.radius * 20);
       const dir = new T.Vector3(0.5, 0.55, REG[def.model].faceBack ? -1 : 1).normalize();
       cam.position.copy(sph.center).addScaledVector(dir, sph.radius * 6);
@@ -632,6 +715,9 @@
       renderer.setClearColor(0x000000, 0);
       renderer.render(scene, cam);
       scene.remove(g);
+      sun.target.position.set(0, 0, 0);
+      sun.position.set(-0.35, 1, 0.45).multiplyScalar(400);
+      catcher.position.set(0, 0.01, 0);
       url = renderer.domElement.toDataURL('image/png');
     } catch (e) {
       console.warn('thumb render failed', e);

@@ -25,7 +25,7 @@
   // of the fader and screen panels; tex: picture names in SP.deskPhotos.
   const DESKS = {
     q338: { W: 1595, D: 805, H: 482, cheek: 26, front: 85, wrist: 0, low: [450, 8], up: [380, 42], backUp: 40, body: 0x141416, cheekCol: 0x0c0c0d, tex: 'q338' },
-    sd7: { W: 1496, D: 875, H: 503, cheek: 42, front: 95, wrist: 130, low: [360, 8], up: [330, 25], meter: true, body: 0x18181a, cheekCol: 0x8d9094, cheekMetal: 0.6, tex: 'sd7' },
+    sd7: { W: 1496, D: 875, H: 503, cheek: 42, shape: 'sd7', body: 0x18181a, cheekCol: 0x17171a, cheekMetal: 0.25, tex: 'sd7' },
     s5000: { W: 1115.4, D: 728.5, H: 413, cheek: 26, front: 78, wrist: 110, low: [430, 8], up: [330, 55], backUp: 8, body: 0x1c1c1f, cheekCol: 0x2a2a2d, tex: 's5000' },
     c1500: { W: 485, D: 665, H: 325, cheek: 20, front: 62, wrist: 120, low: [330, 10], up: [250, 55], backUp: 6, body: 0x1c1c1f, cheekCol: 0x2a2a2d, tex: 'c1500' },
   };
@@ -52,6 +52,45 @@
     return m;
   }
 
+  /*
+   * SD7: its own side shape, measured off a side view of the desk and used for
+   * both ends. A rounded nose at the front, the cheek sweeping up into a tall
+   * rear arm, a hood over the meter bridge, and a pedestal set back under the
+   * front. f = fraction of the depth from the front, v = fraction of the height.
+   */
+  function sd7(g, sp, w, d, y0, kx, Z, Y) {
+    const D = sp.D, H = sp.H;
+    const q = ([f, v]) => [Z(D / 2 - f * D), Y(v * H)];
+    const shell = new T.Group();
+    shell.position.y = y0;
+    g.add(shell);
+    const cheekW = mm(sp.cheek) * kx;
+    const inner = w - cheekW * 2;
+    const body = std(sp.body, 0.55, 0.25, { key: 'deskBody' + sp.body });
+    const cheekMat = std(sp.cheekCol, 0.38, sp.cheekMetal, { key: 'deskCheek' + sp.cheekCol });
+    // worksurface break points: front of faders, back of faders, back of screens, top of meters
+    const A = [0.06, 0.385], B = [0.45, 0.44], C = [0.78, 0.64], Mt = [0.86, 0.88];
+    const nose = [[0.27, 0], [0.235, 0.21], [0.1, 0.235], [0.03, 0.26], [0, 0.31], [0.012, 0.36], [0.035, 0.38]];
+    profileX(shell, [...nose, A, B, C, Mt, [0.93, 0.88], [0.93, 0]].map(q), inner + 0.02, body, 0);
+    const cheek = [
+      ...nose.slice(0, 5), [0.01, 0.38], [0.04, 0.405], [0.3, 0.42], [0.5, 0.48], [0.6, 0.54], [0.75, 0.64], [0.82, 0.71],
+      [0.86, 0.82], [0.88, 0.91], [0.9, 0.97], [0.93, 0.995], [0.97, 0.99], [0.99, 0.95], [0.98, 0.85], [0.955, 0.6], [0.935, 0.35], [0.93, 0],
+    ];
+    [-1, 1].forEach((sx) => {
+      const c = profileX(shell, cheek.map(q), cheekW, cheekMat, Math.min(0.3, cheekW / 4));
+      c.position.x = sx * (w / 2 - cheekW / 2);
+    });
+    // hood over the meter bridge: dark underside, brushed silver-grey top
+    const hood = [[0.67, 0.95], [0.7, 0.985], [0.8, 0.997], [0.95, 0.997], [0.95, 0.9], [0.8, 0.93], [0.7, 0.925]];
+    profileX(shell, hood.map(q), inner + 0.04, cheekMat, 0);
+    const top = [[0.68, 0.972], [0.7, 0.988], [0.8, 1.0], [0.95, 1.0], [0.95, 0.99], [0.8, 0.99], [0.7, 0.978]];
+    profileX(shell, top.map(q), inner + 0.06, std(0x7f8287, 0.45, 0.6, { key: 'sd7Hood' }), 0);
+    // the photos on the worksurface
+    panel(shell, sp.tex + '-faders', inner, ...q(A), ...q(B));
+    panel(shell, sp.tex + '-screens', inner, ...q(B), ...q(C));
+    panel(shell, sp.tex + '-meters', inner, ...q(C), ...q(Mt));
+  }
+
   S.define('deskphoto', {
     build(g, o, w, h, d) {
       const sp = DESKS[o.desk] || DESKS.q338;
@@ -66,6 +105,7 @@
       // scale from the real size to the item's size (they match unless resized)
       const kx = w / mm(sp.W), kz = d / mm(sp.D), ky = Math.max(0.2, (h - y0) / mm(sp.H));
       const Z = (v) => mm(v) * kz, Y = (v) => mm(v) * ky;
+      if (sp.shape === 'sd7') return sd7(g, sp, w, d, y0, kx, Z, Y);
       const r = (deg) => (deg * PI) / 180;
       // side profile in mm, front (+z) to back
       const zF = sp.D / 2;
