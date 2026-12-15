@@ -274,6 +274,118 @@
   use('line-array', 'linearray', { box: 'kara', n: 6, subs: 0 });
   use('Line array (flown)', 'linearray', { box: 'kara', n: 6, subs: 0 });
   use('foh', 'deskphoto', { desk: 'q338', table: 30 });
+  /* ---- general pass, batch A: keys, backline, furniture, video, venue ---- */
+  // pianos and organs
+  ['piano-upright', 'g-upright-piano'].forEach((id) => use(id, 'upright'));
+  ['piano-grand', 'g-grand-piano-concert', 'g-grand-piano-smaller', 'piano-baby', 'g-baby-grand'].forEach((id) => use(id, 'grand'));
+  use('g-grand-piano-closed-lid', 'grand', { closed: true });
+  use('g-electric-grand', 'grand', { closed: true, keys: 73 });
+  ['kb-bench', 'g-piano-bench'].forEach((id) => use(id, 'bench'));
+  use('organ', 'organ');
+  use('g-tonewheel-organ-console-b3-style', 'organ');
+  use('g-tonewheel-organ-church-console-c-style', 'organ', { style: 'c' });
+  ['rotary', 'g-rotary-speaker-cabinet'].forEach((id) => use(id, 'rotary'));
+  use('g-electric-piano-on-legs', 'vintagekeys', { style: 'ep' });
+  use('g-electric-piano-suitcase-w-amp', 'vintagekeys', { style: 'ep', amp: true });
+  use('g-vintage-style-stage-keyboard-73-key', 'vintagekeys', { style: 'ep' });
+  use('g-wurlitzer-style-electric-piano', 'vintagekeys', { style: 'wurli' });
+  use('g-clavinet', 'vintagekeys', { style: 'clav' });
+  use('g-portable-organ-single-manual', 'vintagekeys', { style: 'combo' });
+  use('g-monosynth', 'vintagekeys', { style: 'mono', legs: false });
+  use('g-tape-replay-keyboard-mellotron-style', 'vintagekeys', { style: 'mello' });
+  use('g-harpsichord', 'vintagekeys', { style: 'harpsi' });
+  use('g-celesta', 'vintagekeys', { style: 'celesta' });
+  ['kb-stand', 'g-key-stand-single'].forEach((id) => use(id, 'kbstand'));
+  use('g-key-stand-double', 'kbstand', { tier2: true });
+  // guitars: stands, racks, pedals
+  ['gtr-stand', 'g-guitar-stand-single'].forEach((id) => use(id, 'guitarstand'));
+  use('g-guitar-stand-double', 'guitarstand', { n: 2 });
+  use('g-guitar-stand-triple', 'guitarstand', { n: 3 });
+  use('g-guitar-on-stand-single-double-triple-rack', 'guitarstand', { guitars: true });
+  use('gtr-rack', 'guitarrack', { n: 5 });
+  use('g-guitar-rack-multi', 'guitarrack', { n: 6 });
+  ['pedalboard-s', 'pedalboard-m', 'pedalboard-l', 'g-pedalboard'].forEach((id) => use(id, 'pedalboard'));
+  use('g-single-effects-pedal', 'pedalboard', { kind: 'single', seed: 3 });
+  use('modeller', 'pedalboard', { kind: 'modeller' });
+  ['sample-pad', 'g-percussion-pad-electronic'].forEach((id) => use(id, 'pedalboard', { kind: 'pad' }));
+  ['g-drum-machine', 'g-sampler'].forEach((id) => use(id, 'pedalboard', { kind: 'mpc' }));
+  // drums
+  ['kit-e', 'g-electronic-drum-kit'].forEach((id) => use(id, 'ekit'));
+  ['drum-mat', 'g-drum-mat-rug'].forEach((id) => use(id, 'rug'));
+  use('rug', 'rug');
+  use('shield-3', 'shield', { n: 3 });
+  use('shield-5', 'shield', { n: 5 });
+  use('shield-6', 'shield', { n: 6 });
+  use('g-drum-shield-1-2-3-panels', 'shield', { n: 3 });
+  use('g-gobo-baffle-panel', 'shield', { n: 2 });
+  // DI, power, stage boxes, cables
+  ['di', 'g-di-box-mono'].forEach((id) => use(id, 'dibox'));
+  ['di-st', 'g-di-box-stereo'].forEach((id) => use(id, 'dibox', { stereo: true }));
+  use('ac-quad', 'powerbox');
+  use('ac-double', 'powerbox', { kind: 'double' });
+  use('g-power-drop-120v-2-4-outlet', 'powerbox', { kind: 'double' });
+  use('g-power-drop-230v-2-4-outlet', 'powerbox', { kind: 'double', c16: true });
+  use('ac-strip', 'powerbox', { kind: 'strip' });
+  use('stagebox-8', 'stagebox', { ch: 8 });
+  use('stagebox-16', 'stagebox', { ch: 16 });
+  use('stagebox-32', 'stagebox', { ch: 32 });
+  use('g-stage-box-8-12-16-24-channel', 'stagebox', { ch: 12 });
+  use('cable-ramp', 'cableramp');
+  use('cable', 'cablerun');
+  // monitors, mics, stands
+  ['iem', 'g-in-ear-monitors-wireless', 'g-in-ear-monitors-wired'].forEach((id) => use(id, 'bodypack'));
+  use('g-personal-monitor-system', 'personalmix');
+  use('drumfill', 'drumfill');
+  ['sidefill', 'g-side-fill', 'booth-mon'].forEach((id) => use(id, 'speaker', {}));
+  use('column', 'columnpa');
+  use('g-column-pa-system', 'columnpa');
+  use('g-speaker-on-stand-with-sub', 'columnpa', { pole: true });
+  ['mic-wireless', 'g-hand-held-mic-wireless'].forEach((id) => use(id, 'handheld', { wireless: true }));
+  use('g-hand-held-mic-wired', 'handheld');
+  ['mic-clip', 'g-clip-on-mic'].forEach((id) => use(id, 'smallmic'));
+  ['mic-headset', 'g-headset-mic'].forEach((id) => use(id, 'smallmic', { headset: true }));
+  use('g-large-diaphragm-condenser-on-boom-u87-style', 'ldc', { boom: true });
+  use('g-large-diaphragm-condenser-suspended', 'ldc');
+  ['music-stand', 'g-music-stand'].forEach((id) => use(id, 'musicstand'));
+  use('g-music-stand-with-lamp', 'musicstand', { lamp: true });
+  use('g-big-band-stand-with-without-chair', 'lectern', { wood: false });
+  // DJ and production
+  use('dj-controller', 'djcontroller');
+  use('dj-table', 'table', { skirt: true });
+  use('g-graphic-eq', 'rackunit', { face: 'eq' });
+  use('g-compressor', 'rackunit', { face: 'comp' });
+  use('g-noise-gates', 'rackunit', { face: 'comp' });
+  use('g-cd-player', 'rackunit', { face: 'cd' });
+  // furniture
+  ['chair', 'g-chair'].forEach((id) => use(id, 'chair'));
+  ['stool', 'g-stool'].forEach((id) => use(id, 'stool'));
+  ['bar-stool', 'g-bar-stool'].forEach((id) => use(id, 'stool', { back: true }));
+  use('font', 'font');
+  ['table-6', 'g-table-rectangle', 'g-table-square', 'perc-table'].forEach((id) => use(id, 'table', { skirt: true }));
+  ['table-round', 'g-table-round'].forEach((id) => use(id, 'table', { round: true }));
+  use('altar', 'table', { cloth: true, clothColor: 0xf2efe6 });
+  ['sofa', 'g-sofa'].forEach((id) => use(id, 'sofa'));
+  use('lamp', 'lamp');
+  use('plant', 'plant');
+  ['lectern', 'pulpit', 'g-podium-with-without-mic'].forEach((id) => use(id, 'lectern', { mic: true }));
+  ['fan', 'g-cooling-fan'].forEach((id) => use(id, 'fan'));
+  ['sandbag', 'g-sandbag'].forEach((id) => use(id, 'sandbag'));
+  use('extinguisher', 'extinguisher');
+  use('first-aid', 'firstaid');
+  use('exit', 'exitsign');
+  ['choir-3', 'g-choral-riser-2-3-6-8-sections'].forEach((id) => use(id, 'choir'));
+  ['g-backdrop', 'g-wings-left-right', 'g-legs-3-4-5-6-pairs-grand'].forEach((id) => use(id, 'curtain'));
+  use('barrier', 'barrier');
+  // video
+  ['laptop', 'g-laptop'].forEach((id) => use(id, 'laptop'));
+  use('tablet', 'tablet');
+  use('tv', 'tv');
+  use('confidence', 'confidence');
+  use('camera', 'camera');
+  ['projector', 'g-projector-on-stage', 'g-projector-on-truss-1-2-3'].forEach((id) => use(id, 'projector'));
+  ['screen', 'g-projection-screen-3-widths'].forEach((id) => use(id, 'projscreen'));
+  ['led-wall', 'g-led-wall'].forEach((id) => use(id, 'ledwall'));
+
   use('mon-desk', 'digico', { desk: 'sd12', table: 30 });
   use('Mixing console', 'digico', { desk: 'sd12' });
 

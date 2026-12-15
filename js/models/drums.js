@@ -274,5 +274,5 @@
   });
   S.define('throne', { build: (g, o, w, h) => throne(g, 0, 0, h) });
 
-  S.drumParts = { drum, tripod, cymbal, cymbalStand, finishMat };
+  S.drumParts = { drum, tripod, cymbal, cymbalStand, finishMat, throne };
 })();
