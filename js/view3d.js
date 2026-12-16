@@ -205,25 +205,64 @@
     return tex;
   }
 
-  function stageTexture(st) {
+  // Stage deck top: black stage ply in 8 × 4 ft sheets, with white gaffer tape
+  // (2 in) laid round the edge, the way a real stage is marked up.
+  const TAPE = 2;
+  function stageTexture(st, shape) {
     const k = Math.max(1, Math.min(6, 2400 / Math.max(st.w, st.d)));
     const c = document.createElement('canvas');
     c.width = Math.round(st.w * k);
     c.height = Math.round(st.d * k);
     const g = c.getContext('2d');
-    g.fillStyle = '#fbf7f0';
+    g.fillStyle = '#232325';
     g.fillRect(0, 0, c.width, c.height);
-    for (let x = 12; x < st.w; x += 12) {
-      g.fillStyle = x % 60 === 0 ? '#d8c8b2' : '#ece2d4';
-      g.fillRect(x * k - 0.5, 0, 1, c.height);
+    // a little grain so it doesn't read as flat plastic
+    for (let i = 0; i < (c.width * c.height) / 90; i++) {
+      g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.12)';
+      g.fillRect(Math.random() * c.width, Math.random() * c.height, 1 + Math.random() * 3 * k, 1);
     }
-    for (let y = 12; y < st.d; y += 12) {
-      g.fillStyle = (st.d - y) % 60 === 0 ? '#d8c8b2' : '#ece2d4';
-      g.fillRect(0, (st.d - y) * k - 0.5, c.width, 1);
-    }
+    // sheet seams
+    g.fillStyle = '#0c0c0d';
+    for (let x = 96; x < st.w; x += 96) g.fillRect(x * k - 0.6, 0, 1.2, c.height);
+    for (let y = 48; y < st.d; y += 48) g.fillRect(0, y * k - 0.6, c.width, 1.2);
+    // white tape just inside the outline
+    const sh = shape || stageShape(st);
+    const pts = sh.getPoints(96);
+    g.save();
+    g.beginPath();
+    pts.forEach((p, i) => (i ? g.lineTo(p.x * k, p.y * k) : g.moveTo(p.x * k, p.y * k)));
+    g.closePath();
+    g.clip();
+    g.lineJoin = 'miter';
+    g.strokeStyle = '#eeebe4';
+    g.lineWidth = TAPE * 2 * k;
+    g.stroke();
+    g.restore();
     const tex = new T.CanvasTexture(c);
     if ('colorSpace' in tex) tex.colorSpace = T.SRGBColorSpace;
+    tex.anisotropy = 8;
     return tex;
+  }
+  // White tape folded over the front lip: a 2 in band round the top of the sides.
+  function tapeLip(shape, h) {
+    const pts = shape.getPoints(96).filter((p, i, a) => !i || p.distanceTo(a[i - 1]) > 0.01);
+    if (pts.length > 2 && pts[0].distanceTo(pts[pts.length - 1]) < 0.01) pts.pop();
+    let area = 0;
+    pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; area += p.x * q.y - q.x * p.y; });
+    const sgn = area > 0 ? 1 : -1;
+    const pos = [];
+    const y0 = h - TAPE, y1 = h + 0.02;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
+      const nx = (dy / L) * sgn * 0.08, ny = (-dx / L) * sgn * 0.08; // outward
+      const A = [a.x + nx, a.y + ny], B = [b.x + nx, b.y + ny];
+      pos.push(A[0], y0, A[1], B[0], y0, B[1], B[0], y1, B[1], A[0], y0, A[1], B[0], y1, B[1], A[0], y1, A[1]);
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    geo.computeVertexNormals();
+    return new T.Mesh(geo, mats().tape);
   }
 
   /* ------------------------------------------------------------- shapes */
@@ -276,6 +315,7 @@
     mat.bronze = new T.MeshStandardMaterial({ color: COLORS.bronze, roughness: 0.35, metalness: 0.6 });
     mat.shell = new T.MeshStandardMaterial({ color: COLORS.shell, roughness: 0.5 });
     mat.drumHead = new T.MeshStandardMaterial({ color: 0xfbf6ee, roughness: 0.7 });
+    mat.tape = new T.MeshStandardMaterial({ color: 0xeeebe4, roughness: 0.75, side: T.DoubleSide });
     return mat;
   }
   function artMat(it, def, opts = {}) {
@@ -415,7 +455,7 @@
     // stage deck
     if (H > 0) {
       const g = extrudeUp(stageShape(st), H);
-      const top = new T.MeshStandardMaterial({ map: stageTexture(st), roughness: 0.9 });
+      const top = new T.MeshStandardMaterial({ map: stageTexture(st), roughness: 0.82 });
       top.map.repeat.set(1 / st.w, 1 / st.d);
       top.map.flipY = false;
       top.map.needsUpdate = true;
@@ -424,6 +464,7 @@
       deck.castShadow = true;
       root.add(deck);
       root.add(edges(g));
+      root.add(tapeLip(stageShape(st), H));
     } else {
       const g = new T.ShapeGeometry(stageShape(st));
       g.rotateX(Math.PI / 2);
@@ -566,12 +607,14 @@
         const shape = pieceShape(it.w, it.d, (it.o && it.o.shape) || 'rect');
         const geo = extrudeUp(shape, h);
         geo.translate(-it.w / 2, 0, -it.d / 2);
-        const tm = new T.MeshStandardMaterial({ map: stageTexture({ w: it.w, d: it.d }), roughness: 0.9 });
+        const tm = new T.MeshStandardMaterial({ map: stageTexture({ w: it.w, d: it.d }, shape), roughness: 0.82 });
         tm.map.repeat.set(1 / it.w, 1 / it.d);
         tm.map.offset.set(0, 0);
         tm.map.flipY = false;
         const m = new T.Mesh(geo, [tm, M.stageSide]);
-        inner.add(m, edges(geo));
+        const lip = tapeLip(shape, h);
+        lip.position.set(-it.w / 2, 0, -it.d / 2);
+        inner.add(m, edges(geo), lip);
       } else {
         // cut-out on a stand
         const plane = new T.Mesh(new T.PlaneGeometry(it.w, it.d), artMat(it, def, { cutout: true }));

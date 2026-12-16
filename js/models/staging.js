@@ -75,6 +75,25 @@
     }
   }
 
+  // White gaffer tape (2 in) round the top edge of a riser and over its lip,
+  // as on a real stage, so the edge shows in the dark.
+  const TAPE = 2;
+  function tapeMat() {
+    return M('edgeTapeW', () => new T.MeshStandardMaterial({ color: 0xeeebe4, roughness: 0.75 }));
+  }
+  function edgeTape(g, w, d, h) {
+    const t = tapeMat(), y = h + 0.03, th = 0.06;
+    boxB(g, w, th, TAPE, t, 0, y, d / 2 - TAPE / 2);
+    boxB(g, w, th, TAPE, t, 0, y, -d / 2 + TAPE / 2);
+    boxB(g, TAPE, th, d - TAPE * 2, t, w / 2 - TAPE / 2, y, 0);
+    boxB(g, TAPE, th, d - TAPE * 2, t, -w / 2 + TAPE / 2, y, 0);
+    // over the lip on the front and the sides
+    boxB(g, w, TAPE, th, t, 0, h - TAPE, d / 2 + 0.05);
+    boxB(g, w, TAPE, th, t, 0, h - TAPE, -d / 2 - 0.05);
+    boxB(g, th, TAPE, d, t, w / 2 + 0.05, h - TAPE, 0);
+    boxB(g, th, TAPE, d, t, -w / 2 - 0.05, h - TAPE, 0);
+  }
+
   function skirt(g, w, d, h) {
     const cloth = M('skirt', () => new T.MeshStandardMaterial({ color: 0x141414, roughness: 1, side: T.DoubleSide }));
     const sh = h - TOP - 0.3;
@@ -108,6 +127,7 @@
       const uw = w / nx, ud = d / nz;
       for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) deckUnit(g, -w / 2 + i * uw, -d / 2 + j * ud, uw, ud, h, o);
       if (o.skirt) skirt(g, w, d, h);
+      if (o.tape !== false) edgeTape(g, w, d, h);
     },
   });
 
@@ -123,6 +143,9 @@
         // steps climb toward the back (upstage, -z)
         const z = d / 2 - run * (i + 0.5);
         boxB(g, w, 0.75, run, top, 0, y - 0.75, z);
+        // white tape on the nosing of every tread, top and front
+        boxB(g, w - 0.4, 0.06, TAPE, tapeMat(), 0, y + 0.02, z + run / 2 - TAPE / 2 - 0.1);
+        boxB(g, w - 0.4, Math.min(TAPE, rise * 0.4), 0.06, tapeMat(), 0, y - Math.min(TAPE, rise * 0.4), z + run / 2 + 0.03);
         boxB(g, w, 1, 0.8, alu, 0, y - 1.75, z + run / 2 - 0.4);
         [-w / 2 + 1, w / 2 - 1].forEach((x) => boxB(g, 1.2, y - 0.75, 1.2, alu, x, 0, z + run / 2 - 1));
       }

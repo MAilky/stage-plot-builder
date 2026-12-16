@@ -1405,7 +1405,9 @@
         ${[['rect', 'Rectangle'], ['rounded', 'Rounded corners'], ['curvedfront', 'Curved front'], ['trapezoid', 'Wider at the front'], ['ellipse', 'Oval / round']].map(([v, n]) => `<option value="${v}"${st.shape === v ? ' selected' : ''}>${n}</option>`).join('')}
       </select></label></div>
       <div class="row">${numField('sH', 'Stage height (3D)', st.height ?? 36, { min: 0 })}<span></span></div>
-      <p class="muted" style="font-size:12px">Thrusts, catwalks and round platforms are under Staging &amp; Risers in the library.</p>
+      <h3>Staging &amp; risers</h3>
+      <p class="muted" style="font-size:12px;margin:0 0 6px">Risers, drum risers, steps, thrusts, catwalks and round platforms.</p>
+      <div class="btn-row"><button data-act="openStaging" class="primary">Add staging &amp; risers…</button></div>
       <h3>Grid</h3>
       <div class="row">
       <label class="fld"><span class="lbl">Snap step</span><select id="sSnapStep">${[[1, '1"'], [3, '3"'], [6, '6"'], [12, '1 ft']].map(([v, n]) => `<option value="${v}"${s.snapStep === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
@@ -1448,6 +1450,15 @@
       <div class="row">${numField('bgX', 'Image left', bg.x)}${numField('bgY', 'Image top', bg.y)}</div>` : ''}`;
   }
 
+  // Small "Are you sure?" pop-up for things that wipe a whole list.
+  function areYouSure(text, yes) {
+    const d = $('dlgSure');
+    $('sureText').textContent = text;
+    $('sureYes').onclick = () => { d.close(); yes(); };
+    $('sureNo').onclick = () => d.close();
+    d.showModal();
+  }
+
   function inputsPanel() {
     const rows = state.channels
       .map((c, i) => {
@@ -1460,7 +1471,7 @@
         <td class="act"><button data-mv="-1" title="Move up">↑</button><button data-mv="1" title="Move down">↓</button><button data-rm title="Remove">×</button></td></tr>`;
       })
       .join('');
-    return `<h3>Input list · ${state.channels.length} channel${state.channels.length === 1 ? '' : 's'}</h3>
+    return `<div class="h3-row"><h3>Input list · ${state.channels.length} channel${state.channels.length === 1 ? '' : 's'}</h3>${state.channels.length ? '<button class="clear-all" data-act="clearChans">Clear all</button>' : ''}</div>
       ${state.channels.length ? `<table class="list"><thead><tr><th>#</th><th>Source</th><th>Mic/DI</th><th>Stand</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="empty">Inputs appear here when you add mics, drums, amps, keys or DIs. You can also add them by hand.</p>'}
       <div class="btn-row"><button data-act="addinput">+ Add input</button><button data-act="sortInputs" title="Order by position on stage, left to right">Order left → right</button><button data-act="csvInputs">Download CSV</button></div>`;
   }
@@ -1746,10 +1757,21 @@
       case 'csvInputs': return downloadCSV();
       case 'engCsv': return downloadCableCSV();
       case 'gotoStage': return setTab('stage');
+      case 'openStaging': libCat = 'Staging & Risers'; $('libSearch').value = ''; setTab('gear'); renderLibrary(); $('libList').scrollTop = 0; return;
       case 'worldAdd': addWorld(el.dataset.kind); break;
       case 'sbAdd': { const bx = eng().boxes; const p = boxSpots(bx.length + 1)[bx.length]; let n = bx.length + 1; while (bx.some((b) => b.name === 'SB' + n)) n++; bx.push({ ...newBox(n - 1, p) }); break; }
       case 'sbDel': { const e = eng(); e.boxes = e.boxes.filter((b) => b.id !== el.dataset.id); state.channels.forEach((c) => { if (c.box === el.dataset.id) c.box = null; }); break; }
       case 'sbSpread': spreadBoxes(); break;
+      case 'clearChans': {
+        const n = state.channels.length;
+        areYouSure(`This deletes all ${n} channel${n === 1 ? '' : 's'} from the channel list. The equipment on the stage stays. Undo brings them back.`, () => { state.channels = []; commit(); });
+        return;
+      }
+      case 'clearBoxes': {
+        const n = eng().boxes.length;
+        areYouSure(`This deletes all ${n} stage box${n === 1 ? '' : 'es'}. Channels stay on the list and run to monitor world instead. Undo brings them back.`, () => { const e = eng(); e.boxes = []; state.channels.forEach((c) => { c.box = null; c.socket = null; }); commit(); });
+        return;
+      }
       case 'chanUpload': $('chanFile').value = ''; $('chanFile').click(); return;
       case 'worldDel': state.worlds = worlds().filter((w) => w.id !== el.dataset.id); break;
       case 'patchPlace': placingPatch = true; svg.style.cursor = 'crosshair'; toast('Click on the plot where the patch bay goes'); return;
@@ -2557,11 +2579,11 @@
       <div class="btn-row"><button data-act="patchPlace">Click on the plot to move it</button><button data-act="patchDel">Remove</button></div>` : `<p class="muted" style="font-size:12px;margin:0 0 6px">No patch bay: the stage boxes run straight to monitor world.</p><div class="btn-row"><button data-act="patchPlace">+ Place a patch bay</button></div>`}
       <p class="muted" style="font-size:12px;margin:6px 0 0">Drag the round handle on any box run to send it a different way. Double-click a handle to put the run back on the automatic route.</p>
       <div class="btn-row"><button data-act="routesReset">Reset all runs</button></div>
-      <h3>Stage boxes · ${p.boxes.length}</h3>
+      <div class="h3-row"><h3>Stage boxes · ${p.boxes.length}</h3>${p.boxes.length ? '<button class="clear-all" data-act="clearBoxes">Clear all</button>' : ''}</div>
       ${p.boxes.length ? `<table class="list"><thead><tr><th>Box</th><th>Inputs</th><th>Used</th><th>Link to ${p.pb ? 'patch bay' : 'mon world'}</th><th></th></tr></thead><tbody>${boxRows}</tbody></table>` : '<p class="empty">No stage boxes: every input runs to monitor world.</p>'}
       <div class="btn-row"><button data-act="sbAdd" class="primary">+ Add stage box</button><button data-act="sbSpread" title="Move every box next to the inputs nearest it">Spread near the inputs</button></div>
       ${p.looms.length && p.dest ? `<p class="muted" style="font-size:12px;margin:4px 0 0">Box links in all: ${loomTotal} ${unit}.</p>` : ''}
-      <h3>Channel list · ${p.inputs.length}</h3>
+      <div class="h3-row"><h3>Channel list · ${p.inputs.length}</h3>${state.channels.length ? '<button class="clear-all" data-act="clearChans">Clear all</button>' : ''}</div>
       <div class="btn-row"><button data-act="chanUpload" title="Text PDF, Excel, CSV or TSV only, no photos or scans. Columns like Ch, Name, Mic, Stand, Box / Sat, Patch and Colour are picked up.">Upload channel list…</button></div>
       <p class="muted" style="font-size:12px;margin:2px 0 6px"><b>Clear files only:</b> a PDF saved from Excel, Numbers or Word, or the spreadsheet itself (Excel or CSV). Photos and scans won't work. It needs column headings such as Ch, Name, Mic, Box / Sat, Patch, Colour. It replaces the input list and sets up the boxes; Undo puts it back.</p>
       ${p.inputs.length ? `<table class="list"><thead><tr><th>Ch</th><th>Source</th><th>Box</th><th>Patch</th><th>Cable</th></tr></thead><tbody>${inRows}</tbody></table>${unpatched ? '' : ''}` : '<p class="empty">Inputs on the input list that belong to a piece on the plot show here.</p>'}

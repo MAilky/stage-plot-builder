@@ -125,6 +125,31 @@
     return g;
   }
 
+  // A soft wash beam: brightest along its middle and near the lamp, fading to
+  // nothing at its sides and toward the floor, so there are no hard cone edges.
+  const beamCache = {};
+  function beamMat(T, colour) {
+    const key = String(colour);
+    if (beamCache[key]) return beamCache[key];
+    const m = new T.ShaderMaterial({
+      uniforms: { uColour: { value: new T.Color(colour) }, uOpacity: { value: 0.075 } },
+      vertexShader: `varying vec3 vN; varying vec3 vV; varying float vT;
+        void main() { vT = uv.y; vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform vec3 uColour; uniform float uOpacity; varying vec3 vN; varying vec3 vV; varying float vT;
+        void main() { float side = pow(abs(dot(normalize(vN), normalize(vV))), 2.2);
+          float along = mix(0.25, 1.0, smoothstep(0.0, 1.0, vT));
+          gl_FragColor = vec4(uColour * uOpacity * side * along, 1.0); }`,
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      side: T.DoubleSide,
+    });
+    m.userData.shared = true;
+    beamCache[key] = m;
+    return m;
+  }
+
   function addRig(T, root, state, H, mats) {
     const r = state.rig;
     if (!r || !(r.us || r.ms || r.ds || r.front)) return;
@@ -166,14 +191,14 @@
         // soft visible beam
         const coneGeo = new T.ConeGeometry(Math.tan(angle) * dist, dist, 32, 1, true);
         coneGeo.translate(0, -dist / 2, 0);
-        const cone = new T.Mesh(coneGeo, new T.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.05, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
+        const cone = new T.Mesh(coneGeo, beamMat(T, colour));
         cone.position.copy(pos);
         cone.quaternion.setFromUnitVectors(new T.Vector3(0, -1, 0), dir.clone().normalize());
         root.add(cone);
         // a limited number of real lights so the deck shows the pools
         if (real < maxReal && (n <= 5 || i % 2 === 0)) {
           real++;
-          const sp = new T.SpotLight(colour, 1.1, 0, angle * 1.15, 0.6, 0);
+          const sp = new T.SpotLight(colour, 0.75, 0, angle * 1.3, 1, 0);
           sp.position.copy(pos);
           sp.target.position.copy(target);
           root.add(sp);
