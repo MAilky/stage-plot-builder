@@ -779,6 +779,8 @@
       const hg = add(horn, new T.LatheGeometry(pts, 48), hm);
       hg.rotation.set(0.62, 0, 0.22);
       hg.position.set(0, 0, 0);
+      // keep the bell inside the footprint: everything back a little
+      g.children.forEach((c) => (c.position.z -= d * 0.22));
     },
   });
 
