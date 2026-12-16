@@ -15,11 +15,11 @@
   if (!T || !host) return;
 
   const COLORS = {
-    floor: 0xd8c4a6,
-    stageSide: 0x6e4a33,
-    body: 0xf6efe4,
-    edge: 0x3b2b20,
-    pole: 0x5a4636,
+    floor: 0xcfd0d3,
+    stageSide: 0x26262a,
+    body: 0xf4f4f5,
+    edge: 0x1a1a1c,
+    pole: 0x4a4a50,
     person: 0xd9a27c,
     personHead: 0xe7bc98,
     bronze: 0xc9a25a,

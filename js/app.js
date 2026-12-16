@@ -78,6 +78,10 @@
       curUnits = prev;
     }
   }
+  const unitRow = (a) => {
+    const u = areaUnits(a);
+    return `<div class="units-row" data-units-area="${a}"><span class="lbl">Units</span><div class="unit-switch big" data-units-area="${a}"><button data-u="m" class="${u === 'm' ? 'on' : ''}">Metric · m</button><button data-u="ft" class="${u === 'ft' ? 'on' : ''}">Imperial · ft</button></div></div>`;
+  };
   const unitSwitch = (a) => {
     const u = areaUnits(a);
     return `<div class="unit-switch" data-units-area="${a}" title="Show this section in metres or feet"><button data-u="m" class="${u === 'm' ? 'on' : ''}">m</button><button data-u="ft" class="${u === 'ft' ? 'on' : ''}">ft</button></div>`;
@@ -402,12 +406,28 @@
    * The whole plot as SVG in world units. `hair` is the width, in world units,
    * of the thinnest line (1 px on screen, about 0.1 mm on paper).
    */
+  // things an export can leave out (opts.hide): bg, worlds, set, front, dims,
+  // labels, numbers, staging, people, cables
+  const isStaging = (it) => { const d = getDef(it.ref); return !!(d.stage || d.art === 'riser' || d.art === 'drummat' || d.art === 'rug'); };
+  const isPerson = (it) => getDef(it.ref).art === 'person';
   function sceneMarkup(opts) {
+    const s = state.settings;
+    const hide = opts.hide || {};
+    const keep = [s.showLabels, s.showChannels];
+    if (hide.labels) s.showLabels = false;
+    if (hide.numbers) s.showChannels = false;
+    try {
+      return sceneMarkup_(opts, hide);
+    } finally {
+      [s.showLabels, s.showChannels] = keep;
+    }
+  }
+  function sceneMarkup_(opts, hide) {
     const hair = opts.hair;
     const st = state.stage;
     const s = state.settings;
     let out = '';
-    if (state.bg && state.bg.img) {
+    if (state.bg && state.bg.img && !hide.bg) {
       const bg = state.bg;
       out += `<image href="${bg.img}" x="${f(bg.x)}" y="${f(bg.y)}" width="${f(bg.w)}" height="${f(bg.h)}" opacity="${bg.opacity}" preserveAspectRatio="none"/>`;
     }
@@ -420,12 +440,12 @@
       out += `<g clip-path="url(#${opts.idp}stageClip)">${g}</g>`;
     }
     out += `${stagePath()} fill="none" stroke="#111" stroke-width="${f(hair * 3)}"/>`;
-    out += worldsMarkup(hair, opts.interactive);
-    out += setMarkup(hair);
+    if (!hide.worlds) out += worldsMarkup(hair, opts.interactive);
+    if (!hide.set) out += setMarkup(hair);
     // front of stage
     const fsz = Math.max(s.labelSize, Math.min(st.w / 40, 14));
-    out += `<text x="${f(st.w / 2)}" y="${f(st.d + fsz * 1.6)}" font-family="Helvetica, Arial, sans-serif" font-size="${f(fsz)}" font-weight="bold" letter-spacing="${f(fsz * 0.15)}" text-anchor="middle" dominant-baseline="central" fill="#111">FRONT OF STAGE · AUDIENCE</text>`;
-    if (s.showDims) {
+    if (!hide.front) out += `<text x="${f(st.w / 2)}" y="${f(st.d + fsz * 1.6)}" font-family="Helvetica, Arial, sans-serif" font-size="${f(fsz)}" font-weight="bold" letter-spacing="${f(fsz * 0.15)}" text-anchor="middle" dominant-baseline="central" fill="#111">FRONT OF STAGE · AUDIENCE</text>`;
+    if (s.showDims && !hide.dims) {
       const y = -14, x = st.w + 14, tk = 4;
       const dl = (x1, y1, x2, y2) => `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="#555" stroke-width="${f(hair)}"/>`;
       out += dl(0, y, st.w, y) + dl(0, y - tk, 0, y + tk) + dl(st.w, y - tk, st.w, y + tk);
@@ -434,13 +454,14 @@
       out += dl(x, 0, x, st.d) + dl(x - tk, 0, x + tk, 0) + dl(x - tk, st.d, x + tk, st.d);
       out += `<g transform="translate(${f(x)} ${f(st.d / 2)}) rotate(90)"><rect x="-30" y="-6" width="60" height="12" fill="#fff"/><text x="0" y="0" font-family="Helvetica, Arial, sans-serif" font-size="8" text-anchor="middle" dominant-baseline="central" fill="#333">${esc(fmtLen(st.d))}</text></g>`;
     }
-    state.items.forEach((it) => {
+    const shown = (it) => !(hide.staging && isStaging(it)) && !(hide.people && isPerson(it));
+    state.items.filter(shown).forEach((it) => {
       out += opts.interactive
         ? `<g class="item${it.lock ? ' locked' : ''}" data-id="${it.id}">${itemMarkup(it)}</g>`
         : itemMarkup(it);
     });
-    out += cableMarkup(hair, opts.interactive);
-    state.items.forEach((it) => (out += annotationMarkup(it)));
+    if (!hide.cables) out += cableMarkup(hair, opts.interactive);
+    state.items.filter(shown).forEach((it) => (out += annotationMarkup(it)));
     return out;
   }
 
@@ -461,7 +482,7 @@
     svg.setAttribute('viewBox', `${f(view.x)} ${f(view.y)} ${f(W / view.s)} ${f(H / view.s)}`);
     const hair = 1 / view.s;
     svg.innerHTML =
-      `<rect x="${f(view.x - 10000)}" y="${f(view.y - 10000)}" width="40000" height="40000" fill="#e9dfd0"/>` +
+      `<rect x="${f(view.x - 10000)}" y="${f(view.y - 10000)}" width="40000" height="40000" fill="#000" fill-opacity="0"/>` +
       `<g id="scene">${sceneMarkup({ hair, grid: state.settings.grid, interactive: true, idp: 'c' })}</g>` +
       `<g id="overlay">${overlayMarkup()}</g>`;
     $('zoomLabel').textContent = Math.round((view.s / view.fit) * 100) + '%';
@@ -487,12 +508,12 @@
       const hnd = (name, x, y, cls = '') =>
         `<rect class="handle ${cls}" data-h="${name}" x="${f(x - hs / 2)}" y="${f(y - hs / 2)}" width="${f(hs)}" height="${f(hs)}" stroke-width="${f(1.5 * px)}"/>`;
       let h = '';
-      h += `<line x1="0" y1="${f(-hd)}" x2="0" y2="${f(-hd - 22 * px)}" stroke="#d4743c" stroke-width="${f(1.5 * px)}"/>`;
+      h += `<line x1="0" y1="${f(-hd)}" x2="0" y2="${f(-hd - 22 * px)}" stroke="#111113" stroke-width="${f(1.5 * px)}"/>`;
       h += `<circle class="handle rot" data-h="rot" cx="0" cy="${f(-hd - 22 * px)}" r="${f(6 * px)}" stroke-width="${f(1.5 * px)}"/>`;
       [['nw', -hw, -hd], ['ne', hw, -hd], ['se', hw, hd], ['sw', -hw, hd]].forEach(([n, x, y]) => (h += hnd(n, x, y)));
       if (!it.aspect) [['n', 0, -hd], ['e', hw, 0], ['s', 0, hd], ['w', -hw, 0]].forEach(([n, x, y]) => (h += hnd(n, x, y)));
       // front marker: small triangle on the front edge so you can see which way it faces
-      h += `<path d="M ${f(-5 * px)} ${f(hd + 4 * px)} L ${f(5 * px)} ${f(hd + 4 * px)} L 0 ${f(hd + 11 * px)} Z" fill="#d4743c" pointer-events="none"/>`;
+      h += `<path d="M ${f(-5 * px)} ${f(hd + 4 * px)} L ${f(5 * px)} ${f(hd + 4 * px)} L 0 ${f(hd + 11 * px)} Z" fill="#111113" pointer-events="none"/>`;
       out += `<g transform="translate(${f(it.x)} ${f(it.y)}) rotate(${f(it.rot)})">${h}</g>`;
     }
     const movable = items.filter((i) => !i.lock);
@@ -502,7 +523,7 @@
         const cx = (b.x1 + b.x2) / 2;
         const grouped = selGroup(items);
         out += `<rect class="sel-box group-box${grouped ? ' grouped' : ''}" x="${f(b.x1 - 6 * px)}" y="${f(b.y1 - 6 * px)}" width="${f(b.x2 - b.x1 + 12 * px)}" height="${f(b.y2 - b.y1 + 12 * px)}" stroke-width="${f(1.5 * px)}"/>`;
-        out += `<line x1="${f(cx)}" y1="${f(b.y1 - 6 * px)}" x2="${f(cx)}" y2="${f(b.y1 - 30 * px)}" stroke="#d4743c" stroke-width="${f(1.5 * px)}"/>`;
+        out += `<line x1="${f(cx)}" y1="${f(b.y1 - 6 * px)}" x2="${f(cx)}" y2="${f(b.y1 - 30 * px)}" stroke="#111113" stroke-width="${f(1.5 * px)}"/>`;
         out += `<circle class="handle rot" data-h="grot" cx="${f(cx)}" cy="${f(b.y1 - 30 * px)}" r="${f(7 * px)}" stroke-width="${f(1.5 * px)}"><title>Drag to rotate the selection</title></circle>`;
       }
     }
@@ -568,6 +589,7 @@
   let drag = null;
   let spaceDown = false;
   let placingMW = false;
+  let placingPatch = false;
   const snapV = (v, e) => (state.settings.snap && !(e && e.altKey) ? Math.round(v / state.settings.snapStep) * state.settings.snapStep : v);
 
   // Touch: one finger on an empty part of the plot slides the view, two
@@ -617,6 +639,30 @@
       drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y };
       svg.classList.add('panning');
       e.preventDefault();
+      return;
+    }
+    if (placingPatch) {
+      placingPatch = false;
+      svg.style.cursor = '';
+      eng().patch = { x: snapV(p.x, e), y: snapV(p.y, e) };
+      commit();
+      return;
+    }
+    // drag the corner of a cable run, or the patch bay
+    const viaEl = e.target.closest('[data-via]');
+    if (viaEl) {
+      const en = eng();
+      const owner = viaEl.dataset.via === 'main' ? en : en.boxes.find((x) => x.id === viaEl.dataset.via);
+      if (owner) {
+        const key = viaEl.dataset.via === 'main' ? 'mainVia' : 'via';
+        if (!owner[key]) owner[key] = { x: +viaEl.dataset.x, y: +viaEl.dataset.y };
+        drag = { mode: 'mw', world: owner[key], start: p, ox: owner[key].x, oy: owner[key].y, moved: false };
+        return;
+      }
+    }
+    if (e.target.closest('[data-patch]') && eng().patch) {
+      const pb = eng().patch;
+      drag = { mode: 'mw', world: pb, start: p, ox: pb.x, oy: pb.y, moved: false };
       return;
     }
     if (placingMW) {
@@ -793,6 +839,15 @@
   svg.addEventListener('pointerup', endDrag);
   svg.addEventListener('pointercancel', endDrag);
   svg.addEventListener('dblclick', (e) => {
+    const v = e.target.closest('[data-via]');
+    if (v) {
+      // double-click a run's corner to put it back on the automatic route
+      const en = eng();
+      if (v.dataset.via === 'main') delete en.mainVia;
+      else { const b = en.boxes.find((x) => x.id === v.dataset.via); if (b) delete b.via; }
+      commit();
+      return;
+    }
     const g = e.target.closest('.item');
     if (!g) return;
     sel = new Set([g.dataset.id]);
@@ -1150,7 +1205,10 @@
     renderAll();
   });
   $('plotFile').addEventListener('change', (e) => { const fl = e.target.files[0]; if (fl) importPlotPdf(fl); });
-  $('btnImportPlot').onclick = () => { $('fileMenu').hidden = true; $('plotFile').value = ''; $('plotFile').click(); };
+  $('btnImport').onclick = (e) => { e.stopPropagation(); $('importMenu').hidden = !$('importMenu').hidden; };
+  document.addEventListener('click', (e) => { if (!e.target.closest('.rail-import')) $('importMenu').hidden = true; });
+  $('btnImportPlot').onclick = () => { $('importMenu').hidden = true; $('plotFile').value = ''; $('plotFile').click(); };
+  $('btnImportChans').onclick = () => { $('importMenu').hidden = true; $('chanFile').value = ''; $('chanFile').click(); };
   $('chanFile').addEventListener('change', (e) => { const fl = e.target.files[0]; if (fl) importChannelList(fl); });
   $('btnHelp').onclick = () => ($('help').hidden = !$('help').hidden);
   $('help').addEventListener('click', (e) => {
@@ -1174,7 +1232,7 @@
 
   function renderPanel() {
     const body = $('drawerBody');
-    const sw = (a, html) => `<div class="units-bar">${unitSwitch(a)}</div>` + inUnits(a, () => html());
+    const sw = (a, html) => (a === 'stage' || a === 'engineer' ? unitRow(a) : `<div class="units-bar">${unitSwitch(a)}</div>`) + inUnits(a, () => html());
     if (tab === 'stage') body.innerHTML = sw('stage', stagePanel);
     else if (tab === 'inputs') body.innerHTML = inputsPanel();
     else if (tab === 'monitors') body.innerHTML = monitorsPanel();
@@ -1285,7 +1343,7 @@
       </select></label></div>
       <div class="row">${numField('sH', 'Stage height (3D)', st.height ?? 36, { min: 0 })}<span></span></div>
       <p class="muted" style="font-size:12px">Thrusts, catwalks and round platforms are under Staging &amp; Risers in the library.</p>
-      <h3>Units &amp; grid</h3>
+      <h3>Grid</h3>
       <div class="row">
       <label class="fld"><span class="lbl">Snap step</span><select id="sSnapStep">${[[1, '1"'], [3, '3"'], [6, '6"'], [12, '1 ft']].map(([v, n]) => `<option value="${v}"${s.snapStep === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
       <label class="check"><input type="checkbox" id="sGrid" ${s.grid ? 'checked' : ''}/> Show 1 ft grid (bold every 5 ft)</label>
@@ -1624,6 +1682,9 @@
       case 'sbSpread': spreadBoxes(); break;
       case 'chanUpload': $('chanFile').value = ''; $('chanFile').click(); return;
       case 'worldDel': state.worlds = worlds().filter((w) => w.id !== el.dataset.id); break;
+      case 'patchPlace': placingPatch = true; svg.style.cursor = 'crosshair'; toast('Click on the plot where the patch bay goes'); return;
+      case 'patchDel': delete eng().patch; delete eng().mainVia; break;
+      case 'routesReset': eng().boxes.forEach((b) => delete b.via); delete eng().mainVia; break;
       case 'engPlace': if (!monWorld()) addWorld('monitor'); placingMW = true; svg.style.cursor = 'crosshair'; toast('Click on the plot where monitor world goes'); return;
       case 'alignL': { const v = Math.min(...items.map((i) => bx(i).x1)); unlocked.forEach((i) => (i.x += v - bx(i).x1)); break; }
       case 'alignR': { const v = Math.max(...items.map((i) => bx(i).x2)); unlocked.forEach((i) => (i.x += v - bx(i).x2)); break; }
@@ -1781,9 +1842,9 @@
       const x = w.x - w.w / 2, y = w.y - w.d / 2;
       const fs = Math.max(6, Math.min(10, w.w / 14));
       s += `<g${interactive ? ` class="world" data-world="${w.id}" style="cursor:move"` : ''}>`;
-      s += `<rect x="${f(x)}" y="${f(y)}" width="${f(w.w)}" height="${f(w.d)}" fill="#f4efe8" stroke="#5a3a22" stroke-width="${f(Math.max(hair * 2, 0.8))}" stroke-dasharray="8 4"/>`;
-      s += `<text x="${f(w.x)}" y="${f(y + fs * 1.4)}" font-family="Helvetica, Arial, sans-serif" font-size="${f(fs)}" font-weight="bold" text-anchor="middle" dominant-baseline="central" fill="#5a3a22">${esc(w.label.toUpperCase())}</text>`;
-      s += `<text x="${f(w.x)}" y="${f(y + fs * 2.7)}" font-family="Helvetica, Arial, sans-serif" font-size="${f(fs * 0.75)}" text-anchor="middle" dominant-baseline="central" fill="#5a3a22">${esc(fmtLen(w.w))} × ${esc(fmtLen(w.d))} · ${w.h ? esc(fmtLen(w.h)) + ' high' : 'floor level'}</text>`;
+      s += `<rect x="${f(x)}" y="${f(y)}" width="${f(w.w)}" height="${f(w.d)}" fill="#f1f1f3" stroke="#3a3a40" stroke-width="${f(Math.max(hair * 2, 0.8))}" stroke-dasharray="8 4"/>`;
+      s += `<text x="${f(w.x)}" y="${f(y + fs * 1.4)}" font-family="Helvetica, Arial, sans-serif" font-size="${f(fs)}" font-weight="bold" text-anchor="middle" dominant-baseline="central" fill="#3a3a40">${esc(w.label.toUpperCase())}</text>`;
+      s += `<text x="${f(w.x)}" y="${f(y + fs * 2.7)}" font-family="Helvetica, Arial, sans-serif" font-size="${f(fs * 0.75)}" text-anchor="middle" dominant-baseline="central" fill="#3a3a40">${esc(fmtLen(w.w))} × ${esc(fmtLen(w.d))} · ${w.h ? esc(fmtLen(w.h)) + ' high' : 'floor level'}</text>`;
       s += '</g>';
     });
     return s;
@@ -2122,14 +2183,25 @@
       const len = runLen(src, to, pts);
       inputs.push({ c, ch: i + 1, name: c.name, src, box, manual, patch, pts, len, cable: pickSize(len) });
     });
+    // stage boxes run to the patch bay if there is one, else to monitor world
+    const pb = e.patch || null;
+    const dest = pb || mw;
+    const viaPts = (a, v, b) => [a, { x: a.x, y: v.y }, { x: v.x, y: v.y }, { x: v.x, y: b.y }, b];
     const looms = boxes.map((b, bi) => {
       const n = used.get(b.id);
-      if (!mw) return { box: b, used: n, cap: b.ch, pts: null, len: 0, cable: null };
-      // each link gets its own lane so the runs read as a dressed bundle
-      const pts = routePts(b, mw, bi * 3);
-      const len = runLen(b, mw, pts);
+      if (!dest) return { box: b, used: n, cap: b.ch, pts: null, len: 0, cable: null };
+      // each link gets its own lane so the runs read as a dressed bundle;
+      // a dragged corner (b.via) takes the run where you put it
+      const pts = b.via ? viaPts(b, b.via, dest) : routePts(b, dest, bi * 3);
+      const len = runLen(b, dest, pts);
       return { box: b, used: n, cap: b.ch, pts, len, cable: pickSize(len, true) };
     });
+    let main = null;
+    if (pb && mw) {
+      const pts = e.mainVia ? viaPts(pb, e.mainVia, mw) : routePts(pb, mw);
+      const len = runLen(pb, mw, pts);
+      main = { pts, len, cable: pickSize(len, true) };
+    }
     const sends = [];
     if (mw) {
       state.mixes.forEach((m, i) => {
@@ -2150,7 +2222,8 @@
     inputs.forEach((r) => add('Mic / line (XLR)', r.cable));
     sends.forEach((r) => add('Monitor send', r.cable));
     looms.filter((r) => r.used).forEach((r) => add('Stage box link (multi)', r.cable));
-    return { mw, mwA, boxes, inputs, looms, sends, pull };
+    if (main) add('Main multi (patch bay to monitor world)', main.cable);
+    return { mw, mwA, pb, dest, main, boxes, inputs, looms, sends, pull };
   }
 
   function cableMarkup(hair, interactive) {
@@ -2178,15 +2251,34 @@
     const lab = e.labels || 'boxes';
     const all = lab === 'all';
     let s = '<g class="cables" pointer-events="none">';
-    plan.inputs.forEach((r) => (s += line(r, '#d4743c', Math.max(hair * 1.5, 0.8), '3 2', all && r.cable ? r.cable.label : '')));
-    plan.sends.forEach((r) => (s += line(r, '#3f7f8c', Math.max(hair * 1.5, 0.8), '5 2', all ? r.cable.label : '')));
-    plan.looms.filter((r) => r.used).forEach((r) => (s += line(r, '#5a3a22', Math.max(hair * 4, 2.2), '', lab !== 'none' && r.cable ? r.cable.label : '', true)));
+    plan.inputs.forEach((r) => (s += line(r, '#8a8a92', Math.max(hair * 1.5, 0.8), '3 2', all && r.cable ? r.cable.label : '')));
+    plan.sends.forEach((r) => (s += line(r, '#4a4a52', Math.max(hair * 1.5, 0.8), '5 2', all ? r.cable.label : '')));
+    plan.looms.filter((r) => r.used).forEach((r) => (s += line(r, '#111113', Math.max(hair * 4, 2.2), '', lab !== 'none' && r.cable ? r.cable.label : '', true)));
+    if (plan.main) s += line(plan.main, '#111113', Math.max(hair * 6, 3.2), '', lab !== 'none' ? 'MAIN ' + plan.main.cable.label : '', true);
     s += '</g>';
+    if (plan.pb) {
+      const q = plan.pb;
+      s += `<g${interactive ? ' data-patch="1" style="cursor:move"' : ''} transform="translate(${f(q.x)} ${f(q.y)})"><rect x="-17" y="-9" width="34" height="18" rx="2" fill="#111113" stroke="#fff" stroke-width="1"/>`;
+      for (let i = 0; i < 6; i++) s += `<circle cx="${f(-11.5 + i * 4.6)}" cy="-3" r="1.3" fill="#d0d0d4"/>`;
+      s += `<text y="4.6" font-family="Helvetica, Arial, sans-serif" font-size="4.6" font-weight="bold" text-anchor="middle" dominant-baseline="central" fill="#fff">PATCH BAY</text></g>`;
+    }
+    // corner handles to drag a run somewhere else (engineer section only)
+    if (interactive && tab === 'engineer') {
+      const handle = (id, r, custom) => {
+        if (!r.pts || r.pts.length < 3) return '';
+        const c = r.pts[2];
+        // the handle sits halfway along the long run; dragging it moves the run and where it turns
+        const m = { x: (r.pts[1].x + c.x) / 2, y: c.y };
+        return `<g data-via="${id}" data-x="${f(c.x)}" data-y="${f(c.y)}" style="cursor:grab"><title>Drag to move this run. Double-click to put it back.</title><circle cx="${f(m.x)}" cy="${f(m.y)}" r="${f(Math.max(4.5, 7 * hair))}" fill="${custom ? '#111113' : '#fff'}" stroke="#111113" stroke-width="${f(Math.max(1, 1.6 * hair))}"/></g>`;
+      };
+      plan.looms.filter((r) => r.used).forEach((r) => (s += handle(r.box.id, r, !!r.box.via)));
+      if (plan.main) s += handle('main', plan.main, !!eng().mainVia);
+    }
     plan.looms.forEach((r) => {
       const b = r.box;
       const over = r.used > r.cap;
       s += `<g${interactive ? ` class="sbox" data-sbox="${b.id}" style="cursor:move"` : ''} transform="translate(${f(b.x)} ${f(b.y)})">`;
-      const fill = b.colour || '#3b2b20';
+      const fill = b.colour || '#1a1a1c';
       const ink = lightColour(fill) ? '#111' : '#fff';
       s += `<rect x="${-BOX_W / 2}" y="${-BOX_D / 2}" width="${BOX_W}" height="${BOX_D}" rx="1.5" fill="${fill}" stroke="${over ? '#b3261e' : '#111'}" stroke-width="${f(over ? 1.6 : Math.max(hair, 0.5))}"/>`;
       s += `<text y="-1.6" font-family="Helvetica, Arial, sans-serif" font-size="5.2" font-weight="bold" text-anchor="middle" dominant-baseline="central" fill="${ink}">${esc(b.name)}</text>`;
@@ -2200,7 +2292,7 @@
     const p = cablePlan();
     const unit = U() === 'm' ? 'm' : 'ft';
     const cab = (c) => (c ? `<b>${c.label}</b>` : '<span class="muted">–</span>');
-    const boxRows = p.looms.map((r) => `<tr data-sb="${r.box.id}" class="${r.used > r.cap ? 'hl' : ''}"><td style="white-space:nowrap"><input type="color" data-sbf="colour" value="${r.box.colour || '#3b2b20'}" title="Box colour" class="sb-colour"/><input data-sbf="name" value="${esc(r.box.name)}" style="width:4.5em"/></td><td><select data-sbf="ch">${BOX_SIZES.map((n) => `<option value="${n}"${r.box.ch === n ? ' selected' : ''}>${n}</option>`).join('')}</select></td><td>${r.used}/${r.cap}</td><td>${r.used ? cab(r.cable) : '<span class="muted">not used</span>'}</td><td><button class="icon-btn" data-act="sbDel" data-id="${r.box.id}" title="Remove this box">×</button></td></tr>`).join('');
+    const boxRows = p.looms.map((r) => `<tr data-sb="${r.box.id}" class="${r.used > r.cap ? 'hl' : ''}"><td style="white-space:nowrap"><input type="color" data-sbf="colour" value="${r.box.colour || '#1a1a1c'}" title="Box colour" class="sb-colour"/><input data-sbf="name" value="${esc(r.box.name)}" style="width:4.5em"/></td><td><select data-sbf="ch">${BOX_SIZES.map((n) => `<option value="${n}"${r.box.ch === n ? ' selected' : ''}>${n}</option>`).join('')}</select></td><td>${r.used}/${r.cap}</td><td>${r.used ? cab(r.cable) : '<span class="muted">not used</span>'}</td><td><button class="icon-btn" data-act="sbDel" data-id="${r.box.id}" title="Remove this box">×</button></td></tr>`).join('');
     const boxOpts = (r) => `<option value="">Auto${!r.manual && r.box ? ': ' + esc(r.box.name) : ''}</option>` + p.boxes.map((b) => `<option value="${b.id}"${r.manual && r.box === b ? ' selected' : ''}>${esc(b.name)}</option>`).join('');
     const inRows = p.inputs.map((r) => `<tr data-chb="${r.c.id}"><td class="num">${r.ch}</td><td>${r.c.colour ? `<span class="ch-dot" style="background:${esc(r.c.colour)}"></span>` : ''}${esc(r.name)}${r.off ? ' <span class="muted" title="Not on the plot, so no cable length">·&nbsp;not on plot</span>' : ''}</td><td><select data-chbox="1">${boxOpts(r)}</select></td><td>${r.box ? esc(r.box.name) + '-' + r.patch : r.off ? '<span class="muted">–</span>' : '<i>mon world</i>'}</td><td>${cab(r.cable)}</td></tr>`).join('');
     const sendRows = p.sends.map((r) => `<tr><td class="num">M${r.mix}</td><td>${esc(r.name)}</td><td>${fmtLen(r.len)}</td><td>${cab(r.cable)}</td></tr>`).join('');
@@ -2215,10 +2307,15 @@
       <h3>Monitor world</h3>
       ${p.mwA ? `<p style="margin:0 0 6px"><b>${esc(p.mwA.label)}</b> · ${fmtLen(p.mwA.w)} × ${fmtLen(p.mwA.d)} · ${p.mwA.h ? fmtLen(p.mwA.h) + ' high' : 'floor level'}</p>
       <div class="btn-row"><button data-act="engPlace">Click on the plot to move it</button><button data-act="gotoStage">Size and height…</button></div>` : `<p class="empty">No monitor world yet, so no box links or monitor sends.</p><div class="btn-row"><button data-act="worldAdd" data-kind="monitor" class="primary">+ Add monitor world</button></div>`}
+      <h3>Patch bay</h3>
+      ${p.pb ? `<p style="margin:0 0 6px">Stage boxes run to the patch bay, and one main multi${p.main ? ` (<b>${p.main.cable.label}</b>)` : ''} runs from it to monitor world. Drag it on the plot to move it.</p>
+      <div class="btn-row"><button data-act="patchPlace">Click on the plot to move it</button><button data-act="patchDel">Remove</button></div>` : `<p class="muted" style="font-size:12px;margin:0 0 6px">No patch bay: the stage boxes run straight to monitor world.</p><div class="btn-row"><button data-act="patchPlace">+ Place a patch bay</button></div>`}
+      <p class="muted" style="font-size:12px;margin:6px 0 0">Drag the round handle on any box run to send it a different way. Double-click a handle to put the run back on the automatic route.</p>
+      <div class="btn-row"><button data-act="routesReset">Reset all runs</button></div>
       <h3>Stage boxes · ${p.boxes.length}</h3>
-      ${p.boxes.length ? `<table class="list"><thead><tr><th>Box</th><th>Inputs</th><th>Used</th><th>Link to mon world</th><th></th></tr></thead><tbody>${boxRows}</tbody></table>` : '<p class="empty">No stage boxes: every input runs to monitor world.</p>'}
+      ${p.boxes.length ? `<table class="list"><thead><tr><th>Box</th><th>Inputs</th><th>Used</th><th>Link to ${p.pb ? 'patch bay' : 'mon world'}</th><th></th></tr></thead><tbody>${boxRows}</tbody></table>` : '<p class="empty">No stage boxes: every input runs to monitor world.</p>'}
       <div class="btn-row"><button data-act="sbAdd" class="primary">+ Add stage box</button><button data-act="sbSpread" title="Move every box next to the inputs nearest it">Spread near the inputs</button></div>
-      ${p.looms.length && p.mw ? `<p class="muted" style="font-size:12px;margin:4px 0 0">Box links in all: ${loomTotal} ${unit}.</p>` : ''}
+      ${p.looms.length && p.dest ? `<p class="muted" style="font-size:12px;margin:4px 0 0">Box links in all: ${loomTotal} ${unit}.</p>` : ''}
       <h3>Channel list · ${p.inputs.length}</h3>
       <div class="btn-row"><button data-act="chanUpload" title="Text PDF, Excel, CSV or TSV only, no photos or scans. Columns like Ch, Name, Mic, Stand, Box / Sat, Patch and Colour are picked up.">Upload channel list…</button></div>
       <p class="muted" style="font-size:12px;margin:2px 0 6px"><b>Clear files only:</b> a PDF saved from Excel, Numbers or Word, or the spreadsheet itself (Excel or CSV). Photos and scans won't work. It needs column headings such as Ch, Name, Mic, Box / Sat, Patch, Colour. It replaces the input list and sets up the boxes; Undo puts it back.</p>
@@ -2245,7 +2342,8 @@
     const q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
     const cl = (c) => (c ? c.label : '');
     let csv = 'Type,Ref,From,To,Patch,Run,Cable\n';
-    p.looms.filter((r) => r.used).forEach((r) => (csv += ['Stage box link', '', q(r.box.name), 'Monitor world', q(r.used + '/' + r.cap), q(r.cable ? fmtLen(r.len) : ''), q(cl(r.cable))].join(',') + '\n'));
+    p.looms.filter((r) => r.used).forEach((r) => (csv += ['Stage box link', '', q(r.box.name), p.pb ? 'Patch bay' : 'Monitor world', q(r.used + '/' + r.cap), q(r.cable ? fmtLen(r.len) : ''), q(cl(r.cable))].join(',') + '\n'));
+    if (p.main) csv += ['Main multi', '', 'Patch bay', 'Monitor world', '', q(fmtLen(p.main.len)), q(p.main.cable.label)].join(',') + '\n';
     p.inputs.forEach((r) => (csv += ['Input', r.ch, q(r.name), q(r.box ? r.box.name : 'Monitor world'), q(r.box ? r.box.name + '-' + r.patch : ''), q(r.cable ? fmtLen(r.len) : ''), q(cl(r.cable))].join(',') + '\n'));
     p.sends.forEach((r) => (csv += ['Monitor send', 'M' + r.mix, 'Monitor world', q(r.name), '', q(fmtLen(r.len)), q(cl(r.cable))].join(',') + '\n'));
     csv += '\nPull list\nType,Length,Quantity\n';
@@ -2490,6 +2588,9 @@
 
   // Used by export.js
   SP.app = {
+    cablePlan: () => inUnits('engineer', cablePlan),
+    floorHeightAt,
+    engOn: () => !!(state.eng && state.eng.show),
     get state() { return state; },
     sceneMarkup,
     itemArt,

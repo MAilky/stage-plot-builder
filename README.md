@@ -115,3 +115,10 @@ Each Quantum desk (`js/models/desks.js`, `SHAPES`) has its side shape traced fro
 - Six satellite stage boxes (SB1–SB6) are put down by default. Drag them on the plot, add more, set their size (8–48 inputs) and colour, or use *Spread near the inputs*.
 - Inputs patch into the nearest box (or a box you pick). Box links and monitor sends run to the nearer of the upstage or downstage edge, along it, then back in or off to monitor world.
 - *Upload channel list…* reads PDF (text-based, via pdf.js in vendor/, Apache-2.0), CSV, TSV or Excel (columns like Ch, Item/Name, Mic/DI, Stand, Patch ("Red 1" = Red box, socket 1), 48v, Position, Colour; boxes are placed from the Position column) and rebuilds the input list and stage boxes. Excel is read with SheetJS (vendor/xlsx.mini.min.js, Apache-2.0), loaded only when needed.
+
+## December 16 round
+
+- **Look:** black, white and grey theme. The SPB logo is in `assets/logo-spb.png` (white, for the dark bar), with `logo-spb-dark.png` and `favicon.png` alongside.
+- **Stage panel:** a Units row comes first, then the stage size, grid and labels. The left rail has Inputs lower down and an **Import** button (PDF stage plot, channel list).
+- **Sound engineer:** place a **patch bay**. Stage boxes run to it, and one main multi runs from it to monitor world. Drag the round handle on any run to re-route it, and double-click the handle to reset it. Cable runs, boxes and the patch bay show in 3D.
+- **Export:** tick boxes choose what goes on the page. With title block, lists and scale bar all off, the plot fills the page (or crops tight with "No page").

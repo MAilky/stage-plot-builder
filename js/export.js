@@ -149,7 +149,7 @@
       k = Math.min((W - 2 * m) / bw, (H - 2 * m) / bh);
     }
     const ox = (W - bw * k) / 2, oy = (H - bh * k) / 2;
-    const scene = app.sceneMarkup({ hair: Math.max(0.12, Math.min(W, H) * 0.0006) / k, grid: o.grid, interactive: false, idp: 'x' });
+    const scene = app.sceneMarkup({ hair: Math.max(0.12, Math.min(W, H) * 0.0006) / k, grid: o.grid, interactive: false, idp: 'x', hide: o.hide });
     const page = `<rect x="0" y="0" width="${f(W)}" height="${f(H)}" fill="#fff"/><g transform="translate(${f(ox)} ${f(oy)}) scale(${k.toFixed(6)}) translate(${f(-b.x1)} ${f(-b.y1)})">${scene}</g>`;
     return { W, H, pages: [page], ratio: Math.round(25.4 / k) };
   }
@@ -162,14 +162,15 @@
     if (o.orient === 'landscape' || o.orient === 'auto') [W, H] = [H, W];
     const short = Math.min(W, H);
     const m = Math.max(7, short * 0.035);
-    const hh = short * 0.075;
-    const fh = short * 0.03;
+    const hh = o.header ? short * 0.075 : 0;
+    const fh = o.scaleBar ? short * 0.03 : 0;
     const gap = short * 0.025;
     const base = short * 0.0115;
     const hasLists = state.channels.length || state.mixes.length || state.info.notes;
-    const listMode = hasLists ? o.lists : 'none';
+    const listMode = hasLists && o.incLists ? o.lists : 'none';
 
-    let plotBox = { x: m, y: m + hh + gap, w: W - 2 * m, h: H - 2 * m - hh - gap - fh - gap * 0.5 };
+    const top = o.header ? m + hh + gap : m;
+    let plotBox = { x: m, y: top, w: W - 2 * m, h: H - top - m - (o.scaleBar ? fh + gap * 0.5 : 0) };
     let sideBox = null;
     if (listMode === 'side' || (listMode === 'page' && o.format !== 'pdf')) {
       if (W >= H) {
@@ -188,10 +189,10 @@
     const k = Math.min(plotBox.w / bw, plotBox.h / bh); // mm per real inch
     const ox = plotBox.x + (plotBox.w - bw * k) / 2;
     const oy = plotBox.y + (plotBox.h - bh * k) / 2;
-    const scene = app.sceneMarkup({ hair: 0.12 / k, grid: o.grid, interactive: false, idp: 'x' });
+    const scene = app.sceneMarkup({ hair: 0.12 / k, grid: o.grid, interactive: false, idp: 'x', hide: o.hide });
 
     let page = `<rect x="0" y="0" width="${f(W)}" height="${f(H)}" fill="#fff"/>`;
-    page += header(W, H, m, hh, state);
+    if (o.header) page += header(W, H, m, hh, state);
     page += `<g transform="translate(${f(ox)} ${f(oy)}) scale(${k.toFixed(6)}) translate(${f(-b.x1)} ${f(-b.y1)})">${scene}</g>`;
     if (sideBox) {
       if (W >= H) page += `<line x1="${f(sideBox.x - gap / 2)}" y1="${f(sideBox.y)}" x2="${f(sideBox.x - gap / 2)}" y2="${f(sideBox.y + sideBox.h)}" stroke="#bbb" stroke-width="0.3"/>`;
@@ -217,15 +218,15 @@
       fx += len + fh;
     }
     const units = state.settings.units === 'm' ? 'm' : 'ft';
-    foot += txt(fx, fy - fh * 0.18, `Scale 1:${ratio} on ${o.paper}  ·  Stage ${app.fmtLen(state.stage.w)} wide × ${app.fmtLen(state.stage.d)} deep${o.grid ? '  ·  grid squares 1 ft' : ''}`, fh * 0.36, { fill: '#444' });
-    foot += txt(W - m, fy - fh * 0.18, 'Not for structural use. Confirm sizes with the venue.', fh * 0.3, { anchor: 'end', fill: '#888' });
+    if (o.scaleBar) foot += txt(fx, fy - fh * 0.18, `Scale 1:${ratio} on ${o.paper}  ·  Stage ${app.fmtLen(state.stage.w)} wide × ${app.fmtLen(state.stage.d)} deep${o.grid ? '  ·  grid squares 1 ft' : ''}`, fh * 0.36, { fill: '#444' });
+    if (o.scaleBar) foot += txt(W - m, fy - fh * 0.18, 'Not for structural use. Confirm sizes with the venue.', fh * 0.3, { anchor: 'end', fill: '#888' });
     page += foot;
 
     const pages = [page];
     if (listMode === 'page' && o.format === 'pdf') {
-      let p2 = `<rect x="0" y="0" width="${f(W)}" height="${f(H)}" fill="#fff"/>` + header(W, H, m, hh, state);
+      let p2 = `<rect x="0" y="0" width="${f(W)}" height="${f(H)}" fill="#fff"/>` + (o.header ? header(W, H, m, hh, state) : '');
       const colW = W >= H ? (W - 2 * m - gap) / 2 : W - 2 * m;
-      p2 += listsBlock(m, m + hh + gap, colW, H - 2 * m - hh - gap, state, base * 1.1);
+      p2 += listsBlock(m, top, colW, H - top - m, state, base * 1.1);
       pages.push(p2);
     }
     return { W, H, pages, ratio };
@@ -236,15 +237,14 @@
 
   /* --------------------------------------------------------------- dialog */
 
-  const layout = () => ($('exLayout').querySelector('.on') || {}).dataset?.layout || 'sheet';
-  function setLayout(v) {
-    $('exLayout').querySelectorAll('[data-layout]').forEach((b) => {
-      b.classList.toggle('on', b.dataset.layout === v);
-      b.setAttribute('aria-checked', String(b.dataset.layout === v));
-    });
-    const plot = v === 'plot';
-    $('exListsWrap').style.display = plot ? 'none' : '';
-    $('exScaleWrap').style.display = plot ? 'none' : '';
+  // What to include: the first three make a full sheet; with all three off
+  // the plot fills the page on its own (or a tight crop with no page).
+  const incs = () => [...document.querySelectorAll('#dlgExport [data-inc]')];
+  const inc = (k) => { const el = document.querySelector(`#dlgExport [data-inc="${k}"]`); return !el || el.checked; };
+  const layout = () => (inc('header') || inc('lists') || inc('scale') ? 'sheet' : 'plot');
+  function setLayout() {
+    const plot = layout() === 'plot';
+    $('exListsWrap').style.display = inc('lists') ? '' : 'none';
     const fitOpt = $('exPaper').querySelector('[data-plot-only]');
     fitOpt.hidden = !plot;
     fitOpt.disabled = !plot;
@@ -257,12 +257,18 @@
     auto.hidden = !plot;
     auto.disabled = !plot;
     if (!plot && $('exOrient').value === 'auto') $('exOrient').value = 'landscape';
+    if (plot && $('exOrient').value === 'landscape') $('exOrient').value = 'auto';
   }
-  $('exLayout').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-layout]');
-    if (!b) return;
-    setLayout(b.dataset.layout);
-    if (b.dataset.layout === 'plot') $('exOrient').value = 'auto';
+  $('dlgExport').addEventListener('change', (e) => {
+    if (!e.target.matches('[data-inc]')) return;
+    setLayout();
+    preview();
+  });
+  $('dlgExport').addEventListener('click', (e) => {
+    if (e.target.closest('[data-inc-all]')) incs().forEach((el) => (el.checked = true));
+    else if (e.target.closest('[data-inc-plot]')) incs().forEach((el) => (el.checked = !['header', 'lists', 'scale'].includes(el.dataset.inc)));
+    else return;
+    setLayout();
     preview();
   });
 
@@ -275,7 +281,10 @@
       lists: $('exLists').value,
       dpi: +$('exDpi').value,
       grid: $('exGrid').checked,
-      scaleBar: $('exScaleBar').checked,
+      header: inc('header'),
+      incLists: inc('lists'),
+      scaleBar: inc('scale'),
+      hide: Object.fromEntries(incs().filter((el) => !el.checked).map((el) => [el.dataset.inc, true])),
     };
   }
 
@@ -292,18 +301,19 @@
     el.innerHTML = wrapSvg(W, H, pages[0], { w: W * k, h: H * k });
   }
 
-  ['exFormat', 'exPaper', 'exOrient', 'exLists', 'exDpi', 'exGrid', 'exScaleBar'].forEach((id) => $(id).addEventListener('change', preview));
+  ['exFormat', 'exPaper', 'exOrient', 'exLists', 'exDpi', 'exGrid'].forEach((id) => $(id).addEventListener('change', preview));
 
   $('btnExport').onclick = () => {
     let saved = null;
     try {
       saved = JSON.parse(localStorage.getItem('spb.export') || 'null');
     } catch (e) {}
-    setLayout((saved && saved.exLayout) || 'sheet');
     if (saved) Object.entries(saved).forEach(([k, v]) => {
       const el = $(k);
       if (el && k !== 'exLayout') el.type === 'checkbox' ? (el.checked = v) : (el.value = v);
     });
+    if (saved && saved.inc) incs().forEach((el) => { if (el.dataset.inc in saved.inc) el.checked = saved.inc[el.dataset.inc]; });
+    setLayout();
     if (!$('exOrient').value) $('exOrient').value = 'landscape';
     if (!$('exPaper').value) $('exPaper').value = 'A3';
     preview();
@@ -314,8 +324,8 @@
     const o = opts();
     const keep = {};
     ['exFormat', 'exPaper', 'exOrient', 'exLists', 'exDpi'].forEach((k) => (keep[k] = $(k).value));
-    ['exGrid', 'exScaleBar'].forEach((k) => (keep[k] = $(k).checked));
-    keep.exLayout = o.layout;
+    keep.exGrid = $('exGrid').checked;
+    keep.inc = Object.fromEntries(incs().map((el) => [el.dataset.inc, el.checked]));
     try {
       localStorage.setItem('spb.export', JSON.stringify(keep));
     } catch (e) {}

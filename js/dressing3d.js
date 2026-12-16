@@ -191,6 +191,75 @@
     addWorlds(T, root, state, mats);
     addDrape(T, root, state, H);
     addRig(T, root, state, H, mats);
+    addCables(T, root, state);
+  }
+
+
+  // Sound engineer runs in 3D: stage box links, inputs and monitor sends lie
+  // on the deck or the floor (dropping off the stage edge), with the boxes
+  // and the patch bay as small cases.
+  function addCables(T, root, state) {
+    const app = SP.app;
+    if (!app || !app.engOn || !app.engOn()) return;
+    let plan;
+    try { plan = app.cablePlan(); } catch (e) { return; }
+    const g = new T.Group();
+    const mat = (c) => new T.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.1 });
+    const M = { loom: mat(0x111113), main: mat(0x050506), input: mat(0x7a7a82), send: mat(0x3a3a40) };
+    const up = new T.Vector3(0, 1, 0);
+    const seg = (a, b, r, m) => {
+      const v = new T.Vector3().subVectors(b, a);
+      const L = v.length();
+      if (L < 0.01) return;
+      const c = new T.Mesh(new T.CylinderGeometry(r, r, L, 8, 1), m);
+      c.position.copy(a).addScaledVector(v, 0.5);
+      c.quaternion.setFromUnitVectors(up, v.normalize());
+      g.add(c);
+    };
+    const run = (pts, r, m) => {
+      if (!pts || pts.length < 2) return;
+      // walk the run in short steps so it follows the deck, drops off the edge and runs along the floor
+      const out = [];
+      const hAt = (x, y) => app.floorHeightAt({ x, y }) + r + 0.2;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        const L = Math.hypot(b.x - a.x, b.y - a.y);
+        const n = Math.max(1, Math.ceil(L / 6));
+        for (let k = 0; k <= n; k++) {
+          const x = a.x + ((b.x - a.x) * k) / n, y = a.y + ((b.y - a.y) * k) / n;
+          const h = hAt(x, y);
+          const last = out[out.length - 1];
+          if (last && Math.abs(last.y - h) > 0.5) out.push(new T.Vector3(x, last.y, y)); // over the edge, then down
+          out.push(new T.Vector3(x, h, y));
+        }
+      }
+      // keep corners and drops only
+      const keep = out.filter((p, i) => {
+        if (i === 0 || i === out.length - 1) return true;
+        const a = out[i - 1], b = out[i + 1];
+        const d1 = new T.Vector3().subVectors(p, a), d2 = new T.Vector3().subVectors(b, p);
+        if (d1.lengthSq() < 1e-6) return false;
+        return d1.normalize().distanceTo(d2.normalize()) > 1e-3;
+      });
+      for (let i = 0; i < keep.length - 1; i++) seg(keep[i], keep[i + 1], r, m);
+    };
+    plan.inputs.forEach((r) => run(r.pts, 0.45, M.input));
+    plan.sends.forEach((r) => run(r.pts, 0.55, M.send));
+    plan.looms.filter((r) => r.used).forEach((r) => run(r.pts, 1.1, M.loom));
+    if (plan.main) run(plan.main.pts, 1.6, M.main);
+    plan.boxes.forEach((b) => {
+      const h = app.floorHeightAt(b);
+      const m = new T.Mesh(new T.BoxGeometry(20, 9, 14), mat(b.colour ? new T.Color(b.colour) : 0x1a1a1c));
+      m.position.set(b.x, h + 4.5, b.y);
+      g.add(m);
+    });
+    if (plan.pb) {
+      const h = app.floorHeightAt(plan.pb);
+      const m = new T.Mesh(new T.BoxGeometry(34, 22, 18), mat(0x0c0c0d));
+      m.position.set(plan.pb.x, h + 11, plan.pb.y);
+      g.add(m);
+    }
+    root.add(g);
   }
 
   // height of the floor under a point: inside an off-stage area it is that area's height
