@@ -4,4 +4,4 @@
    "Ask the free AI" button; the built-in reader still works without it.
    This address is not a secret: the Gemini key stays inside the script. */
 window.SP = window.SP || {};
-window.SP.config = Object.assign({ aiUrl: '' }, window.SP.config || {});
+window.SP.config = Object.assign({ aiUrl: 'https://script.google.com/macros/s/AKfycbwGwMfmN3WGNu404jo7sR2MuzvPaS9WTqpJNgME047KChhpmqu4iE_zWauFlEe6weLbjQ/exec' }, window.SP.config || {});
