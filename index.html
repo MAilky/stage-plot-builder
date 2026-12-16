@@ -37,6 +37,7 @@
         <div class="menu-pop import-pop" id="importMenu" hidden>
           <button id="btnImportPlot" title="Reads a stage plot from a PDF or a picture (JPEG, PNG, WebP, GIF, BMP). You check each picture before it is placed.">Stage plot (PDF or picture)…<small>Starts a new plot from it</small></button>
           <button id="btnImportChans">Channel list…<small>PDF, Excel or CSV: fills the inputs and stage boxes</small></button>
+          <button id="btnImportBoth">Stage plot + channel list…<small>Upload both: lays out the plot, then sets up the boxes and inputs</small></button>
         </div>
       </div>
       <button id="btnHelp" class="rail-help" title="Mouse, trackpad and keyboard shortcuts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg><span>Help</span></button>
@@ -205,6 +206,36 @@
   </dialog>
   <datalist id="gearNames"></datalist>
 
+  <dialog id="dlgWizard" class="dlg dlg-wide">
+    <div class="wz-head"><h2 id="wzTitle">Import</h2><span class="muted small" id="wzSteps"></span></div>
+    <section data-page="files" hidden>
+      <p class="muted">Upload both and I'll lay out the plot, then read the channel list and set up the stage boxes to match. You check everything before it's built.</p>
+      <div class="wz-files">
+        <label class="wz-file"><b>Stage plot</b><span class="muted small">PDF or picture (JPEG, PNG, WebP…)</span><input type="file" id="wzPlot" accept=".pdf,application/pdf,image/*" /></label>
+        <label class="wz-file"><b>Channel list</b><span class="muted small">PDF from Excel/Numbers/Word, Excel or CSV</span><input type="file" id="wzList" accept=".pdf,.csv,.tsv,.txt,.xlsx,.xls,.xlsm,.ods,.numbers,application/pdf,text/csv" /></label>
+      </div>
+    </section>
+    <section data-page="boxes" hidden>
+      <p id="wzBoxQ"></p>
+      <div class="wz-scroll"><table class="list wz-table"><thead><tr><th></th><th>Colour</th><th>Name</th><th>Where</th><th>Ch used</th><th>Size</th><th></th></tr></thead><tbody id="wzBoxRows"></tbody></table></div>
+      <div class="btn-row"><button data-wz="addbox">+ Add a box</button></div>
+    </section>
+    <section data-page="chans" hidden>
+      <p><span id="wzChanQ"></span> Untick channels you don't want on the plot, or tick a whole group on or off. Change a channel's box, socket or group here.</p>
+      <div class="wz-groups" id="wzGroups"></div>
+      <div class="btn-row"><button data-wz="unspare">Untick spares &amp; unused</button><button data-wz="all">Tick all</button><button data-wz="none">Untick all</button>
+        <label class="wz-opt"><input type="checkbox" id="wzKeepNum" checked /> Keep the list's channel numbers (unticked ones become spares)</label></div>
+      <div class="wz-scroll"><table class="list wz-table"><thead><tr><th></th><th>Ch</th><th>Name</th><th>Mic / DI</th><th>Box</th><th>Socket</th><th>Group</th></tr></thead><tbody id="wzChanRows"></tbody></table></div>
+      <datalist id="wzGroupList"></datalist>
+    </section>
+    <div class="dlg-actions">
+      <button data-close>Cancel</button>
+      <button id="wzBack">Back</button>
+      <button id="wzNext" class="primary">Next</button>
+      <button id="wzBuild" class="primary" hidden>Build it</button>
+    </div>
+  </dialog>
+
   <input type="file" id="fileOpen" accept=".json,application/json" hidden />
   <input type="file" id="fileImage" accept="image/*" hidden />
 
@@ -239,6 +270,7 @@
   <script src="js/plotimport.js"></script>
   <script src="js/config.js"></script>
   <script src="js/plotimage.js"></script>
+  <script src="js/importwizard.js"></script>
   <script src="js/app.js"></script>
   <script src="js/export.js"></script>
   <script src="js/dressing3d.js"></script>

@@ -1209,6 +1209,13 @@
   document.addEventListener('click', (e) => { if (!e.target.closest('.rail-import')) $('importMenu').hidden = true; });
   $('btnImportPlot').onclick = () => { $('importMenu').hidden = true; $('plotFile').value = ''; $('plotFile').click(); };
   $('btnImportChans').onclick = () => { $('importMenu').hidden = true; $('chanFile').value = ''; $('chanFile').click(); };
+  $('btnImportBoth').onclick = async () => {
+    $('importMenu').hidden = true;
+    const f = await SP.importWizard.pickBoth();
+    if (!f) return;
+    if (f.plot) await importPlot(f.plot);
+    if (f.list) await importChannelList(f.list, { both: !!f.plot });
+  };
   $('chanFile').addEventListener('change', (e) => { const fl = e.target.files[0]; if (fl) importChannelList(fl); });
   $('btnHelp').onclick = () => ($('help').hidden = !$('help').hidden);
   $('help').addEventListener('click', (e) => {
@@ -1391,7 +1398,7 @@
         const it = c.itemId ? getItem(c.itemId) : null;
         const hl = it && sel.has(it.id) ? ' class="hl"' : '';
         return `<tr data-ch="${c.id}"${hl}><td class="num">${i + 1}</td>
-        <td><input data-f="name" value="${esc(c.name)}"/>${it ? `<span class="src" data-pick="${it.id}">${esc(it.label || getDef(it.ref).name)}</span>` : ''}</td>
+        <td><input data-f="name" value="${esc(c.name)}"/>${c.group ? `<span class="ch-grp">${esc(c.group)}</span>` : ''}${it ? `<span class="src" data-pick="${it.id}">${esc(it.label || getDef(it.ref).name)}</span>` : ''}</td>
         <td><input data-f="mic" value="${esc(c.mic)}" placeholder="Mic / DI"/></td>
         <td><input data-f="stand" value="${esc(c.stand)}" placeholder="Stand"/></td>
         <td class="act"><button data-mv="-1" title="Move up">↑</button><button data-mv="1" title="Move down">↓</button><button data-rm title="Remove">×</button></td></tr>`;
@@ -2127,15 +2134,41 @@
     const skipped = r.unplaced.length - picked.length;
     toast(`Imported ${placed} things${boxes.length ? ', ' + boxes.length + ' colour-coded stage boxes' : ''}. ${skipped ? skipped + ' pictures were skipped. ' : ''}Undo puts your old plot back.`);
   }
-  async function importChannelList(file) {
+  async function importChannelList(file, opt = {}) {
     let res;
     try {
+      toast('Reading the channel list…');
       res = await SP.chanImport.readFile(file);
     } catch (err) {
       toast(err.message || 'Could not read that file.');
       return;
     }
     if (!res.channels.length) { toast('No channels found in that file.'); return; }
+    // boxes already on the plot (e.g. coloured frames on an imported plot)
+    const onPlot = (eng().boxes || []).filter((b) => b.colour);
+    // match by colour name, one box each ("Orange" to the orange frame);
+    // a second pass lets near shades pair up (Blue with Lt Blue)
+    const cname = (h) => (h ? SP.chanImport.colourName(h) : '');
+    const pairs = new Map();
+    const free = onPlot.slice();
+    const pass = (same) => res.boxes.forEach((b) => {
+      if (!b.colour || pairs.has(b.name)) return;
+      const n = cname(b.colour);
+      const i = free.findIndex((p) => same(n, cname(p.colour)));
+      if (i >= 0) { pairs.set(b.name, free[i]); free.splice(i, 1); }
+    });
+    pass((a, b) => a === b);
+    pass((a, b) => a.replace(/^Lt /, '') === b.replace(/^Lt /, ''));
+    const near = (b) => pairs.get(b.name) || null;
+    const checked = await SP.importWizard.check(res, { both: opt.both, match: (b) => (near(b) ? 'On the plot \u2713' : '') });
+    if (!checked) return;
+    const plotSpot = {};
+    checked.boxes.forEach((b) => { const m = pairs.get(b.origName || b.name); if (m) plotSpot[b.name] = { x: m.x, y: m.y }; });
+    res = {
+      ...res,
+      channels: checked.channels,
+      boxes: checked.boxes.map((b) => ({ name: b.name, ch: b.ch, colour: b.colour, area: b.area, n: checked.channels.filter((c) => c.box === b.name).length })),
+    };
     const norm = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const old = state.channels.slice();
     const taken = new Set();
@@ -2159,9 +2192,9 @@
       });
     }
     const chans = res.channels.map((r) => {
-      const m = match(r.name);
       const b = r.box && boxes.find((x) => x.name === r.box);
-      return { id: uid('c'), itemId: m ? m.itemId : null, name: r.name, mic: r.mic || (m && m.mic) || '', stand: r.stand || (m && m.stand) || '', notes: r.notes || (m && m.notes) || '', colour: r.colour || (m && m.colour) || null, box: b ? b.id : null };
+      const m = r.spare ? null : match(r.name);
+      return { id: uid('c'), itemId: m ? m.itemId : null, name: r.name, mic: r.mic || (m && m.mic) || '', stand: r.stand || (m && m.stand) || '', notes: r.notes || (m && m.notes) || '', colour: r.colour || (m && m.colour) || null, box: b ? b.id : null, socket: b && r.patch ? r.patch : null, group: r.group || '' };
     });
     // a box goes where most of its channels are: the Position column first
     // ("Drums", "Off SR", "Keys Riser USL"), else the gear they matched on the plot
@@ -2172,13 +2205,17 @@
         const votes = {};
         rows.forEach((r) => r.pos && (votes[r.pos.trim().toLowerCase()] = (votes[r.pos.trim().toLowerCase()] || 0) + 1));
         const top = Object.entries(votes).sort((p, q) => q[1] - p[1])[0];
-        let pt = top ? posPoint(top[0]) : null;
+        const src = res.boxes.find((x) => x.name === b.name);
+        let pt = plotSpot[b.name] ? { ...plotSpot[b.name], exact: true } : null;
+        if (!pt && src && src.area) pt = posPoint(src.area);
+        if (!pt) pt = top ? posPoint(top[0]) : null;
         if (!pt) {
           const src = chans.filter((c) => c.box === b.id && c.itemId).map((c) => getItem(c.itemId)).filter(Boolean);
           if (src.length) pt = { x: src.reduce((t, s) => t + s.x, 0) / src.length, y: Math.min(...src.map((s) => s.y)), item: true };
         }
         if (!pt) return;
         let x = pt.x, y = pt.item ? Math.max(BOX_D, pt.y - 30) : pt.y;
+        if (pt.exact) { taken.push({ x, y }); b.x = x; b.y = y; return; }
         // boxes for the same spot sit side by side
         while (taken.some((q) => Math.abs(q.x - x) < BOX_W + 4 && Math.abs(q.y - y) < BOX_D + 4)) x += BOX_W + 6;
         taken.push({ x, y });
@@ -2191,7 +2228,9 @@
     commit();
     renderAll();
     const linked = chans.filter((c) => c.itemId).length;
-    toast(`${res.warn ? res.warn + ' ' : ''}Read ${chans.length} channels${res.boxes.length ? ' into ' + res.boxes.length + ' stage boxes' : ''}. ${linked} matched gear on the plot. Undo puts the old list back.`);
+    setTab('engineer');
+    fitView();
+    toast(`${res.warn ? res.warn + ' ' : ''}Built ${chans.filter((c) => !/^spare$/i.test(c.name)).length} channels${res.boxes.length ? ' on ' + res.boxes.length + ' stage boxes' : ''}. Drag the boxes to where they sit; the list on the left shows each box and socket. Undo puts the old list back.`);
   }
   const sboxes = () => eng().boxes;
   function sourcesOnStage() {
@@ -2306,7 +2345,7 @@
       if (!src) {
         // on the list but not on the plot: patched, but no run to measure
         let patch = null;
-        if (box) { patch = used.get(box.id) + 1; used.set(box.id, patch); }
+        if (box) { const nx = used.get(box.id) + 1; used.set(box.id, nx); patch = c.socket && c.box === box.id ? c.socket : nx; }
         inputs.push({ c, ch: i + 1, name: c.name, src: null, box, manual, patch, pts: null, len: 0, cable: null, off: true });
         return;
       }
@@ -2315,7 +2354,7 @@
         box = byDist.find((b) => used.get(b.id) < b.ch) || byDist[0] || null;
       }
       let patch = null;
-      if (box) { patch = used.get(box.id) + 1; used.set(box.id, patch); }
+      if (box) { const nx = used.get(box.id) + 1; used.set(box.id, nx); patch = c.socket && c.box === box.id ? c.socket : nx; }
       const to = box || mw;
       if (!to) { inputs.push({ c, ch: i + 1, name: c.name, src, box: null, manual, patch, pts: null, len: 0, cable: null }); return; }
       // a mic to its local box is a short direct run; straight to monitor world goes round the edge

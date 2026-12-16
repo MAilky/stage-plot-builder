@@ -47,14 +47,14 @@
   }
 
   const HEAD = {
-    ch: /^(ch|chan|channel|input|inp|in|#|no|num|number|ch\s*no|ch\s*#|input\s*no)\.?$/i,
+    ch: /^(ch|chan|channel|input|inp|in|#|no|num|number|ch\s*no|ch\s*#|input\s*no|split|line)\.?$/i,
     name: /^(name|source|instrument|inst|item|description|desc|label|channel name|input name|what)/i,
     pos: /^(position|pos|location|loc|where|area|stage pos)/i,
     phantom: /^(48\s*v|phantom|\+48|p48|48)$/i,
     mic: /(mic|^di$|d\.i|transducer|pickup|model)/i,
     stand: /stand/i,
-    box: /(box|^sat|satellite|stage\s*rack|rack|snake|split|^sub|^sb$|stage\s*input)/i,
-    patch: /(patch|socket|port|^line$|input\s*on\s*box|box\s*ch|box\s*input|stage\s*ch)/i,
+    box: /(box|^sat|satellite|stage\s*rack|rack|snake|^sub|^sb$|stage\s*input)/i,
+    patch: /(patch|socket|port|input\s*on\s*box|box\s*ch|box\s*input|stage\s*ch)/i,
     colour: /colou?r/i,
     notes: /(note|comment|remark|insert)/i,
   };
@@ -117,23 +117,39 @@
         if (words > (rows.length - start) / 2) { map.name = c; break; }
       }
     }
+    // no channel column: the first column of mostly rising whole numbers
+    if (map.ch === undefined) {
+      const cols = rows[start] ? rows[start].length : 0;
+      for (let c = 0; c < cols; c++) {
+        if (Object.values(map).includes(c)) continue;
+        const v = rows.slice(start).map((r) => r[c]).filter((x) => x !== '');
+        if (v.length > 3 && v.filter((x) => /^\d{1,3}$/.test(x)).length > v.length * 0.9) { map.ch = c; break; }
+      }
+    }
+    const grid = gridColumns(rows, start, map, head ? rows[head.idx] : null);
     const get = (r, k) => (map[k] === undefined ? '' : r[map[k]] || '');
     const channels = [];
     rows.slice(start).forEach((r) => {
       const name = get(r, 'name');
       if (!name) return;
-      let box = '', patch = null;
-      const pv = get(r, 'patch'), bv = get(r, 'box');
-      const sp = splitPatch(pv) || splitPatch(bv);
-      if (sp) { box = boxName(sp.box); patch = sp.patch; }
-      else {
-        if (bv) box = boxName(bv);
-        if (/^\d+$/.test(pv)) patch = +pv;
+      let box = '', patch = null, colour = null;
+      const g = grid.find((col) => /^\d{1,2}$/.test(r[col.i] || ''));
+      if (g) { box = g.name; patch = +r[g.i]; colour = g.colour; }
+      else if (!grid.length) {
+        const pv = get(r, 'patch'), bv = get(r, 'box');
+        const sp = splitPatch(pv) || splitPatch(bv);
+        if (sp) { box = boxName(sp.box); patch = sp.patch; }
+        else {
+          if (bv) box = boxName(bv);
+          if (/^\d+$/.test(pv)) patch = +pv;
+        }
       }
       const chn = parseInt(get(r, 'ch'), 10);
       const ph = get(r, 'phantom');
-      const notes = [ph && !/^(no|n|-|0|off)$/i.test(ph) ? '48V' : '', get(r, 'notes')].filter(Boolean).join(' · ');
-      channels.push({ ch: isNaN(chn) ? null : chn, name, mic: get(r, 'mic'), stand: get(r, 'stand'), notes, pos: get(r, 'pos'), box, patch, colour: colourOf(get(r, 'colour')) || (box ? colourOf(box) : null), colourName: get(r, 'colour') });
+      const gridText = grid.map((col) => r[col.i] || '').filter((v) => v && !/^\d{1,2}$/.test(v) && v.length > 3).join(' ');
+      const notes = [ph && !/^(no|n|-|0|off)$/i.test(ph) ? '48V' : '', get(r, 'notes'), gridText].filter(Boolean).join(' · ');
+      const unused = /\b(unused|not used|spare|may go away|tbc|n\/a)\b/i.test(name + ' ' + get(r, 'notes'));
+      channels.push({ ch: isNaN(chn) ? null : chn, name, mic: get(r, 'mic'), stand: get(r, 'stand'), notes, pos: get(r, 'pos'), box, patch, colour: colour || colourOf(get(r, 'colour')) || (box ? colourOf(box) : null), colourName: get(r, 'colour'), unused });
     });
     channels.sort((a, b) => (a.ch == null || b.ch == null ? 0 : a.ch - b.ch));
     // keep the file's channel numbers: fill gaps with spares, drop spares at the end
@@ -148,7 +164,7 @@
     channels.forEach((c) => {
       if (!c.box) return;
       let b = boxes.find((x) => x.name === c.box);
-      if (!b) { b = { name: c.box, n: 0, top: 0, colours: {} }; boxes.push(b); }
+      if (!b) { const gc = grid.find((x) => x.name === c.box); b = { name: c.box, n: 0, top: 0, colours: {}, area: gc ? gc.area : '' }; boxes.push(b); }
       b.n++;
       if (c.patch) b.top = Math.max(b.top, c.patch);
       if (c.colour) b.colours[c.colour] = (b.colours[c.colour] || 0) + 1;
@@ -159,7 +175,42 @@
       const top = Object.entries(b.colours).sort((p, q) => q[1] - p[1])[0];
       b.colour = top ? top[0] : colourOf(b.name);
     });
-    return { channels, boxes, map, header: !!head };
+    // a patch grid lists its boxes left to right; keep that order
+    if (grid.length) boxes.sort((p, q) => grid.findIndex((g) => g.name === p.name) - grid.findIndex((g) => g.name === q.name));
+    return { channels, boxes, map, header: !!head, grid: grid.length > 0 };
+  }
+
+  // A patch grid: one column per stage box (headed with its colour and/or
+  // where it lives, e.g. "Drum riser · brown", "RF", "Video"), with the socket
+  // number written in the box's column on each channel's row.
+  function gridColumns(rows, start, map, headRow) {
+    if (!headRow) return [];
+    const used = new Set(Object.values(map));
+    const data = rows.slice(start);
+    const cols = [];
+    headRow.forEach((h, i) => {
+      if (used.has(i) || !h) return;
+      const v = data.map((r) => r[i] || '').filter(Boolean);
+      const ints = v.filter((x) => /^\d{1,2}$/.test(x)).length;
+      const short = v.filter((x) => !/^\d{1,2}$/.test(x) && x.length <= 3).length;
+      const colWord = String(h).split(/[^a-z]+/i).find((w) => w.length > 2 && colourOf(w));
+      cols.push({ i, h: String(h), ints, share: ints / Math.max(1, ints + short), colWord });
+    });
+    const isGrid = (c) => c.ints >= 2 && c.share >= 0.6;
+    const coloured = cols.filter((c) => c.colWord && isGrid(c));
+    if (coloured.length < 2) return [];
+    // plain columns sitting among / beside the coloured ones (RF, Video) belong too
+    const lo = Math.min(...coloured.map((c) => c.i)), hi = Math.max(...coloured.map((c) => c.i));
+    const out = cols.filter((c) => isGrid(c) && (c.colWord || (c.i >= lo - 2 && c.i <= hi + 3)));
+    const seen = {};
+    return out.map((c) => {
+      const words = c.h.replace(/\s+/g, ' ').trim();
+      let name = c.colWord ? c.colWord[0].toUpperCase() + c.colWord.slice(1).toLowerCase() : words.split(' ').map((w) => (w.length <= 3 ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1).toLowerCase())).join(' ');
+      seen[name] = (seen[name] || 0) + 1;
+      if (seen[name] > 1) name += ' ' + seen[name];
+      const area = c.colWord ? words.replace(new RegExp('\\b' + c.colWord + '\\b', 'i'), '').replace(/\s+/g, ' ').trim() : '';
+      return { i: c.i, name: name.slice(0, 14), colour: c.colWord ? colourOf(c.colWord) : null, area: area.replace(/\b([A-Z])([A-Z]+)\b/g, (m, a, b) => a + b.toLowerCase()) };
+    });
   }
 
   let xlsxLoading = null;
@@ -226,32 +277,79 @@
           else cells.push({ s: it.s, x: it.x, x2: it.x + it.w });
         });
         cells.forEach((c) => (c.s = c.s.replace(/\s+/g, ' ').trim()));
-        lines.push(cells.filter((c) => c.s));
+        const row = cells.filter((c) => c.s);
+        row.y = L.y - pn * 10000;
+        row.words = L.items.map((it) => ({ s: it.s.trim(), x: it.x, x2: it.x + it.w })).filter((w) => w.s);
+        lines.push(row);
       });
     }
     if (lines.length < 2) throw new Error('That PDF has no readable text: it looks like a photo or a scan. Use a PDF saved from Excel, Numbers or Word, or the spreadsheet itself.');
     const asText = lines.map((l) => l.map((c) => c.s));
     const head = findHeader(asText);
     if (!head) return asText;
+    // headings often sit on two or three lines ("Drum / riser / brown"):
+    // gather the lines around the heading line that aren't data rows, and
+    // stack their words into columns; a heading spanning several columns
+    // ("Sub box plan area") is left out
+    const isData = (l) => l.length && /^\d{1,3}$/.test(l[0].s) && l.length > 2;
+    let h1 = head.idx, h2 = head.idx;
+    while (h1 > 0 && head.idx - h1 < 4 && !isData(lines[h1 - 1]) && lines[h1 - 1].length > 1 && Math.abs(lines[h1 - 1].y - lines[head.idx].y) < 30) h1--;
+    while (h2 + 1 < lines.length && h2 - head.idx < 4 && !isData(lines[h2 + 1]) && lines[h2 + 1].length > 1 && Math.abs(lines[h2 + 1].y - lines[head.idx].y) < 30) h2++;
+    let hc = lines[head.idx];
+    if (h2 > h1) {
+      const cells = [];
+      for (let k = h1; k <= h2; k++) lines[k].forEach((c) => cells.push({ ...c, line: k }));
+      cells.sort((a, b) => a.x2 - a.x - (b.x2 - b.x));
+      const colsH = [];
+      const ov = (a, b) => Math.min(a.x2, b.x2) - Math.max(a.x, b.x) > -0.5;
+      cells.forEach((c) => {
+        const hits = colsH.filter((k) => ov(k, c));
+        if (hits.length > 1) return;
+        if (hits.length === 1) { const k = hits[0]; k.parts.push(c); k.x = Math.min(k.x, c.x); k.x2 = Math.max(k.x2, c.x2); }
+        else colsH.push({ x: c.x, x2: c.x2, parts: [c] });
+      });
+      colsH.sort((a, b) => a.x - b.x);
+      hc = colsH.map((k) => ({ x: k.x, x2: k.x2, s: k.parts.sort((a, b) => a.line - b.line).map((p) => p.s).join(' ') }));
+      asText.splice(h1, h2 - h1 + 1, hc.map((c) => c.s));
+      lines.splice(h1, h2 - h1 + 1, hc);
+      head.idx = h1;
+    }
     // column edges from the header, each column runs from halfway between headings
-    const hc = lines[head.idx];
     const starts = hc.map((c) => c.x);
     const edges = starts.map((x, i) => (i === 0 ? -Infinity : (hc[i - 1].x2 + x) / 2));
     const headTxt = asText[head.idx].join('|').toLowerCase();
     const out = [asText[head.idx]];
-    lines.slice(head.idx + 1).forEach((l, k) => {
-      if (asText[head.idx + 1 + k].join('|').toLowerCase() === headTxt) return; // header repeated on the next page
+    // a word belongs to the column whose span it overlaps most...
+    const colOf = (c) => {
+      let best = 0, bo = -Infinity;
+      hc.forEach((h, i) => {
+        const lo = edges[i], hi = i + 1 < hc.length ? edges[i + 1] : Infinity;
+        const o = Math.min(c.x2, hi) - Math.max(c.x, lo);
+        if (o > bo) { bo = o; best = i; }
+      });
+      return best;
+    };
+    const body = lines.slice(head.idx + 1).filter((l, k) => asText[head.idx + 1 + k].join('|').toLowerCase() !== headTxt); // header repeated on the next page
+    // ...unless it starts exactly where most of a column's words start
+    // (left-aligned text under a centred heading)
+    const starts2 = hc.map(() => ({}));
+    body.forEach((l) => (l.words || l).forEach((c) => { const k = Math.round(c.x * 2) / 2; const m = starts2[colOf(c)]; m[k] = (m[k] || 0) + 1; }));
+    const anchors = starts2.map((m) => {
+      const tot = Object.values(m).reduce((a, b) => a + b, 0);
+      const top = Object.entries(m).sort((a, b) => b[1] - a[1])[0];
+      return top && top[1] >= 3 && top[1] >= tot * 0.4 ? +top[0] : null;
+    });
+    body.forEach((l) => {
       const row = hc.map(() => '');
-      l.forEach((c) => {
-        // a cell belongs to the column whose span it overlaps most
-        let best = 0, bo = -Infinity;
-        hc.forEach((h, i) => {
-          const lo = edges[i], hi = i + 1 < hc.length ? edges[i + 1] : Infinity;
-          const o = Math.min(c.x2, hi) - Math.max(c.x, lo);
-          if (o > bo) { bo = o; best = i; }
-        });
+      // place each word on its own, so words that print close together
+      // ("17.5 Audix D6") still land in their own columns
+      (l.words || l).forEach((c) => {
+        let best = colOf(c);
+        let ad = 1.01;
+        anchors.forEach((a, i) => { if (a != null && Math.abs(c.x - a) < ad) { ad = Math.abs(c.x - a); best = i; } });
         row[best] = row[best] ? row[best] + ' ' + c.s : c.s;
       });
+      row.forEach((v, i) => (row[i] = v.replace(/\s+/g, ' ').trim()));
       out.push(row);
     });
     return out;
@@ -290,5 +388,5 @@
     Object.entries(names).forEach(([k, c]) => { const d = (c[0] - rgb[0]) ** 2 + (c[1] - rgb[1]) ** 2 + (c[2] - rgb[2]) ** 2; if (d < bd) { bd = d; best = k; } });
     return best;
   }
-  SP.chanImport = { readFile, interpret, parseDelimited, colourOf, loadPdf, colourName };
+  SP.chanImport = { readFile, interpret, parseDelimited, colourOf, loadPdf, colourName, pdfRows };
 })();
