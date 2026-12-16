@@ -154,25 +154,38 @@
     g.add(g2);
     boxB(g2, w, h * 0.78, d, body, 0, 0, 0);
     // raised back with the screen
-    const sbz = -d / 2 + d * 0.15;
-    const scr = boxB(g2, w * 0.92, h * 0.25, d * 0.3, body, 0, h * 0.72, sbz);
+    // CDJ-3000 style: a 9-inch touch screen nearly the full width of the raised back
+    const sbz = -d / 2 + d * 0.17;
+    const scr = boxB(g2, w * 0.96, h * 0.25, d * 0.34, body, 0, h * 0.72, sbz);
     scr.rotation.x = -0.08;
-    paintedFace(g2, w * 0.74, d * 0.23, 'cdjScreen', 30, (c, cw, ch) => {
-      c.fillStyle = '#050a12';
+    paintedFace(g2, w * 0.86, d * 0.27, 'cdjScreen2', 30, (c, cw, ch) => {
+      c.fillStyle = '#04070c';
       c.fillRect(0, 0, cw, ch);
-      c.fillStyle = '#0f3a6a';
-      c.fillRect(cw * 0.05, ch * 0.1, cw * 0.9, ch * 0.2);
-      c.strokeStyle = '#3ab0ff';
-      c.beginPath();
-      for (let x = 0; x < cw * 0.9; x += 2) c.lineTo(cw * 0.05 + x, ch * 0.2 + Math.sin(x * 0.3) * ch * 0.06 * Math.random());
-      c.stroke();
-      for (let i = 0; i < 6; i++) {
-        c.fillStyle = 'rgba(200,220,255,0.35)';
-        c.fillRect(cw * 0.06, ch * (0.4 + i * 0.09), cw * 0.6, 2);
+      // overview waveform strip and the zoomed waveform above it
+      c.fillStyle = '#0a1d33';
+      c.fillRect(cw * 0.03, ch * 0.06, cw * 0.94, ch * 0.34);
+      for (let x = 0; x < cw * 0.94; x += 1.5) {
+        const a = (0.35 + 0.65 * Math.abs(Math.sin(x * 0.11) * Math.cos(x * 0.031))) * ch * 0.15;
+        c.fillStyle = x % 6 < 3 ? '#3ab0ff' : '#f0a040';
+        c.fillRect(cw * 0.03 + x, ch * 0.23 - a, 1.2, a * 2);
       }
+      c.fillStyle = '#e03030';
+      c.fillRect(cw * 0.5, ch * 0.06, 1.5, ch * 0.34);
+      c.fillStyle = '#7fc8ff';
+      for (let x = 0; x < cw * 0.94; x += 1.5) c.fillRect(cw * 0.03 + x, ch * 0.48 - 2 - Math.abs(Math.sin(x * 0.05)) * 4, 1, 4 + Math.abs(Math.sin(x * 0.05)) * 8);
+      // track info and BPM blocks
+      c.fillStyle = 'rgba(210,225,255,0.55)';
+      c.fillRect(cw * 0.04, ch * 0.62, cw * 0.4, 3);
+      c.fillRect(cw * 0.04, ch * 0.72, cw * 0.28, 3);
+      c.fillStyle = '#123a66';
+      c.fillRect(cw * 0.6, ch * 0.6, cw * 0.15, ch * 0.28);
+      c.fillRect(cw * 0.79, ch * 0.6, cw * 0.17, ch * 0.28);
+      c.fillStyle = '#d8ecff';
+      c.fillRect(cw * 0.63, ch * 0.72, cw * 0.09, 4);
+      c.fillRect(cw * 0.82, ch * 0.72, cw * 0.11, 4);
     }, 0, h * 0.97, sbz + d * 0.04, { glow: 0.8 }).rotation.x = -PI / 2 + 0.32;
     // top plate
-    paintedPlate(g2, w * 0.96, d * 0.68, 'cdjTop', 24, (c, cw, ch) => {
+    paintedPlate(g2, w * 0.96, d * 0.64, 'cdjTop', 24, (c, cw, ch) => {
       c.fillStyle = '#1b1b1d';
       c.fillRect(0, 0, cw, ch);
       // tempo fader on the right
@@ -192,10 +205,10 @@
         c.fillStyle = i % 3 ? '#3a3a3d' : '#2f6fd6';
         c.fillRect(cw * (0.08 + i * 0.1), ch * 0.06, cw * 0.06, ch * 0.05);
       }
-    }, 0, h * 0.78 + 0.01, d * 0.14);
+    }, 0, h * 0.78 + 0.01, d * 0.16);
     // jog wheel
     const jr = Math.min(w, d) * 0.31;
-    const jz = d * 0.12;
+    const jz = d * 0.15;
     cyl(g2, jr, jr, 0.5, std(0x2b2b2e, 0.3, 0.8, { key: 'jogRing' }), 0, h * 0.78, jz, 48);
     cyl(g2, jr * 0.93, jr * 0.93, 0.6, std(0x0c0c0d, 0.4, 0.2, { key: 'jog' }), 0, h * 0.78 + 0.1, jz, 48);
     const jd = add(g2, new T.CircleGeometry(jr * 0.42, 40), std(0x0a1a30, 0.2, 0, { emissive: 0x1a4a8a, emissiveIntensity: 0.6, key: 'jogDisp' }), 0, h * 0.78 + 0.72, jz);

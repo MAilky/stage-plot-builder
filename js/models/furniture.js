@@ -84,12 +84,32 @@
         }
         return;
       }
-      boxB(g, w, 1.2, d, top, 0, h - 1.2, 0);
+      if (o.skirt && !o.wood) rbox(g, w, 1.2, d, 0.35, std(0x202020, 0.85, 0, { key: 'tableFelt' }), 0, h - 0.6, 0);
+      else boxB(g, w, 1.2, d, top, 0, h - 1.2, 0);
       if (o.cloth || o.skirt) {
         // black stage skirt on three sides
-        const sk = std(o.clothColor || 0x0d0d0d, 0.95, 0, { key: 'skirt' + (o.clothColor || '') });
-        boxB(g, w, h - 1.2, 0.3, sk, 0, 0, d / 2 - 0.15);
-        [-1, 1].forEach((sx) => boxB(g, 0.3, h - 1.2, d, sk, sx * (w / 2 - 0.15), 0, 0));
+        // box-pleated stage skirt clipped under the top edge, hanging to the floor
+        const sk = M('skirtP' + (o.clothColor || ''), () => {
+          const m = std(o.clothColor || 0x141414, 0.95).clone();
+          m.side = T.DoubleSide;
+          return m;
+        });
+        const sh = h - 0.9;
+        const pleat = (len, x, z, ry) => {
+          const n = Math.max(8, Math.round(len * 2));
+          const geo = new T.PlaneGeometry(len, sh, n, 1);
+          const p = geo.attributes.position;
+          for (let i = 0; i < p.count; i++) p.setZ(i, 0.32 * Math.abs(Math.sin((p.getX(i) / 2.4) * PI)));
+          geo.computeVertexNormals();
+          const m = add(g, geo, sk, x, sh / 2 + 0.1, z);
+          m.rotation.y = ry;
+          return m;
+        };
+        pleat(w + 0.8, 0, d / 2 + 0.05, 0);
+        [-1, 1].forEach((sx) => pleat(d + 0.8, sx * (w / 2 + 0.05), 0, sx * PI / 2));
+        // clip strip along the top edge
+        boxB(g, w + 0.5, 1.0, 0.35, sk, 0, h - 1.6, d / 2 + 0.2);
+        [-1, 1].forEach((sx) => boxB(g, 0.35, 1.0, d + 0.4, sk, sx * (w / 2 + 0.2), h - 1.6, 0));
         if (o.cloth) boxB(g, w + 0.4, 0.4, d + 0.4, sk, 0, h - 0.2, 0);
       }
       // folding trestle legs
@@ -318,20 +338,52 @@
 
   /* ----------------------------------------------- effects and safety */
 
+  // Drum fan on a yoke: round wire guard front and back, a short steel drum, three blades, motor behind.
   S.define('fan', {
     build(g, o, w, h, d) {
-      const m = std(0x1c1c1c, 0.5, 0.4);
-      const r = Math.min(w, h) * 0.45;
-      const cy = h - r;
-      [-1, 1].forEach((sx) => rod(g, [sx * w * 0.4, 0.5, 0], [sx * r * 1.02, cy, 0], 0.5, m));
-      boxB(g, w * 0.9, 1, d * 0.6, m, 0, 0, 0);
-      const ring = S.util.torus(g, r, 0.4, m, 0, cy, 0, 0);
-      for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * PI;
-        rod(g, [Math.cos(a) * r, cy + Math.sin(a) * r, d * 0.2], [-Math.cos(a) * r, cy - Math.sin(a) * r, d * 0.2], 0.06, MAT.chrome());
+      const m = std(0x26282b, 0.45, 0.55, { key: 'fanSteel' });
+      const wire = std(0xb9bcc0, 0.3, 0.9, { key: 'fanWire' });
+      const R = Math.max(4, Math.min(w / 2 - 1.4, h * 0.45));
+      const cy = h - R - 0.4;
+      const dd = Math.min(d * 0.45, R * 0.45);
+      const head = new T.Group();
+      head.position.set(0, cy, 0);
+      head.rotation.x = -0.12; // tipped up a little toward the performer
+      g.add(head);
+      const shell = add(head, new T.CylinderGeometry(R, R, dd, 72, 1, true), M('fanShell', () => new T.MeshStandardMaterial({ color: 0x26282b, roughness: 0.45, metalness: 0.55, side: T.DoubleSide })));
+      shell.rotation.x = PI / 2;
+      [dd / 2, -dd / 2].forEach((z, k) => {
+        S.util.torus(head, R, 0.3, m, 0, 0, z, 0, 72);
+        [0.33, 0.66].forEach((f) => S.util.torus(head, R * f, 0.06, wire, 0, 0, z + (k ? -0.2 : 0.2), 0, 48));
+        const n = k ? 12 : 20;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * PI * 2;
+          rod(head, [Math.cos(a) * R * 0.12, Math.sin(a) * R * 0.12, z + (k ? -0.6 : 0.6)], [Math.cos(a) * R, Math.sin(a) * R, z], 0.05, wire, 6);
+        }
+      });
+      // blades and hub
+      const bm = std(0x3a3d41, 0.4, 0.6, { key: 'fanBlade' });
+      for (let i = 0; i < 3; i++) {
+        const bl = new T.Group();
+        bl.rotation.z = (i / 3) * PI * 2;
+        head.add(bl);
+        const b = add(bl, new T.CylinderGeometry(R * 0.26, R * 0.12, R * 0.78, 24), bm, 0, R * 0.45, 0);
+        b.scale.z = 0.12;
+        b.rotation.y = 0.45;
       }
-      cyl(g, r * 0.25, r * 0.25, d * 0.4, m, 0, cy, 0).rotation.x = PI / 2;
-      return ring;
+      cyl(head, R * 0.14, R * 0.14, dd * 0.5, m, 0, -dd * 0.25, 0, 32).rotation.x = PI / 2;
+      const mot = cyl(head, R * 0.3, R * 0.3, dd * 0.9, m, 0, 0, 0, 40);
+      mot.rotation.x = PI / 2;
+      mot.position.set(0, 0, -dd / 2 - dd * 0.45);
+      // yoke, pivot knobs and two foot bars
+      const yx = R + 0.9;
+      [-1, 1].forEach((sx) => {
+        rod(g, [sx * yx, 1.2, 0], [sx * yx, cy, 0], 0.55, m, 16);
+        rod(g, [sx * R, cy, 0], [sx * yx, cy, 0], 0.4, m, 12);
+        cyl(g, 1.0, 1.0, 0.7, std(0x111111, 0.5), sx * (yx + 0.35), cy, 0, 24).rotation.z = PI / 2;
+        boxB(g, 1.6, 1.2, Math.min(d, R * 1.6), m, sx * yx, 0, 0);
+      });
+      rod(g, [-yx, 1.2, 0], [yx, 1.2, 0], 0.5, m, 12);
     },
   });
 
@@ -435,19 +487,57 @@
   });
 
   // Barrier (Mojo-style crowd barrier section): steel frame, foot plate toward the audience
+  // Crowd barrier (Mojo-style section): the crowd stands on the foot plate (+z, audience side), a steel
+  // face with a padded top rail, A-frame braces and a step on the pit side (-z) for security.
   S.define('barrier', {
     build(g, o, w, h, d) {
-      const st = std(0x8e9296, 0.45, 0.7, { key: 'barrierSteel' });
-      const plateD = d * 0.65;
-      boxB(g, w, 0.4, plateD, std(0x6e7276, 0.6, 0.6, { key: 'barrierPlate' }), 0, 0, d / 2 - plateD / 2);
-      // upright face on the stage side, struts down to the plate
-      boxB(g, w, h - 2, 0.4, st, 0, 1, -d / 2 + 6);
+      const st = std(0x9a9ea3, 0.4, 0.75, { key: 'barrierSteel' });
+      const plate = M('barrierPlate', () => new T.MeshStandardMaterial({
+        // aluminium tread plate: raised diagonal bars
+        map: canvasTex('treadPlate', 128, 128, (c, cw, ch) => {
+          c.fillStyle = '#b8bbbf';
+          c.fillRect(0, 0, cw, ch);
+          for (let y = 0; y < 4; y++)
+            for (let x = 0; x < 4; x++) {
+              c.save();
+              c.translate(x * 32 + 16, y * 32 + 16);
+              c.rotate((x + y) % 2 ? 0.785 : -0.785);
+              c.fillStyle = '#e4e6e8';
+              c.fillRect(-9, -2.5, 18, 5);
+              c.fillStyle = '#7d8084';
+              c.fillRect(-9, 2.5, 18, 1.5);
+              c.restore();
+            }
+        }, [8, 8]),
+        color: 0xffffff,
+        roughness: 0.45,
+        metalness: 0.6,
+      }));
+      const zp = -d / 2 + d * 0.36; // face line
+      const plateD = d / 2 - zp;
+      boxB(g, w, 0.35, plateD, plate, 0, 0, zp + plateD / 2);
+      // face: a steel sheet with stiffening ribs, leaning back slightly toward the pit
+      const face = new T.Group();
+      face.position.set(0, 0, zp);
+      face.rotation.x = -0.08;
+      g.add(face);
+      boxB(face, w, h - 3, 0.2, st, 0, 0.35, 0);
+      [0.3, 0.6].forEach((f) => boxB(face, w, 1.2, 0.5, st, 0, (h - 3) * f, -0.3));
+      [-1, 1].forEach((sx) => boxB(face, 1.6, h - 2, 1.6, st, sx * (w / 2 - 0.8), 0, -0.8));
+      // top rail with a padded cover
+      const top = rod(face, [-w / 2, h - 2, -0.4], [w / 2, h - 2, -0.4], 1.1, st, 24);
+      top.castShadow = true;
+      rod(face, [-w / 2 + 0.5, h - 1.2, -0.4], [w / 2 - 0.5, h - 1.2, -0.4], 1.5, std(0x1a1a1a, 0.8, 0, { key: 'barrierPad' }), 24);
+      // pit side: A-frame braces at each end down to a floor rail, and a step
+      const fy = h - 3;
+      const zb = -d / 2 + 0.8;
       [-1, 1].forEach((sx) => {
-        const x = sx * (w / 2 - 1);
-        rod(g, [x, h - 2, -d / 2 + 6], [x, 0.5, d / 2 - 2], 0.7, st);
-        rod(g, [x, h * 0.5, -d / 2 + 6], [x, 0.5, -d / 2 + 0.5], 0.7, st);
+        const x = sx * (w / 2 - 1.2);
+        rod(g, [x, fy, zp - 1], [x, 0.8, zb], 0.75, st, 16);
+        rod(g, [x, 0.8, zb], [x, 0.8, zp], 0.75, st, 16);
       });
-      rod(g, [-w / 2, h - 1, -d / 2 + 6], [w / 2, h - 1, -d / 2 + 6], 1.2, st);
+      rod(g, [-w / 2 + 1.2, 0.8, zb], [w / 2 - 1.2, 0.8, zb], 0.75, st, 16);
+      boxB(g, w - 4, 0.5, (zp - zb) * 0.55, plate, 0, 9, zp - 1 - (zp - zb) * 0.3);
     },
   });
 })();

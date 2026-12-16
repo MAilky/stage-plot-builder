@@ -167,10 +167,11 @@
         for (let y = 0; y < h; y += s)
           for (let x = 0; x < w; x += s) {
             const across = ((x + y) / s) % 2 === 0;
-            g.fillStyle = 'rgba(150,150,140,0.35)';
+            // Marshall-style basketweave: pale threads woven over black, so the cloth reads grey from a distance
+            g.fillStyle = 'rgba(190,186,172,0.62)';
             for (let k = 2; k < s; k += 4) {
-              if (across) g.fillRect(x + 1, y + k, s - 2, 1.5);
-              else g.fillRect(x + k, y + 1, 1.5, s - 2);
+              if (across) g.fillRect(x + 1, y + k, s - 2, 2);
+              else g.fillRect(x + k, y + 1, 2, s - 2);
             }
           }
       }, [6, 6]),
@@ -609,6 +610,24 @@
     return pr;
   }
 
+  // Seen from straight above, lacquer (clearcoat) reflects the bright ceiling and washes varnished
+  // wood and painted tops out to pink or grey. The plan picture swaps those for a satin version.
+  const satinMats = new Map();
+  function satinForPlan(root) {
+    root.traverse((m) => {
+      if (!m.isMesh) return;
+      const swap = (mat) => {
+        if (!mat || !mat.isMeshPhysicalMaterial || !(mat.clearcoat > 0)) return mat;
+        if (!satinMats.has(mat.uuid)) {
+          const sm = new T.MeshStandardMaterial({ color: mat.color, map: mat.map, roughness: Math.max(0.5, mat.roughness), metalness: mat.metalness, side: mat.side, transparent: mat.transparent, opacity: mat.opacity, envMapIntensity: 0.35 });
+          satinMats.set(mat.uuid, sm);
+        }
+        return satinMats.get(mat.uuid);
+      };
+      m.material = Array.isArray(m.material) ? m.material.map(swap) : swap(m.material);
+    });
+  }
+
   const planCache = new Map();
   // Top-down picture of an item's model, as a PNG data URL with a fine outline.
   // Returns null if the item has no model or WebGL is unavailable.
@@ -626,6 +645,7 @@
       const pw = Math.max(16, Math.round(it.w * k)), ph = Math.max(16, Math.round(it.d * k));
       renderer.setSize(pw, ph, false);
       const g = make(def, it, 'plan');
+      satinForPlan(g);
       scene.add(g);
       // shadows sized to the item
       const ext = Math.max(it.w, it.d) * 0.75 + (it.h || def.h || 10);

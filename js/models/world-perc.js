@@ -46,7 +46,7 @@
 
   function kettle(g, dia, x, z, H) {
     const R = dia / 2;
-    const copper = std(0xc77b43, 0.25, 1, { key: 'copper' });
+    const copper = std(0xd08a52, 0.32, 0.62, { key: 'copperBowl' }); // polished copper bowl
     const pts = [];
     for (let i = 0; i <= 14; i++) {
       const t = i / 14;
@@ -227,8 +227,9 @@
     build(g, o, w, h, d) {
       const kind = o.kind || 'barrel';
       const wd = shell(o.color || 0x7a4220, 'hd' + (o.color || ''));
-      const R = Math.min(w, d) / 2;
+      let R = Math.min(w, d) / 2;
       if (kind === 'frame') {
+        if (o.upright) R = Math.min(w, h) / 2 - 0.5; // stood on its edge: the footprint is the thickness
         const fr = std(0xc89b62, 0.5, 0, { key: 'birch' });
         const hh = Math.max(1.2, Math.min(h, 3));
         const ring = add(g, new T.CylinderGeometry(R, R, hh, 40, 1, true), M('frameDS', () => new T.MeshStandardMaterial({ color: 0xc89b62, roughness: 0.5, side: T.DoubleSide })), 0, hh / 2, 0);
@@ -240,13 +241,12 @@
         }
         if (o.upright) {
           // daf: stood on its edge in a holder
-          g.children.forEach((c) => {
-            c.position.y += R;
-          });
+          // daf: the ring of small metal rings inside the frame, then stood on its edge
+          S.util.torus(g, R - 0.6, 0.18, MAT.chrome(), 0, hh * 0.5, 0, PI / 2, 64);
           const grp = new T.Group();
           [...g.children].forEach((c) => grp.add(c));
           grp.rotation.x = PI / 2;
-          grp.position.set(0, R + 1, 0);
+          grp.position.set(0, R + 0.5, -hh / 2);
           g.add(grp);
         }
         return ring;

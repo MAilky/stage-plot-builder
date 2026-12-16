@@ -12,7 +12,7 @@
   const S = window.SP && window.SP.models;
   if (!S) return;
   const T = window.THREE;
-  const { std, MAT, add, cyl, rod, sphere, canvasTex, M } = S.util;
+  const { std, MAT, add, cyl, rod, sphere, canvasTex, M, rbox } = S.util;
   const PI = Math.PI;
   const UP = new T.Vector3(0, 1, 0);
   const V = (a) => new T.Vector3(a[0], a[1], a[2]);
@@ -235,9 +235,24 @@
       // counterweight on the back end
       const neg = dir.clone().negate();
       lath(g, [[0, -1.0], [0.62, -1.0], [0.82, -0.8], [0.88, -0.4], [0.88, 1.8], [0.82, 2.15], [0.55, 2.35], [0, 2.4]], std(0x121212, 0.3, 0.6, { key: 'ms-weight' }), P(-back), neg, 40);
+      const rx = o.mic === 'ldc' ? 0 : o.mic === 'cond' && h > 70 ? 0.3 : 1.25; // toward the performer; overheads point down
+      if (o.pair) {
+        // stereo bar across the boom tip with a spaced pair of pencil mics splayed outwards
+        const ty = tipY + dir.y * 0.3, tz = tipZ + dir.z * 0.3;
+        const half = o.pair / 2;
+        rbox(g, o.pair + 1.2, 0.3, 0.9, 0.12, MAT.black(), bx, ty, tz);
+        [-1, 1].forEach((sx) => {
+          lath(g, [[0, 0], [0.32, 0], [0.32, 0.5], [0, 0.5]], pl, [bx + sx * half, ty - 0.55, tz], UP, 20);
+          const mc = mic(o.mic || 'cond');
+          mc.position.set(bx + sx * half, ty - 0.1, tz);
+          mc.rotation.set(rx, sx * 0.55, 0, 'YXZ');
+          g.add(mc);
+        });
+        return;
+      }
       const mc = mic(o.mic || 'dyn');
       mc.position.set(bx, tipY + dir.y * 0.5, tipZ + dir.z * 0.5);
-      mc.rotation.x = o.mic === 'ldc' ? 0 : o.mic === 'cond' && h > 70 ? 0.3 : 1.25; // toward the performer; overheads point down
+      mc.rotation.x = rx;
       g.add(mc);
     },
   });

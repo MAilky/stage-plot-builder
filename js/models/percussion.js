@@ -8,7 +8,7 @@
   const S = window.SP && window.SP.models;
   if (!S) return;
   const T = window.THREE;
-  const { std, MAT, tex, add, box, boxB, cyl, rod, sphere, torus, lathe, M } = S.util;
+  const { std, MAT, tex, add, box, boxB, cyl, rod, sphere, torus, lathe, rbox, M } = S.util;
   const PI = Math.PI;
 
   const staveMat = () => M('stave', () => new T.MeshPhysicalMaterial({ map: tex('woodStave'), roughness: 0.35, clearcoat: 0.8 }));
@@ -135,12 +135,21 @@
   S.define('vibes', { build: (g, o, w, h, d) => bars(g, o, w, h, d, 'vibes') });
   S.define('marimba', { build: (g, o, w, h, d) => bars(g, o, w, h, d, 'marimba') });
 
+  // Cajón: birch box with rounded edges; the player sits on top facing the audience and plays the
+  // darker front plate (tapa, +z), which is screwed on at the corners; the sound hole is at the back.
   S.define('cajon', {
     build(g, o, w, h, d) {
-      const wood = std(0xc89b62, 0.5, 0, { key: 'birch' });
-      boxB(g, w, h, d, wood, 0, 0, 0);
-      boxB(g, w - 0.2, h - 0.2, 0.2, std(0x5a3418, 0.45, 0, { key: 'tapa' }), 0, 0.1, -d / 2 - 0.05);
-      const hole = add(g, new T.CircleGeometry(Math.min(w, h) * 0.22, 32), std(0x0a0503, 0.9), 0, h * 0.4, d / 2 + 0.02);
+      const wood = M('cajonBirch', () => new T.MeshStandardMaterial({ map: tex('maple'), color: 0xf2d2a0, roughness: 0.5 }));
+      rbox(g, w, h - 0.4, d, 0.35, wood, 0, 0.4 + (h - 0.4) / 2, 0);
+      const tapa = M('cajonTapa', () => new T.MeshStandardMaterial({ map: tex('maple'), color: 0x7a4a26, roughness: 0.45 }));
+      rbox(g, w - 0.5, h - 0.9, 0.16, 0.08, tapa, 0, 0.4 + (h - 0.4) / 2, d / 2 + 0.06);
+      [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([sx, sy]) => {
+        const sc = cyl(g, 0.12, 0.12, 0.05, MAT.chrome(), sx * (w / 2 - 0.7), 0.4 + (h - 0.4) / 2 + sy * ((h - 0.9) / 2 - 0.6), d / 2 + 0.16, 12);
+        sc.rotation.x = PI / 2;
+      });
+      const hole = add(g, new T.CircleGeometry(Math.min(w, h) * 0.2, 40), std(0x0a0503, 0.9, 0, { key: 'cajonHole' }), 0, h * 0.42, -d / 2 - 0.02);
+      hole.rotation.y = PI;
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => cyl(g, 0.5, 0.55, 0.4, MAT.rubber(), sx * (w / 2 - 1), 0, sz * (d / 2 - 1), 16));
     },
   });
   S.define('djembe', {

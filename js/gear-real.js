@@ -198,8 +198,9 @@
   use('gtr-electric-2', 'guitar', { type: 'lespaul' });
   use('Electric guitar', 'guitar', { type: 'lespaul' });
   use('Guitar synth', 'guitar', { type: 'strat', finish: 'black' });
-  ['gtr-acoustic', 'gtr-12', 'Acoustic guitar', 'Twelve-string guitar'].forEach((id) => use(id, 'guitar', { type: 'acoustic' }));
-  use('gtr-classical', 'guitar', { type: 'acoustic', finish: 'natural' });
+  ['gtr-acoustic', 'Acoustic guitar'].forEach((id) => use(id, 'guitar', { type: 'acoustic' }));
+  ['gtr-12', 'Twelve-string guitar'].forEach((id) => use(id, 'guitar', { type: 'twelve' }));
+  use('gtr-classical', 'guitar', { type: 'classical' });
   use('bass', 'guitar', { type: 'pbass' });
   use('bass-5', 'guitar', { type: 'jbass' });
   use('Electric bass', 'guitar', { type: 'pbass' });
@@ -268,7 +269,7 @@
   use('mic-straight', 'micstand', { base: 'round', boom: false });
   use('mic-short', 'micstand', { mic: 'inst', reach: 14 });
   use('mic-talkback', 'micstand', { base: 'round', boom: false });
-  use('mic-overheads', 'micstand', { mic: 'cond', reach: 30 });
+  use('mic-overheads', 'micstand', { mic: 'cond', reach: 30, pair: 6.7 });
   use('Straight stand - vocal', 'micstand', { base: 'round', boom: false });
   use('Straight stand - short (amp/kick)', 'micstand', { base: 'round', boom: false, mic: 'inst' });
   use('Boom - center vocal (dynamic, round base)', 'micstand', { base: 'round', mic: 'dyn', reach: 18 });
@@ -290,7 +291,8 @@
   ['pa-12', 'pa-15', 'frontfill', 'Smaller mains'].forEach((id) => use(id, 'speaker'));
   ['Speaker on stand'].forEach((id) => use(id, 'speaker', { pole: true, boxH: 26, boxW: 15, boxD: 14 }));
   use('line-array', 'linearray', { box: 'kara', n: 6, subs: 0 });
-  use('Line array (flown)', 'linearray', { box: 'kara', n: 6, subs: 0 });
+  // flown: hangs from its bumper like the Kara II array (it was drawn as a ground stack), at the real box width
+  use('Line array (flown)', 'linearray', { box: 'kara', n: 8, flown: true }, { w: 28.9, d: 19.7, h: 300 });
   use('foh', 'deskphoto', { desk: 'q338', table: 30 });
   /* ---- general pass, batch A: keys, backline, furniture, video, venue ---- */
   // pianos and organs
@@ -424,7 +426,8 @@
   ['french-horn', 'g-french-horn'].forEach((id) => use(id, 'brass', { kind: 'horn' }));
   ['tuba', 'g-tuba'].forEach((id) => use(id, 'brass', { kind: 'tuba' }));
   use('g-euphonium', 'brass', { kind: 'euph', silver: true });
-  ['sax', 'g-alto-sax', 'g-tenor-sax', 'g-baritone-sax', 'g-soprano-sax'].forEach((id) => use(id, 'brass', { kind: 'sax' }));
+  ['sax', 'g-alto-sax', 'g-tenor-sax', 'g-baritone-sax'].forEach((id) => use(id, 'brass', { kind: 'sax' }));
+  use('g-soprano-sax', 'brass', { kind: 'soprano' }); // the soprano is the straight one
   ['clarinet', 'g-clarinet', 'g-bass-clarinet', 'g-contra-clarinet'].forEach((id) => use(id, 'woodwind', { kind: 'clarinet' }));
   ['flute', 'g-flute'].forEach((id) => use(id, 'woodwind', { kind: 'flute' }));
   use('g-piccolo', 'woodwind', { kind: 'piccolo' });

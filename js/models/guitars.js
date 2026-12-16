@@ -53,6 +53,8 @@
     pbass: { body: 'bass', W: 13.3, BL: 19.5, L: 46.25, t: 1.75, scale: 34, bridgeY: 3.6, head: 'bass', headAngle: 0, neckW: [1.75, 2.5], board: 'rosewood', inlay: 'dot', tuners: '4', pickups: 'p', finish: 'three', guard: 'tort', knobs: 2, kb: 'chrome', strings: 4 },
     jbass: { body: 'bass', W: 13.3, BL: 19.5, L: 46.25, t: 1.75, scale: 34, bridgeY: 3.6, head: 'bass', headAngle: 0, neckW: [1.5, 2.4], board: 'rosewood', inlay: 'dot', tuners: '4', pickups: 'jj', finish: 'black', guard: 'tort', knobs: 3, kb: 'chrome', strings: 4 },
     acoustic: { body: 'acoustic', W: 16, BL: 20.25, L: 40.5, t: 4.9, scale: 24.75, bridgeY: 6.4, head: 'open', headAngle: 14, neckW: [1.72, 2.2], board: 'rosewood', inlay: 'dot', tuners: '3+3', finish: 'tobacco', sides: 0x3b1a0b, binding: true, hole: true, kb: 'gold' },
+    classical: { body: 'acoustic', W: 14.4, BL: 19.2, L: 39, t: 4.0, scale: 25.6, bridgeY: 6.2, head: 'slotted', headAngle: 14, neckW: [2.05, 2.4], board: 'rosewood', inlay: 'none', tuners: 'slot', finish: 'natural', sides: 0x5a2a12, binding: true, hole: true, kb: 'gold', classical: true },
+    twelve: { body: 'acoustic', W: 16, BL: 20.25, L: 41, t: 4.9, scale: 25.4, bridgeY: 6.4, head: 'open', headAngle: 14, neckW: [1.85, 2.3], board: 'rosewood', inlay: 'dot', tuners: '6+6', finish: 'natural', sides: 0x3b1a0b, binding: true, hole: true, kb: 'chrome', strings12: true },
   };
 
   function bodyGeo(kind, t) {
@@ -127,12 +129,22 @@
       add(g, new T.CircleGeometry(2, 40), std(0x0a0603, 0.9), 0, 14.2, top + 0.03);
       const ring = add(g, new T.RingGeometry(2.05, 2.4, 40), std(0x111111, 0.4), 0, 14.2, top + 0.035);
       ring.castShadow = false;
-      add(g, new T.ShapeGeometry(pickguardTear()), std(0x2b1208, 0.3), 0, 0, top + 0.03);
+      if (!sp.classical) add(g, new T.ShapeGeometry(pickguardTear()), std(0x2b1208, 0.3), 0, 0, top + 0.03);
+      else {
+        // mosaic rosette
+        const ros = add(g, new T.RingGeometry(2.55, 3.05, 48), std(0x6a3a18, 0.5), 0, 14.2, top + 0.033);
+        ros.castShadow = false;
+      }
     }
     // bridge and tailpiece
     const by = sp.bridgeY;
     if (sp.body === 'acoustic') {
-      box(g, 6, 1.1, 0.35, std(0x1b0e08, 0.5), 0, by, top + 0.18);
+      if (sp.classical) {
+        // tie-block bridge: a flat wing with a raised block behind the saddle
+        box(g, 7, 1.1, 0.2, std(0x2a160a, 0.5), 0, by, top + 0.1);
+        box(g, 3.2, 0.55, 0.42, std(0x2a160a, 0.5), 0, by - 0.25, top + 0.22);
+        box(g, 3.0, 0.08, 0.2, std(0xf4efe0, 0.4), 0, by + 0.3, top + 0.3);
+      } else box(g, 6, 1.1, 0.35, std(0x1b0e08, 0.5), 0, by, top + 0.18);
     } else if (sp.trem) {
       rbox(g, 2.9, 2.6, 0.14, 0.1, chrome, 0, by - 0.6, top + 0.07);
       for (let i = 0; i < 6; i++) box(g, 0.38, 0.9, 0.3, chrome, -1.05 + i * 0.42, by - 0.2 + (i % 2) * 0.1, top + 0.25);
@@ -223,7 +235,7 @@
     const inl = sp.inlay === 'trap' ? cream : sp.board === 'maple' ? std(0x111111, 0.4) : std(0xf2efe6, 0.3);
     [3, 5, 7, 9, 12, 15, 17, 19, 21].forEach((n) => {
       const y = (fy(n - 1) + fy(n)) / 2;
-      if (y < neckTopY) return;
+      if (y < neckTopY || sp.inlay === 'none') return;
       if (sp.inlay === 'trap') box(g, nw * 0.7, (fy(n - 1) - fy(n)) * 0.55, 0.02, inl, 0, y, boardZ + 0.11);
       else if (n === 12) [-0.4, 0.4].forEach((x) => cyl(g, 0.12, 0.12, 0.02, inl, x, y, boardZ + 0.11).rotation.x = PI / 2);
       else cyl(g, 0.13, 0.13, 0.02, inl, 0, y, boardZ + 0.11).rotation.x = PI / 2;
@@ -238,7 +250,16 @@
     g.add(head);
     const hs = new T.Shape();
     const hw = sp.neckW[0] / 2;
-    if (sp.head === 'open') {
+    if (sp.head === 'slotted') {
+      // classical: square-ish slotted head with a shallow crown
+      hs.moveTo(-hw, 0);
+      hs.lineTo(-1.45, hl * 0.12);
+      hs.lineTo(-1.45, hl * 0.93);
+      hs.bezierCurveTo(-0.8, hl * 1.02, -0.3, hl * 0.96, 0, hl * 1.0);
+      hs.bezierCurveTo(0.3, hl * 0.96, 0.8, hl * 1.02, 1.45, hl * 0.93);
+      hs.lineTo(1.45, hl * 0.12);
+      hs.lineTo(hw, 0);
+    } else if (sp.head === 'open') {
       hs.moveTo(-hw, 0);
       hs.bezierCurveTo(-1.7, hl * 0.4, -1.9, hl * 0.8, -1.7, hl * 0.97);
       hs.bezierCurveTo(-1.0, hl * 1.0, -0.4, hl * 0.92, 0, hl * 0.95);
@@ -262,11 +283,21 @@
     const hg = new T.ExtrudeGeometry(hs, { depth: 0.45, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 4, curveSegments: 32 });
     const headMat = sp.head === 'open' ? std(0x0c0c0c, 0.25, 0, { key: 'gloss' }) : sp.board === 'maple' ? neckMat : std(0xe0c085, 0.35);
     add(head, hg, headMat, 0, 0, -0.5);
+    if (sp.head === 'slotted') {
+      // two slots through the head, with the string rollers across them
+      const slot = std(0x050302, 0.9);
+      [-0.55, 0.55].forEach((x) => {
+        rbox(head, 0.5, hl * 0.62, 0.6, 0.2, slot, x, hl * 0.5, -0.02);
+        [0.3, 0.5, 0.7].forEach((f) => rod(head, [x - 0.3, hl * f, -0.05], [x + 0.3, hl * f, -0.05], 0.1, std(0xf4efe0, 0.4), 12));
+      });
+    }
     // tuners
     const tmat = chrome;
     const btn = sp.tuners === '3+3' ? std(0xece2c4, 0.4) : chrome;
     let tps = [];
-    if (sp.tuners === '3+3') tps = [0.3, 0.55, 0.8].flatMap((f) => [[-1.6, hl * f, -1], [1.6, hl * f, 1]]);
+    if (sp.tuners === 'slot') tps = [];
+    else if (sp.tuners === '6+6') tps = [0, 1, 2, 3, 4, 5].flatMap((i) => [[-1.6, hl * (0.15 + i * 0.13), -1], [1.6, hl * (0.15 + i * 0.13), 1]]);
+    else if (sp.tuners === '3+3') tps = [0.3, 0.55, 0.8].flatMap((f) => [[-1.6, hl * f, -1], [1.6, hl * f, 1]]);
     else if (sp.tuners === '6') tps = [0, 1, 2, 3, 4, 5].map((i) => [-hw - 0.5, hl * (0.12 + i * 0.13), -1]);
     else tps = [0, 1, 2, 3].map((i) => [-hw - 0.7, hl * (0.15 + i * 0.2), -1]);
     const big4 = sp.tuners === '4';
@@ -285,14 +316,31 @@
       const b = add(head, new T.CylinderGeometry(big4 ? 0.5 : 0.32, big4 ? 0.5 : 0.32, 0.16, 28), btn, ex + side * (big4 ? 0.45 : 0.28), y, -0.75);
       b.scale.set(big4 ? 1 : 1.15, 1, 0.8);
     });
+    if (sp.tuners === 'slot') {
+      // plate tuners on the sides: shaft through the cheek, cream button outside
+      [-1, 1].forEach((side) => {
+        box(head, 0.08, hl * 0.62, 0.35, MAT.chrome(), side * 1.5, hl * 0.5, -0.05);
+        [0.3, 0.5, 0.7].forEach((f) => {
+          rod(head, [side * 1.5, hl * f, -0.05], [side * 2.0, hl * f, -0.05], 0.06, chrome, 10);
+          const b = add(head, new T.CylinderGeometry(0.34, 0.34, 0.2, 28), std(0xece2c4, 0.4), side * 2.25, hl * f, -0.05);
+          b.rotation.z = PI / 2;
+          b.scale.set(1, 1, 0.75);
+        });
+      });
+    }
     // strings
     const n = sp.strings || 6;
     const sMat = std(0xd8d8d8, 0.25, 1, { key: 'string' });
     const sw = sp.neckW[0] * 0.8;
+    const nylon = sp.classical ? std(0xf2ecdc, 0.5, 0, { key: 'nylon' }) : null;
     for (let i = 0; i < n; i++) {
       const x = -sw / 2 + (sw * i) / (n - 1);
       const xb = x * 1.25;
-      rod(g, [xb, by - (sp.trem || sp.strings === 4 ? 0.8 : 1.6), top + 0.4], [x, nutY, boardZ + 0.25], 0.018 + (n - i) * 0.004, sMat, 4);
+      const mat = nylon && i >= 3 ? nylon : sMat;
+      const r0 = 0.018 + (n - i) * 0.004 + (nylon ? 0.01 : 0);
+      rod(g, [xb, by - (sp.trem || sp.strings === 4 ? 0.8 : 1.6), top + 0.4], [x, nutY, boardZ + 0.25], r0, mat, 4);
+      // twelve-string: a thinner partner string beside each course
+      if (sp.strings12) rod(g, [xb + 0.09, by - 1.6, top + 0.4], [x + 0.07, nutY, boardZ + 0.25], 0.016, sMat, 4);
     }
     return g;
   }
