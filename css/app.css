@@ -430,3 +430,7 @@ button.danger, .btn-row button.danger { background: #b3261e; border-color: #b326
 .appbar .credit:hover span { color: #fff; text-decoration: underline; }
 @media (max-width: 900px) { .appbar .credit b { display: none; } }
 @media (max-width: 700px) { .appbar .credit { display: none; } }
+.th img[data-mref]:not([src]) { visibility: hidden; }
+
+.toast.has-btn { pointer-events: auto; display: flex; align-items: center; gap: 12px; }
+.toast .toast-btn { background: #fff; color: #111; border: 0; border-radius: 999px; padding: 5px 12px; font-weight: 600; cursor: pointer; }

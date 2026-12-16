@@ -139,9 +139,18 @@
       fragmentShader: `uniform vec3 uColour; uniform float uOpacity; varying vec3 vN; varying vec3 vV; varying float vT;
         void main() { float side = pow(abs(dot(normalize(vN), normalize(vV))), 2.2);
           float along = mix(0.25, 1.0, smoothstep(0.0, 1.0, vT));
-          gl_FragColor = vec4(uColour * uOpacity * side * along, 1.0); }`,
+          vec3 c = uColour * uOpacity * side * along;
+          gl_FragColor = vec4(c, max(c.r, max(c.g, c.b))); }`,
       transparent: true,
-      blending: T.AdditiveBlending,
+      // add light to what is behind. The 3D canvas is see-through over the
+      // page background, so alpha only grows by the beam's own brightness
+      // (premultiplied); writing a full alpha made beams show black against the sky
+      blending: T.CustomBlending,
+      blendEquation: T.AddEquation,
+      blendSrc: T.OneFactor,
+      blendDst: T.OneFactor,
+      blendSrcAlpha: T.OneFactor,
+      blendDstAlpha: T.OneFactor,
       depthWrite: false,
       side: T.DoubleSide,
     });

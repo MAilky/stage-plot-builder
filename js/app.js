@@ -1023,6 +1023,7 @@
       if (items.length) {
         e.preventDefault();
         removeItems(items.filter((i) => !i.lock).map((i) => i.id));
+        if (items.some((i) => i.lock)) toast('Locked items stay put. Click Unlock in the item card first, then delete.');
         commit();
       }
     } else if (e.key === 'Escape') {
@@ -1331,10 +1332,31 @@
       </div>
       <label class="check"><input type="checkbox" id="pFlip" ${it.flip ? 'checked' : ''}/> Mirror (left/right)</label>
       ${def.model === 'drumkit' ? kitLookPanel(it, def) : ''}
+      ${def.model === 'deskphoto' ? deskMountPanel(it, def) : ''}
       ${nCh ? `<h3>Inputs</h3><p class="muted" style="font-size:12px;margin:0">Adds ${nCh} channel${nCh > 1 ? 's' : ''} (${channelNumbers(it.id)}) to the input list. <a href="#" data-act="gotoInputs">Edit inputs</a></p>` : ''}
       <h3>Arrange</h3>
       <div class="btn-row"><button data-act="front">To front</button><button data-act="up">Forward</button><button data-act="down">Backward</button><button data-act="back">To back</button></div>
       <div class="btn-row"><button data-act="dup">Duplicate</button><button data-act="${it.lock ? 'unlock' : 'lock'}">${it.lock ? 'Unlock' : 'Lock'}</button><button data-act="addinput">+ Input</button><button data-act="del" class="danger">Delete</button></div>`;
+  }
+
+  // Mixing desks: on a table, or on a single or double 12U flight case (Mike, 16 Dec)
+  const DESK_MOUNTS = [['table', 'On a table'], ['rack1', 'On a single 12U flight case'], ['rack2', 'On a double 12U flight case'], ['none', 'On its own (no stand)']];
+  function deskMountOf(it, def) {
+    const o = { ...(def.mo || {}), ...(it.mo || {}) };
+    return o.mount || (o.table ? 'table' : 'none');
+  }
+  function deskMountPanel(it, def) {
+    const cur = deskMountOf(it, def);
+    return `<h3>Desk stand</h3>
+      <div class="row one"><label class="fld"><span class="lbl">The desk sits on</span><select id="pDeskMount">${DESK_MOUNTS.map(([v, n]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>`;
+  }
+  function setDeskMount(it, mount) {
+    const def = getDef(it.ref);
+    const MT = (SP.models && SP.models.deskMounts) || { table: { h: 30 }, rack1: { h: 27 }, rack2: { h: 27 }, none: { h: 0 } };
+    const was = MT[deskMountOf(it, def)] || { h: 0 };
+    const deskH = Math.max(4, it.h - was.h);
+    it.mo = { ...(it.mo || {}), mount };
+    it.h = deskH + (MT[mount] || { h: 0 }).h;
   }
 
   // Drum kit look: shell finish, front head colour and a logo on the kick skin
@@ -1535,6 +1557,7 @@
       case 'pH': if (it && ok()) it.h = fromDisp(num()); break;
       case 'pE': if (it && ok()) it.elev = fromDisp(num()); break;
       case 'pRot': if (it && ok()) it.rot = ((num() % 360) + 360) % 360; break;
+      case 'pDeskMount': if (it) setDeskMount(it, t.value); break;
       case 'pKitHead':
         if (it) {
           it.mo = { ...(it.mo || {}), reso: t.value };
@@ -1738,7 +1761,10 @@
       case 'dup': sel = new Set(duplicateItems(items.map((i) => i.id))); break;
       case 'lock': items.forEach((i) => (i.lock = true)); break;
       case 'unlock': items.forEach((i) => (i.lock = false)); break;
-      case 'del': removeItems(unlocked.map((i) => i.id)); break;
+      case 'del':
+        if (items.some((i) => i.lock)) toast('Locked items stay put. Click Unlock first, then delete.');
+        removeItems(unlocked.map((i) => i.id));
+        break;
       case 'realsize': items.forEach((i) => { const d = getDef(i.ref); i.w = d.w; i.d = d.d; i.h = d.h || 0; }); break;
       case 'gotoInputs': return setTab('inputs');
       case 'addinput': {
@@ -2665,6 +2691,7 @@
     toast('Plot saved to your downloads');
   };
   $('btnOpen').onclick = () => $('fileOpen').click();
+  $('btnLast').onclick = () => openLast();
   $('fileOpen').onchange = () => {
     const file = $('fileOpen').files[0];
     $('fileOpen').value = '';
@@ -2800,6 +2827,47 @@
   /* ---------------------------------------------------------------- misc */
 
   let toastTimer;
+  const LAST_KEY = 'spb.last.v1';
+  function startEmpty() {
+    buildTemplate(SP.templates.find((t) => t.id === 'blank'));
+    setd().drape = true;
+  }
+  function hasLast() {
+    try { return !!localStorage.getItem(LAST_KEY); } catch (e) { return false; }
+  }
+  function openLast() {
+    try {
+      const saved = localStorage.getItem(LAST_KEY);
+      if (!saved) return toast('There is no earlier plot saved in this browser.');
+      undoStack.push(JSON.stringify(state));
+      redoStack = [];
+      loadState(JSON.parse(saved));
+      lastSnapshot = JSON.stringify(state);
+      $('plotTitle').value = state.title || '';
+      scheduleSave();
+      renderAll();
+      updateUndoButtons();
+      fitView();
+      toast('Opened your last plot.');
+    } catch (e) {
+      toast('That plot could not be opened.');
+    }
+  }
+  // A toast with one button, e.g. "Open last plot".
+  function toastAction(msg, label, fn) {
+    let el = document.querySelector('.toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'toast';
+      document.body.appendChild(el);
+    }
+    el.innerHTML = `${esc(msg)} <button class="toast-btn">${esc(label)}</button>`;
+    el.querySelector('button').onclick = () => { el.classList.remove('show'); fn(); };
+    el.classList.add('show', 'has-btn');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show', 'has-btn'), 9000);
+  }
+
   function toast(msg) {
     let el = document.querySelector('.toast');
     if (!el) {
@@ -2808,6 +2876,7 @@
       document.body.appendChild(el);
     }
     el.textContent = msg;
+    el.classList.remove('has-btn');
     el.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
@@ -2833,18 +2902,15 @@
 
   // Boot
   (function boot() {
-    let restored = false;
+    // Mike (16 Dec): always open on an empty stage with a backdrop. The plot
+    // from last time is kept aside and can be opened again from the File menu.
     try {
       const saved = localStorage.getItem(STORE_KEY);
-      if (saved) {
-        loadState(JSON.parse(saved));
-        restored = true;
-      }
+      if (saved && JSON.parse(saved).items && JSON.parse(saved).items.length) localStorage.setItem(LAST_KEY, saved);
     } catch (e) {}
-    if (!restored) {
-      buildTemplate(SP.templates.find((t) => t.id === 'rock4'));
-    }
+    startEmpty();
     lastSnapshot = JSON.stringify(state);
+    if (hasLast()) setTimeout(() => toastAction('Opened an empty stage.', 'Open last plot', openLast), 600);
     $('plotTitle').value = state.title || '';
     renderLibrary();
     updateUndoButtons();

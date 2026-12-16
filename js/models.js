@@ -536,10 +536,12 @@
 
   /* ---------------------------------------------------- environment */
 
-  const envTexs = {};
+  const envByRenderer = new WeakMap();
   // kind 'plan': for straight-down renders the ceiling soft box is dimmed, or every
   // glossy top (guitars, keyboards, lacquer) would mirror it and wash out white
   function environment(renderer, kind = 'room') {
+    let envTexs = envByRenderer.get(renderer);
+    if (!envTexs) envByRenderer.set(renderer, (envTexs = {}));
     if (envTexs[kind]) return envTexs[kind];
     const plan = kind === 'plan';
     const pm = new T.PMREMGenerator(renderer);
@@ -607,6 +609,15 @@
     const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10000);
     cam.up.set(0, 0, -1);
     pr = { renderer, scene, cam, sun, catcher, key };
+    // Browsers drop WebGL contexts (GPU switch, sleep, too many tabs). Start a
+    // fresh renderer next time and redraw, instead of handing out blank pictures.
+    renderer.domElement.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      if (pr && pr.renderer === renderer) pr = null;
+      planCache.clear();
+      thumbCache.clear();
+      setTimeout(() => window.dispatchEvent(new Event('sp:models-ready')), 300);
+    });
     return pr;
   }
 
@@ -696,10 +707,14 @@
     } catch (e) {
       console.warn('plan render failed', e);
     }
+    if (!okUrl(url)) return null;
     planCache.set(key, url);
     if (planCache.size > 400) planCache.delete(planCache.keys().next().value);
     return url;
   }
+
+  // A render from a lost context comes back empty ("data:,") or tiny.
+  const okUrl = (u) => typeof u === 'string' && u.length > 200 && !(pr && pr.renderer.getContext().isContextLost());
 
   // Three-quarter "product shot" of a library item, for the library tiles.
   const thumbCache = new Map();
@@ -755,9 +770,26 @@
     } catch (e) {
       console.warn('thumb render failed', e);
     }
+    if (!okUrl(url)) return null;
     thumbCache.set(key, url);
     return url;
   }
+
+  // If the 3D picture can't be made, show the outline drawing instead of a broken image.
+  function fallbackThumb(img, def) {
+    if (!SP.drawArt) return;
+    const pad = Math.max(def.w, def.d) * 0.08 + 2;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-pad} ${-pad} ${def.w + pad * 2} ${def.d + pad * 2}">${SP.drawArt(def.art, def.w, def.d, { ...(def.o || {}), sw: Math.max(def.w, def.d) / 45 })}</svg>`;
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    img.dataset.fallback = '1';
+  }
+  document.addEventListener('error', (e) => {
+    const img = e.target;
+    if (img && img.tagName === 'IMG' && img.dataset && img.dataset.mref && !img.dataset.fallback) {
+      const def = SP.libraryById && SP.libraryById[img.dataset.mref];
+      if (def) fallbackThumb(img, def);
+    }
+  }, true);
 
   // Library tiles use <img data-mref="item id">; fill them in when they come into view.
   function lazyThumbs() {
@@ -770,6 +802,7 @@
         const def = SP.libraryById && SP.libraryById[img.dataset.mref];
         const url = def && thumbImage(def);
         if (url) img.src = url;
+        else if (def) fallbackThumb(img, def);
       });
     });
     const scan = (root) => root.querySelectorAll && root.querySelectorAll('img[data-mref]:not([src])').forEach((i) => io.observe(i));

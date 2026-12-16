@@ -382,12 +382,30 @@
     if (sh.M) panel(shell, sp.tex + '-meters', inner, ...q(sh.C), ...q(sh.M));
   }
 
+  // Heights in inches of what a desk can sit on; the app uses these to set the item height.
+  const MOUNTS = {
+    table: { h: 30 },
+    rack1: { w: mm(535), d: mm(590), h: 27 },
+    rack2: { w: 45, d: 24, h: 27 },
+    none: { h: 0 },
+  };
+  S.deskMounts = MOUNTS;
+
   S.define('deskphoto', {
     build(g, o, w, h, d) {
       const sp = DESKS[o.desk] || DESKS.q338;
       let y0 = 0;
-      if (o.table) {
-        const th = o.table;
+      // what the desk sits on (Mike, 16 Dec): a table, or a single or double 12U rack case
+      const mount = o.mount || (o.table ? 'table' : 'none');
+      if (mount === 'rack1' || mount === 'rack2') {
+        const M2 = MOUNTS[mount];
+        const sub = new T.Group();
+        S.registry.rackcase.build(sub, { bays: mount === 'rack2' ? 2 : 1, castors: true }, M2.w, M2.h, M2.d);
+        sub.position.z = Math.min(0, d / 2 - M2.d / 2 - 2); // operator side flush-ish with the desk front
+        g.add(sub);
+        y0 = M2.h;
+      } else if (mount === 'table') {
+        const th = o.table || 30;
         boxB(g, w + 6, 1.4, d + 4, std(0x161616, 0.7, 0, { key: 'tableTop' }), 0, th - 1.4, 0);
         [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => cyl(g, 0.9, 0.9, th - 1.4, MAT.satin(), sx * (w / 2), 0, sz * (d / 2 - 1), 10)));
         boxB(g, w, 1.2, 1, MAT.satin(), 0, 6, -d / 2 + 1);
