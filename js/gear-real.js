@@ -236,7 +236,7 @@
   use('Drum kit - double kick', 'drumkit', { toms: 3, finish: 'black', double: true });
   ['kick', 'Kick drum'].forEach((id) => use(id, 'kick'));
   ['snare', 'Snare'].forEach((id) => use(id, 'drum', { kind: 'snare' }));
-  ['tom-10', 'tom-12', 'Rack tom 1', 'Rack tom 2'].forEach((id) => use(id, 'drum', { depth: 8 }));
+  ['tom-10', 'tom-12', 'Rack tom 1', 'Rack tom 2'].forEach((id) => use(id, 'drum', { depth: 8, rack: true }));
   ['tom-14f', 'tom-16f', 'Floor tom'].forEach((id) => use(id, 'drum', {}));
   ['hihat', 'Hi-hat'].forEach((id) => use(id, 'cymbal', { hihat: true }));
   ['ride', 'crash', 'splash', 'Crash cymbal', 'Ride cymbal', 'Cymbal (on stand)'].forEach((id) => use(id, 'cymbal'));
@@ -503,7 +503,7 @@
   P('g-resonator-guitar-player', 'guitar', { pluck: 'resonator' });
   P('g-mandolin-player', 'guitar', { pluck: 'mandolin' });
   P('g-banjo-player', 'guitar', { pluck: 'banjo' });
-  P('g-hurdy-gurdy-player', 'sit');
+  P('g-hurdy-gurdy-player', 'hurdy');
   P('g-dulcimer-player', 'dulcimer');
   P('g-piper', 'piper');
   P('g-accordionist', 'accordion');

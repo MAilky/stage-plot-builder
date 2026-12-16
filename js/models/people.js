@@ -248,6 +248,26 @@
       }
       figure(g, 68 * (H / 52), { ...o, sit: seat });
     },
+    // seated with a hurdy-gurdy across the lap: crank in the right hand, left hand on the keys
+    hurdy(g, H, o) {
+      const k = (68 * (H / 52)) / 68;
+      const seat = 18 * (H / 52);
+      if (S.registry.chair && o.chair !== false) {
+        const c = new T.Group();
+        c.position.z = -3;
+        g.add(c);
+        S.registry.chair.build(c, {}, 18, 32 * (H / 52), 20);
+      }
+      const lapY = seat + 6.5 * k, lapZ = 5 * k;
+      figure(g, 68 * (H / 52), { ...o, sit: seat, lean: 0.08, arms: { l: V(6 * k, lapY + 5 * k, lapZ + 3 * k), r: V(-11 * k, lapY + 2.5 * k, lapZ + 1 * k) } });
+      if (!S.orchParts || !S.orchParts.hurdy) return;
+      const hg = new T.Group();
+      S.orchParts.hurdy(hg);
+      hg.scale.setScalar(k * 0.95);
+      hg.rotation.set(0, -PI / 2, 0.12);
+      hg.position.set(1 * k, lapY, lapZ);
+      g.add(hg);
+    },
     vocal(g, H, o) {
       const k = H / 68;
       const P0 = { l: V(1.5 * k, 53.5 * k, 9 * k), r: V(-9 * k, 35 * k, 4 * k) };

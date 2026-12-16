@@ -293,6 +293,19 @@
       const dep = o.depth || Math.min(dia, 14);
       if (o.kind === 'snare') return snare(g, 0, 0, h, o.finish || 'black');
       const t = drum(dia, dep, o.finish || 'black');
+      if (o.rack) {
+        // rack tom on a single tom stand: tripod, post, L-arm and mount, tilted toward the drummer (-z)
+        const top = h - dep / 2 - dia * 0.2;
+        tripod(g, 0, dia * 0.15, top - 2.5, Math.min(9, Math.max(w, d) / 2 - 0.5));
+        const arm = [0, top - 1.5, dia * 0.15];
+        rod(g, arm, [0, top, 0], 0.32, MAT.chrome(), 10);
+        cyl(g, 0.8, 0.8, 1.2, MAT.black(), 0, top - 2.2, dia * 0.15, 12);
+        t.rotation.x = -0.35;
+        t.position.set(0, top + dep * 0.2 + 1, 0);
+        boxB(t, 1.2, 1.8, 1.4, MAT.chrome(), 0, -dep / 2 + 1, dia / 2 + 0.3);
+        g.add(t);
+        return;
+      }
       t.position.y = h - dep / 2;
       g.add(t);
       if (h - dep > 2) {

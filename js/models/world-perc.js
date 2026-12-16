@@ -88,7 +88,10 @@
       const caseMat = std(0x1a1a1a, 0.7, 0, { key: 'glockCase' });
       boxB(g, w, 2.4, d, caseMat, 0, top - 2.4, 0);
       plane(g, w - 1, d - 1, std(0x5a2018, 0.95, 0, { key: 'felt' }), 0, top + 0.02, 0).rotation.x = -PI / 2;
-      const bar = std(0xd6d9dc, 0.2, 1, { map: tex('vibeBar'), key: 'glockBar' });
+      const bar = std(0xeef0f2, 0.28, 0.75, { map: tex('vibeBar'), key: 'glockBar2' });
+      // the case lid, opened up behind the bars
+      const lid = boxB(g, w, d * 0.9, 1.2, caseMat, 0, top - 0.6, -d / 2 - 0.4);
+      lid.rotation.x = -0.25;
       const n = 18;
       for (let i = 0; i < n; i++) {
         const len = (d * 0.42) * (1 - (i / n) * 0.45);

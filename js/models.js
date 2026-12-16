@@ -469,6 +469,72 @@
     return plane(g, w, h, mat, x, y, z);
   }
 
+  // Parody name badge (Mike's joke brands: Darshalls, Sender, Bampeg, Board, Fox).
+  // Lettering is a generic script or sans in the spirit of an amp badge, never a copy of a maker's logo.
+  const BADGE = {
+    script: { font: '{s}px SPDarshalls,"Brush Script MT",cursive', fill: '#f4f1e8', stroke: 'rgba(0,0,0,0.55)' },
+    chrome: { font: '{s}px SPSender,"Segoe Script",cursive', fill: 'chrome', stroke: '#111' },
+    cream: { font: '{s}px SPBampeg,"Trebuchet MS",sans-serif', fill: '#efe6cf', stroke: 'rgba(0,0,0,0.6)' },
+    sans: { font: '800 {s}px "Arial Rounded MT Bold","Helvetica Rounded","Arial Black","DejaVu Sans",sans-serif', fill: '#ffffff', stroke: null },
+    block: { font: '700 {s}px Georgia,"Times New Roman","DejaVu Serif",serif', fill: '#efe6cf', stroke: 'rgba(0,0,0,0.5)' },
+  };
+  // load the embedded badge fonts; once in, repaint any badges drawn with a fallback font
+  const badgeRedraws = [];
+  let fontPending = 0;
+  if (SP.badgeFonts && window.FontFace && document.fonts) {
+    Object.entries(SP.badgeFonts).forEach(([name, src]) => {
+      fontPending++;
+      new FontFace(name, `url(${src})`).load().then((f) => {
+        document.fonts.add(f);
+      }).catch(() => {}).finally(() => {
+        if (--fontPending) return;
+        badgeRedraws.forEach((fn) => fn());
+        planCache.clear();
+        thumbCache.clear();
+        window.dispatchEvent(new Event('sp:models-ready'));
+      });
+    });
+  }
+  function badge(g, text, style, w, h, x, y, z) {
+    const st = BADGE[style] || BADGE.script;
+    const PX = 48;
+    const key = 'badge|' + text + '|' + style + '|' + w + 'x' + h;
+    const draw = (c, cw, ch) => {
+      c.clearRect(0, 0, cw, ch);
+      let size = ch * 0.8;
+      c.font = st.font.replace('{s}', size);
+      const mw = c.measureText(text).width;
+      if (mw > cw * 0.92) size *= (cw * 0.92) / mw;
+      c.font = st.font.replace('{s}', Math.floor(size));
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      if (st.stroke) {
+        c.lineWidth = Math.max(2, size * 0.08);
+        c.strokeStyle = st.stroke;
+        c.strokeText(text, cw / 2, ch * 0.54);
+      }
+      if (st.fill === 'chrome') {
+        const gr = c.createLinearGradient(0, ch * 0.2, 0, ch * 0.85);
+        gr.addColorStop(0, '#ffffff');
+        gr.addColorStop(0.45, '#b9bec4');
+        gr.addColorStop(0.55, '#7d838a');
+        gr.addColorStop(1, '#e8ebee');
+        c.fillStyle = gr;
+      } else c.fillStyle = st.fill;
+      c.fillText(text, cw / 2, ch * 0.54);
+    };
+    const fresh = !texCache.has(key);
+    const t = canvasTex(key, Math.round(w * PX), Math.round(h * PX), draw);
+    if (fresh && fontPending) badgeRedraws.push(() => {
+      draw(t.image.getContext('2d'), t.image.width, t.image.height);
+      t.needsUpdate = true;
+    });
+    const mat = M('bm|' + key, () => new T.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.15, roughness: 0.35, metalness: st.fill === 'chrome' ? 0.6 : 0.1 }));
+    const m = plane(g, w, h, mat, x, y, z);
+    m.castShadow = false;
+    return m;
+  }
+
   // A texture from one of the packed desk photos (SP.deskPhotos, data URLs).
   // Pictures decode in the background; once all are in, cached plan and
   // library pictures are dropped and 'sp:models-ready' is sent so the app redraws.
@@ -497,9 +563,9 @@
     img.src = src;
     return t;
   }
-  const photosReady = () => photoPending === 0;
+  const photosReady = () => photoPending === 0 && fontPending === 0;
 
-  const U = { mm, rng, std, MAT, tex, burstTex, canvasTex, noise, add, box, boxB, cyl, rod, sphere, torus, rbox, rrectShape, profileX, plane, plate, lathe, paintedPlate, paintedFace, M, photoTex };
+  const U = { mm, rng, std, MAT, tex, burstTex, canvasTex, noise, add, box, boxB, cyl, rod, sphere, torus, rbox, rrectShape, profileX, plane, plate, lathe, paintedPlate, paintedFace, M, photoTex, badge };
 
   /* ----------------------------------------------------------- registry */
 

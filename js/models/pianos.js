@@ -94,16 +94,36 @@
       rim.holes.push(grandShape(w - 2.4, L - 2.6, 1.2, new T.Path()));
       const geo = new T.ExtrudeGeometry(rim, { depth: caseH, bevelEnabled: false, curveSegments: 24 });
       geo.rotateX(-PI / 2); // shape y -> -z, extrude -> +y
-      add(g, geo, mat, 0, caseY, zKey);
-      flat(g, grandShape(w - 2, L - 2, 1), std(0xc9a46a, 0.5, 0, { key: 'soundboard' }), 0, caseY + 3, zKey);
+      // the case is mirrored, so draw both faces of every wall: solid from inside and out
+      const solid = (m) => M(m.uuid + '|ds', () => {
+        const c = m.clone();
+        c.side = T.DoubleSide;
+        return c;
+      });
+      add(g, geo, solid(mat), 0, caseY, zKey);
+      // bottom board closes the underside of the case
+      flat(g, grandShape(w, L), solid(mat), 0, caseY + 0.05, zKey);
+      flat(g, grandShape(w - 2, L - 2, 1), solid(std(0xc9a46a, 0.5, 0, { key: 'soundboard' })), 0, caseY + 3, zKey);
       const plate = flat(g, grandShape(w * 0.8, L * 0.84, 2), std(0xb48a3c, 0.3, 0.8, { key: 'grandPlate' }), w * 0.05, caseY + 4.5, zKey);
       plate.scale.x = 0.97;
       // strings: a fan of fine lines over the plate
       const strM = std(0xd9d9d9, 0.3, 1, { key: 'strings' });
-      for (let i = 0; i < 18; i++) {
-        const x = -w / 2 + 3 + i * ((w - 8) / 17);
-        const len = L * (0.95 - (i / 17) * 0.62);
-        box(g, 0.25, 0.1, len - 6, strM, x * 0.95, caseY + 5, zKey - 3 - (len - 6) / 2);
+      // each string runs from the keyboard end to just short of the curved rim above it
+      const inner = grandShape(w - 7, L - 7, 3.5).getPoints(48);
+      const reach = (x) => {
+        let best = 0;
+        for (let k = 0; k < inner.length - 1; k++) {
+          const a = inner[k], b = inner[k + 1];
+          if ((a.x - x) * (b.x - x) > 0 || a.x === b.x) continue;
+          best = Math.max(best, a.y + ((b.y - a.y) * (x - a.x)) / (b.x - a.x));
+        }
+        return best;
+      };
+      for (let i = 0; i < 30; i++) {
+        const x = -w / 2 + 4 + i * ((w - 9) / 29);
+        const end = reach(x);
+        if (end < 8) continue;
+        box(g, 0.16, 0.1, end - 5, strM, x, caseY + 5, zKey - 5 - (end - 5) / 2 + 0);
       }
       // lid: hinged on the spine, open on its stick unless closed
       const lidMat = M('pianoLidDS', () => new T.MeshStandardMaterial({ color: o.white ? 0xf3f1ea : 0x0a0a0b, roughness: 0.12, metalness: 0.15, side: T.DoubleSide }));

@@ -13,7 +13,7 @@
   const S = window.SP && window.SP.models;
   if (!S) return;
   const T = window.THREE;
-  const { std, MAT, tex, add, box, boxB, cyl, rod, sphere, torus, lathe, M } = S.util;
+  const { std, MAT, tex, add, box, boxB, cyl, rod, sphere, torus, lathe, M, canvasTex } = S.util;
   const PI = Math.PI;
 
   const varnish = (c = 0x8a3c12, k = 'violin') => M('varn|' + k, () => new T.MeshPhysicalMaterial({ color: c, map: tex('maple'), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.15 }));
@@ -311,6 +311,65 @@
       tube(g, [[-L * 0.1, L * 0.35, 0], [-L * 0.25, L * 0.32, 2], [-L * 0.25, L * 0.5, 2], [-L * 0.1, L * 0.5, 0]], L * 0.025, mat);
       for (let i = 0; i < 4; i++) cyl(g, 0.7, 0.7, 6, silver(), L * 0.12, L * 0.3, -2 + i * 1.5, 12);
     },
+    // French horn on its stand, real inches: bell (12" mouth) down over a felt cone, the coils
+    // standing up above it, four rotary valves with levers and the mouthpipe out to the left.
+    horn2(g, mat) {
+      bell(g, 0.3, 6, 12, mat, 0, 13.2, 0, [PI, 0, 0]);
+      const cx = -3.6, cy = 18.6, R = 5.6;
+      [[R, 0, 0.42], [R - 0.75, 0.75, 0.36], [R - 1.5, 1.5, 0.32]].forEach(([r, z, t]) => torus(g, r, t, mat, cx, cy, z, 0, 64));
+      // bell tail rising out of the bell into the coil
+      tube(g, [[0, 13, 0], [0.3, 14.6, 0.2], [0.6, 16.4, 0.4], [cx + R * 0.82, cy - R * 0.4, 0.2]], 0.42, mat, 24);
+      // rotary valve cluster in the middle of the coil, with slide loops above
+      const vx = cx - 1.8;
+      for (let i = 0; i < 4; i++) {
+        const v = cyl(g, 0.7, 0.7, 1.6, silver(), vx + i * 1.3, 0, 0, 20);
+        v.rotation.x = PI / 2;
+        v.position.set(vx + i * 1.3, cy - 0.6, 1.4);
+        box(g, 0.25, 2.4, 0.25, silver(), vx + i * 1.3, cy - 2.2, 2.3);
+        if (i < 3) torus(g, 1.1 + i * 0.25, 0.22, mat, vx + i * 1.3 + 0.6, cy + 1.6 + i * 0.3, 1.2, 0, 32);
+      }
+      // mouthpipe and mouthpiece
+      tube(g, [[vx, cy - 0.6, 1.4], [cx - R * 0.7, cy - 2.4, 1.8], [cx - R - 1.5, cy - 4.2, 2], [cx - R - 3, cy - 5, 2.1]], 0.28, mat, 24);
+      const mp = cyl(g, 0.28, 0.4, 1.4, MAT.chrome(), 0, 0, 0, 16);
+      mp.rotation.z = PI / 2 - 0.45;
+      mp.position.set(cx - R - 3.6, cy - 5.3, 2.1);
+      // stand: low tripod and the cone up into the bell
+      const m = MAT.satin();
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * PI * 2 + PI / 6;
+        rod(g, [Math.cos(a) * 7, 0.3, Math.sin(a) * 7], [0, 1.4, 0], 0.25, m);
+        sphere(g, 0.35, MAT.rubber(), Math.cos(a) * 7, 0.3, Math.sin(a) * 7);
+      }
+      lathe(g, [[0.001, 0], [2.4, 0], [1.6, 3], [0.6, 6], [0.001, 6]], std(0x161616, 0.9, 0, { key: 'feltCone' }), 0, 1.4, 0, 24);
+    },
+    // Upright tuba (or euphonium), real inches for a 36" BBb tuba: bell up, the wide bottom bow
+    // resting on the floor, four upright piston valves on the front and an oval coil beside.
+    tuba2(g, mat) {
+      bell(g, 1.7, 8.5, 16, mat, 0, 20, 0);
+      // main bore: down from the bell to the bottom bow and back up the back of the horn
+      tube(g, [[0, 20.2, 0], [0, 12, 0], [0.4, 5, 0], [-1.5, 2.2, 0], [-5, 2.4, 0], [-6.8, 5.5, 0], [-7, 12, 0], [-6.6, 17, 0]], 1.65, mat, 64);
+      // valve section on the front
+      const vz = 3.2, vx = [-4.4, -3, -1.6, -0.2];
+      vx.forEach((x) => {
+        cyl(g, 0.65, 0.65, 6.5, silver(), x, 13, vz, 20);
+        cyl(g, 0.75, 0.75, 0.6, silver(), x, 19.4, vz, 20);
+        cyl(g, 0.6, 0.6, 0.35, std(0xf2efe6, 0.3, 0, { key: 'pearlKey' }), x, 20.6, vz, 20);
+        rod(g, [x, 19.9, vz], [x, 20.6, vz], 0.12, MAT.chrome(), 8);
+        cyl(g, 0.75, 0.75, 0.6, silver(), x, 12.5, vz, 20);
+      });
+      tube(g, [[-6.6, 17, 0], [-6, 18.5, 1.8], [-4.4, 18, vz]], 1.0, mat, 16);
+      tube(g, [[-0.2, 13, vz], [0.8, 12, 2.2], [0.6, 14, 0.8]], 1.0, mat, 16);
+      // oval coil and valve slides beside the valves
+      tube(g, [[-4.4, 14, vz], [-8.4, 15, 2.6], [-9.2, 21, 2.4], [-7, 25.5, 2], [-4.2, 24, 2.4], [-3, 20.2, vz]], 0.75, mat, 48);
+      [[-3, 10.5, 4.5], [-1.6, 9.8, 5], [-0.2, 10.4, 4.6]].forEach(([x, y, z]) => tube(g, [[x, 12.6, vz], [x + 0.2, y, z], [x - 0.6, y - 0.4, z - 0.4], [x - 0.8, 12.6, vz - 0.5]], 0.45, mat, 20));
+      // leadpipe up to the mouthpiece at the top left
+      tube(g, [[-4.4, 19.6, vz], [-6.5, 24, 3.6], [-8.5, 28, 4], [-9.2, 30, 4.4]], 0.4, mat, 24);
+      const mp = cyl(g, 0.4, 0.6, 1.8, MAT.chrome(), 0, 0, 0, 16);
+      mp.rotation.z = 0.5;
+      mp.position.set(-9.6, 30.6, 4.4);
+      // rubber pads on the bottom bow
+      [-1.5, -5].forEach((x) => sphere(g, 0.7, MAT.rubber(), x, 0.7, 0, 12));
+    },
     // soprano: straight, a cone from the mouthpiece down to a small flared bell (L = length, bell at y = 0)
     soprano(g, L, mat) {
       const pts = [];
@@ -346,6 +405,17 @@
       const kind = o.kind || 'trumpet';
       const mat = o.silver ? silver() : brass();
       const inst = new T.Group();
+      if (kind === 'horn' || kind === 'tuba' || kind === 'euph') {
+        // real-size models, scaled to fit the item; the same standing model is used in the plan
+        const horn = kind === 'horn';
+        BRASS[horn ? 'horn2' : 'tuba2'](inst, mat);
+        const [rw, rd, rh] = horn ? [19.5, 14, 24.5] : [19, 18, 36.5];
+        inst.scale.setScalar(Math.min(w / rw, d / rd, h / rh) * 0.98);
+        if (horn) inst.position.x = 3.5 * inst.scale.x;
+        else inst.position.x = 0.5 * inst.scale.x;
+        g.add(inst);
+        return;
+      }
       if (kind === 'tuba' || kind === 'sax' || kind === 'euph' || kind === 'soprano') {
         const L = kind === 'sax' || kind === 'soprano' ? Math.max(h, d) : Math.max(h, d) * (kind === 'euph' ? 1 : 1);
         BRASS[kind === 'euph' ? 'tuba' : kind](inst, L * (pose === 'plan' ? 0.95 : 0.95), mat);
@@ -551,9 +621,37 @@
         const b = lathe(g, [[1.2, 0], [2.4, 5], [0, 5]], std(0x1a1a1a, 0.4, 0.6), 0, h - 6, 0, 4);
         b.rotation.y = PI / 4;
       } else if (kind === 'guira') {
-        const c = cyl(g, Math.min(w, h) / 2, Math.min(w, h) / 2, d, std(0xd0d3d6, 0.3, 1, { key: 'guira' }), 0, Math.min(w, h) / 2, -d / 2, 20);
+        // Dominican güira: a punched steel cylinder with a handle along it, and its wire-tined scraper
+        const R = Math.min(w, h) * 0.38, L = d * 0.72;
+        const metal = std(0xd0d3d6, 0.35, 0.9, {
+          key: 'guira2',
+          map: canvasTex('guiraT', 256, 128, (c, cw, ch) => {
+            c.fillStyle = '#b9bdc2';
+            c.fillRect(0, 0, cw, ch);
+            for (let y = 4; y < ch; y += 8)
+              for (let x = (y / 8) % 2 ? 4 : 0; x < cw; x += 8) {
+                c.fillStyle = '#6e7378';
+                c.beginPath();
+                c.arc(x, y, 1.8, 0, PI * 2);
+                c.fill();
+                c.fillStyle = '#eef0f2';
+                c.fillRect(x - 1, y - 2, 1.4, 1.2);
+              }
+          }),
+        });
+        const c = add(g, new T.CylinderGeometry(R, R, L, 32, 1, true), M('guiraDS', () => {
+          const m2 = metal.clone();
+          m2.side = T.DoubleSide;
+          return m2;
+        }), 0, R + 0.1, -d * 0.1);
         c.rotation.x = PI / 2;
-        c.position.set(0, Math.min(w, h) / 2, 0);
+        [-1, 1].forEach((sz) => torus(g, R, 0.12, MAT.chrome(), 0, R + 0.1, -d * 0.1 + sz * L / 2, 0, 32));
+        // handle: a strap of steel standing off the side
+        tube(g, [[R * 0.9, R * 1.3, -d * 0.1 - L * 0.4], [R * 1.5, R * 1.4, -d * 0.1 - L * 0.2], [R * 1.5, R * 1.4, -d * 0.1 + L * 0.2], [R * 0.9, R * 1.3, -d * 0.1 + L * 0.4]], 0.18, MAT.chrome(), 24);
+        // scraper lying alongside: wooden grip with a fan of fine tines
+        const sx = -R - 0.9, sz = d * 0.32;
+        cyl(g, 0.4, 0.4, 2.4, std(0x5a3418, 0.5, 0, { key: 'guiraGrip' }), sx, -0.8, sz, 12).rotation.x = PI / 2;
+        for (let i = 0; i < 7; i++) rod(g, [sx + (i - 3) * 0.12, 0.4, sz - 1.2], [sx + (i - 3) * 0.3, 0.3, sz - 3.4], 0.03, MAT.chrome(), 4);
       }
     },
   });
@@ -585,16 +683,63 @@
   });
 
   // Hurdy-gurdy: lute-like body with a crank and keybox
+  // Hurdy-gurdy in real inches, lying top up, length along z: head and pegbox at -z,
+  // crank at +z. Guitar-shaped body, keybox along the middle, wheel cover by the tail.
+  function hurdy(g) {
+    const wood = M('hgWood2', () => new T.MeshPhysicalMaterial({ color: 0x8a5424, map: tex('maple'), roughness: 0.35, clearcoat: 0.8 }));
+    const spruce = std(0xd9b77a, 0.5, 0, { key: 'hgTop' });
+    const dark = std(0x3a1e0c, 0.5, 0, { key: 'hgDark' });
+    const s = new T.Shape();
+    // outline in x / y (y = along the body, 0 at the tail)
+    s.moveTo(0, 0);
+    s.bezierCurveTo(3.4, 0, 5.2, 1.6, 5.2, 4.6);
+    s.bezierCurveTo(5.2, 7.2, 3.6, 8.2, 3.6, 9.4);
+    s.bezierCurveTo(3.6, 10.6, 4.6, 11.6, 4.4, 13.6);
+    s.bezierCurveTo(4.2, 15.8, 2.4, 17, 1.3, 17.2);
+    s.lineTo(-1.3, 17.2);
+    s.bezierCurveTo(-2.4, 17, -4.2, 15.8, -4.4, 13.6);
+    s.bezierCurveTo(-4.6, 11.6, -3.6, 10.6, -3.6, 9.4);
+    s.bezierCurveTo(-3.6, 8.2, -5.2, 7.2, -5.2, 4.6);
+    s.bezierCurveTo(-5.2, 1.6, -3.4, 0, 0, 0);
+    const geo = new T.ExtrudeGeometry(s, { depth: 3.6, bevelEnabled: true, bevelSize: 0.3, bevelThickness: 0.3, bevelSegments: 3, curveSegments: 24 });
+    geo.rotateX(-PI / 2); // shape y -> -z, extrude -> +y
+    add(g, geo, wood, 0, 0.4, 9);
+    const top = new T.ShapeGeometry(s, 24);
+    top.rotateX(-PI / 2);
+    add(g, top, spruce, 0, 4.32, 9);
+    // keybox down the middle, on past the body to the pegbox and a carved head
+    boxB(g, 2.8, 2.2, 15, wood, 0, 4.3, -4.5);
+    for (let i = 0; i < 12; i++) {
+      boxB(g, 1.2, 0.5, 0.45, dark, 1.9, 5.2, 1.8 - i * 1.05);
+      if ([1, 3, 6, 8, 10].includes(i % 12)) boxB(g, 1.2, 0.5, 0.45, dark, 1.9, 6.0, 1.8 - i * 1.05 - 0.5);
+    }
+    boxB(g, 2.6, 3, 3.6, wood, 0, 3.8, -13.5);
+    [-1, 1].forEach((sx) => [0, 1, 2].forEach((k) => rod(g, [sx * 1.3, 5.2, -12.4 - k * 1.1], [sx * 2.4, 5.4, -12.4 - k * 1.1], 0.2, dark, 8)));
+    const head = sphere(g, 1.5, wood, 0, 6.6, -15.2, 20);
+    head.scale.set(1, 1.1, 1.2);
+    // wheel cover near the tail, strings along the top, tailpiece
+    const cov = add(g, new T.CylinderGeometry(2.6, 2.6, 3.4, 24, 1, false, 0, PI), wood, 0, 4.4, 6.2);
+    cov.rotation.set(0, 0, PI / 2);
+    cov.rotation.order = 'ZYX';
+    const str = std(0xd8d8d8, 0.3, 1, { key: 'strings' });
+    [-0.9, -0.3, 0.3, 0.9].forEach((x) => rod(g, [x, 4.9, 8.6], [x * 0.6, 6.7, -11.8], 0.04, str, 4));
+    [-3.2, 3.2].forEach((x) => rod(g, [x, 4.6, 8.6], [x * 0.5, 4.9, -9], 0.05, str, 4)); // drones
+    boxB(g, 4.8, 0.6, 1, dark, 0, 4.4, 8.4);
+    [-1, 1].forEach((sx) => add(g, new T.CircleGeometry(0.5, 12), dark, sx * 2.8, 4.34, 0.6).rotation.x = -PI / 2);
+    // crank: shaft out of the tail, arm and a turned wooden handle
+    rod(g, [0, 3, 9.2], [0, 3, 10.4], 0.22, MAT.chrome(), 10);
+    rod(g, [0, 3, 10.4], [2.6, 3.6, 10.4], 0.2, MAT.chrome(), 10);
+    cyl(g, 0.45, 0.45, 2.2, dark, 2.6, 3.6, 10.4, 12);
+  }
   S.define('hurdygurdy', {
-    build(g, o, w, h, d, pose) {
-      const wood = M('hgWood', () => new T.MeshPhysicalMaterial({ color: 0x8a5424, map: tex('maple'), roughness: 0.3, clearcoat: 1 }));
-      const body = sphere(g, 1, wood, 0, h / 2, d * 0.1, 24);
-      body.scale.set(w / 2, h / 2, d * 0.35);
-      boxB(g, w * 0.35, h * 0.4, d * 0.45, wood, 0, h * 0.75, -d * 0.25);
-      rod(g, [w * 0.45, h * 0.5, d * 0.35], [w * 0.7, h * 0.6, d * 0.4], 0.3, MAT.chrome());
-      cyl(g, 0.6, 0.6, 2, std(0x3a1e0c, 0.5), w * 0.7, h * 0.6, d * 0.4, 10);
+    build(g, o, w, h, d) {
+      const inst = new T.Group();
+      hurdy(inst);
+      inst.scale.setScalar(Math.min(w / 11, d / 27, h / 8.5) * 0.98);
+      inst.position.z = 2.6 * inst.scale.x;
+      g.add(inst);
     },
   });
 
-  S.orchParts = { fiddle, plucked, tube, bell, BRASS };
+  S.orchParts = { fiddle, plucked, tube, bell, BRASS, hurdy };
 })();

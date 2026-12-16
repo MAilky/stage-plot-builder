@@ -1,0 +1,5 @@
+Fonts used for the joke amp badges (embedded as data in js/badge-fonts.js):
+- Kaushan Script by Impallari Type: SIL Open Font License 1.1 (https://openfontlicense.org)
+- Yellowtail by Astigmatic: Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+- Pacifico by Vernon Adams: SIL Open Font License 1.1 (https://openfontlicense.org)
+All three were downloaded from Google Fonts.

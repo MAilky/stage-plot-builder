@@ -7,13 +7,16 @@
  * Looks: blackface-style black tolex with silver-sparkle grille and front control strip;
  * AC30-style diamond grille with a top-mounted copper panel; Marshall-style
  * basket-weave grille, white piping, gold panel on the head; Ampeg-style
- * twin grilles, chrome corners and casters. No logos.
+ * twin grilles, chrome corners and casters. No makers' logos: Mike's parody badges
+ * (Darshalls, Sender, Bampeg, Fox) in generic lettering instead.
  */
 (function () {
   const S = window.SP && window.SP.models;
   if (!S) return;
   const T = window.THREE;
-  const { std, MAT, tex, add, box, boxB, cyl, rod, rbox, profileX, plane, paintedFace, M } = S.util;
+  const { std, MAT, tex, add, box, boxB, cyl, rod, rbox, profileX, plane, paintedFace, M, badge } = S.util;
+  // joke badge text (Mike's parody names), or none when o.badge === false
+  const bt = (o, def) => (o.badge === false ? null : o.badge || def);
   const PI = Math.PI;
 
   const grille = (name, rep = 1) => M('grille|' + name, () => new T.MeshStandardMaterial({ map: tex(name), bumpMap: tex(name), bumpScale: 0.5, roughness: 0.9 }));
@@ -108,6 +111,7 @@
       const gh = h - fh - panelH - 2.2, gy = fh + 0.8 + gh / 2;
       plane(g, w - 1.8, gh, grille('grilleFender'), 0, gy, z);
       pipe(g, 0, gy, z + 0.05, w - 1.8, gh, std(0xd5d5d5, 0.3, 0.6, { key: 'silverPipe' }));
+      if (bt(o, 'Sender')) badge(g, bt(o, 'Sender'), 'chrome', w * 0.34, w * 0.13, -w * 0.25, gy + gh / 2 - w * 0.095, z + 0.15);
       strapHandle(g, 0, h, 0, Math.min(10, w * 0.4));
       feet(g, w, d);
     },
@@ -124,6 +128,7 @@
       plane(g, w - 2.4, gh, grille('grilleVox'), 0, gy, z);
       pipe(g, 0, gy, z + 0.05, w - 2.4, gh, piping(0xe8dcc0), 0.2);
       box(g, w - 2.4, 0.35, 0.2, std(0xb08a3a, 0.35, 0.7), 0, gy - gh / 2 + 0.6, z + 0.1);
+      if (bt(o, 'FOX')) badge(g, bt(o, 'FOX'), 'block', w * 0.2, w * 0.075, 0, gy + gh / 2 - w * 0.07, z + 0.15);
       // recessed top panel near the back edge, tilted toward the player
       const ph = 3.6, pw = w - 4;
       const panel = new T.Group();
@@ -165,6 +170,8 @@
     const ulen = Math.hypot(slant, h * 0.5) - 1.6;
     const up = plane(g, gw, ulen, gm, 0, y0 + h * 0.5 + ulen / 2 * Math.cos(Math.atan2(slant, h * 0.5)), z - (slant * (ulen / 2)) / Math.hypot(slant, h * 0.5));
     up.rotation.x = -Math.atan2(slant, h * 0.5);
+    // script badge across the upper grille, top left
+    if (bt(o, 'Darshalls')) badge(up, bt(o, 'Darshalls'), 'script', gw * 0.42, gw * 0.15, -gw * 0.22, ulen / 2 - gw * 0.11, 0.12);
     // white piping round the whole front
     const tilt = Math.atan2(slant, h * 0.5);
     box(g, gw, 0.22, 0.22, white, 0, y0 + 1.6, z + 0.05);
@@ -211,6 +218,7 @@
     const gh = h - ph - 2.2;
     plane(g, w - 2, gh, grille('grilleBasket'), 0, y0 + 0.9 + ph + 0.4 + gh / 2, z);
     pipe(g, 0, y0 + 0.9 + ph + 0.4 + gh / 2, z + 0.05, w - 2, gh, piping());
+    if (bt(o, 'Darshalls')) badge(g, bt(o, 'Darshalls'), 'script', w * 0.4, Math.min(gh * 0.9, w * 0.14), 0, y0 + 0.9 + ph + 0.4 + gh / 2, z + 0.12);
     strapHandle(g, 0, y0 + h, 0, 9);
     const cm = std(0x0b0b0b, 0.35);
     corners(g, w, h, d, cm, 1.6);
@@ -254,6 +262,7 @@
         pipe(g, 0, y, z + 0.05, gw, gh, silver, 0.25);
       });
       box(g, gw, 2.2, 0.3, std(0x0c0c0c, 0.5), 0, h / 2, z + 0.05);
+      if (bt(o, 'Bampeg')) badge(g, bt(o, 'Bampeg'), 'cream', w * 0.3, 2.0, 0, h / 2, z + 0.22);
       corners(g, w, h, d, MAT.chrome(), 1.8);
       sideHandles(g, w, h, d);
       // casters at the back, top skids
@@ -286,6 +295,7 @@
       const gh = h - ph - 2;
       plane(g, w - 1.6, gh, grille('grilleBlack'), 0, 0.8 + ph + 0.4 + gh / 2, z);
       pipe(g, 0, 0.8 + ph + 0.4 + gh / 2, z + 0.05, w - 1.6, gh, std(0xcfd2d6, 0.3, 0.8, { key: 'silverPipe2' }));
+      if (bt(o, 'Bampeg')) badge(g, bt(o, 'Bampeg'), 'cream', w * 0.3, Math.min(gh * 0.8, w * 0.1), 0, 0.8 + ph + 0.4 + gh / 2, z + 0.12);
       strapHandle(g, -w * 0.25, h, 0, 7);
       strapHandle(g, w * 0.25, h, 0, 7);
       corners(g, w, h, d, MAT.chrome(), 1.4);

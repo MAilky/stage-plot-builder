@@ -97,6 +97,14 @@
         });
       }
     }
+    // joke badges (Mike's 'Board' for the red stage pianos): big on the back panel, small on the front lip
+    if (nord && o.badge !== false) {
+      const txt = o.badge || 'Board';
+      const bw = Math.min(14, w * 0.2);
+      const back = S.util.badge(g, txt, 'sans', bw, hk * 0.7, w / 2 - bw / 2 - 3, y0 + hk * 0.5, -d / 2 - 0.03);
+      back.rotation.y = PI;
+      S.util.badge(g, txt, 'sans', Math.min(5, w * 0.08), hk * 0.36, -w / 2 + end + left + 3, y0 + hk * 0.22, d / 2 + 0.03);
+    }
     // control panel picture: knobs, buttons, displays
     const pw = w - 0.4, pd = panelD - 0.4;
     paintedPlate(g, pw, pd, 'panel|' + (nord ? 'nord' : o.color || 'k') + '|' + w.toFixed(0), 18, (c, cw, ch, px) => {

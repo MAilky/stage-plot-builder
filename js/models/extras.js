@@ -569,7 +569,8 @@
       // clear acrylic backing on a black stand
       const bw = w * 0.9, bh = bw * 0.85;
       const cy = h - bh / 2;
-      lathe(g, [[0.001, 0], [w * 0.22, 0], [w * 0.22, 0.6], [1, 1.2], [0.001, 1.2]], MAT.satin(), 0, 0, 0, 32);
+      const br = Math.min(w, d) * 0.45;
+      lathe(g, [[0.001, 0], [br, 0], [br, 0.6], [1, 1.2], [0.001, 1.2]], MAT.satin(), 0, 0, 0, 32);
       rod(g, [0, 1, -0.8], [0, cy - bh / 2 + 2, -0.8], 0.45, MAT.satin(), 12);
       boxB(g, bw * 0.5, 1, 1, MAT.satin(), 0, cy - bh / 2 - 0.4, -0.8);
       const back = rbox(g, bw, bh, 0.4, 0.4, M('xAcrylic', () => new T.MeshStandardMaterial({ color: 0x222222, roughness: 0.1, transparent: true, opacity: 0.45 })), 0, cy, -0.4);
