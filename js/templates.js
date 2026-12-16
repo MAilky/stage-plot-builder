@@ -44,7 +44,7 @@
     },
     {
       id: 'realrock',
-      name: 'Rock band, real gear',
+      name: 'Rock band, real equipment',
       desc: 'LiteDeck drum riser, Marshall, Ampeg, Nord, K&M stands, d&b wedges, Kara PA.',
       stage: { w: 36, d: 26 },
       build(add) {

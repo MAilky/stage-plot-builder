@@ -75,7 +75,7 @@
         <button data-cam="back">From the back</button>
         <button data-cam="save" class="primary">Save image</button>
       </div>
-      <div class="v3-help">Drag to orbit · right-drag or Shift+drag to slide · scroll or pinch to zoom. Edit gear in the Plan view.</div>`
+      <div class="v3-help">Drag to orbit · right-drag or Shift+drag to slide · scroll or pinch to zoom. Edit equipment in the Plan view.</div>`
     );
     scene = new T.Scene();
     if (SP.models) scene.environment = SP.models.environment(renderer);

@@ -9,7 +9,7 @@
   const S = window.SP && window.SP.models;
   if (!S) return;
   const T = window.THREE;
-  const { std, MAT, tex, add, box, boxB, cyl, rod, sphere, torus, lathe, canvasTex, M } = S.util;
+  const { std, MAT, tex, add, box, boxB, cyl, rod, sphere, torus, lathe, canvasTex, M, photoTex } = S.util;
   const PI = Math.PI;
 
   function finishMat(f) {
@@ -19,6 +19,9 @@
       if (f === 'natural') return new T.MeshPhysicalMaterial({ map: tex('maple'), color: 0xffe0b0, roughness: 0.3, clearcoat: 1 });
       if (f === 'white') return new T.MeshPhysicalMaterial({ color: 0xf2efe6, roughness: 0.3, clearcoat: 1 });
       if (f === 'blue') return new T.MeshPhysicalMaterial({ color: 0x1b3f8a, roughness: 0.3, metalness: 0.2, clearcoat: 1 });
+      if (f === 'silver') return new T.MeshPhysicalMaterial({ color: 0xc9c9cf, roughness: 0.28, metalness: 0.85, clearcoat: 1, clearcoatRoughness: 0.08 });
+      if (f === 'gold') return new T.MeshPhysicalMaterial({ color: 0xd4a84a, roughness: 0.3, metalness: 0.8, clearcoat: 1, clearcoatRoughness: 0.08 });
+      if (/^#[0-9a-f]{6}$/i.test(f)) return new T.MeshPhysicalMaterial({ color: new T.Color(f), roughness: 0.28, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.06 });
       return new T.MeshPhysicalMaterial({ color: 0x0d0d0d, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05 });
     });
   }
@@ -222,8 +225,10 @@
     throne(g, 0, 0);
     // kick, front head facing the audience
     const kz = 19 + kl / 2;
-    const k = drum(kd, kl, f, { woodHoops: true, resoMat: reso(o.reso || 0x111111), port: !jazz });
-    k.rotation.x = PI / 2;
+    // front head: plain colour, or the band's logo picture (made by the app)
+    const front = o.logo ? std(0xffffff, 0.55, 0, { map: photoTex('skin:' + o.logo), key: 'skin' + o.logo, side: T.DoubleSide }) : reso(o.reso || 0x111111);
+    const k = drum(kd, kl, f, { woodHoops: true, resoMat: front, port: !jazz && !o.logo });
+    k.rotation.x = -PI / 2; // front (reso) head towards the audience
     k.position.set(0, kd / 2 + 1, kz);
     g.add(k);
     // spurs
@@ -301,7 +306,7 @@
   S.define('kick', {
     build(g, o, w, h, d) {
       const k = drum(h - 1, d - 4, o.finish || 'black', { woodHoops: true, resoMat: reso(0x111111), port: true });
-      k.rotation.x = PI / 2;
+      k.rotation.x = -PI / 2; // front (reso) head towards the audience
       k.position.set(0, (h - 1) / 2 + 1, 0);
       g.add(k);
       kickPedal(g, 0, -d / 2 + 2);

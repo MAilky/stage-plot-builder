@@ -1096,7 +1096,7 @@
     document.querySelectorAll('#libUnits [data-u]').forEach((x) => x.classList.toggle('on', x.dataset.u === gu));
     const q = $('libSearch').value.trim().toLowerCase();
     const all = SP.library.concat(Object.values(customLib));
-    const cats = [...new Set([...new Set(Object.values(customLib).map((d) => d.cat))].concat(SP.categories))].filter((c) => all.some((d) => d.cat === c)).sort((x, y) => x.localeCompare(y));
+    const cats = [...new Set([...new Set(Object.values(customLib).map((d) => d.cat))].concat(SP.categories))].filter((c) => all.some((d) => d.cat === c)).sort((x, y) => (x === SP.firstCategory ? -1 : y === SP.firstCategory ? 1 : x.localeCompare(y)));
     if (!libCat || !cats.includes(libCat)) libCat = cats[0];
     $('libChips').innerHTML = cats
       .map((c) => `<button data-cat="${esc(c)}" class="${!q && c === libCat ? 'on' : ''}">${esc(c)}</button>`)
@@ -1112,7 +1112,7 @@
     } else {
       html = all.filter((d) => d.cat === libCat).map(row).join('');
     }
-    $('libList').innerHTML = html || '<p class="empty" style="padding:12px">No gear matches that search.</p>';
+    $('libList').innerHTML = html || '<p class="empty" style="padding:12px">No equipment matches that search.</p>';
   }
 
   $('libChips').addEventListener('click', (e) => {
@@ -1152,7 +1152,7 @@
 
   /* ---------------------------------------------------------------- panel */
 
-  const TAB_TITLES = { gear: 'Gear', stage: 'Stage', inputs: 'Input list', monitors: 'Monitor mixes', engineer: 'Sound engineer', info: 'Show info' };
+  const TAB_TITLES = { gear: 'Equipment', stage: 'Stage', inputs: 'Input list', monitors: 'Monitor mixes', engineer: 'Sound engineer', info: 'Show info' };
 
   // Phones: the rail and drawer slide away into the left edge
   const phoneMq = window.matchMedia('(max-width: 700px)');
@@ -1284,7 +1284,7 @@
   function itemPanel() {
     const items = [...sel].map(getItem).filter(Boolean);
     if (!items.length) {
-      return `<p class="empty">Nothing selected.<br/>Click an item on the stage to edit it, or drag gear in from the library on the left.</p>
+      return `<p class="empty">Nothing selected.<br/>Click an item on the stage to edit it, or drag equipment in from the library on the left.</p>
       <h3>Shortcuts</h3>
       <p class="muted" style="line-height:1.6;font-size:12px">R / Shift+R rotate by the rotation step<br/>Arrows nudge 1", Shift+arrows 1 ft<br/>Ctrl+D duplicate · Ctrl+C / Ctrl+V copy and paste<br/>Delete removes · Ctrl+Z undo · Ctrl+A select all<br/>[ ] send back / bring forward<br/>Shift-click or drag a box to select several; Ctrl/Cmd+G groups them<br/>Hold Alt while dragging to turn off snapping<br/>Double-click an item to rename it</p>`;
     }
@@ -1330,10 +1330,66 @@
         <button data-act="rotR" title="Rotate clockwise">⟳ ${state.settings.rotStep}°</button>
       </div>
       <label class="check"><input type="checkbox" id="pFlip" ${it.flip ? 'checked' : ''}/> Mirror (left/right)</label>
+      ${def.model === 'drumkit' ? kitLookPanel(it, def) : ''}
       ${nCh ? `<h3>Inputs</h3><p class="muted" style="font-size:12px;margin:0">Adds ${nCh} channel${nCh > 1 ? 's' : ''} (${channelNumbers(it.id)}) to the input list. <a href="#" data-act="gotoInputs">Edit inputs</a></p>` : ''}
       <h3>Arrange</h3>
       <div class="btn-row"><button data-act="front">To front</button><button data-act="up">Forward</button><button data-act="down">Backward</button><button data-act="back">To back</button></div>
       <div class="btn-row"><button data-act="dup">Duplicate</button><button data-act="${it.lock ? 'unlock' : 'lock'}">${it.lock ? 'Unlock' : 'Lock'}</button><button data-act="addinput">+ Input</button><button data-act="del" class="danger">Delete</button></div>`;
+  }
+
+  // Drum kit look: shell finish, front head colour and a logo on the kick skin
+  const KIT_FINISHES = [
+    ['black', 'Piano black', '#0d0d0d'], ['white', 'Arctic white', '#f2efe6'], ['oyster', 'White pearl', 'linear-gradient(135deg,#f4f1ea,#d8d2c4,#f4f1ea)'],
+    ['natural', 'Natural maple', '#e2b47a'], ['sparkle', 'Red sparkle', 'radial-gradient(#ff6a5c,#a3121b)'], ['#8b0f14', 'Wine red', '#8b0f14'],
+    ['#d96a1e', 'Burnt orange', '#d96a1e'], ['gold', 'Gold', 'linear-gradient(135deg,#f5d77a,#a87c24)'], ['#0f5132', 'Racing green', '#0f5132'],
+    ['blue', 'Royal blue', '#1b3f8a'], ['#4b1f6f', 'Purple', '#4b1f6f'], ['silver', 'Silver', 'linear-gradient(135deg,#f0f0f0,#8d8d92)'],
+  ];
+  const KIT_HEADS = [['#111111', 'Black'], ['#f3efe4', 'White'], ['#d8d8d0', 'Clear']];
+  function kitLookPanel(it, def) {
+    const o = { ...(def.mo || {}), ...(it.mo || {}) };
+    const f = o.finish || 'black';
+    const head = o.reso || '#111111';
+    return `<h3>Drum kit look</h3>
+      <div class="kit-swatches">${KIT_FINISHES.map(([v, n, bg]) => `<button class="kit-sw${v === f ? ' on' : ''}" data-act="kitFinish" data-v="${v}" title="${n}" style="background:${bg}"></button>`).join('')}</div>
+      <p class="muted" style="font-size:12px;margin:2px 0 8px">${esc((KIT_FINISHES.find((x) => x[0] === f) || [0, 'Custom'])[1])}</p>
+      <div class="row one"><label class="fld"><span class="lbl">Kick drum front head</span><select id="pKitHead">${KIT_HEADS.map(([v, n]) => `<option value="${v}"${v === head ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
+      ${o.logo && state.skins && state.skins[o.logo] ? `<img class="logo-prev kit-logo" src="${state.skins[o.logo]}" alt="Kick drum logo"/>` : ''}
+      <div class="btn-row"><button data-act="kitLogo">${o.logo ? 'Replace drum skin logo' : 'Load image for drum skin'}</button>${o.logo ? '<button data-act="kitLogoRemove" class="danger">Remove</button>' : ''}</div>
+      <p class="muted" style="font-size:12px;margin:0">The logo goes on the kick drum's front head. See it in the 3D view.</p>`;
+  }
+  // make the round skin picture: head colour with the logo fitted inside the circle
+  function makeSkin(img, headHex) {
+    const S = 512;
+    const c = document.createElement('canvas');
+    c.width = c.height = S;
+    const g = c.getContext('2d');
+    g.fillStyle = headHex || '#111111';
+    g.fillRect(0, 0, S, S);
+    const r = S * 0.36; // keep clear of the hoop
+    const k = Math.min((2 * r) / img.naturalWidth, (2 * r) / img.naturalHeight) * 0.95;
+    const w = img.naturalWidth * k, h = img.naturalHeight * k;
+    g.drawImage(img, (S - w) / 2, (S - h) / 2, w, h);
+    return c.toDataURL('image/jpeg', 0.9);
+  }
+  function setSkin(it, src, head) {
+    const img = new Image();
+    img.onload = () => {
+      state.skins = state.skins || {};
+      const id = uid('skin');
+      state.skins[id] = makeSkin(img, head);
+      state.skinSrc = state.skinSrc || {};
+      state.skinSrc[id] = src;
+      it.mo = { ...(it.mo || {}), logo: id };
+      registerSkins();
+      commit();
+      renderAll();
+    };
+    img.src = src;
+  }
+  // the 3D models read skins from the same table as the desk photos
+  function registerSkins() {
+    SP.deskPhotos = SP.deskPhotos || {};
+    Object.entries(state.skins || {}).forEach(([id, url]) => { if (!SP.deskPhotos['skin:' + id]) SP.deskPhotos['skin:' + id] = url; });
   }
 
   const worldNum = (k, label, inches) =>
@@ -1468,6 +1524,13 @@
       case 'pH': if (it && ok()) it.h = fromDisp(num()); break;
       case 'pE': if (it && ok()) it.elev = fromDisp(num()); break;
       case 'pRot': if (it && ok()) it.rot = ((num() % 360) + 360) % 360; break;
+      case 'pKitHead':
+        if (it) {
+          it.mo = { ...(it.mo || {}), reso: t.value };
+          const lg = it.mo.logo, src = lg && state.skinSrc && state.skinSrc[lg];
+          if (src) { setSkin(it, src, t.value); return; }
+        }
+        break;
       case 'sW': if (ok() && num() > 0) state.stage.w = fromDisp(num()); break;
       case 'sD': if (ok() && num() > 0) state.stage.d = fromDisp(num()); break;
       case 'sH': if (ok() && num() >= 0) state.stage.height = fromDisp(num()); break;
@@ -1718,6 +1781,9 @@
       case 'backdropRemove': setd().backdrop = null; break;
       case 'logoUpload': return pickImage((url) => { state.info.logo = url; commit(); }, 800);
       case 'logoRemove': state.info.logo = null; break;
+      case 'kitFinish': { const it = items[0]; if (it) it.mo = { ...(it.mo || {}), finish: el.dataset.v }; break; }
+      case 'kitLogo': { const it = items[0]; if (!it) return; const head = ((it.mo || {}).reso) || '#111111'; return pickImage((url) => setSkin(it, url, head), 1600); }
+      case 'kitLogoRemove': { const it = items[0]; if (it && it.mo) delete it.mo.logo; break; }
     }
     commit();
   }
@@ -2726,6 +2792,7 @@
   }
 
   function renderAll() {
+    registerSkins();
     renderCanvas();
     renderPanel();
   }
