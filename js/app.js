@@ -1204,7 +1204,7 @@
     commit({ quiet: true });
     renderAll();
   });
-  $('plotFile').addEventListener('change', (e) => { const fl = e.target.files[0]; if (fl) importPlotPdf(fl); });
+  $('plotFile').addEventListener('change', (e) => { const fl = e.target.files[0]; if (fl) importPlot(fl); });
   $('btnImport').onclick = (e) => { e.stopPropagation(); $('importMenu').hidden = !$('importMenu').hidden; };
   document.addEventListener('click', (e) => { if (!e.target.closest('.rail-import')) $('importMenu').hidden = true; });
   $('btnImportPlot').onclick = () => { $('importMenu').hidden = true; $('plotFile').value = ''; $('plotFile').click(); };
@@ -1887,14 +1887,153 @@
   // Read a channel list file and rebuild the inputs and stage boxes from it.
   // Turn a PDF stage plot into a plot here: labels, boxes, coloured stage
   // boxes and power symbols. Pictures with no label are left off.
-  async function importPlotPdf(file) {
-    let r;
+  // Any stage plot: a PDF with real text goes through the PDF reader; a
+  // picture (JPEG, PNG, WebP, GIF, BMP) or a flattened PDF goes through the
+  // picture reader. Either way you check the pictures before they're placed.
+  async function importPlot(file) {
+    const isPdf = /pdf/i.test(file.type) || /\.pdf$/i.test(file.name);
+    if (!isPdf && !/^image\//.test(file.type) && !/\.(jpe?g|png|webp|gif|bmp|heic|heif|tiff?)$/i.test(file.name)) {
+      toast('Use a PDF or a picture (JPEG, PNG, WebP, GIF or BMP).');
+      return;
+    }
+    let src = null;
+    let words = null;
     try {
       toast('Reading the plot…');
-      r = await SP.plotImport.read(file);
+      if (isPdf) {
+        const r = await SP.plotImport.read(file);
+        if (r.objects.some((o) => o.kind === 'label')) return importPlotPdf(file, r);
+        // no usable text: treat the page as a picture
+        const lib = await SP.chanImport.loadPdf();
+        const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
+        const page = await doc.getPage(1);
+        const v1 = page.getViewport({ scale: 1 });
+        const sc = Math.min(4, 2400 / Math.max(v1.width, v1.height));
+        const vp = page.getViewport({ scale: sc });
+        src = document.createElement('canvas');
+        src.width = Math.ceil(vp.width);
+        src.height = Math.ceil(vp.height);
+        await page.render({ canvasContext: src.getContext('2d'), viewport: vp }).promise;
+        const tc = await page.getTextContent();
+        const ws = tc.items.filter((t) => t.str && t.str.trim()).map((t) => {
+          const h = Math.abs(t.transform[3]) || 10;
+          const x = t.transform[4], y = v1.height - t.transform[5];
+          return { s: t.str.trim(), conf: 100, x1: x * sc, x2: (x + t.width) * sc, y1: (y - h) * sc, y2: y * sc, h: h * sc };
+        });
+        if (ws.length) words = ws;
+      } else {
+        src = await loadPicture(file);
+      }
     } catch (err) {
-      toast('Could not read that PDF' + (err && err.message ? ': ' + err.message : '.'));
+      toast(err && err.message ? err.message : 'Could not read that file.');
       return;
+    }
+    let an;
+    try {
+      toast('Finding the labels and pictures…');
+      an = await SP.plotImage.analyse(src, words ? { words } : {});
+    } catch (err) {
+      toast('Could not read that picture' + (err && err.message ? ': ' + err.message : '.'));
+      return;
+    }
+    const titleW = an.words.find((w) => w.title);
+    const res = await SP.plotImage.review({ src, an, cands: SP.plotImage.localCands(an), title: titleW ? titleW.s : '', words: an.words, allowAI: true });
+    if (!res) return;
+    placeReviewed(res, an);
+  }
+  function loadPicture(file) {
+    return new Promise((ok, no) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); ok(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); no(new Error(/heic|heif/i.test(file.name + file.type) ? 'This browser can’t open HEIC photos. Export it as JPEG or PNG first.' : 'Could not open that picture.')); };
+      img.src = url;
+    });
+  }
+  // put the checked pictures on a fresh stage, roughly to scale
+  function placeReviewed(res, an) {
+    const rows = res.rows;
+    if (!rows.length) { toast('Nothing was picked, so nothing was placed.'); return; }
+    const st = state.stage;
+    const box = (c) => ({ x: (c.x1 + c.x2) / 2, y: (c.y1 + c.y2) / 2, w: c.x2 - c.x1, h: c.y2 - c.y1 });
+    // scale: pixels per inch from the real width of each thing picked
+    // (plots are often drawn from the front, so only widths are compared, and
+    // big things like keyboards, amps and kits count first)
+    const est = [], small = [];
+    rows.forEach((c) => {
+      const d = getDef(c.refs[0]);
+      if (!d || d.free || !d.w) return;
+      (d.w >= 30 ? est : small).push((c.x2 - c.x1) / d.w);
+    });
+    if (!est.length) est.push(...small);
+    est.sort((a, b) => a - b);
+    const sp = { x1: Math.min(...rows.map((c) => c.x1)), x2: Math.max(...rows.map((c) => c.x2)), y1: Math.min(...rows.map((c) => c.y1)), y2: Math.max(...rows.map((c) => c.y2)) };
+    let ppi = est.length ? est[Math.floor(est.length / 2)] : (sp.x2 - sp.x1) / (20 * 12);
+    const ai = res.ai;
+    if (ai && ai.stageW) ppi = (sp.x2 - sp.x1) / (ai.stageW * 12 * 0.85);
+    // keep it a sensible size: 10 to 80 ft across
+    ppi = Math.min(Math.max(ppi, (sp.x2 - sp.x1) / (80 * 12)), (sp.x2 - sp.x1) / (6 * 12) || ppi);
+    st.w = ai && ai.stageW ? Math.round(ai.stageW * 12) : Math.max(16 * 12, Math.ceil(((sp.x2 - sp.x1) / ppi + 72) / 12) * 12);
+    st.d = ai && ai.stageD ? Math.round(ai.stageD * 12) : Math.max(12 * 12, Math.ceil(((sp.y2 - sp.y1) / ppi + 72) / 12) * 12);
+    const ox = (sp.x1 + sp.x2) / 2;
+    const top = Math.max(24, (st.d - (sp.y2 - sp.y1) / ppi) / 2);
+    const map = (p) => ({ x: Math.round(st.w / 2 + (p.x - ox) / ppi), y: Math.round(top + (p.y - sp.y1) / ppi) });
+
+    state.items = [];
+    state.channels = [];
+    state.mixes = [];
+    state.worlds = [];
+    if (res.title) { state.title = res.title; $('plotTitle').value = res.title; }
+    let n = 0;
+    const shown = new Set();
+    rows.forEach((c) => {
+      const p = map(box(c));
+      let dy = 0;
+      c.refs.forEach((ref, j) => {
+        const def = getDef(ref);
+        // more than one thing in one picture: the rest go just in front
+        const at = j ? { x: p.x, y: p.y + dy } : p;
+        const it = makeItem(ref, at.x, at.y);
+        if (j === 0 && c.label) {
+          const power = /^(ac-|distro)/.test(ref) || /\d\s*v\b/i.test(c.label);
+          it.label = c.label;
+          it.showLabel = !power && !shown.has(c.label.toLowerCase());
+          shown.add(c.label.toLowerCase());
+        }
+        dy += (j ? def.d : (def.d || 24) / 2) + 4;
+        n++;
+      });
+    });
+    commit();
+    renderAll();
+    fitView();
+    toast(`Placed ${n} thing${n === 1 ? '' : 's'}. Drag them to tidy up; Undo puts your old plot back.`);
+  }
+  async function importPlotPdf(file, pre) {
+    let r = pre;
+    if (!r)
+      try {
+        toast('Reading the plot…');
+        r = await SP.plotImport.read(file);
+      } catch (err) {
+        toast('Could not read that PDF' + (err && err.message ? ': ' + err.message : '.'));
+        return;
+      }
+    // pictures with no label: ask what they are before anything is replaced
+    let picked = [];
+    if (r.unplaced.length && r.canvas) {
+      const k = r.k;
+      const an = { W: r.canvas.width, H: r.canvas.height, k: 1, canvas: r.canvas, words: [], pics: [] };
+      const cands = r.unplaced.map((u, i) => {
+        const b = { x1: (u.x - u.w / 2) * k, x2: (u.x + u.w / 2) * k, y1: (u.y - u.h / 2) * k, y2: (u.y + u.h / 2) * k };
+        const fp = SP.plotImage.fingerprint(r.canvas, b);
+        const known = SP.plotImage.recall(fp);
+        return { n: i + 1, ...b, fp, u, refs: known ? known.refs.slice() : [], label: '', src: known ? 'remembered' : 'no label on the plot' };
+      });
+      const res = await SP.plotImage.review({ src: r.canvas, an, cands, title: r.title, words: [], allowAI: false });
+      if (!res) return;
+      if (res.title) r.title = res.title;
+      picked = res.rows;
     }
     const labels = r.objects.filter((o) => o.kind === 'label');
     const drum = labels.find((o) => /drum/i.test(o.text));
@@ -1976,16 +2115,17 @@
         put('text', map(o.at), null, { o: { text: t } });
       }
     });
-    // pictures with no label: keep their spot as a "?" area to swap for gear
-    r.unplaced.forEach((u) => {
-      const p = map(u);
-      put('area', p, null, { w: Math.max(18, Math.round(u.w / ppi)), d: Math.max(18, Math.round(u.h / ppi)), o: { text: '?' } });
+    // pictures with no label: placed as whatever you picked on the check screen
+    picked.forEach((c) => {
+      const p = map(c.u);
+      c.refs.forEach((ref, j) => { put(ref, j ? { x: p.x, y: p.y + 24 * j } : p, j ? null : c.label || null); });
+      placed++;
     });
     commit();
     renderAll();
     fitView();
-    const skipped = r.unplaced.length;
-    toast(`Imported ${placed} labelled things${boxes.length ? ', ' + boxes.length + ' colour-coded stage boxes' : ''}. ${skipped ? skipped + ' unlabelled pictures are marked with ?. ' : ''}Undo puts your old plot back.`);
+    const skipped = r.unplaced.length - picked.length;
+    toast(`Imported ${placed} things${boxes.length ? ', ' + boxes.length + ' colour-coded stage boxes' : ''}. ${skipped ? skipped + ' pictures were skipped. ' : ''}Undo puts your old plot back.`);
   }
   async function importChannelList(file) {
     let res;

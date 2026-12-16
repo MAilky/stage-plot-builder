@@ -122,3 +122,14 @@ Each Quantum desk (`js/models/desks.js`, `SHAPES`) has its side shape traced fro
 - **Stage panel:** a Units row comes first, then the stage size, grid and labels. The left rail has Inputs lower down and an **Import** button (PDF stage plot, channel list).
 - **Sound engineer:** place a **patch bay**. Stage boxes run to it, and one main multi runs from it to monitor world. Drag the round handle on any run to re-route it, and double-click the handle to reset it. Cable runs, boxes and the patch bay show in 3D.
 - **Export:** tick boxes choose what goes on the page. With title block, lists and scale bar all off, the plot fills the page (or crops tight with "No page").
+
+## Stage plot import (any plot, December 16)
+
+Import > Stage plot reads a PDF or a picture (JPEG, PNG, WebP, GIF, BMP).
+
+- PDFs with real text go through `js/plotimport.js` as before. Pictures with no label now go to the check screen instead of becoming "?" areas.
+- Pictures and flattened PDFs go through `js/plotimage.js`: words are read with Tesseract.js (vendored in `vendor/ocr/`, runs in the browser), the drawings are found as shapes, and each word is paired with the drawing it sits next to.
+- The check screen (`#dlgPlotReview`) lists each numbered drawing with a guess. You confirm or change it, and can use + when one drawing holds two things (a mic stand over a keyboard). Choices are saved in this browser (`localStorage` `spb.iconMemory`), so the same icons fill in by themselves next time.
+- Scale comes from the real widths of the gear you picked.
+- Optional free AI: `server/gemini-helper.gs` is a Google Apps Script that calls Gemini's free tier with a key kept in the script's own properties. Put its web app address in `js/config.js` (`aiUrl`) to show the "Ask the free AI" button. It sends only the plot picture.
+- Text reading needs the app served over http(s). Opened straight from a file, the check screen still works but words aren't read.

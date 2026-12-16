@@ -25,7 +25,7 @@
     <button id="btnExport" class="primary">Export</button>
   </header>
 
-  <input type="file" id="plotFile" accept=".pdf,application/pdf" hidden />
+  <input type="file" id="plotFile" accept=".pdf,application/pdf,image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.heic" hidden />
   <input type="file" id="chanFile" accept=".csv,.tsv,.txt,.xlsx,.xls,.xlsm,.ods,.pdf" hidden />
   <main class="workbench" id="workbench">
     <button id="edgeTab" class="edge-tab" title="Show the side panel" aria-label="Show the side panel">›</button>
@@ -35,7 +35,7 @@
       <div class="rail-import">
         <button id="btnImport" title="Import a stage plot or a channel list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg><span>Import</span></button>
         <div class="menu-pop import-pop" id="importMenu" hidden>
-          <button id="btnImportPlot" title="Reads labels, boxes, coloured stage boxes and power symbols from a PDF plot (not photos or scans)">Stage plot (PDF)…<small>Starts a new plot from it</small></button>
+          <button id="btnImportPlot" title="Reads a stage plot from a PDF or a picture (JPEG, PNG, WebP, GIF, BMP). You check each picture before it is placed.">Stage plot (PDF or picture)…<small>Starts a new plot from it</small></button>
           <button id="btnImportChans">Channel list…<small>PDF, Excel or CSV: fills the inputs and stage boxes</small></button>
         </div>
       </div>
@@ -178,6 +178,33 @@
     </div>
   </dialog>
 
+  <dialog id="dlgPlotReview" class="dlg dlg-wide">
+    <div class="pr-head">
+      <div>
+        <h2>Check the imported plot</h2>
+        <p class="muted" id="prNote">Each numbered picture is listed on the right. Pick what it is, or leave it blank to skip it. What you pick is remembered, so the same pictures fill in by themselves next time.</p>
+      </div>
+      <div class="pr-ai" id="prAiWrap" hidden>
+        <button id="prAi" type="button">✨ Ask the free AI</button>
+        <span class="muted small">Sends this picture to Google's free Gemini to read. Nothing else is sent.</span>
+      </div>
+    </div>
+    <div class="pr-body">
+      <div class="pr-pic"><canvas id="prCanvas"></canvas></div>
+      <div class="pr-list">
+        <label class="pr-title">Plot title <input id="prTitle" /></label>
+        <div id="prRows"></div>
+        <p class="muted small" id="prWords"></p>
+      </div>
+    </div>
+    <div class="dlg-actions">
+      <span class="muted small pr-scale" id="prScale"></span>
+      <button data-close>Cancel</button>
+      <button id="prGo" class="primary">Place on stage</button>
+    </div>
+  </dialog>
+  <datalist id="gearNames"></datalist>
+
   <input type="file" id="fileOpen" accept=".json,application/json" hidden />
   <input type="file" id="fileImage" accept="image/*" hidden />
 
@@ -210,6 +237,8 @@
   <script src="js/templates.js"></script>
   <script src="js/chanimport.js"></script>
   <script src="js/plotimport.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/plotimage.js"></script>
   <script src="js/app.js"></script>
   <script src="js/export.js"></script>
   <script src="js/dressing3d.js"></script>

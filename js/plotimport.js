@@ -162,7 +162,7 @@
       out.push({ kind: 'label', text: s, box: box ? { x: cx(box), y: cy(box), w: box.x2 - box.x1, h: box.y2 - box.y1 } : null, pics: pics.map((m) => ({ x: cx(m), y: cy(m), w: m.x2 - m.x1, h: m.y2 - m.y1 })), at: bb ? { x: cx(bb), y: cy(bb) } : { x: cx(b), y: cy(b) } });
     });
     const unplaced = body.filter((m) => !used.has(m)).map((m) => ({ x: cx(m), y: cy(m), w: m.x2 - m.x1, h: m.y2 - m.y1 }));
-    return { W, H, keyY, title: titleB ? titleB.s : '', objects: out, unplaced, key };
+    return { W, H, keyY, title: titleB ? titleB.s : '', objects: out, unplaced, key, canvas: cv, k, words: blocks.length };
   }
 
   SP.plotImport = { read };

@@ -364,3 +364,30 @@ input[type=range], input[type=checkbox], input[type=radio] { accent-color: #1111
 .ex-inc b { font-size: 12.5px; font-weight: 600; }
 .ex-inc small { color: var(--muted); font-size: 11px; line-height: 1.25; }
 @media (max-width: 700px) { .ex-inc-grid { grid-template-columns: 1fr 1fr; } }
+
+/* ---- plot import check screen */
+.dlg-wide { width: min(1180px, 96vw); max-height: 92vh; display: none; }
+.dlg-wide[open] { display: flex; flex-direction: column; }
+.pr-head { display: flex; gap: 20px; justify-content: space-between; align-items: flex-start; }
+.pr-head p { margin: 0; max-width: 640px; }
+.pr-ai { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 260px; text-align: right; }
+.pr-ai button { background: #111113; color: #fff; border-color: #111113; }
+.small { font-size: 12px; }
+.pr-body { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(330px, 1fr); gap: 16px; margin-top: 12px; min-height: 0; flex: 1; }
+.pr-pic { background: #f4f4f5; border-radius: 10px; overflow: auto; display: flex; align-items: center; justify-content: center; max-height: 64vh; }
+.pr-pic canvas { max-width: 100%; max-height: 64vh; display: block; }
+.pr-list { overflow: auto; max-height: 64vh; padding-right: 4px; }
+.pr-title { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; font-size: 12px; }
+.pr-row { display: grid; grid-template-columns: 26px 52px 1fr; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid #e4e4e7; }
+.pr-row.skip { opacity: .45; }
+.pr-n { width: 24px; height: 24px; border-radius: 50%; background: #111113; color: #fff; font: 600 12px/24px system-ui; text-align: center; }
+.pr-thumb { width: 52px; height: 52px; object-fit: contain; background: #fff; border: 1px solid #e4e4e7; border-radius: 6px; }
+.pr-fields { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pr-gear { display: flex; gap: 4px; align-items: center; }
+.pr-gear input { flex: 1; min-width: 0; }
+.pr-gear button { padding: 2px 8px; }
+.pr-fields .pr-label { font-size: 12px; }
+.pr-src { font-size: 11px; color: #6b6b73; }
+.pr-scale { margin-right: auto; align-self: center; }
+@media (max-width: 800px) { .pr-body { grid-template-columns: 1fr; } .pr-pic { max-height: 34vh; } }
+.pr-ai[hidden] { display: none; }
