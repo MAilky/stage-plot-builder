@@ -12,6 +12,8 @@
   const $ = (id) => document.getElementById(id);
   const IN_PER_M = 39.3701;
   const STORE_KEY = 'spb.current.v1';
+  // A share link (#view=…) opens the plot to look at only: no editing, nothing saved.
+  const VIEW_ONLY = /^#view=/.test(location.hash);
   const ICON_KEY = 'spb.customIcons.v1';
   const svg = $('canvas');
   const wrap = $('canvasWrap');
@@ -148,6 +150,7 @@
   function scheduleSave() {
     if (SP.view3d) SP.view3d.changed();
     clearTimeout(saveTimer);
+    if (VIEW_ONLY) return;
     saveTimer = setTimeout(() => {
       try {
         localStorage.setItem(STORE_KEY, JSON.stringify(state));
@@ -634,6 +637,11 @@
     }
     const p = toWorld(e);
     svg.setPointerCapture(e.pointerId);
+    if (VIEW_ONLY) {
+      drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y };
+      svg.classList.add('panning');
+      return;
+    }
     // right-click (two-finger click on a Mac trackpad), middle button or Space + drag moves the view
     if (e.button === 2 || e.button === 1 || spaceDown) {
       drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y };
@@ -839,6 +847,7 @@
   svg.addEventListener('pointerup', endDrag);
   svg.addEventListener('pointercancel', endDrag);
   svg.addEventListener('dblclick', (e) => {
+    if (VIEW_ONLY) return;
     const v = e.target.closest('[data-via]');
     if (v) {
       // double-click a run's corner to put it back on the automatic route
@@ -969,7 +978,7 @@
       spaceDown = true;
       e.preventDefault();
     }
-    if (typing(e)) return;
+    if (typing(e) || VIEW_ONLY) return;
     const mod = e.ctrlKey || e.metaKey;
     const items = [...sel].map(getItem).filter(Boolean);
     if (mod && e.key.toLowerCase() === 'z') {
@@ -1923,7 +1932,7 @@
   // truss lines across the stage: [key, label, y]
   function trussLines() {
     const r = state.rig;
-    if (!r) return [];
+    if (!r || r.off) return [];
     const d = state.stage.d;
     const out = [];
     if (r.us) out.push(['us', 'US TRUSS', 30]);
@@ -2692,6 +2701,10 @@
   };
   $('btnOpen').onclick = () => $('fileOpen').click();
   $('btnLast').onclick = () => openLast();
+  $('btnShare').onclick = () => shareDialog();
+  window.addEventListener('hashchange', () => { if (VIEW_ONLY || /^#view=/.test(location.hash)) location.reload(); });
+  $('shareCopy').onclick = async () => { const u = $('shareUrl').value; try { await navigator.clipboard.writeText(u); toast('Link copied.'); } catch (e) { $('shareUrl').select(); document.execCommand('copy'); toast('Link copied.'); } };
+  $('shareOpen').onclick = () => window.open($('shareUrl').value, '_blank', 'noopener');
   $('fileOpen').onchange = () => {
     const file = $('fileOpen').files[0];
     $('fileOpen').value = '';
@@ -2827,6 +2840,88 @@
   /* ---------------------------------------------------------------- misc */
 
   let toastTimer;
+  /* ------------------------------------------------- view-only share links */
+  // The whole plot goes in the link itself (compressed), so it needs no server
+  // and no account. Pictures the user added are left out to keep links short.
+  const b64u = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const unb64u = (t) => { const s = atob(t.replace(/-/g, '+').replace(/_/g, '/')); const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; };
+  async function pipeBytes(bytes, stream) {
+    const out = new Response(new Blob([bytes]).stream().pipeThrough(stream));
+    return new Uint8Array(await out.arrayBuffer());
+  }
+  function shareableState() {
+    const s = JSON.parse(JSON.stringify(state));
+    let dropped = false;
+    const isPic = (v) => typeof v === 'string' && v.startsWith('data:');
+    if (s.bg) { s.bg = null; dropped = true; }
+    if (s.info && isPic(s.info.logo)) { s.info.logo = null; dropped = true; }
+    if (s.set && isPic(s.set.backdrop)) { s.set.backdrop = null; dropped = true; }
+    if (s.skins && Object.keys(s.skins).length) dropped = true;
+    delete s.skins;
+    delete s.skinSrc;
+    (s.items || []).forEach((it) => { if (it.mo && it.mo.logo) delete it.mo.logo; });
+    Object.values(s.custom || {}).forEach((d) => { if (isPic(d.img)) { d.img = null; dropped = true; } });
+    return { s, dropped };
+  }
+  async function makeShareLink() {
+    const { s, dropped } = shareableState();
+    const raw = new TextEncoder().encode(JSON.stringify(s));
+    const packed = window.CompressionStream ? 'z' + b64u(await pipeBytes(raw, new CompressionStream('deflate-raw'))) : 'j' + b64u(raw);
+    return { url: location.origin + location.pathname + '#view=' + packed, dropped };
+  }
+  async function readShareLink() {
+    const t = location.hash.slice(6);
+    const bytes = unb64u(t.slice(1));
+    const raw = t[0] === 'z' ? await pipeBytes(bytes, new DecompressionStream('deflate-raw')) : bytes;
+    return JSON.parse(new TextDecoder().decode(raw));
+  }
+  async function shareDialog() {
+    const d = $('dlgShare');
+    $('shareUrl').value = 'Making the link…';
+    $('shareNote').textContent = '';
+    d.showModal();
+    try {
+      const { url, dropped } = await makeShareLink();
+      $('shareUrl').value = url;
+      $('shareNote').textContent = (dropped ? 'Pictures you added (backdrop photo, venue plan, logos, kick drum logo) are not included. ' : '') + 'The link holds a copy of the plot as it is now. Change the plot later and you need a new link.';
+      $('shareUrl').select();
+    } catch (e) {
+      $('shareUrl').value = '';
+      $('shareNote').textContent = 'This browser could not make the link.';
+    }
+  }
+  async function bootViewOnly() {
+    document.body.classList.add('view-only');
+    $('plotTitle').readOnly = true;
+    try {
+      loadState(await readShareLink());
+    } catch (e) {
+      startEmpty();
+      toast('That share link is broken or incomplete.');
+    }
+    $('plotTitle').value = state.title || state.info.band || 'Stage plot';
+    document.title = ($('plotTitle').value || 'Stage plot') + ' · Stage Plot Builder';
+    lastSnapshot = JSON.stringify(state);
+    const r = state.rig;
+    const hasRig = r && (r.us || r.ms || r.ds || r.front);
+    $('voBar').innerHTML = `<span class="vo-tag">View only</span>
+      ${hasRig ? `<label class="check"><input type="checkbox" id="voLights" ${r.off ? '' : 'checked'}/> Lighting rig</label><label class="check"><input type="checkbox" id="voBeams" ${r.beams ? 'checked' : ''}/> Light beams</label>` : ''}
+      <label class="check"><input type="checkbox" id="voLabels" ${state.settings.showLabels ? 'checked' : ''}/> Labels</label>
+      <label class="check"><input type="checkbox" id="voNums" ${state.settings.showChannels ? 'checked' : ''}/> Channel numbers</label>`;
+    $('voBar').hidden = false;
+    $('voBar').addEventListener('change', (e) => {
+      const t = e.target;
+      if (t.id === 'voLights') state.rig.off = !t.checked;
+      if (t.id === 'voBeams') state.rig.beams = t.checked;
+      if (t.id === 'voLabels') state.settings.showLabels = t.checked;
+      if (t.id === 'voNums') state.settings.showChannels = t.checked;
+      renderCanvas();
+      if (SP.view3d) SP.view3d.changed();
+    });
+    renderAll();
+    requestAnimationFrame(() => fitView());
+  }
+
   const LAST_KEY = 'spb.last.v1';
   function startEmpty() {
     buildTemplate(SP.templates.find((t) => t.id === 'blank'));
@@ -2902,6 +2997,7 @@
 
   // Boot
   (function boot() {
+    if (VIEW_ONLY) return bootViewOnly();
     // Mike (16 Dec): always open on an empty stage with a backdrop. The plot
     // from last time is kept aside and can be opened again from the File menu.
     try {

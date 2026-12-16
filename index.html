@@ -22,6 +22,7 @@
         <button id="btnOpen">Open a saved plot…</button>
         <button id="btnLast">Open last plot (from this browser)</button>
         <button id="btnSave">Save to a file</button>
+        <button id="btnShare">Share a view-only link…</button>
       </div>
     </div>
     <button id="btnExport" class="primary">Export</button>
@@ -75,6 +76,7 @@
         <div id="inspectBody" class="insp-body"></div>
       </aside>
 
+      <div id="voBar" class="vo-bar" hidden></div>
       <div class="dock" id="dock">
         <div class="dock-group">
           <button id="btnUndo" class="icon-btn" title="Undo (Ctrl+Z)">↶</button>
@@ -105,6 +107,14 @@
     <h2>Are you sure?</h2>
     <p id="sureText" class="muted"></p>
     <div class="dlg-actions"><button id="sureNo">Cancel</button><button id="sureYes" class="primary danger">Clear all</button></div>
+  </dialog>
+
+  <dialog id="dlgShare" class="dlg">
+    <h2>Share a view-only link</h2>
+    <p class="muted">Anyone with this link can look at the plot in Plan and 3D, and turn the lights and labels on or off. They can't change anything, and nothing is uploaded: the plot travels inside the link.</p>
+    <input id="shareUrl" class="share-url" readonly />
+    <p id="shareNote" class="muted" style="font-size:12px"></p>
+    <div class="dlg-actions"><button data-close>Close</button><button id="shareOpen">Open it</button><button id="shareCopy" class="primary">Copy link</button></div>
   </dialog>
 
   <dialog id="dlgNew" class="dlg">

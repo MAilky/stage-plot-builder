@@ -161,7 +161,7 @@
 
   function addRig(T, root, state, H, mats) {
     const r = state.rig;
-    if (!r || !(r.us || r.ms || r.ds || r.front)) return;
+    if (!r || r.off || !(r.us || r.ms || r.ds || r.front)) return;
     const st = state.stage;
     const lines = [];
     if (r.us) lines.push({ z: 30, kind: 'us' });

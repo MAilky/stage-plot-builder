@@ -434,3 +434,13 @@ button.danger, .btn-row button.danger { background: #b3261e; border-color: #b326
 
 .toast.has-btn { pointer-events: auto; display: flex; align-items: center; gap: 12px; }
 .toast .toast-btn { background: #fff; color: #111; border: 0; border-radius: 999px; padding: 5px 12px; font-weight: 600; cursor: pointer; }
+
+/* Share links: view-only mode */
+.share-url { width: 100%; font: 12px/1.4 ui-monospace, Menlo, monospace; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; margin: 10px 0 4px; }
+body.view-only #tabs, body.view-only #drawer, body.view-only #inspector, body.view-only #edgeTab, body.view-only #btnMenu,
+body.view-only .file-menu, body.view-only #btnExport, body.view-only #saveState, body.view-only #btnUndo, body.view-only #btnRedo { display: none !important; }
+body.view-only .title-input { pointer-events: none; }
+.vo-bar { position: absolute; top: 12px; right: 12px; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 14px; border-radius: 12px; background: rgba(14,14,16,.88); color: #fff; backdrop-filter: blur(10px); font-size: 12.5px; max-width: calc(100% - 24px); }
+.vo-bar[hidden] { display: none; }
+.vo-bar .check { color: #fff; margin: 0; display: flex; align-items: center; gap: 6px; }
+.vo-tag { font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-size: 11px; color: rgba(255,255,255,.7); }
