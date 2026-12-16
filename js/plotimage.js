@@ -24,7 +24,11 @@
       ocrP = (async () => {
         if (!window.Tesseract) await loadScript('vendor/ocr/tesseract.min.js');
         const base = new URL('vendor/ocr/', document.baseURI).href;
-        const w = await window.Tesseract.createWorker('eng', 1, { workerPath: base + 'worker.min.js', corePath: base, langPath: base.replace(/\/$/, ''), gzip: true });
+        const opt = { workerPath: base + 'worker.min.js', corePath: base, gzip: true };
+        // some hosts won't serve the .gz word list: then use Tesseract's public copy
+        let local = false;
+        try { local = (await fetch(base + 'eng.traineddata.gz', { method: 'HEAD' })).ok; } catch (e) {}
+        const w = await window.Tesseract.createWorker('eng', 1, local ? { ...opt, langPath: base.replace(/\/$/, '') } : opt);
         await w.setParameters({ tessedit_pageseg_mode: '7', preserve_interword_spaces: '1' });
         return w;
       })();
@@ -187,7 +191,7 @@
       const cand = lines.filter((l) => l.parts.length >= 2 || /* single big letters are rare */ false);
       if (cand.length) {
         let w;
-        try { w = await ocrWorker(); } catch (e) { w = null; }
+        try { w = await Promise.race([ocrWorker(), new Promise((ok) => setTimeout(() => ok(null), 30000))]); } catch (e) { w = null; }
         // no OCR (e.g. opened straight from a file): still keep text out of the pictures
         if (!w) cand.forEach((l) => words.push({ s: '', conf: 0, x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2, h: l.h, parts: l.parts, unread: true }));
         if (w) {
