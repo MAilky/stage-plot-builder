@@ -243,28 +243,6 @@
     tex.anisotropy = 8;
     return tex;
   }
-  // White tape folded over the front lip: a 2 in band round the top of the sides.
-  function tapeLip(shape, h) {
-    const pts = shape.getPoints(96).filter((p, i, a) => !i || p.distanceTo(a[i - 1]) > 0.01);
-    if (pts.length > 2 && pts[0].distanceTo(pts[pts.length - 1]) < 0.01) pts.pop();
-    let area = 0;
-    pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; area += p.x * q.y - q.x * p.y; });
-    const sgn = area > 0 ? 1 : -1;
-    const pos = [];
-    const y0 = h - TAPE, y1 = h + 0.02;
-    for (let i = 0; i < pts.length; i++) {
-      const a = pts[i], b = pts[(i + 1) % pts.length];
-      const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
-      const nx = (dy / L) * sgn * 0.08, ny = (-dx / L) * sgn * 0.08; // outward
-      const A = [a.x + nx, a.y + ny], B = [b.x + nx, b.y + ny];
-      pos.push(A[0], y0, A[1], B[0], y0, B[1], B[0], y1, B[1], A[0], y0, A[1], B[0], y1, B[1], A[0], y1, A[1]);
-    }
-    const geo = new T.BufferGeometry();
-    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-    geo.computeVertexNormals();
-    return new T.Mesh(geo, mats().tape);
-  }
-
   /* ------------------------------------------------------------- shapes */
 
   function stageShape(st) {
@@ -315,7 +293,6 @@
     mat.bronze = new T.MeshStandardMaterial({ color: COLORS.bronze, roughness: 0.35, metalness: 0.6 });
     mat.shell = new T.MeshStandardMaterial({ color: COLORS.shell, roughness: 0.5 });
     mat.drumHead = new T.MeshStandardMaterial({ color: 0xfbf6ee, roughness: 0.7 });
-    mat.tape = new T.MeshStandardMaterial({ color: 0xeeebe4, roughness: 0.75, side: T.DoubleSide });
     return mat;
   }
   function artMat(it, def, opts = {}) {
@@ -464,7 +441,6 @@
       deck.castShadow = true;
       root.add(deck);
       root.add(edges(g));
-      root.add(tapeLip(stageShape(st), H));
     } else {
       const g = new T.ShapeGeometry(stageShape(st));
       g.rotateX(Math.PI / 2);
@@ -612,9 +588,7 @@
         tm.map.offset.set(0, 0);
         tm.map.flipY = false;
         const m = new T.Mesh(geo, [tm, M.stageSide]);
-        const lip = tapeLip(shape, h);
-        lip.position.set(-it.w / 2, 0, -it.d / 2);
-        inner.add(m, edges(geo), lip);
+        inner.add(m, edges(geo));
       } else {
         // cut-out on a stand
         const plane = new T.Mesh(new T.PlaneGeometry(it.w, it.d), artMat(it, def, { cutout: true }));
