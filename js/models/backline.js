@@ -303,16 +303,28 @@
         box(g, 1.2, 0.3, 0.8, std(0xd62a1f, 0.4, 0, { emissive: 0x801010, emissiveIntensity: 0.4, key: 'pswitch' }), -w / 2 + 1.2, h, 0);
         return;
       }
-      // rubber distro box with outlets on top (16 A blue or Edison/Schuko-style faces)
+      // rubber distro box with outlets on top (UK/Schuko-style faces, or blue 16 A CEE)
       const body = std(0x1a1a1a, 0.85, 0, { key: 'rubberBox' });
-      rbox(g, w, h, d, 0.6, body, 0, h / 2, 0);
+      rbox(g, w, h, d, 0.35, body, 0, h / 2, 0);
       const n = kind === 'double' ? 2 : 4;
-      const blue = std(o.c16 ? 0x2a62c9 : 0x2b2b2b, 0.5, 0, { key: 'outlet' + !!o.c16 });
+      const face = std(o.c16 ? 0x2a62c9 : 0x2b2b2b, 0.5, 0, { key: 'outlet' + !!o.c16 });
+      const hole = std(0x050505, 0.9, 0, { key: 'pinHole' });
+      const fs = Math.min(n === 2 ? d * 0.42 : d * 0.4, w * 0.42);
       for (let i = 0; i < n; i++) {
-        const x = n === 2 ? 0 : (i % 2 - 0.5) * w * 0.5, z = n === 2 ? (i - 0.5) * d * 0.5 : (Math.floor(i / 2) - 0.5) * d * 0.5;
-        cyl(g, Math.min(w, d) * 0.2, Math.min(w, d) * 0.2, 0.3, blue, x, h, z, 20);
+        const x = n === 2 ? (i - 0.5) * w * 0.48 : (i % 2 - 0.5) * w * 0.48, z = n === 2 ? 0 : (Math.floor(i / 2) - 0.5) * d * 0.48;
+        if (o.c16) {
+          // round CEE socket with a hinged lid
+          cyl(g, fs * 0.45, fs * 0.5, 0.6, face, x, h - 0.1, z, 32);
+          box(g, fs * 0.9, 0.12, fs * 0.25, face, x, h + 0.55, z - fs * 0.35);
+        } else {
+          rbox(g, fs, 0.35, fs, 0.15, face, x, h + 0.05, z);
+          [[-0.18, 0.12], [0.18, 0.12], [0, -0.2]].forEach(([px, pz]) => box(g, fs * 0.08, 0.05, fs * 0.16, hole, x + px * fs, h + 0.23, z + pz * fs));
+        }
       }
-      cyl(g, 0.6, 0.6, 3, body, 0, h / 2, -d / 2 - 1.5).rotation.x = PI / 2; // cable gland
+      // cable gland and the feed cable trailing away
+      cyl(g, 0.55, 0.7, 1.4, body, 0, h * 0.45, -d / 2 - 0.6, 20).rotation.x = PI / 2;
+      const cable = new T.CatmullRomCurve3([new T.Vector3(0, h * 0.45, -d / 2 - 1.2), new T.Vector3(0.6, 0.5, -d / 2 - 3), new T.Vector3(1.5, 0.45, -d / 2 - 6)]);
+      add(g, new T.TubeGeometry(cable, 24, 0.4, 10, false), std(0x111111, 0.7, 0, { key: 'cableBlk' }));
     },
   });
 
@@ -414,37 +426,70 @@
     },
   });
 
-  // Handheld mic lying on the floor or a table (wireless: longer body with an antenna stub)
+  // Handheld mic lying on the floor or a table: the same vocal mic as on the stands; wireless ones
+  // have a longer handle with a battery barrel and a coloured ID ring.
   S.define('handheld', {
     build(g, o, w, h, d) {
-      const L = d;
-      const r = Math.min(w, 2.2) / 2;
+      if (!S.micPart) return;
+      const mc = S.micPart('dyn');
+      const body = mc.children[0];
+      body.removeFromParent();
+      body.children[body.children.length - 1].removeFromParent(); // no clip
+      if (o.wireless) {
+        // battery barrel and end cap below the handle
+        add(body, new T.LatheGeometry([[0.4, 2.3], [0.47, 2.35], [0.5, 4.4], [0.46, 4.7], [0.3, 4.8], [0.001, 4.82]].map(([r, y]) => new T.Vector2(r, y)), 32), std(0x2c2e31, 0.45, 0.5, { key: 'txBarrel' }));
+        const ring = add(body, new T.CylinderGeometry(0.51, 0.51, 0.25, 32), std(o.ring || 0x2f6fd6, 0.4, 0.2, { key: 'idRing' + (o.ring || 0) }), 0, 2.6, 0);
+        ring.castShadow = true;
+      }
+      const len = o.wireless ? 9.8 : 7.4; // real lengths: about 10" wireless, 6.3-7.5" wired
+      const s = Math.min(d / len, 1.6);
       const grp = new T.Group();
-      grp.rotation.x = PI / 2;
-      grp.position.set(0, r, 0);
+      grp.add(body);
+      body.position.set(0, 0, 0);
+      body.scale.setScalar(s);
+      // lying along z with the grille toward +z, resting on the ball and the handle
+      body.rotation.x = -PI / 2;
+      body.position.set(0, 0.95 * s, (o.wireless ? 0.05 : -1.2) * s); // centred on the item
+      body.rotation.z = 0;
       g.add(grp);
-      // along y in grp (pointing to +z after rotation)
-      add(grp, new T.CylinderGeometry(r * 0.8, r * 0.55, L * 0.68, 20), std(0x161616, 0.4, 0.3, { key: 'micBody' }), 0, -L * 0.1, 0);
-      const ball = add(grp, new T.SphereGeometry(r, 20, 14), std(0xb5b5b5, 0.35, 1, { key: 'ballGrille' }), 0, L * 0.32, 0);
-      ball.scale.y = 1.15;
-      if (o.wireless) add(grp, new T.CylinderGeometry(r * 0.5, r * 0.5, 0.6, 12), std(0x6a6f75, 0.4, 0.6), 0, -L * 0.45, 0);
-      else add(grp, new T.CylinderGeometry(r * 0.45, r * 0.45, 0.8, 12), MAT.chrome(), 0, -L * 0.45, 0);
+      grp.rotation.x = 0.06;
     },
   });
 
-  // Clip-on / headset mic (tiny)
+  // Clip-on instrument mic (small capsule on a gooseneck from a rim clamp) or a headset mic.
   S.define('smallmic', {
     build(g, o, w, h, d) {
+      const blk = std(0x161616, 0.45, 0.3, { key: 'smBlk' });
       if (o.headset) {
-        const t = add(g, new T.TorusGeometry(w * 0.4, 0.15, 8, 32, PI * 1.3), std(0x1a1a1a, 0.4, 0.4), 0, 0.3, 0);
+        // neckband round the back of the head, ear hooks, a thin boom to a tiny capsule at the mouth
+        const R = Math.min(w, d) * 0.4;
+        const t = add(g, new T.TorusGeometry(R, 0.14, 10, 48, PI * 1.25), blk, 0, 1.2, 0);
         t.rotation.x = -PI / 2;
-        rod(g, [w * 0.4, 0.3, 0], [w * 0.1, 0.3, d * 0.5], 0.08, std(0x1a1a1a, 0.4, 0.4));
-        sphere(g, 0.35, std(0x111111, 0.7), w * 0.1, 0.3, d * 0.5, 10);
+        t.rotation.z = -PI * 0.125 + PI;
+        [-1, 1].forEach((sx) => {
+          const e = add(g, new T.TorusGeometry(0.8, 0.12, 8, 24, PI * 1.2), blk, sx * R, 1.6, R * 0.15);
+          e.rotation.y = PI / 2;
+        });
+        const tip = [R * 0.35, 1.1, R + 1.2];
+        rod(g, [R, 1.2, R * 0.2], tip, 0.07, std(0x9a9a9a, 0.3, 0.8, { key: 'smBoom' }), 8);
+        const cap = add(g, new T.CapsuleGeometry(0.22, 0.4, 6, 12), blk, tip[0], tip[1], tip[2]);
+        cap.rotation.z = PI / 2;
         return;
       }
-      cyl(g, 0.6, 0.6, 0.9, std(0x111111, 0.5), 0, 0, 0, 16);
-      box(g, 1, 0.5, 1.6, std(0x2a2a2a, 0.4, 0.5), 0, 0.3, -1);
-      rod(g, [0, 0.3, -1.8], [w * 0.3, 0.2, -d / 2], 0.1, std(0x111111, 0.6));
+      // rim clamp
+      const cl = rbox(g, 0.7, 0.9, 1.0, 0.15, blk, 0, 0.45, -d * 0.3);
+      cl.castShadow = true;
+      cyl(g, 0.22, 0.22, 0.4, MAT.chrome(), 0.45, 0.45, -d * 0.3, 16).rotation.z = PI / 2;
+      // gooseneck: a ribbed curve up and over
+      const curve = new T.CatmullRomCurve3([new T.Vector3(0, 0.9, -d * 0.3), new T.Vector3(0, 2.9, -d * 0.12), new T.Vector3(0, 3.1, d * 0.12), new T.Vector3(0, 2.6, d * 0.32)]);
+      add(g, new T.TubeGeometry(curve, 40, 0.16, 10, false), std(0x222222, 0.5, 0.6, { key: 'gooseneck' }));
+      // capsule pointing down at the head, with a mesh grille end
+      const cap = new T.Group();
+      cap.position.set(0, 2.6, d * 0.32);
+      cap.rotation.x = 1.15;
+      g.add(cap);
+      add(cap, new T.CylinderGeometry(0.45, 0.36, 3.0, 28), blk, 0, -1.5, 0);
+      add(cap, new T.CylinderGeometry(0.45, 0.45, 0.8, 28), std(0x8a8a8a, 0.4, 0.7, { key: 'smGrille' }), 0, -3.4, 0);
     },
   });
 

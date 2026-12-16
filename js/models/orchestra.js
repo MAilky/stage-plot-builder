@@ -38,17 +38,21 @@
 
   // Violin-family outline: upper bout, C-bout waist, lower bout. W = lower bout width, L = body length.
   function fiddleShape(W, L) {
+    // traced in fractions of half the lower-bout width (x) and of the body length (y), right side from the tail up;
+    // the four corners are kept sharp, as on a real violin
+    const lower = [[0.55, 0.02], [0.88, 0.1], [1.0, 0.24], [0.97, 0.33], [0.86, 0.4]];
+    const cBout = [[0.7, 0.42], [0.62, 0.48], [0.62, 0.54], [0.69, 0.6], [0.8, 0.625]];
+    const upper = [[0.81, 0.69], [0.79, 0.79], [0.67, 0.9], [0.4, 0.98], [0, 1]];
+    const P = (pts, sx) => pts.map(([x, y]) => new T.Vector2(sx * x * (W / 2), y * L));
     const s = new T.Shape();
-    const u = W * 0.82, c = W * 0.56;
     s.moveTo(0, 0);
-    s.bezierCurveTo(W * 0.42, 0, W / 2, L * 0.12, W / 2, L * 0.26);
-    s.bezierCurveTo(W / 2, L * 0.38, c / 2 + W * 0.04, L * 0.4, c / 2, L * 0.46);
-    s.bezierCurveTo(c / 2 - W * 0.02, L * 0.52, c / 2 + W * 0.04, L * 0.58, u / 2, L * 0.64);
-    s.bezierCurveTo(u / 2 + W * 0.02, L * 0.8, u * 0.3, L, 0, L);
-    s.bezierCurveTo(-u * 0.3, L, -u / 2 - W * 0.02, L * 0.8, -u / 2, L * 0.64);
-    s.bezierCurveTo(-c / 2 - W * 0.04, L * 0.58, -c / 2 + W * 0.02, L * 0.52, -c / 2, L * 0.46);
-    s.bezierCurveTo(-c / 2 - W * 0.04, L * 0.4, -W / 2, L * 0.38, -W / 2, L * 0.26);
-    s.bezierCurveTo(-W / 2, L * 0.12, -W * 0.42, 0, 0, 0);
+    s.splineThru(P(lower, 1));
+    s.splineThru(P(cBout, 1));
+    s.splineThru(P(upper, 1));
+    const back = (pts) => pts.slice().reverse();
+    s.splineThru(P(back(upper).slice(1).concat([[0.8, 0.625]]), -1));
+    s.splineThru(P(back(cBout).slice(1).concat([[0.86, 0.4]]), -1));
+    s.splineThru(P(back(lower).slice(1).concat([[0, 0]]), -1));
     return s;
   }
   function pearShape(W, L) {
@@ -111,7 +115,11 @@
     for (let i = 0; i < 4; i++) box(g, 0.04, sp.L - sp.B * 0.25, 0.04, std(0xcfcfcf, 0.3, 1, { key: 'str' }), (i - 1.5) * sp.W * 0.035, y0 + sp.B * 0.25 + (sp.L - sp.B * 0.25) / 2, sp.t / 2 + 0.9);
     if (sp.pin) cyl(g, 0.25, 0.15, y0, MAT.chrome(), 0, 0, 0, 8);
     // chin rest on the small ones
-    if (!sp.pin) box(g, sp.W * 0.35, sp.B * 0.12, 0.5, ebonyM(), -sp.W * 0.15, sp.B * 0.06, sp.t / 2 + 0.2);
+    if (!sp.pin) {
+      const cr = add(g, new T.CylinderGeometry(sp.W * 0.17, sp.W * 0.19, 0.45, 32), ebonyM(), -sp.W * 0.16, sp.B * 0.08, sp.t / 2 + 0.25);
+      cr.rotation.x = PI / 2;
+      cr.scale.set(1, 1, 0.62);
+    }
     return { g, sp, total: y0 + sp.L };
   }
 
@@ -286,6 +294,24 @@
       tube(g, [[-L * 0.1, L * 0.35, 0], [-L * 0.25, L * 0.32, 2], [-L * 0.25, L * 0.5, 2], [-L * 0.1, L * 0.5, 0]], L * 0.025, mat);
       for (let i = 0; i < 4; i++) cyl(g, 0.7, 0.7, 6, silver(), L * 0.12, L * 0.3, -2 + i * 1.5, 12);
     },
+    // soprano: straight, a cone from the mouthpiece down to a small flared bell (L = length, bell at y = 0)
+    soprano(g, L, mat) {
+      const pts = [];
+      for (let i = 0; i <= 16; i++) {
+        const t = i / 16; // 0 at the bell rim, 1 at the neck
+        const r = t < 0.14 ? 1.75 - (1.75 - 0.75) * Math.pow(t / 0.14, 0.45) : 0.75 - 0.45 * ((t - 0.14) / 0.86);
+        pts.push([r, t * L * 0.9]);
+      }
+      lathe(g, [[0.001, 0], ...pts, [0.001, L * 0.9]], mat, 0, 0, 0, 32);
+      // mouthpiece
+      lathe(g, [[0.3, 0], [0.36, L * 0.03], [0.28, L * 0.09], [0.001, L * 0.1]], grenadilla(), 0, L * 0.9, 0, 20);
+      for (let i = 0; i < 9; i++) {
+        const y = L * (0.22 + i * 0.065);
+        const r = 0.75 - 0.45 * ((y / (L * 0.9) - 0.14) / 0.86);
+        cyl(g, 0.32, 0.32, 0.2, std(0xf2efe6, 0.4, 0, { key: 'pearlKey' }), 0, y, r + 0.1, 16).rotation.x = PI / 2;
+        rod(g, [r * 0.7, y - 0.4, r * 0.5], [r * 0.7, y + 0.4, r * 0.5], 0.08, mat, 8);
+      }
+    },
     sax(g, L, mat) {
       // body tube with crook and an upturned bell (L = height)
       const body = lathe(g, [[0.4, 0], [1.6, L * 0.75]], mat, 0, L * 0.18, 0, 24);
@@ -303,14 +329,14 @@
       const kind = o.kind || 'trumpet';
       const mat = o.silver ? silver() : brass();
       const inst = new T.Group();
-      if (kind === 'tuba' || kind === 'sax' || kind === 'euph') {
-        const L = kind === 'sax' ? Math.max(h, d) : Math.max(h, d) * (kind === 'euph' ? 1 : 1);
+      if (kind === 'tuba' || kind === 'sax' || kind === 'euph' || kind === 'soprano') {
+        const L = kind === 'sax' || kind === 'soprano' ? Math.max(h, d) : Math.max(h, d) * (kind === 'euph' ? 1 : 1);
         BRASS[kind === 'euph' ? 'tuba' : kind](inst, L * (pose === 'plan' ? 0.95 : 0.95), mat);
         if (pose === 'plan') {
           inst.rotation.x = -PI / 2;
           inst.position.set(0, 3, d / 2 * 0.9);
           inst.scale.setScalar(d / (L * 1.05));
-        } else if (kind === 'sax') {
+        } else if (kind === 'sax' || kind === 'soprano') {
           // on a sax stand
           const m = MAT.satin();
           for (let i = 0; i < 3; i++) {

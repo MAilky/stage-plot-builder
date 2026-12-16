@@ -46,7 +46,7 @@
 
   function kettle(g, dia, x, z, H) {
     const R = dia / 2;
-    const copper = std(0xc77b43, 0.25, 1, { key: 'copper' });
+    const copper = std(0xd08a52, 0.32, 0.62, { key: 'copperBowl' }); // polished copper bowl
     const pts = [];
     for (let i = 0; i <= 14; i++) {
       const t = i / 14;

@@ -290,7 +290,8 @@
   ['pa-12', 'pa-15', 'frontfill', 'Smaller mains'].forEach((id) => use(id, 'speaker'));
   ['Speaker on stand'].forEach((id) => use(id, 'speaker', { pole: true, boxH: 26, boxW: 15, boxD: 14 }));
   use('line-array', 'linearray', { box: 'kara', n: 6, subs: 0 });
-  use('Line array (flown)', 'linearray', { box: 'kara', n: 6, subs: 0 });
+  // flown: hangs from its bumper like the Kara II array (it was drawn as a ground stack), at the real box width
+  use('Line array (flown)', 'linearray', { box: 'kara', n: 8, flown: true }, { w: 28.9, d: 19.7, h: 300 });
   use('foh', 'deskphoto', { desk: 'q338', table: 30 });
   /* ---- general pass, batch A: keys, backline, furniture, video, venue ---- */
   // pianos and organs
@@ -424,7 +425,8 @@
   ['french-horn', 'g-french-horn'].forEach((id) => use(id, 'brass', { kind: 'horn' }));
   ['tuba', 'g-tuba'].forEach((id) => use(id, 'brass', { kind: 'tuba' }));
   use('g-euphonium', 'brass', { kind: 'euph', silver: true });
-  ['sax', 'g-alto-sax', 'g-tenor-sax', 'g-baritone-sax', 'g-soprano-sax'].forEach((id) => use(id, 'brass', { kind: 'sax' }));
+  ['sax', 'g-alto-sax', 'g-tenor-sax', 'g-baritone-sax'].forEach((id) => use(id, 'brass', { kind: 'sax' }));
+  use('g-soprano-sax', 'brass', { kind: 'soprano' }); // the soprano is the straight one
   ['clarinet', 'g-clarinet', 'g-bass-clarinet', 'g-contra-clarinet'].forEach((id) => use(id, 'woodwind', { kind: 'clarinet' }));
   ['flute', 'g-flute'].forEach((id) => use(id, 'woodwind', { kind: 'flute' }));
   use('g-piccolo', 'woodwind', { kind: 'piccolo' });
