@@ -84,12 +84,32 @@
         }
         return;
       }
-      boxB(g, w, 1.2, d, top, 0, h - 1.2, 0);
+      if (o.skirt && !o.wood) rbox(g, w, 1.2, d, 0.35, std(0x202020, 0.85, 0, { key: 'tableFelt' }), 0, h - 0.6, 0);
+      else boxB(g, w, 1.2, d, top, 0, h - 1.2, 0);
       if (o.cloth || o.skirt) {
         // black stage skirt on three sides
-        const sk = std(o.clothColor || 0x0d0d0d, 0.95, 0, { key: 'skirt' + (o.clothColor || '') });
-        boxB(g, w, h - 1.2, 0.3, sk, 0, 0, d / 2 - 0.15);
-        [-1, 1].forEach((sx) => boxB(g, 0.3, h - 1.2, d, sk, sx * (w / 2 - 0.15), 0, 0));
+        // box-pleated stage skirt clipped under the top edge, hanging to the floor
+        const sk = M('skirtP' + (o.clothColor || ''), () => {
+          const m = std(o.clothColor || 0x141414, 0.95).clone();
+          m.side = T.DoubleSide;
+          return m;
+        });
+        const sh = h - 0.9;
+        const pleat = (len, x, z, ry) => {
+          const n = Math.max(8, Math.round(len * 2));
+          const geo = new T.PlaneGeometry(len, sh, n, 1);
+          const p = geo.attributes.position;
+          for (let i = 0; i < p.count; i++) p.setZ(i, 0.32 * Math.abs(Math.sin((p.getX(i) / 2.4) * PI)));
+          geo.computeVertexNormals();
+          const m = add(g, geo, sk, x, sh / 2 + 0.1, z);
+          m.rotation.y = ry;
+          return m;
+        };
+        pleat(w + 0.8, 0, d / 2 + 0.05, 0);
+        [-1, 1].forEach((sx) => pleat(d + 0.8, sx * (w / 2 + 0.05), 0, sx * PI / 2));
+        // clip strip along the top edge
+        boxB(g, w + 0.5, 1.0, 0.35, sk, 0, h - 1.6, d / 2 + 0.2);
+        [-1, 1].forEach((sx) => boxB(g, 0.35, 1.0, d + 0.4, sk, sx * (w / 2 + 0.2), h - 1.6, 0));
         if (o.cloth) boxB(g, w + 0.4, 0.4, d + 0.4, sk, 0, h - 0.2, 0);
       }
       // folding trestle legs

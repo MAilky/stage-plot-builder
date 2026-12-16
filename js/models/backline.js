@@ -586,7 +586,32 @@
   S.define('rackunit', {
     build(g, o, w, h, d) {
       const face = o.face || 'eq';
-      boxB(g, w - 1.2, h, d, std(0x1d1d1f, 0.5, 0.4, { key: 'ruBody' }), 0, 0, 0);
+      const shell = std(0x1d1d1f, 0.5, 0.4, { key: 'ruBody' });
+      boxB(g, w - 1.2, h - 0.08, d - 0.3, shell, 0, 0, -0.15);
+      // vented steel lid with its screws, seen in the plan
+      paintedPlate(g, w - 1.25, d - 0.4, 'ruLid', 24, (c, cw, ch) => {
+        c.fillStyle = '#26272a';
+        c.fillRect(0, 0, cw, ch);
+        c.fillStyle = '#0c0c0d';
+        for (let r = 0; r < 2; r++) for (let i = 0; i < 18; i++) c.fillRect(cw * (0.12 + i * 0.043), ch * (0.12 + r * 0.1), cw * 0.022, ch * 0.07);
+        c.fillStyle = '#5a5b5f';
+        [[0.03, 0.05], [0.97, 0.05], [0.03, 0.95], [0.97, 0.95], [0.5, 0.95]].forEach(([x, y]) => {
+          c.beginPath();
+          c.arc(cw * x, ch * y, 3, 0, PI * 2);
+          c.fill();
+        });
+        c.fillStyle = 'rgba(255,255,255,0.05)';
+        c.fillRect(0, 0, cw, 2);
+      }, 0, h - 0.07, -0.15);
+      // front panel with rack ears and handles
+      const fp = std(0x2a2b2e, 0.45, 0.45, { key: 'ruFront' });
+      rbox(g, w, h, 0.18, 0.05, fp, 0, h / 2, d / 2 - 0.09);
+      [-1, 1].forEach((sx) => {
+        const hx = sx * (w / 2 - 1.15);
+        rod(g, [hx, h * 0.18, d / 2], [hx, h * 0.18, d / 2 + 1.1], 0.17, MAT.satin(), 12);
+        rod(g, [hx, h * 0.82, d / 2], [hx, h * 0.82, d / 2 + 1.1], 0.17, MAT.satin(), 12);
+        rod(g, [hx, h * 0.18, d / 2 + 1.1], [hx, h * 0.82, d / 2 + 1.1], 0.17, MAT.satin(), 12);
+      });
       paintedFace(g, w, h, 'ru|' + face, 40, (c, cw, ch) => {
         c.fillStyle = face === 'cd' ? '#1a1a1c' : '#2a2b2e';
         c.fillRect(0, 0, cw, ch);

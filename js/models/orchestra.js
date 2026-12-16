@@ -264,14 +264,31 @@
   // Brass built lying along z (bell toward +z), in a group stood or laid by the caller
   const BRASS = {
     trumpet(g, L, mat) {
-      bell(g, 0.25, 2.4, L * 0.38, mat, 0, 0, L * 0.12, [PI / 2, 0, 0]);
-      tube(g, [[0, 0, L * 0.12], [0, 0, -L * 0.3], [0, -1.6, -L * 0.42], [0, -3.2, -L * 0.3], [0, -3.2, L * 0.2], [0, -1.6, L * 0.28], [0, -1.5, L * 0.05]], 0.28, mat);
-      tube(g, [[0, 0, -L * 0.3], [0, 0.2, -L * 0.48]], 0.2, mat, 8);
-      cyl(g, 0.3, 0.45, 1.2, MAT.chrome(), 0, 0.2, -L * 0.52).rotation.x = PI / 2; // mouthpiece
-      for (let i = 0; i < 3; i++) {
-        cyl(g, 0.45, 0.45, 4.2, silver(), 0, -2.6, -L * 0.02 + i * 1.2, 16);
-        cyl(g, 0.5, 0.5, 0.4, std(0xf2efe6, 0.3), 0, 1.6, -L * 0.02 + i * 1.2, 16);
-      }
+      // Three tube levels as on a real Bb trumpet: bell pipe on top (bow behind the valves),
+      // leadpipe from the mouthpiece to the main tuning slide under the bell, and the slide
+      // return into the valve block. Valves stand upright with pearl buttons on top.
+      const vz = [-L * 0.1, -L * 0.03, L * 0.04];
+      bell(g, 0.24, 2.35, L * 0.5, mat, -0.55, 0, L * 0.0, [PI / 2, 0, 0]);
+      tube(g, [[-0.55, 0, L * 0.0], [-0.55, 0, -L * 0.2], [-0.5, -0.4, -L * 0.29], [-0.3, -1.6, -L * 0.33], [0, -2.9, -L * 0.29], [0, -3.1, -L * 0.2], [0, -3.1, vz[0]]], 0.24, mat);
+      // leadpipe and main tuning slide
+      tube(g, [[0.75, -0.9, -L * 0.5], [0.75, -1.05, -L * 0.2], [0.75, -1.3, L * 0.15], [0.75, -1.5, L * 0.3], [0.55, -2.3, L * 0.36], [0.3, -3.6, L * 0.32], [0.2, -3.8, L * 0.2], [0.1, -3.7, vz[2] + 0.6]], 0.22, mat);
+      cyl(g, 0.3, 0.42, 1.3, MAT.chrome(), 0.75, -0.88, -L * 0.53, 20).rotation.x = PI / 2; // mouthpiece
+      cyl(g, 0.55, 0.3, 0.5, MAT.chrome(), 0.75, -0.88, -L * 0.565, 20).rotation.x = PI / 2; // cup
+      // first and third valve slides
+      tube(g, [[-0.3, -4.0, vz[0]], [-0.7, -4.6, -L * 0.14], [-0.7, -4.6, -L * 0.24], [-0.3, -4.0, -L * 0.25]], 0.17, mat, 24);
+      tube(g, [[0.4, -4.1, vz[2]], [0.8, -4.8, L * 0.08], [0.8, -4.8, L * 0.17], [0.4, -4.2, L * 0.18]], 0.17, mat, 24);
+      const nick = silver();
+      const pearl = std(0xf2efe6, 0.3, 0, { key: 'pearlKey' });
+      vz.forEach((z) => {
+        cyl(g, 0.46, 0.46, 3.4, nick, 0, -2.75, z, 24);
+        cyl(g, 0.54, 0.54, 0.3, nick, 0, -1.0, z, 24); // top cap
+        cyl(g, 0.54, 0.54, 0.4, nick, 0, -4.5, z, 24); // bottom cap
+        rod(g, [0, -0.9, z], [0, 0.9, z], 0.09, MAT.chrome(), 10);
+        cyl(g, 0.48, 0.48, 0.28, pearl, 0, 1.0, z, 24);
+      });
+      // finger hook and water key
+      tube(g, [[0.75, -1.1, -L * 0.13], [1.15, -0.8, -L * 0.13], [1.15, -0.3, -L * 0.12]], 0.07, mat, 10);
+      rod(g, [0.3, -4.0, L * 0.32], [0.3, -4.3, L * 0.24], 0.08, nick, 8);
     },
     trombone(g, L, mat) {
       bell(g, 0.3, 4.3, L * 0.42, mat, 0, 0, L * 0.05, [PI / 2, 0, 0]);
@@ -361,15 +378,22 @@
         g.add(inst);
         return;
       }
-      // stood bell-up on a peg stand
-      inst.rotation.x = -PI / 2;
-      inst.position.y = L * 0.5 + 3;
+      // on its stand bell-down, as players leave them: the bell sits over a felt-tipped cone
+      // on a small tripod (the trombone's slide rests on the floor)
+      inst.rotation.x = PI / 2;
+      const end = kind === 'trombone' ? L * 0.52 + 0.4 : L * 0.5 + 3.6;
+      inst.position.y = end;
       g.add(inst);
       const m = MAT.satin();
       for (let i = 0; i < 3; i++) {
-        const a = (i / 3) * PI * 2;
-        rod(g, [Math.cos(a) * 5, 0.3, Math.sin(a) * 5], [0, 3, 0], 0.25, m);
+        const a = (i / 3) * PI * 2 + PI / 6;
+        rod(g, [Math.cos(a) * 5.5, 0.3, Math.sin(a) * 5.5], [0, 1.6, 0], 0.22, m);
+        sphere(g, 0.35, MAT.rubber(), Math.cos(a) * 5.5, 0.3, Math.sin(a) * 5.5);
       }
+      cyl(g, 0.45, 0.45, 1.2, m, 0, 1.2, 0, 16);
+      // peg cone up into the bell
+      const cone = kind === 'trombone' ? [[1.9, 0], [1.4, 3], [0.5, 5.5]] : [[1.5, 0], [1.1, 3], [0.35, 6]];
+      lathe(g, [[0.001, 0], ...cone, [0.001, cone[2][1]]], std(0x161616, 0.9, 0, { key: 'feltCone' }), 0, 1.8, 0, 24);
     },
   });
 
@@ -508,8 +532,19 @@
           rod(g, [sx * w * 0.22, 1, 0], [sx * w * 0.25, 0.8, d / 2], 0.35, std(0x7a4a22, 0.5));
         });
       } else if (kind === 'washboard') {
-        boxB(g, w, h, Math.max(d, 1.2), std(0xa77a4a, 0.5), 0, 0, 0);
-        plane(g, w * 0.8, h * 0.6, std(0xc9ccd0, 0.3, 1, { map: tex('perf'), key: 'wbMetal' }), 0, h * 0.45, Math.max(d, 1.2) / 2 + 0.05);
+        // wooden frame round a corrugated metal sheet, leaning on a stand
+        const fr = std(0xa77a4a, 0.5, 0, { key: 'wbWood' });
+        const t = Math.max(d, 1.2);
+        const pan = new T.Group();
+        pan.rotation.x = -0.15;
+        pan.position.z = 0.4;
+        g.add(pan);
+        [-1, 1].forEach((sx) => boxB(pan, 1.4, h, t, fr, sx * (w / 2 - 0.7), 0, 0));
+        boxB(pan, w, 2.2, t, fr, 0, h - 2.2, 0);
+        boxB(pan, w, 1.4, t, fr, 0, h * 0.18, 0);
+        const met = std(0xc9ccd0, 0.3, 0.9, { key: 'wbMetal' });
+        const top = h - 2.4, bot = h * 0.18 + 1.4;
+        for (let y = bot + 0.3; y < top; y += 0.6) rod(pan, [-w / 2 + 1.4, y, 0], [w / 2 - 1.4, y, 0], 0.22, met, 12);
       } else if (kind === 'cowbell') {
         const p = S.percParts;
         if (p) p.percStand(g, 0, 0, h - 4);

@@ -198,8 +198,9 @@
   use('gtr-electric-2', 'guitar', { type: 'lespaul' });
   use('Electric guitar', 'guitar', { type: 'lespaul' });
   use('Guitar synth', 'guitar', { type: 'strat', finish: 'black' });
-  ['gtr-acoustic', 'gtr-12', 'Acoustic guitar', 'Twelve-string guitar'].forEach((id) => use(id, 'guitar', { type: 'acoustic' }));
-  use('gtr-classical', 'guitar', { type: 'acoustic', finish: 'natural' });
+  ['gtr-acoustic', 'Acoustic guitar'].forEach((id) => use(id, 'guitar', { type: 'acoustic' }));
+  ['gtr-12', 'Twelve-string guitar'].forEach((id) => use(id, 'guitar', { type: 'twelve' }));
+  use('gtr-classical', 'guitar', { type: 'classical' });
   use('bass', 'guitar', { type: 'pbass' });
   use('bass-5', 'guitar', { type: 'jbass' });
   use('Electric bass', 'guitar', { type: 'pbass' });
@@ -268,7 +269,7 @@
   use('mic-straight', 'micstand', { base: 'round', boom: false });
   use('mic-short', 'micstand', { mic: 'inst', reach: 14 });
   use('mic-talkback', 'micstand', { base: 'round', boom: false });
-  use('mic-overheads', 'micstand', { mic: 'cond', reach: 30 });
+  use('mic-overheads', 'micstand', { mic: 'cond', reach: 30, pair: 6.7 });
   use('Straight stand - vocal', 'micstand', { base: 'round', boom: false });
   use('Straight stand - short (amp/kick)', 'micstand', { base: 'round', boom: false, mic: 'inst' });
   use('Boom - center vocal (dynamic, round base)', 'micstand', { base: 'round', mic: 'dyn', reach: 18 });
