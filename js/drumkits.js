@@ -1,0 +1,54 @@
+/* Drum kits you set up (Mike, 17 Dec 2026).
+   The library offers four kits (Rock, Jazz, Fusion, Electronic). Adding one asks
+   how many rack toms, floor toms and cymbals it has; the item card can change that
+   later, and left-handed or double pedal. Kits are real size: the footprint comes
+   from the set-up, it can't be stretched. The older kit items stay readable for
+   saved plots, but are no longer listed. Loads after gear-real.js, before categories.js. */
+(function () {
+  const SP = (window.SP = window.SP || {});
+  const STYLES = {
+    rock: { name: 'Rock kit', rack: 1, floors: 2, crashes: 2, ride: true, china: false, splash: false, jazz: false, finish: 'black' },
+    jazz: { name: 'Jazz kit', rack: 1, floors: 1, crashes: 1, ride: true, china: false, splash: false, jazz: true, finish: 'white' },
+    fusion: { name: 'Fusion kit', rack: 3, floors: 1, crashes: 2, ride: true, china: false, splash: true, jazz: false, finish: 'natural' },
+  };
+
+  // The channels a kit set-up needs.
+  function kitInputs(o) {
+    if (o.style === 'electronic') return [['E-kit L', 'DI', ''], ['E-kit R', 'DI', '']];
+    const rows = [['Kick', 'Dynamic', 'Short boom']];
+    if (!o.jazz) rows.push(['Kick Sub', 'Dynamic', 'Short boom']);
+    rows.push(['Snare', 'Dynamic', 'Short boom']);
+    if (!o.jazz) rows.push(['Snare Bottom', 'Dynamic', 'Clip']);
+    rows.push(['Hi-hat', 'Condenser', 'Short boom']);
+    for (let i = 1; i <= (o.rack || 0); i++) rows.push([o.rack === 1 ? 'Rack Tom' : 'Tom ' + i, 'Dynamic', 'Clip']);
+    for (let i = 1; i <= (o.floors || 0); i++) rows.push([o.floors === 1 ? 'Floor Tom' : 'Floor Tom ' + i, 'Dynamic', 'Clip']);
+    if (o.ride) rows.push(['Ride', 'Condenser', 'Short boom']);
+    rows.push(['OH L', 'Condenser', 'Tall boom'], ['OH R', 'Condenser', 'Tall boom']);
+    return rows;
+  }
+
+  const items = Object.entries(STYLES).map(([style, k]) => {
+    const mo = { style, rack: k.rack, floors: k.floors, crashes: k.crashes, ride: k.ride, china: k.china, splash: k.splash, jazz: k.jazz, finish: k.finish, fixed: true };
+    return { id: 'dk-' + style, name: k.name, cat: 'Drums', art: 'drumkit', model: 'drumkit', mo, o: { toms: k.rack + k.floors }, w: 84, d: 72, h: 58, real: true, kitSetup: true, inputs: kitInputs(mo) };
+  });
+  items.push({ id: 'dk-electronic', name: 'Electronic kit', cat: 'Drums', art: 'ekit', model: 'ekit', mo: { style: 'electronic' }, w: 60, d: 48, h: 48, real: true, kitSetup: true, inputs: kitInputs({ style: 'electronic' }) });
+
+  // real-size footprints from the model, once the models are loaded
+  const size = SP.models && SP.models.kitSize;
+  items.forEach((it) => {
+    if (size && it.model === 'drumkit') {
+      const k = size(it.mo);
+      it.w = Math.round(k.w);
+      it.d = Math.round(k.d);
+    }
+  });
+
+  // list the four kits first in Drums; the old ready-made kits drop out of the list
+  const OLD = /^(kit-4|kit-5|kit-6|kit-lefty|kit-jazz|kit-e|rl-kit-.*|g-drum-kit-.*|g-electronic-drum-kit|Drum kit - .*)$/;
+  const keep = SP.library.filter((it) => !OLD.test(it.id));
+  SP.library.length = 0;
+  SP.library.push(...items, ...keep);
+  items.forEach((it) => (SP.libraryById[it.id] = it));
+
+  SP.drumKits = { STYLES, kitInputs, size: (o) => (size ? size(o) : null) };
+})();

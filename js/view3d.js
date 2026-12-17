@@ -464,7 +464,9 @@
       let base = inStage(it.x, it.y) ? H : 0;
       const wd = SP.dressing3d && SP.dressing3d.worldAt(state, it.x, it.y);
       if (wd) base = wd.h || 0;
-      platforms.forEach((p) => {
+      // Auto stack (on unless the item card turns it off): sit on top of whatever
+      // is under the item's centre: a riser, a table, a case, or a bass head on its cab.
+      if (it.autoStack !== false) platforms.forEach((p) => {
         if (p.top > base && inside(it, p.it)) base = p.top;
       });
       base += it.elev || 0;
@@ -605,7 +607,8 @@
         }
       }
       root.add(shade(g));
-      if (PLATFORM.has(def.art)) platforms.push({ it, top });
+      const st3 = STYLE[def.art];
+      if (PLATFORM.has(def.art) || st3 === 'solid' || st3 === 'table' || st3 === 'stagepiece') platforms.push({ it, top });
     });
 
     // sun and shadow area sized to the stage

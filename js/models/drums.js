@@ -237,44 +237,85 @@
     if (o.double) kickPedal(g, -5.5, 19);
     snare(g, 9, 11, 25, f);
     hihat(g, 20, 9, 37);
-    // rack toms on a mount on the kick
-    const rack = toms === 1 ? [[2.5, 12, 8]] : toms === 2 ? [[5.5, 12, 8], [-6.5, 13, 9]] : [[8, 10, 7], [-1, 12, 8], [-10, 13, 9]];
+    // What's in the kit. Old items only had o.toms; the kit set-up (Mike, 17 Dec)
+    // sets rack toms, floor toms and each cymbal on its own.
+    const nRack = o.rack ?? (toms >= 3 ? 3 : toms === 0 ? 0 : toms);
+    const nFloor = o.floors ?? (toms >= 3 ? 2 : toms === 0 ? 0 : 1);
+    const nCrash = o.crashes ?? (toms >= 2 ? 2 : 1);
+    const hasRide = o.ride !== false;
+    const hasChina = o.china ?? toms >= 3;
+    const hasSplash = !!o.splash;
+    // every tom leans toward the drummer, sat on the throne at the origin
+    const seat = new T.Vector3(0, 30, 0);
+    const up = new T.Vector3(0, 1, 0);
+    const aim = (t, lean) => {
+      const to = seat.clone().sub(t.position).setY(0).normalize();
+      const dir = up.clone().multiplyScalar(1 - lean).add(to.multiplyScalar(lean)).normalize();
+      t.quaternion.setFromUnitVectors(up, dir);
+    };
+    // rack toms on a mount on the kick, small to big from the hi-hat side across to the floor toms
+    const RACK = {
+      1: [[2.5, 12, 8]],
+      2: [[6, 12, 8], [-6, 13, 9]],
+      3: [[9, 10, 7], [0, 12, 8], [-9.5, 13, 9]],
+      4: [[12, 10, 7], [4, 10, 7], [-4.5, 12, 8], [-12.5, 13, 9]],
+    }[Math.max(0, Math.min(4, nRack))] || [];
     const mountY = kd + 1;
-    rod(g, [0, mountY - 0.5, kz - 1], [0, mountY + 3, kz - 1], 0.4, chrome, 8);
-    rack.forEach(([x, dia, dep], i) => {
+    if (RACK.length) rod(g, [0, mountY - 0.5, kz - 1], [0, mountY + 3, kz - 1], 0.4, chrome, 8);
+    RACK.forEach(([x, dia, dep]) => {
       const t = drum(dia, dep, f);
-      const z = kz - 5 - (Math.abs(x) > 8 ? 1 : 0);
+      const z = kz - 5 - (Math.abs(x) > 8 ? 1.5 : 0) - (Math.abs(x) > 11 ? 2 : 0);
       t.position.set(x, mountY + 2 + dep / 2 + (dia === 10 ? 1 : 0), z);
-      t.rotation.set(-0.4, 0, x > 0 ? -0.18 : 0.18);
+      aim(t, 0.45);
       g.add(t);
       rod(g, [0, mountY + 3, kz - 1], [x * 0.75, mountY + 3.5, z + 1], 0.3, chrome, 8);
     });
-    // floor toms on legs
-    const floors = toms >= 3 ? [[-18, 14, 14, 13], [-26, 16, 16, 28]] : toms === 0 ? [] : [[-18, 16, 16, 13]];
-    floors.forEach(([x, dia, dep, z]) => {
+    // floor toms on legs, to the drummer's right, angled in a little
+    const FLOOR = [[-19, 16, 16, 13], [-27, 16, 16, 29], [-31, 18, 16, 6]].slice(0, Math.max(0, Math.min(3, nFloor)));
+    FLOOR.forEach(([x, dia, dep, z], i) => {
+      if (nFloor >= 2 && i === 0) dia = 14;
       const t = drum(dia, dep, f);
       const top = 21;
       t.position.set(x, top - dep / 2, z);
+      aim(t, 0.12);
       g.add(t);
-      for (let i = 0; i < 3; i++) {
-        const a = (i / 3) * PI * 2 + 0.6;
+      for (let k = 0; k < 3; k++) {
+        const a = (k / 3) * PI * 2 + 0.6;
         const ax = x + Math.cos(a) * (dia / 2 + 0.9), az = z + Math.sin(a) * (dia / 2 + 0.9);
         rod(g, [ax, top - 3, az], [x + Math.cos(a) * (dia / 2 + 3.5), 0.3, z + Math.sin(a) * (dia / 2 + 3.5)], 0.3, chrome, 8);
       }
     });
     // cymbals
-    if (!jazz) cymbalStand(g, 24, 26, 17, 52, 30, 9); // crash over the hats
-    else cymbalStand(g, 22, 24, 16, 46, 26, 9);
-    cymbalStand(g, -27, 34, -21, 45, 27, 10.5, { tilt: 0.2 }); // ride
-    if (toms >= 2) cymbalStand(g, -12, 42, -8, 57, 37, 9); // second crash
-    if (toms >= 3) cymbalStand(g, 28, 40, 23, 50, 38, 9, { china: true, tilt: 0.15 });
+    const crashes = [jazz ? [22, 24, 16, 46, 26, 9] : [24, 26, 17, 52, 30, 9], [-12, 42, -8, 57, 37, 9], [10, 44, 6, 58, 40, 9]];
+    crashes.slice(0, Math.max(0, Math.min(3, nCrash))).forEach((c) => cymbalStand(g, ...c));
+    if (hasRide) cymbalStand(g, -27 - (nFloor >= 3 ? 8 : 0), 34 + (nFloor >= 2 ? 10 : 0), -21 - (nFloor >= 3 ? 6 : 0), 45, 27 + (nFloor >= 2 ? 6 : 0), 10.5, { tilt: 0.2 });
+    if (hasChina) cymbalStand(g, 28, 40, 23, 50, 38, 9, { china: true, tilt: 0.15 });
+    if (hasSplash) cymbalStand(g, 14, 16, 10, 44, 22, 5, { tilt: 0.1 });
   }
+
+  // Size of a kit as set up (for a fixed, real-size footprint): x/z span and centre.
+  function kitSize(o) {
+    const g = new T.Group();
+    kit(g, o);
+    g.updateMatrixWorld(true);
+    const b = new T.Box3().setFromObject(g);
+    return { w: b.max.x - b.min.x + 2, d: b.max.z - b.min.z + 2, h: b.max.y, cx: (b.max.x + b.min.x) / 2, cz: (b.max.z + b.min.z) / 2 };
+  }
+  S.kitSize = kitSize;
 
   // Kit model: layout fitted into the item's footprint.
   S.define('drumkit', {
     build(g, o, w, h, d) {
       const inner = new T.Group();
       kit(inner, o);
+      if (o.fixed) {
+        // set-up kits are real size: centre the layout in the footprint, no stretching
+        const k = kitSize(o);
+        inner.position.set(o.lefty ? k.cx : -k.cx, 0, -k.cz);
+        if (o.lefty) inner.scale.x = -1;
+        g.add(inner);
+        return;
+      }
       if (o.lefty) inner.scale.x = -1;
       // natural layout spans about x -38..+38, z -10..+48
       const W0 = 76 + (o.toms >= 3 ? 8 : 0), D0 = 60;

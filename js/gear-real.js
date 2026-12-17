@@ -40,6 +40,19 @@
   R('drum-riser-skirt', 'Drum riser 8×8 ft, black skirt', 'litedeck', 96, 96, 20, { skirt: true }, { art: 'riser', free: true, o: { label: 'DRUMS' } });
   R('drum-riser-big', 'Drum riser 12×8 ft (3 × LiteDeck 8×4)', 'litedeck', 144, 96, 24, { unitL: 96 }, { art: 'riser', free: true, o: { label: 'DRUMS' } });
   R('rolling-riser', 'Rolling riser 8×8 ft (LiteDeck on castors)', 'litedeck', 96, 96, 24, { wheels: true }, { art: 'riser', free: true, o: { wheels: true, label: 'ROLLING' } });
+  // more deck sizes and heights (Mike, 17 Dec: the 8×2 ft was missing)
+  R('litedeck-82', 'LiteDeck riser 8×2 ft, 16" high', 'litedeck', 96, 24, 16, { unitS: 24 }, { art: 'riser', free: true, o: {} });
+  R('litedeck-82-8', 'LiteDeck riser 8×2 ft, 8" high', 'litedeck', 96, 24, 8, { unitS: 24 }, { art: 'riser', free: true, o: {} });
+  R('litedeck-82-24', 'LiteDeck riser 8×2 ft, 24" high', 'litedeck', 96, 24, 24, { unitS: 24 }, { art: 'riser', free: true, o: {} });
+  R('litedeck-84-8', 'LiteDeck riser 8×4 ft, 8" high', 'litedeck', 96, 48, 8, {}, { art: 'riser', free: true, o: {} });
+  R('litedeck-84-32', 'LiteDeck riser 8×4 ft, 32" high', 'litedeck', 96, 48, 32, {}, { art: 'riser', free: true, o: {} });
+  R('litedeck-84-40', 'LiteDeck riser 8×4 ft, 40" high', 'litedeck', 96, 48, 40, {}, { art: 'riser', free: true, o: {} });
+  R('litedeck-42', 'LiteDeck riser 4×2 ft, 16" high', 'litedeck', 48, 24, 16, { unitL: 48, unitS: 24 }, { art: 'riser', free: true, o: {} });
+  R('litedeck-44-8', 'LiteDeck riser 4×4 ft, 8" high', 'litedeck', 48, 48, 8, { unitL: 48 }, { art: 'riser', free: true, o: {} });
+  R('litedeck-88', 'LiteDeck riser 8×8 ft, 16" high', 'litedeck', 96, 96, 16, {}, { art: 'riser', free: true, o: {} });
+  R('litedeck-1612', 'Riser 16×12 ft band riser, 24" high', 'litedeck', 192, 144, 24, {}, { art: 'riser', free: true, o: {} });
+  R('steps-2', 'Stage steps (2 treads)', 'steps', 48, 24, 16, { steps: 2 }, { art: 'stairs', free: true, o: { steps: 2 } });
+  R('steps-4', 'Stage steps (4 treads)', 'steps', 48, 48, 32, { steps: 4 }, { art: 'stairs', free: true, o: { steps: 4 } });
   R('steps', 'Stage steps (3 treads)', 'steps', 48, 36, 24, { steps: 3 }, { art: 'stairs', free: true, o: { steps: 3 } });
 
   C('Guitars');

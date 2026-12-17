@@ -43,7 +43,7 @@
   let view = { x: 0, y: 0, s: 1, fit: 1 };
   let undoStack = [];
   let redoStack = [];
-  let tab = 'gear'; // section shown in the side drawer
+  let tab = 'stage'; // section shown in the side drawer
   let clipboard = null;
   let customLib = loadCustomLib();
 
@@ -513,8 +513,8 @@
       let h = '';
       h += `<line x1="0" y1="${f(-hd)}" x2="0" y2="${f(-hd - 22 * px)}" stroke="#111113" stroke-width="${f(1.5 * px)}"/>`;
       h += `<circle class="handle rot" data-h="rot" cx="0" cy="${f(-hd - 22 * px)}" r="${f(6 * px)}" stroke-width="${f(1.5 * px)}"/>`;
-      [['nw', -hw, -hd], ['ne', hw, -hd], ['se', hw, hd], ['sw', -hw, hd]].forEach(([n, x, y]) => (h += hnd(n, x, y)));
-      if (!it.aspect) [['n', 0, -hd], ['e', hw, 0], ['s', 0, hd], ['w', -hw, 0]].forEach(([n, x, y]) => (h += hnd(n, x, y)));
+      if (!fixedSize(it)) [['nw', -hw, -hd], ['ne', hw, -hd], ['se', hw, hd], ['sw', -hw, hd]].forEach(([n, x, y]) => (h += hnd(n, x, y)));
+      if (!it.aspect && !fixedSize(it)) [['n', 0, -hd], ['e', hw, 0], ['s', 0, hd], ['w', -hw, 0]].forEach(([n, x, y]) => (h += hnd(n, x, y)));
       // front marker: small triangle on the front edge so you can see which way it faces
       h += `<path d="M ${f(-5 * px)} ${f(hd + 4 * px)} L ${f(5 * px)} ${f(hd + 4 * px)} L 0 ${f(hd + 11 * px)} Z" fill="#111113" pointer-events="none"/>`;
       out += `<g transform="translate(${f(it.x)} ${f(it.y)}) rotate(${f(it.rot)})">${h}</g>`;
@@ -959,6 +959,10 @@
     const it = makeItem(ref, x, y);
     // risers, staging, rugs and areas go underneath gear
     const def = getDef(ref);
+    if (def.kitSetup) {
+      applyKit(it, {});
+      setTimeout(() => kitDialog(it), 60);
+    }
     if (def.stage || def.art === 'riser' || def.art === 'drummat' || def.art === 'rug' || ref === 'area') {
       state.items.splice(state.items.indexOf(it), 1);
       const firstGear = state.items.findIndex((i) => {
@@ -1106,7 +1110,8 @@
     document.querySelectorAll('#libUnits [data-u]').forEach((x) => x.classList.toggle('on', x.dataset.u === gu));
     const q = $('libSearch').value.trim().toLowerCase();
     const all = SP.library.concat(Object.values(customLib));
-    const cats = [...new Set([...new Set(Object.values(customLib).map((d) => d.cat))].concat(SP.categories))].filter((c) => all.some((d) => d.cat === c)).sort((x, y) => (x === SP.firstCategory ? -1 : y === SP.firstCategory ? 1 : x.localeCompare(y)));
+    const riserMode = tab === 'risers';
+    const cats = [...new Set([...new Set(Object.values(customLib).map((d) => d.cat))].concat(SP.categories))].filter((c) => all.some((d) => d.cat === c)).filter((c) => (riserMode ? c === RISER_CAT : c !== RISER_CAT)).sort((x, y) => (x === SP.firstCategory ? -1 : y === SP.firstCategory ? 1 : x.localeCompare(y)));
     if (!libCat || !cats.includes(libCat)) libCat = cats[0];
     $('libChips').innerHTML = cats
       .map((c) => `<button data-cat="${esc(c)}" class="${!q && c === libCat ? 'on' : ''}">${esc(c)}</button>`)
@@ -1162,7 +1167,8 @@
 
   /* ---------------------------------------------------------------- panel */
 
-  const TAB_TITLES = { gear: 'Equipment', stage: 'Stage', inputs: 'Input list', monitors: 'Monitor mixes', engineer: 'Sound engineer', info: 'Show info' };
+  const TAB_TITLES = { stage: 'Stage', risers: 'Risers', gear: 'Equipment', monitors: 'Monitors', inputs: 'Channel list', engineer: 'Audio I/O · stage boxes', info: 'Show info' };
+  const RISER_CAT = 'Staging & Risers';
 
   // Phones: the rail and drawer slide away into the left edge
   const phoneMq = window.matchMedia('(max-width: 700px)');
@@ -1182,8 +1188,12 @@
   function setTab(t) {
     tab = t;
     $('drawerTitle').textContent = TAB_TITLES[t] || '';
-    $('libPane').hidden = t !== 'gear';
-    $('drawerBody').hidden = t === 'gear';
+    const lib = t === 'gear' || t === 'risers';
+    $('libPane').hidden = !lib;
+    $('drawerBody').hidden = lib;
+    $('libPane').classList.toggle('risers-only', t === 'risers');
+    $('libSearch').placeholder = t === 'risers' ? 'Search risers and staging…' : 'Search all equipment…';
+    if (lib) { $('libSearch').value = ''; renderLibrary(); }
     setDrawer(true);
     renderPanel();
   }
@@ -1251,9 +1261,9 @@
     const body = $('drawerBody');
     const sw = (a, html) => (a === 'stage' || a === 'engineer' ? unitRow(a) : `<div class="units-bar">${unitSwitch(a)}</div>`) + inUnits(a, () => html());
     if (tab === 'stage') body.innerHTML = sw('stage', stagePanel);
-    else if (tab === 'inputs') body.innerHTML = inputsPanel();
-    else if (tab === 'monitors') body.innerHTML = monitorsPanel();
-    else if (tab === 'engineer') body.innerHTML = sw('engineer', engineerPanel);
+    else if (tab === 'inputs') body.innerHTML = inputsPanel() + inUnits('engineer', () => engineerPanel('chans'));
+    else if (tab === 'monitors') body.innerHTML = monitorsPanel() + sw('engineer', () => engineerPanel('monitors'));
+    else if (tab === 'engineer') body.innerHTML = sw('engineer', () => engineerPanel('io'));
     else if (tab === 'info') body.innerHTML = infoPanel();
     else body.innerHTML = '';
     // the inspector card floats over the plot while something is selected
@@ -1327,11 +1337,13 @@
       <label class="check"><input type="checkbox" id="pShowLabel" ${it.showLabel ? 'checked' : ''}/> Show label under item</label>
       <h3>Position</h3>
       <div class="row">${numField('pX', 'From stage left edge', it.x)}${numField('pY', 'From front edge', fromFront)}</div>
-      <h3>Size</h3>
+      <div class="row">${numField('pE', it.autoStack === false ? 'Height off the deck' : 'Extra height', it.elev || 0, { min: 0 })}<span></span></div>
+      <label class="check" title="Sits on top of whatever it is placed on: a riser, a table, a case, or a head on its cab"><input type="checkbox" id="pStack" ${it.autoStack !== false ? 'checked' : ''}/> Auto stack (sit on top of what's underneath)</label>
+      ${fixedSize(it) ? `<p class="muted" style="font-size:12px;margin:6px 0 0">Real size: ${fmtLen(it.w)} × ${fmtLen(it.d)}. Drum kits are a set size, so they can't be stretched.</p>` : `<h3>Size</h3>
       <div class="row">${numField('pW', 'Width', it.w, { min: 0.01 })}${numField('pD', 'Depth', it.d, { min: 0.01 })}</div>
-      <div class="row">${numField('pH', 'Height', it.h, { min: 0 })}${numField('pE', 'Raised by', it.elev || 0, { min: 0 })}</div>
+      <div class="row">${numField('pH', 'Height', it.h, { min: 0 })}<span></span></div>
       <label class="check"><input type="checkbox" id="pAspect" ${it.aspect ? 'checked' : ''}/> Lock proportions when resizing</label>
-      <div class="btn-row"><button data-act="realsize" title="Back to the library's real-world size">Reset to real size</button></div>
+      <div class="btn-row"><button data-act="realsize" title="Back to the library's real-world size">Reset to real size</button></div>`}
       <h3>Rotation</h3>
       ${dialPicker(it.rot)}
       <div class="row three">
@@ -1340,12 +1352,74 @@
         <button data-act="rotR" title="Rotate clockwise">⟳ ${state.settings.rotStep}°</button>
       </div>
       <label class="check"><input type="checkbox" id="pFlip" ${it.flip ? 'checked' : ''}/> Mirror (left/right)</label>
+      ${def.kitSetup || (def.model === 'drumkit' && it.mo && it.mo.fixed) ? kitSetupPanel(it) : ''}
       ${def.model === 'drumkit' ? kitLookPanel(it, def) : ''}
       ${def.model === 'deskphoto' ? deskMountPanel(it, def) : ''}
-      ${nCh ? `<h3>Inputs</h3><p class="muted" style="font-size:12px;margin:0">Adds ${nCh} channel${nCh > 1 ? 's' : ''} (${channelNumbers(it.id)}) to the input list. <a href="#" data-act="gotoInputs">Edit inputs</a></p>` : ''}
+      ${nCh ? `<h3>Inputs</h3><p class="muted" style="font-size:12px;margin:0">Adds ${nCh} channel${nCh > 1 ? 's' : ''} (${channelNumbers(it.id)}) to the input list. <a role="button" tabindex="0" class="linkish" data-act="gotoInputs">Edit inputs</a></p>` : ''}
       <h3>Arrange</h3>
       <div class="btn-row"><button data-act="front">To front</button><button data-act="up">Forward</button><button data-act="down">Backward</button><button data-act="back">To back</button></div>
       <div class="btn-row"><button data-act="dup">Duplicate</button><button data-act="${it.lock ? 'unlock' : 'lock'}">${it.lock ? 'Unlock' : 'Lock'}</button><button data-act="addinput">+ Input</button><button data-act="del" class="danger">Delete</button></div>`;
+  }
+
+  // Drum kits are a set, real size (Mike, 17 Dec): no stretching
+  function fixedSize(it) {
+    const def = getDef(it.ref);
+    return !!(def.kitSetup || (def.model === 'drumkit' && it.mo && it.mo.fixed));
+  }
+  function kitOpts(it) {
+    const def = getDef(it.ref);
+    return { ...(def.mo || {}), ...(it.mo || {}) };
+  }
+  // the kit set-up form, used in the pop-up when a kit is added and in the item card
+  function kitSetupForm(o, pre) {
+    const sel = (id, label, n, max) => `<label class="fld"><span class="lbl">${label}</span><select id="${pre}${id}">${Array.from({ length: max + 1 }, (_, i) => `<option value="${i}"${i === n ? ' selected' : ''}>${i}</option>`).join('')}</select></label>`;
+    const tick = (id, label, on) => `<label class="check"><input type="checkbox" id="${pre}${id}" ${on ? 'checked' : ''}/> ${label}</label>`;
+    if (o.style === 'electronic') return `<div class="kit-setup">${tick('Lefty', 'Left-handed (mirrored)', o.lefty)}</div>`;
+    return `<div class="kit-setup">
+      <div class="row three">${sel('Rack', 'Rack toms', o.rack ?? 1, 4)}${sel('Floors', 'Floor toms', o.floors ?? 1, 3)}${sel('Crashes', 'Crash cymbals', o.crashes ?? 1, 3)}</div>
+      <div class="check-grid">${tick('Ride', 'Ride cymbal', o.ride !== false)}${tick('China', 'China', !!o.china)}${tick('Splash', 'Splash', !!o.splash)}${tick('Double', 'Double kick pedal', !!o.double)}${tick('Lefty', 'Left-handed (mirrored)', !!o.lefty)}</div>
+    </div>`;
+  }
+  function readKitForm(pre) {
+    const v = (id) => $(pre + id);
+    const out = {};
+    if (v('Rack')) out.rack = +v('Rack').value;
+    if (v('Floors')) out.floors = +v('Floors').value;
+    if (v('Crashes')) out.crashes = +v('Crashes').value;
+    ['Ride', 'China', 'Splash', 'Double', 'Lefty'].forEach((k) => { if (v(k)) out[k.toLowerCase()] = v(k).checked; });
+    return out;
+  }
+  // apply a set-up: real-size footprint, and the kit's channels rebuilt in place on the list
+  function applyKit(it, patch) {
+    const def = getDef(it.ref);
+    it.mo = { ...(it.mo || {}), ...patch };
+    if (def.model === 'drumkit') it.mo.fixed = true;
+    const o = kitOpts(it);
+    if (def.model === 'drumkit' && SP.drumKits) {
+      const k = SP.drumKits.size(o);
+      if (k) { it.w = Math.round(k.w); it.d = Math.round(k.d); }
+    }
+    if (SP.drumKits) {
+      const at = state.channels.findIndex((c) => c.itemId === it.id);
+      const old = state.channels.filter((c) => c.itemId === it.id);
+      const rows = SP.drumKits.kitInputs({ ...o, style: o.style || (o.jazz ? 'jazz' : 'rock') });
+      const fresh = rows.map(([name, mic, stand]) => {
+        const was = old.find((c) => c.name === name);
+        return was || { id: uid('c'), itemId: it.id, name, mic: mic || '', stand: stand || '', notes: '' };
+      });
+      state.channels = state.channels.filter((c) => c.itemId !== it.id);
+      state.channels.splice(at < 0 ? state.channels.length : at, 0, ...fresh);
+    }
+  }
+  function kitDialog(it) {
+    const d = $('dlgKit');
+    $('kitDlgTitle').textContent = 'Set up the ' + getDef(it.ref).name.toLowerCase();
+    $('kitDlgBody').innerHTML = kitSetupForm(kitOpts(it), 'kd');
+    $('kitDlgOk').onclick = () => { applyKit(it, readKitForm('kd')); d.close(); commit(); };
+    d.showModal();
+  }
+  function kitSetupPanel(it) {
+    return `<h3>Kit set-up</h3>${kitSetupForm(kitOpts(it), 'pk')}`;
   }
 
   // Mixing desks: on a table, or on a single or double 12U flight case (Mike, 16 Dec)
@@ -1436,9 +1510,7 @@
         ${[['rect', 'Rectangle'], ['rounded', 'Rounded corners'], ['curvedfront', 'Curved front'], ['trapezoid', 'Wider at the front'], ['ellipse', 'Oval / round']].map(([v, n]) => `<option value="${v}"${st.shape === v ? ' selected' : ''}>${n}</option>`).join('')}
       </select></label></div>
       <div class="row">${numField('sH', 'Stage height (3D)', st.height ?? 36, { min: 0 })}<span></span></div>
-      <h3>Staging &amp; risers</h3>
-      <p class="muted" style="font-size:12px;margin:0 0 6px">Risers, drum risers, steps, thrusts, catwalks and round platforms.</p>
-      <div class="btn-row"><button data-act="openStaging" class="primary">Add staging &amp; risers…</button></div>
+      <p class="muted" style="font-size:12px;margin:6px 0 0">Risers, steps, thrusts and catwalks are in the next section down: <a role="button" tabindex="0" class="linkish" data-act="openStaging">Risers</a>.</p>
       <h3>Grid</h3>
       <div class="row">
       <label class="fld"><span class="lbl">Snap step</span><select id="sSnapStep">${[[1, '1"'], [3, '3"'], [6, '6"'], [12, '1 ft']].map(([v, n]) => `<option value="${v}"${s.snapStep === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
@@ -1567,6 +1639,10 @@
       case 'pE': if (it && ok()) it.elev = fromDisp(num()); break;
       case 'pRot': if (it && ok()) it.rot = ((num() % 360) + 360) % 360; break;
       case 'pDeskMount': if (it) setDeskMount(it, t.value); break;
+      case 'pStack': if (it) it.autoStack = t.checked; break;
+      case 'pkRack': case 'pkFloors': case 'pkCrashes': case 'pkRide': case 'pkChina': case 'pkSplash': case 'pkDouble': case 'pkLefty':
+        if (it) applyKit(it, readKitForm('pk'));
+        break;
       case 'pKitHead':
         if (it) {
           it.mo = { ...(it.mo || {}), reso: t.value };
@@ -1598,6 +1674,7 @@
         if (sbr && t.dataset.sbf) {
           const b = eng().boxes.find((x) => x.id === sbr.dataset.sb);
           if (b) {
+            if (t.dataset.sbf === 'link') { b.link = t.checked; commit(); return; }
             if (t.dataset.sbf === 'name') b.name = t.value;
             else if (t.dataset.sbf === 'colour') b.colour = t.value;
             else b.ch = +t.value;
@@ -1792,7 +1869,7 @@
       case 'csvInputs': return downloadCSV();
       case 'engCsv': return downloadCableCSV();
       case 'gotoStage': return setTab('stage');
-      case 'openStaging': libCat = 'Staging & Risers'; $('libSearch').value = ''; setTab('gear'); renderLibrary(); $('libList').scrollTop = 0; return;
+      case 'openStaging': setTab('risers'); return;
       case 'worldAdd': addWorld(el.dataset.kind); break;
       case 'sbAdd': { const bx = eng().boxes; const p = boxSpots(bx.length + 1)[bx.length]; let n = bx.length + 1; while (bx.some((b) => b.name === 'SB' + n)) n++; bx.push({ ...newBox(n - 1, p) }); break; }
       case 'sbDel': { const e = eng(); e.boxes = e.boxes.filter((b) => b.id !== el.dataset.id); state.channels.forEach((c) => { if (c.box === el.dataset.id) c.box = null; }); break; }
@@ -2413,10 +2490,8 @@
     if (!state.eng) state.eng = { show: true, labels: 'boxes', spare: 10, ends: 24 };
     const e = state.eng;
     if (!e.route) e.route = 'edge';
-    if (!e.boxes) {
-      e.boxes = boxSpots(6).map((p, i) => newBox(i, p));
-      if (sourcesOnStage().length >= 2) spreadBoxes();
-    }
+    // Mike (17 Dec): no stage boxes until you add them
+    if (!e.boxes) e.boxes = [];
     return e;
   }
   const manhattan = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
@@ -2491,12 +2566,14 @@
     const viaPts = (a, v, b) => [a, { x: a.x, y: v.y }, { x: v.x, y: v.y }, { x: v.x, y: b.y }, b];
     const looms = boxes.map((b, bi) => {
       const n = used.get(b.id);
-      if (!dest) return { box: b, used: n, cap: b.ch, pts: null, len: 0, cable: null };
+      // "Connect to monitor world" tick box; untouched boxes connect once they carry inputs
+      const on = b.link === undefined ? n > 0 : !!b.link;
+      if (!dest) return { box: b, used: n, on, cap: b.ch, pts: null, len: 0, cable: null };
       // each link gets its own lane so the runs read as a dressed bundle;
       // a dragged corner (b.via) takes the run where you put it
       const pts = b.via ? viaPts(b, b.via, dest) : routePts(b, dest, bi * 3);
       const len = runLen(b, dest, pts);
-      return { box: b, used: n, cap: b.ch, pts, len, cable: pickSize(len, true) };
+      return { box: b, used: n, on, cap: b.ch, pts, len, cable: pickSize(len, true) };
     });
     let main = null;
     if (pb && mw) {
@@ -2523,7 +2600,7 @@
     };
     inputs.forEach((r) => add('Mic / line (XLR)', r.cable));
     sends.forEach((r) => add('Monitor send', r.cable));
-    looms.filter((r) => r.used).forEach((r) => add('Stage box link (multi)', r.cable));
+    looms.filter((r) => r.on).forEach((r) => add('Stage box link (multi)', r.cable));
     if (main) add('Main multi (patch bay to monitor world)', main.cable);
     return { mw, mwA, pb, dest, main, boxes, inputs, looms, sends, pull };
   }
@@ -2555,7 +2632,7 @@
     let s = '<g class="cables" pointer-events="none">';
     plan.inputs.forEach((r) => (s += line(r, '#8a8a92', Math.max(hair * 1.5, 0.8), '3 2', all && r.cable ? r.cable.label : '')));
     plan.sends.forEach((r) => (s += line(r, '#4a4a52', Math.max(hair * 1.5, 0.8), '5 2', all ? r.cable.label : '')));
-    plan.looms.filter((r) => r.used).forEach((r) => (s += line(r, '#111113', Math.max(hair * 4, 2.2), '', lab !== 'none' && r.cable ? r.cable.label : '', true)));
+    plan.looms.filter((r) => r.on).forEach((r) => (s += line(r, '#111113', Math.max(hair * 4, 2.2), '', lab !== 'none' && r.cable ? r.cable.label : '', true)));
     if (plan.main) s += line(plan.main, '#111113', Math.max(hair * 6, 3.2), '', lab !== 'none' ? 'MAIN ' + plan.main.cable.label : '', true);
     s += '</g>';
     if (plan.pb) {
@@ -2573,7 +2650,7 @@
         const m = { x: (r.pts[1].x + c.x) / 2, y: c.y };
         return `<g data-via="${id}" data-x="${f(c.x)}" data-y="${f(c.y)}" style="cursor:grab"><title>Drag to move this run. Double-click to put it back.</title><circle cx="${f(m.x)}" cy="${f(m.y)}" r="${f(Math.max(4.5, 7 * hair))}" fill="${custom ? '#111113' : '#fff'}" stroke="#111113" stroke-width="${f(Math.max(1, 1.6 * hair))}"/></g>`;
       };
-      plan.looms.filter((r) => r.used).forEach((r) => (s += handle(r.box.id, r, !!r.box.via)));
+      plan.looms.filter((r) => r.on).forEach((r) => (s += handle(r.box.id, r, !!r.box.via)));
       if (plan.main) s += handle('main', plan.main, !!eng().mainVia);
     }
     plan.looms.forEach((r) => {
@@ -2589,12 +2666,13 @@
     return s;
   }
 
-  function engineerPanel() {
+  // part: 'io' (stage boxes, patch bay, pull list), 'chans' (box and patch per channel), 'monitors' (monitor world and sends)
+  function engineerPanel(part = 'io') {
     const e = eng();
     const p = cablePlan();
     const unit = U() === 'm' ? 'm' : 'ft';
     const cab = (c) => (c ? `<b>${c.label}</b>` : '<span class="muted">–</span>');
-    const boxRows = p.looms.map((r) => `<tr data-sb="${r.box.id}" class="${r.used > r.cap ? 'hl' : ''}"><td style="white-space:nowrap"><input type="color" data-sbf="colour" value="${r.box.colour || '#1a1a1c'}" title="Box colour" class="sb-colour"/><input data-sbf="name" value="${esc(r.box.name)}" style="width:4.5em"/></td><td><select data-sbf="ch">${BOX_SIZES.map((n) => `<option value="${n}"${r.box.ch === n ? ' selected' : ''}>${n}</option>`).join('')}</select></td><td>${r.used}/${r.cap}</td><td>${r.used ? cab(r.cable) : '<span class="muted">not used</span>'}</td><td><button class="icon-btn" data-act="sbDel" data-id="${r.box.id}" title="Remove this box">×</button></td></tr>`).join('');
+    const boxRows = p.looms.map((r) => `<tr data-sb="${r.box.id}" class="${r.used > r.cap ? 'hl' : ''}"><td style="white-space:nowrap"><input type="color" data-sbf="colour" value="${r.box.colour || '#1a1a1c'}" title="Box colour" class="sb-colour"/><input data-sbf="name" value="${esc(r.box.name)}" style="width:4.5em"/></td><td><select data-sbf="ch">${BOX_SIZES.map((n) => `<option value="${n}"${r.box.ch === n ? ' selected' : ''}>${n}</option>`).join('')}</select></td><td>${r.used}/${r.cap}</td><td><label class="sb-link" title="Run a link from this box to ${p.pb ? 'the patch bay' : 'monitor world'}"><input type="checkbox" data-sbf="link" ${r.on ? 'checked' : ''}/> ${r.on ? (r.cable ? cab(r.cable) : 'Yes') : 'Connect'}</label></td><td><button class="icon-btn" data-act="sbDel" data-id="${r.box.id}" title="Remove this box">×</button></td></tr>`).join('');
     const boxOpts = (r) => `<option value="">Auto${!r.manual && r.box ? ': ' + esc(r.box.name) : ''}</option>` + p.boxes.map((b) => `<option value="${b.id}"${r.manual && r.box === b ? ' selected' : ''}>${esc(b.name)}</option>`).join('');
     const inRows = p.inputs.map((r) => `<tr data-chb="${r.c.id}"><td class="num">${r.ch}</td><td>${r.c.colour ? `<span class="ch-dot" style="background:${esc(r.c.colour)}"></span>` : ''}${esc(r.name)}${r.off ? ' <span class="muted" title="Not on the plot, so no cable length">·&nbsp;not on plot</span>' : ''}</td><td><select data-chbox="1">${boxOpts(r)}</select></td><td>${r.box ? esc(r.box.name) + '-' + r.patch : r.off ? '<span class="muted">–</span>' : '<i>mon world</i>'}</td><td>${cab(r.cable)}</td></tr>`).join('');
     const sendRows = p.sends.map((r) => `<tr><td class="num">M${r.mix}</td><td>${esc(r.name)}</td><td>${fmtLen(r.len)}</td><td>${cab(r.cable)}</td></tr>`).join('');
@@ -2603,27 +2681,33 @@
       .map(([k, n]) => { const [kind, size] = k.split('|'); return `<tr><td>${esc(kind)}</td><td>${size} ${unit}</td><td><b>× ${n}</b></td></tr>`; })
       .join('');
     const total = p.inputs.concat(p.sends).reduce((s, r) => s + (r.cable ? r.cable.size * r.cable.n : 0), 0);
-    const loomTotal = p.looms.filter((r) => r.used && r.cable).reduce((s, r) => s + r.cable.size * r.cable.n, 0);
+    const loomTotal = p.looms.filter((r) => r.on && r.cable).reduce((s, r) => s + r.cable.size * r.cable.n, 0);
     const unpatched = p.inputs.filter((r) => !r.box).length;
-    return `<p class="muted" style="font-size:12px;margin:0 0 6px">1. Put monitor world down. 2. Drag the stage boxes (SB1, SB2…) to where they sit on stage. Every input patches into its nearest box; each box runs to monitor world along the upstage or downstage edge.</p>
+    const intro = '<p class="muted" style="font-size:12px;margin:0 0 6px">Place the stage boxes where they sit on stage, then load or build the channel list. Every input patches into its nearest box (or the one you pick), and each connected box runs to ' + (p.pb ? 'the patch bay' : 'monitor world') + '.</p>';
+    const mwShort = p.mwA ? '' : '<p class="empty">No monitor world yet, so boxes have nothing to connect to.</p><div class="btn-row"><button data-act="worldAdd" data-kind="monitor" class="primary">+ Add monitor world</button></div>';
+    if (part === 'monitors') return `
       <h3>Monitor world</h3>
       ${p.mwA ? `<p style="margin:0 0 6px"><b>${esc(p.mwA.label)}</b> · ${fmtLen(p.mwA.w)} × ${fmtLen(p.mwA.d)} · ${p.mwA.h ? fmtLen(p.mwA.h) + ' high' : 'floor level'}</p>
       <div class="btn-row"><button data-act="engPlace">Click on the plot to move it</button><button data-act="gotoStage">Size and height…</button></div>` : `<p class="empty">No monitor world yet, so no box links or monitor sends.</p><div class="btn-row"><button data-act="worldAdd" data-kind="monitor" class="primary">+ Add monitor world</button></div>`}
+      <h3>Monitor sends · ${p.sends.length}</h3>
+      ${p.sends.length ? `<table class="list"><thead><tr><th>Mix</th><th>To</th><th>Run</th><th>Cable</th></tr></thead><tbody>${sendRows}</tbody></table>` : `<p class="empty">${p.mw ? 'Wedges, fills and IEM packs with a mix show here.' : 'Add monitor world to work out the sends.'}</p>`}
+`;
+    if (part === 'chans') return `
+      <div class="h3-row"><h3>Channel list · ${p.inputs.length}</h3>${state.channels.length ? '<button class="clear-all" data-act="clearChans">Clear all</button>' : ''}</div>
+      <div class="btn-row"><button data-act="chanUpload" title="Text PDF, Excel, CSV or TSV only, no photos or scans. Columns like Ch, Name, Mic, Stand, Box / Sat, Patch and Colour are picked up.">Upload channel list…</button></div>
+      <p class="muted" style="font-size:12px;margin:2px 0 6px"><b>Clear files only:</b> a PDF saved from Excel, Numbers or Word, or the spreadsheet itself (Excel or CSV). Photos and scans won't work. It needs column headings such as Ch, Name, Mic, Box / Sat, Patch, Colour. It replaces the input list and sets up the boxes; Undo puts it back.</p>
+      ${p.inputs.length ? `<table class="list"><thead><tr><th>Ch</th><th>Source</th><th>Box</th><th>Patch</th><th>Cable</th></tr></thead><tbody>${inRows}</tbody></table>${unpatched ? '' : ''}` : '<p class="empty">Inputs on the input list that belong to a piece on the plot show here.</p>'}
+`;
+    return `${intro}${mwShort}
+      <div class="h3-row"><h3>Stage boxes · ${p.boxes.length}</h3>${p.boxes.length ? '<button class="clear-all" data-act="clearBoxes">Clear all</button>' : ''}</div>
+      ${p.boxes.length ? `<table class="list"><thead><tr><th>Box</th><th>Inputs</th><th>Used</th><th>Connect to ${p.pb ? 'patch bay' : 'mon world'}</th><th></th></tr></thead><tbody>${boxRows}</tbody></table>` : '<p class="empty">No stage boxes: every input runs to monitor world.</p>'}
+      <div class="btn-row"><button data-act="sbAdd" class="primary">+ Add stage box</button><button data-act="sbSpread" title="Move every box next to the inputs nearest it">Spread near the inputs</button></div>
+      ${p.looms.length && p.dest ? `<p class="muted" style="font-size:12px;margin:4px 0 0">Box links in all: ${loomTotal} ${unit}.</p>` : ''}
       <h3>Patch bay</h3>
       ${p.pb ? `<p style="margin:0 0 6px">Stage boxes run to the patch bay, and one main multi${p.main ? ` (<b>${p.main.cable.label}</b>)` : ''} runs from it to monitor world. Drag it on the plot to move it.</p>
       <div class="btn-row"><button data-act="patchPlace">Click on the plot to move it</button><button data-act="patchDel">Remove</button></div>` : `<p class="muted" style="font-size:12px;margin:0 0 6px">No patch bay: the stage boxes run straight to monitor world.</p><div class="btn-row"><button data-act="patchPlace">+ Place a patch bay</button></div>`}
       <p class="muted" style="font-size:12px;margin:6px 0 0">Drag the round handle on any box run to send it a different way. Double-click a handle to put the run back on the automatic route.</p>
       <div class="btn-row"><button data-act="routesReset">Reset all runs</button></div>
-      <div class="h3-row"><h3>Stage boxes · ${p.boxes.length}</h3>${p.boxes.length ? '<button class="clear-all" data-act="clearBoxes">Clear all</button>' : ''}</div>
-      ${p.boxes.length ? `<table class="list"><thead><tr><th>Box</th><th>Inputs</th><th>Used</th><th>Link to ${p.pb ? 'patch bay' : 'mon world'}</th><th></th></tr></thead><tbody>${boxRows}</tbody></table>` : '<p class="empty">No stage boxes: every input runs to monitor world.</p>'}
-      <div class="btn-row"><button data-act="sbAdd" class="primary">+ Add stage box</button><button data-act="sbSpread" title="Move every box next to the inputs nearest it">Spread near the inputs</button></div>
-      ${p.looms.length && p.dest ? `<p class="muted" style="font-size:12px;margin:4px 0 0">Box links in all: ${loomTotal} ${unit}.</p>` : ''}
-      <div class="h3-row"><h3>Channel list · ${p.inputs.length}</h3>${state.channels.length ? '<button class="clear-all" data-act="clearChans">Clear all</button>' : ''}</div>
-      <div class="btn-row"><button data-act="chanUpload" title="Text PDF, Excel, CSV or TSV only, no photos or scans. Columns like Ch, Name, Mic, Stand, Box / Sat, Patch and Colour are picked up.">Upload channel list…</button></div>
-      <p class="muted" style="font-size:12px;margin:2px 0 6px"><b>Clear files only:</b> a PDF saved from Excel, Numbers or Word, or the spreadsheet itself (Excel or CSV). Photos and scans won't work. It needs column headings such as Ch, Name, Mic, Box / Sat, Patch, Colour. It replaces the input list and sets up the boxes; Undo puts it back.</p>
-      ${p.inputs.length ? `<table class="list"><thead><tr><th>Ch</th><th>Source</th><th>Box</th><th>Patch</th><th>Cable</th></tr></thead><tbody>${inRows}</tbody></table>${unpatched ? '' : ''}` : '<p class="empty">Inputs on the input list that belong to a piece on the plot show here.</p>'}
-      <h3>Monitor sends · ${p.sends.length}</h3>
-      ${p.sends.length ? `<table class="list"><thead><tr><th>Mix</th><th>To</th><th>Run</th><th>Cable</th></tr></thead><tbody>${sendRows}</tbody></table>` : `<p class="empty">${p.mw ? 'Wedges, fills and IEM packs with a mix show here.' : 'Add monitor world to work out the sends.'}</p>`}
       <h3>Pull list</h3>
       ${pull ? `<table class="list"><tbody>${pull}</tbody></table><p class="muted" style="font-size:12px">Signal cable: ${total} ${unit} in all.</p>` : '<p class="empty">Nothing to pull yet.</p>'}
       <div class="btn-row"><button data-act="engCsv">Download cable list (CSV)</button></div>
@@ -2644,7 +2728,7 @@
     const q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
     const cl = (c) => (c ? c.label : '');
     let csv = 'Type,Ref,From,To,Patch,Run,Cable\n';
-    p.looms.filter((r) => r.used).forEach((r) => (csv += ['Stage box link', '', q(r.box.name), p.pb ? 'Patch bay' : 'Monitor world', q(r.used + '/' + r.cap), q(r.cable ? fmtLen(r.len) : ''), q(cl(r.cable))].join(',') + '\n'));
+    p.looms.filter((r) => r.on).forEach((r) => (csv += ['Stage box link', '', q(r.box.name), p.pb ? 'Patch bay' : 'Monitor world', q(r.used + '/' + r.cap), q(r.cable ? fmtLen(r.len) : ''), q(cl(r.cable))].join(',') + '\n'));
     if (p.main) csv += ['Main multi', '', 'Patch bay', 'Monitor world', '', q(fmtLen(p.main.len)), q(p.main.cable.label)].join(',') + '\n';
     p.inputs.forEach((r) => (csv += ['Input', r.ch, q(r.name), q(r.box ? r.box.name : 'Monitor world'), q(r.box ? r.box.name + '-' + r.patch : ''), q(r.cable ? fmtLen(r.len) : ''), q(cl(r.cable))].join(',') + '\n'));
     p.sends.forEach((r) => (csv += ['Monitor send', 'M' + r.mix, 'Monitor world', q(r.name), '', q(fmtLen(r.len)), q(cl(r.cable))].join(',') + '\n'));
@@ -3012,7 +3096,7 @@
     updateUndoButtons();
     requestAnimationFrame(() => {
       fitView();
-      setTab('gear');
+      setTab('stage');
     });
   })();
 

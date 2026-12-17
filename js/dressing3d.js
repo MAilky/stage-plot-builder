@@ -279,7 +279,7 @@
     };
     plan.inputs.forEach((r) => run(r.pts, 0.45, M.input));
     plan.sends.forEach((r) => run(r.pts, 0.55, M.send));
-    plan.looms.filter((r) => r.used).forEach((r) => run(r.pts, 1.1, M.loom));
+    plan.looms.filter((r) => r.on).forEach((r) => run(r.pts, 1.1, M.loom));
     if (plan.main) run(plan.main.pts, 1.6, M.main);
     plan.boxes.forEach((b) => {
       const h = app.floorHeightAt(b);
