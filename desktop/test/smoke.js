@@ -10,16 +10,31 @@ const { sign } = require('./make-test-key');
 const built = process.argv[2];
 const data = fs.mkdtempSync(path.join(os.tmpdir(), 'spb-'));
 const shots = process.env.SHOTS;
+// build machines have no graphics card; these make 3D run in software there
+const GRAPHICS = [
+  ['--enable-unsafe-swiftshader'],
+  ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  ['--use-angle=metal', '--ignore-gpu-blocklist'],
+  ['--use-angle=gl', '--ignore-gpu-blocklist'],
+];
+let graphics = GRAPHICS[0];
+const has3d = (page) => page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
 const launch = () =>
   _electron.launch({
     ...(built ? { executablePath: path.resolve(built) } : { cwd: path.join(__dirname, '..') }),
-    args: [...(built ? [] : ['.', '--test-keys']), '--user-data-dir=' + data, ...(process.platform === 'linux' ? ['--no-sandbox'] : []), '--enable-unsafe-swiftshader'],
+    args: [...(built ? [] : ['.', '--test-keys']), '--user-data-dir=' + data, ...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...graphics],
   });
 const shot = (page, name) => shots && page.screenshot({ path: path.join(shots, name + '.png') });
 
 (async () => {
-  let app = await launch();
-  let page = await app.firstWindow();
+  let app, page;
+  for (graphics of GRAPHICS) {
+    app = await launch();
+    page = await app.firstWindow();
+    if (await has3d(page)) break;
+    console.log('no 3D with', graphics.join(' '), JSON.stringify(await app.evaluate(({ app: a }) => a.getGPUFeatureStatus())));
+    if (graphics !== GRAPHICS.at(-1)) await app.close();
+  }
   await page.waitForSelector('#key');
   assert.match(page.url(), /^app:\/\/licence\//);
   await page.fill('#key', 'SPB1.nonsense.key');
@@ -71,8 +86,7 @@ const shot = (page, name) => shots && page.screenshot({ path: path.join(shots, n
   const tpl = page.locator('dialog[open] [data-tpl]').nth(1);
   if (await tpl.count()) await tpl.click();
   await page.waitForFunction(() => (JSON.parse(localStorage.getItem('spb.current.v1') || '{}').items || []).length > 5);
-  // build machines have no graphics card, so 3D runs in software there
-  assert.ok(await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), '3D works');
+  assert.ok(await has3d(page), '3D works');
   await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
   await shot(page, 'main');
   const out = path.join(data, 'export.pdf');
