@@ -7,7 +7,7 @@
 (function () {
   const S = window.SP && window.SP.models;
   if (!S) return;
-  const { std, MAT, tex, add, box, boxB, cyl, rod, M } = S.util;
+  const { std, MAT, tex, add, box, boxB, cyl, rod, sphere, M } = S.util;
   const T = window.THREE;
 
   const FRAME = 4; // side frame depth (in)
@@ -143,9 +143,18 @@
         boxB(g, w, 1, 0.8, alu, 0, y - 1.75, z + run / 2 - 0.4);
         [-w / 2 + 1, w / 2 - 1].forEach((x) => boxB(g, 1.2, y - 0.75, 1.2, alu, x, 0, z + run / 2 - 1));
       }
+      // handrail on one side: a post at the bottom tread and at the top, a rail 36" above the
+      // tread noses running parallel to the pitch, and a mid rail; plus side bracing
       const x = w / 2 - 1;
-      rod(g, [x, 0, d / 2 - 1], [x, 36, d / 2 - 1], 0.7, alu);
-      rod(g, [x, 36, d / 2 - 1], [x, h + 36, -d / 2 + 1], 0.7, alu);
+      const zb = d / 2 - 1.5, zt = -d / 2 + 1.5;
+      const yb = rise, yt = h;
+      rod(g, [x, yb, zb], [x, yb + 36, zb], 0.75, alu, 12);
+      rod(g, [x, yt, zt], [x, yt + 36, zt], 0.75, alu, 12);
+      rod(g, [x, yb + 36, zb], [x, yt + 36, zt], 0.8, alu, 12);
+      rod(g, [x, yb + 18, zb], [x, yt + 18, zt], 0.5, alu, 12);
+      sphere(g, 0.9, alu, x, yb + 36, zb, 10);
+      sphere(g, 0.9, alu, x, yt + 36, zt, 10);
+      [-w / 2 + 1, w / 2 - 1].forEach((xx) => rod(g, [xx, 1, d / 2 - 1], [xx, h - 1.5, -d / 2 + 1], 0.45, alu, 8));
     },
   });
 

@@ -10,7 +10,7 @@
   const S = window.SP && window.SP.models;
   if (!S) return;
   const T = window.THREE;
-  const { std, MAT, add, box, boxB, cyl, rod, sphere, rbox, plane, paintedFace, canvasTex, M, rng, lathe } = S.util;
+  const { std, MAT, add, box, boxB, cyl, rod, sphere, rbox, plane, paintedFace, canvasTex, M, rng, lathe, torus } = S.util;
   const PI = Math.PI;
   const wood = () => (S.pianoParts ? S.pianoParts.woodTex(0x6b4426, 'oak') : std(0x6b4426, 0.5));
 
@@ -77,7 +77,23 @@
       const round = o.round || Math.abs(w - d) < 1 && o.shape === 'round';
       if (round) {
         cyl(g, w / 2, w / 2, 1.2, top, 0, h - 1.2, 0, 48);
-        if (o.cloth !== false) cyl(g, w / 2 + 0.5, w / 2 + 2, h - 1.2, std(o.clothColor || 0x111111, 0.95, 0, { key: 'cloth' + (o.clothColor || '') }), 0, 0, 0, 48);
+        if (o.cloth !== false) {
+          // floor-length cloth: falls from the edge of the top and flares into soft folds at the floor
+          const R = w / 2 + 0.4, H2 = h - 0.6;
+          const geo = new T.CylinderGeometry(R, R + 2.2, H2, 120, 8, true);
+          const p = geo.attributes.position;
+          for (let i = 0; i < p.count; i++) {
+            const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+            const a = Math.atan2(z, x), k = 1 - (y + H2 / 2) / H2; // 0 at top, 1 at floor
+            const r = Math.hypot(x, z) + Math.sin(a * 22) * 1.1 * Math.pow(k, 1.3);
+            p.setX(i, Math.cos(a) * r); p.setZ(i, Math.sin(a) * r);
+          }
+          geo.computeVertexNormals();
+          const cm = M('clothDS' + (o.clothColor || ''), () => { const m = std(o.clothColor || 0x121212, 0.95).clone(); m.side = T.DoubleSide; return m; });
+          add(g, geo, cm, 0, H2 / 2, 0);
+          cyl(g, R, R, 0.5, cm, 0, h - 0.6, 0, 64);
+          torus(g, R, 0.35, cm, 0, h - 0.4, 0, PI / 2, 64);
+        }
         else {
           cyl(g, 1.2, 1.2, h - 1.2, MAT.satin(), 0, 0, 0, 12);
           cyl(g, w * 0.25, w * 0.25, 0.8, MAT.satin(), 0, 0, 0, 24);
@@ -111,6 +127,17 @@
         boxB(g, w + 0.5, 1.0, 0.35, sk, 0, h - 1.6, d / 2 + 0.2);
         [-1, 1].forEach((sx) => boxB(g, 0.35, 1.0, d + 0.4, sk, sx * (w / 2 + 0.2), h - 1.6, 0));
         if (o.cloth) boxB(g, w + 0.4, 0.4, d + 0.4, sk, 0, h - 0.2, 0);
+      }
+      if (o.perc) {
+        // percussion trap table: a few hand instruments laid out on the padded top
+        const y = h;
+        torus(g, 4.6, 0.9, std(0xc9a46a, 0.45, 0, { key: 'tambWood' }), -w * 0.25, y + 0.9, 0, PI / 2, 32);
+        add(g, new T.CircleGeometry(4.4, 32), std(0xe8dcc0, 0.7, 0, { key: 'tambHead' }), -w * 0.25, y + 1.75, 0).rotation.x = -PI / 2;
+        [[0, -d * 0.15], [1.4, -d * 0.18], [0.7, -d * 0.05]].forEach(([x, z], i) => sphere(g, 0.9, std([0xd23a2a, 0xe0b020, 0x2a6ad0][i], 0.4), x, y + 0.9, z, 12).scale.set(1, 0.8, 1.3));
+        const cb = boxB(g, 2.6, 2.2, 5.5, std(0x1a1a1a, 0.4, 0.6, { key: 'cowbell' }), w * 0.22, y, -d * 0.1);
+        cb.rotation.y = 0.4;
+        rod(g, [w * 0.05, y + 0.5, d * 0.2], [w * 0.3, y + 0.5, d * 0.25], 0.35, std(0xc9a46a, 0.5, 0, { key: 'stickWood' }));
+        rod(g, [w * 0.05, y + 0.5, d * 0.27], [w * 0.3, y + 0.5, d * 0.3], 0.35, std(0xc9a46a, 0.5, 0, { key: 'stickWood' }));
       }
       // folding trestle legs
       [-1, 1].forEach((sx) => {

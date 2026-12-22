@@ -257,23 +257,44 @@
   /* ----------------------------------------------------------- rotary */
 
   S.define('rotary', {
+    // Rotary speaker cabinet (122-style): walnut cabinet with an overhanging lid, a louvred horn
+    // compartment at the top and a louvred drum compartment at the bottom (front and sides),
+    // solid band between, on a plinth with castors. Original geometry.
     build(g, o, w, h, d) {
-      const m = wood(0x4b2612, 'organ');
-      boxB(g, w, h, d, m, 0, 0, 0);
-      boxB(g, w + 0.8, 1.2, d + 0.8, m, 0, h - 1.2, 0);
-      boxB(g, w + 0.6, 2.4, d + 0.6, m, 0, 0, 0);
-      // louvres top and bottom, front and sides
-      const louvre = (y0, hh) => {
-        for (let i = 0; i < hh / 1.4; i++) {
-          boxB(g, w - 3, 0.55, 0.9, m, 0, y0 + i * 1.4, d / 2 + 0.3);
-          boxB(g, w - 3, 0.9, 0.2, std(0x070707, 0.9), 0, y0 + i * 1.4 + 0.2, d / 2 - 0.1);
-        }
-        [-1, 1].forEach((sx) => {
-          for (let i = 0; i < hh / 1.4; i++) boxB(g, 0.9, 0.55, d - 4, m, sx * (w / 2 + 0.3), y0 + i * 1.4, 0);
-        });
+      const m = wood(0x7a4524, 'rotary2');
+      const blk = std(0x080808, 0.95, 0, { key: 'rotBack' });
+      const cast = 1.6;
+      // castors
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+        cyl(g, 0.9, 0.9, 0.9, MAT.rubber(), sx * (w / 2 - 2), 0.1, sz * (d / 2 - 2), 12).rotation.x = PI / 2;
+        box(g, 1.2, 0.8, 1.2, MAT.chrome(), sx * (w / 2 - 2), cast - 0.3, sz * (d / 2 - 2));
+      });
+      const y0 = cast, H = h - cast;
+      boxB(g, w, 2.4, d, m, 0, y0, 0); // plinth
+      boxB(g, w - 1.6, H - 3.6, d - 1.6, blk, 0, y0 + 2.4, 0); // dark inner box behind louvres
+      // corner posts
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => boxB(g, 1.4, H - 3.6, 1.4, m, sx * (w / 2 - 0.7), y0 + 2.4, sz * (d / 2 - 0.7)));
+      // lid with a moulded edge
+      boxB(g, w + 1, 1.2, d + 1, m, 0, h - 1.2, 0);
+      boxB(g, w + 0.4, 0.8, d + 0.4, m, 0, h - 2, 0);
+      // solid band between the compartments, and the back panel
+      const bandY = y0 + H * 0.46, bandH = H * 0.16;
+      boxB(g, w - 0.2, bandH, d - 0.2, m, 0, bandY, 0);
+      boxB(g, w - 0.2, H - 3.6, 0.6, m, 0, y0 + 2.4, -d / 2 + 0.3);
+      // louvres: angled slats on the front and both sides
+      const slat = (y, x, z, len, rotY) => {
+        const sl = box(g, len, 0.35, 1.3, m, x, y, z);
+        sl.rotation.set(0, rotY, 0);
+        sl.rotateX(-0.6);
       };
-      louvre(h * 0.6, h * 0.3);
-      louvre(h * 0.12, h * 0.3);
+      const louvres = (ya, yb) => {
+        for (let y = ya + 0.8; y < yb - 0.4; y += 1.45) {
+          slat(y, 0, d / 2 - 0.6, w - 2.6, 0);
+          [-1, 1].forEach((sx) => slat(y, sx * (w / 2 - 0.6), -0.6, d - 3.6, sx * PI / 2));
+        }
+      };
+      louvres(bandY + bandH, h - 2);
+      louvres(y0 + 2.4, bandY);
     },
   });
 

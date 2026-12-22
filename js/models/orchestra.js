@@ -13,7 +13,7 @@
   const S = window.SP && window.SP.models;
   if (!S) return;
   const T = window.THREE;
-  const { std, MAT, tex, add, box, boxB, cyl, rod, sphere, torus, lathe, M, canvasTex } = S.util;
+  const { std, MAT, tex, add, box, boxB, rbox, cyl, rod, sphere, torus, lathe, M, canvasTex } = S.util;
   const PI = Math.PI;
 
   const varnish = (c = 0x8a3c12, k = 'violin') => M('varn|' + k, () => new T.MeshPhysicalMaterial({ color: c, map: tex('maple'), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.15 }));
@@ -205,7 +205,28 @@
       }
       // sound hole or resonator cover
       if (sp.cone) {
-        cyl(g, sp.W * 0.3, sp.W * 0.3, 0.3, MAT.chrome(), 0, sp.B * 0.35, faceZ + 0.2, 32).rotation.x = PI / 2;
+        // nickel cover plate over the cone: perforated "spider" pattern, plus two small mesh screens on the upper bout
+        const plateM = M('resoPlate', () => new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25, metalness: 0.9, map: canvasTex('resoPlate', 256, 256, (c, cw) => {
+          c.fillStyle = '#d9dbde'; c.fillRect(0, 0, cw, cw);
+          const cx = cw / 2;
+          c.fillStyle = '#2a2a2a';
+          for (let k = 0; k < 9; k++) {
+            const a0 = (k / 9) * Math.PI * 2;
+            for (let r = 0; r < 5; r++) {
+              const rr = 40 + r * 18;
+              c.beginPath(); c.ellipse(cx + Math.cos(a0) * rr, cx + Math.sin(a0) * rr, 5, 5, 0, 0, Math.PI * 2); c.fill();
+            }
+          }
+          c.strokeStyle = '#8a8c90'; c.lineWidth = 6; c.beginPath(); c.arc(cx, cx, 120, 0, Math.PI * 2); c.stroke();
+          c.fillStyle = '#b9bbbe'; c.beginPath(); c.arc(cx, cx, 26, 0, Math.PI * 2); c.fill();
+        }) }));
+        const pl = add(g, new T.CircleGeometry(sp.W * 0.3, 40), plateM, 0, sp.B * 0.33, faceZ + 0.35);
+        torus(g, sp.W * 0.3, 0.18, MAT.chrome(), 0, sp.B * 0.33, faceZ + 0.35, 0, 40);
+        box(g, 2.2, 0.5, 0.4, MAT.chrome(), 0, sp.B * 0.2, faceZ + 0.5); // tailpiece end of the biscuit bridge
+        [-1, 1].forEach((sx) => {
+          const sc = add(g, new T.CircleGeometry(sp.W * 0.09, 20), std(0x3a3a3a, 0.5, 0.6, { key: 'resoMesh' }), sx * sp.W * 0.2, sp.B * 0.74, faceZ + 0.25);
+          torus(g, sp.W * 0.09, 0.1, MAT.chrome(), sx * sp.W * 0.2, sp.B * 0.74, faceZ + 0.25, 0, 20);
+        });
       } else {
         const hole = add(g, new T.CircleGeometry(sp.W * 0.12, 24), std(0x0b0603, 0.9), 0, sp.B * 0.62, faceZ + 0.05);
         hole.scale.y = sp.shape === 'pear' && kind === 'mandolin' ? 1.4 : 1;
@@ -474,14 +495,64 @@
       const kind = o.kind || 'clarinet';
       const L = Math.max(d, h);
       const metal = kind === 'flute' || kind === 'piccolo';
-      const mat = metal ? silver() : kind === 'recorder' || kind === 'kaval' ? std(0xc8955a, 0.45, 0, { key: 'boxwood' }) : kind === 'bassoon' ? M('bassoonWood', () => new T.MeshPhysicalMaterial({ color: 0x7a2a12, roughness: 0.3, clearcoat: 1 })) : grenadilla();
+      const mat = metal ? silver() : kind === 'recorder' || kind === 'kaval' ? std(0xc8955a, 0.45, 0, { key: 'boxwood' }) : kind === 'bassoon' || kind === 'contrabassoon' ? M('bassoonWood', () => new T.MeshPhysicalMaterial({ color: 0x7a2a12, roughness: 0.3, clearcoat: 1 })) : grenadilla();
       const inst = new T.Group();
       const r = Math.max(0.35, Math.min(w, 8) * 0.12);
-      if (kind === 'bassoon') {
-        cyl(inst, r * 1.1, r * 1.1, L, mat, 0, 0, 0, 20);
-        cyl(inst, r * 0.8, r * 0.8, L * 0.8, mat, r * 2.1, 0, 0, 20);
-        boxB(inst, r * 3.2, r * 2, r * 2.4, mat, r, 0, 0);
-        tube(inst, [[r * 2.1, L * 0.78, 0], [r * 2.1, L * 0.9, 1], [r * 1.2, L * 0.95, 3]], 0.25, silver(), 12);
+      const keys = (grp, x, z, y0, y1, n, rr, face = 1) => {
+        for (let i = 0; i < n; i++) {
+          const y = y0 + ((y1 - y0) * (i + 0.5)) / n;
+          torus(grp, rr + 0.04, 0.05, silver(), x, y, z, PI / 2, 16);
+          if (i % 2 === 0) cyl(grp, 0.28, 0.28, 0.12, silver(), x, y, z + face * rr, 10).rotation.x = PI / 2;
+        }
+        rod(grp, [x + rr * 0.7, y0, z + face * rr * 0.75], [x + rr * 0.7, y1, z + face * rr * 0.75], 0.07, silver(), 6);
+      };
+      if (kind === 'bassoon' || kind === 'contrabassoon') {
+        if (kind === 'bassoon') {
+          // boot (U-bend) at the bottom, long bass joint + bell, shorter wing joint with the silver bocal
+          const rb = 1.05, rw = 0.8;
+          const boot = rbox(inst, rb * 2 + rw * 2 + 0.2, L * 0.27, rb * 2.3, 1, mat, 0.1, L * 0.135 + 0.6, 0);
+          cyl(inst, rb * 1.15, rb * 1.15, 0.6, MAT.black(), 0.1, 0, 0, 20);
+          cyl(inst, rb, rb, L * 0.66, mat, rb, L * 0.27, 0, 24);
+          cyl(inst, rb * 1.12, rb * 1.05, L * 0.06, std(0xe8dcc0, 0.4, 0, { key: 'ivoryRing' }), rb, L * 0.93, 0, 24);
+          cyl(inst, rw, rw, L * 0.36, mat, -rw, L * 0.27, 0, 24);
+          tube(inst, [[-rw, L * 0.63, 0], [-rw, L * 0.66, 0.6], [-rw - 0.5, L * 0.69, 2.8], [-rw - 1.5, L * 0.7, 5.2]], 0.17, silver(), 24);
+          cyl(inst, 0.25, 0.12, 1.4, std(0xc9a06a, 0.5), -rw - 1.5, L * 0.7, 5.2, 8).rotation.x = PI / 2;
+          keys(inst, rb, 0, L * 0.3, L * 0.85, 8, rb, -1);
+          keys(inst, -rw, 0, L * 0.3, L * 0.6, 6, rw, 1);
+          for (let i = 0; i < 5; i++) cyl(inst, 0.3, 0.3, 0.12, silver(), 0.1, L * 0.06 + i * L * 0.04, rb * 1.15, 10).rotation.x = PI / 2;
+        } else {
+          // contrabassoon: four bores folded side by side, metal bell pointing down at the front
+          const rr = [1.0, 1.2, 1.4, 1.6], hh = [0.62, 0.78, 0.9, 0.82];
+          const xs = [-2.4, -0.4, 1.8, 4.3].map((x) => x * 0.95);
+          rr.forEach((r2, i) => cyl(inst, r2, r2, L * hh[i] - L * 0.12, mat, xs[i], L * 0.12, 0, 24));
+          for (let i = 0; i < 3; i++) {
+            const top = i % 2 === 1;
+            const y = top ? Math.min(hh[i], hh[i + 1]) * L : L * 0.12;
+            const R = (xs[i + 1] - xs[i]) / 2, cx = (xs[i] + xs[i + 1]) / 2;
+            const t = add(inst, new T.TorusGeometry(R, (rr[i] + rr[i + 1]) / 2, 12, 20, PI), i === 1 ? silver() : mat);
+            t.position.set(cx, y, 0);
+            if (!top) t.rotation.z = PI;
+          }
+          rbox(inst, xs[3] - xs[0] + 3.6, L * 0.08, 3.6, 0.8, MAT.satin(), (xs[0] + xs[3]) / 2, L * 0.08, 0);
+          rod(inst, [(xs[0] + xs[3]) / 2, 0, 0], [(xs[0] + xs[3]) / 2, L * 0.05, 0], 0.3, MAT.chrome());
+          bell(inst, rr[3], 4.6, L * 0.11, brass(), xs[3], L * 0.12, 0, [PI, 0, 0]);
+          tube(inst, [[xs[0], L * 0.62, 0], [xs[0], L * 0.66, 1], [xs[0] - 1.5, L * 0.72, 3.5], [xs[0] - 2, L * 0.74, 7]], 0.2, silver(), 24);
+          keys(inst, xs[1], 0, L * 0.2, L * 0.7, 6, rr[1], 1);
+          keys(inst, xs[2], 0, L * 0.2, L * 0.8, 7, rr[2], 1);
+        }
+      } else if (kind === 'bassclar' || kind === 'contraclar') {
+        // black straight body; silver crook at the top, U-bend and upturned silver bell at the bottom
+        const rr = kind === 'contraclar' ? 1.2 : 0.85;
+        const y0 = L * 0.22, y1 = L * 0.86;
+        cyl(inst, rr, rr, y1 - y0, mat, 0, y0, 0, 24);
+        keys(inst, 0, 0, y0 + 2, y1 - 2, 12, rr, 1);
+        tube(inst, [[0, y1, 0], [0, y1 + L * 0.05, 0], [0.4, y1 + L * 0.09, -1.5], [0.6, y1 + L * 0.1, -3.2]], rr * 0.42, silver(), 24);
+        cyl(inst, rr * 0.4, rr * 0.25, 2.6, MAT.black(), 0.6, y1 + L * 0.1, -3.2, 12).rotation.x = -PI / 2.6;
+        const ub = add(inst, new T.TorusGeometry(rr * 1.4, rr * 1.05, 14, 20, PI), silver());
+        ub.position.set(0, y0, rr * 1.4);
+        ub.rotation.set(0, PI / 2, PI);
+        bell(inst, rr * 1.05, rr * 3.2, L * 0.2, silver(), 0, y0, rr * 2.8);
+        rod(inst, [0, 0, rr * 0.9], [0, y0 - rr, rr * 0.9], 0.18, MAT.chrome());
       } else {
         cyl(inst, r, r, L * 0.88, mat, 0, L * 0.06, 0, 20);
         if (!metal) bell(inst, r, r * (kind === 'english' ? 1.4 : kind === 'recorder' || kind === 'kaval' ? 1.05 : 1.9), L * 0.1, mat, 0, 0, 0, [PI, 0, 0]).position.y = L * 0.1;
@@ -491,10 +562,23 @@
         for (let i = 0; i < 10; i++) torus(inst, r + 0.05, 0.06, silver(), 0, L * 0.15 + i * L * 0.07, 0, PI / 2, 16);
         for (let i = 0; i < 6; i++) cyl(inst, 0.3, 0.3, 0.15, silver(), 0, L * 0.3 + i * L * 0.08, r, 10).rotation.x = PI / 2;
       }
+      const tall = kind === 'bassoon' || kind === 'contrabassoon' || kind === 'bassclar' || kind === 'contraclar';
       if (pose === 'plan') {
         inst.rotation.x = -PI / 2;
         inst.position.set(0, r, d / 2 - (d - L) / 2);
-        if (kind === 'bassoon') inst.rotation.z = 0;
+        g.add(inst);
+        return;
+      }
+      if (tall) {
+        // big low woodwinds stand on their own spike/stand
+        if (kind === 'bassoon') {
+          const m = MAT.satin();
+          for (let i = 0; i < 3; i++) {
+            const a = (i / 3) * PI * 2;
+            rod(g, [Math.cos(a) * 6, 0.3, Math.sin(a) * 6], [0, 0.3, 0], 0.25, m);
+          }
+          inst.position.y = 0.4;
+        }
         g.add(inst);
         return;
       }
@@ -512,52 +596,140 @@
   /* ---------------------------------------------------- harp and co */
 
   S.define('harp', {
+    // Pedal (concert) harp, seen side-on from the audience: the string plane runs along x.
+    // Column (bass end) at +x, soundbox rising diagonally to the treble end at -x, S-curved
+    // neck on top, 7 pedals in the base. Real one: 74" tall, 38" column-to-knee, 21" wide.
     build(g, o, w, h, d) {
-      const wood = M('harpWood', () => new T.MeshPhysicalMaterial({ color: o.color || 0xc89a5a, map: tex('maple'), roughness: 0.3, clearcoat: 1 }));
-      const gold = std(0xd9ad50, 0.25, 1, { key: 'gilt' });
-      // base; column standing at the front (+z); soundbox leaning back toward the player (-z); curved neck on top
-      boxB(g, w * 0.45, 4, d * 0.75, wood, 0, 0, d * 0.05);
-      const colZ = d * 0.38, sbTopY = h * 0.8, sbTopZ = -d * 0.45, sbBot = [0, 4, d * 0.12];
-      const sb = rod(g, sbBot, [0, sbTopY, sbTopZ], w * 0.11, wood, 16);
-      sb.geometry = new T.CylinderGeometry(w * 0.06, w * 0.17, Math.hypot(sbTopY - 4, sbTopZ - sbBot[2]), 16);
-      sb.scale.set(1, 1, 0.7);
-      rod(g, [0, 4, colZ], [0, h - 3, colZ], 1.3, gold, 16);
-      sphere(g, 2.4, gold, 0, h - 2.5, colZ, 16);
-      cyl(g, 2.2, 2.6, 3, gold, 0, 3, colZ, 16);
-      const neckPts = [[0, h - 4, colZ], [0, h * 0.84, d * 0.12], [0, h * 0.9, -d * 0.15], [0, sbTopY + 1, sbTopZ]];
-      tube(g, neckPts, 1.2, wood, 40);
-      // strings: from the soundboard up to the neck curve
-      const sm = std(0xe8d9b8, 0.5, 0, { key: 'harpStr' });
-      const neck = new T.CatmullRomCurve3(neckPts.map((p) => new T.Vector3(...p)));
-      for (let i = 0; i < 30; i++) {
-        const t = 0.06 + (i / 29) * 0.86;
-        const top = neck.getPoint(t);
-        const bz = top.z;
-        // soundboard point at this z (linear along the soundbox)
-        const k = (bz - sbBot[2]) / (sbTopZ - sbBot[2]);
-        const by = 4 + (sbTopY - 4) * Math.min(1, Math.max(0, k));
-        rod(g, [0, by + 1, bz], [0, top.y - 1, bz], 0.06, i % 7 === 0 ? std(0xb02020, 0.5) : sm, 4);
+      const wood = M('harpWood2', () => new T.MeshPhysicalMaterial({ color: 0xffffff, map: tex('maple'), roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.2 }));
+      const board = std(0xe6cfa0, 0.45, 0, { key: 'harpBoard' });
+      const gold = std(0xd6a94a, 0.28, 1, { key: 'gilt' });
+      const L = Math.min(w, 40), Hh = Math.min(h, 76), Dz = Math.min(d, 22);
+      const xc = L * 0.42, xb = L * 0.3, xt = -L * 0.47; // column, soundbox foot, soundbox top
+      const baseH = 4.5, yt = Hh * 0.8;
+      // base (plinth) with feet and pedals sticking out on both sides
+      const bs = new T.Shape();
+      bs.moveTo(-L * 0.05, -Dz * 0.32); bs.lineTo(xc + 3, -Dz * 0.28); bs.quadraticCurveTo(xc + 6, 0, xc + 3, Dz * 0.28); bs.lineTo(-L * 0.05, Dz * 0.32); bs.quadraticCurveTo(-L * 0.12, 0, -L * 0.05, -Dz * 0.32);
+      const bg = new T.ExtrudeGeometry(bs, { depth: baseH - 1, bevelEnabled: true, bevelThickness: 0.5, bevelSize: 0.5, bevelSegments: 2, curveSegments: 16 });
+      bg.rotateX(-PI / 2);
+      add(g, bg, wood).position.y = 0.5;
+      [[xc, 1], [-L * 0.03, 1]].forEach(([x]) => [-1, 1].forEach((sz) => cyl(g, 0.9, 1.1, 0.6, gold, x, 0, sz * Dz * 0.24, 12)));
+      for (let i = 0; i < 7; i++) {
+        const left = i < 3, k = left ? i : i - 3;
+        const x = left ? xb - 1 - k * 3.2 : xb - 1 - k * 3.2;
+        const z = (left ? -1 : 1) * (Dz * 0.3);
+        box(g, 0.8, 0.5, 3.2, MAT.chrome(), x, 1.6 + (i % 2) * 0.9, z + (left ? -1.3 : 1.3));
       }
-      for (let i = 0; i < 7; i++) boxB(g, 0.6, 0.3, 2, gold, -2.5 + i * 0.8, 0.8, d * 0.4);
+      // column: fluted gilt shaft with a carved crown
+      const colTop = Hh - 6;
+      lathe(g, [[2.6, 0], [2.6, 1.2], [1.9, 2.4], [1.7, 4], [1.6, 6]], gold, xc, baseH, 0, 24);
+      const shaft = cyl(g, 1.45, 1.6, colTop - baseH - 10, wood, xc, baseH + 6, 0, 24);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * PI * 2;
+        box(g, 0.18, colTop - baseH - 11, 0.18, gold, xc + Math.cos(a) * 1.5, (baseH + 6 + colTop - 4) / 2, Math.sin(a) * 1.5);
+      }
+      lathe(g, [[1.6, 0], [2.4, 1.5], [2.9, 3.5], [2.6, 5], [3.1, 6.5], [2.2, 8], [0.001, 8.6]], gold, xc, colTop - 4, 0, 24);
+      // soundbox: rounded back, wide at the foot, narrow at the top, flat soundboard facing the strings
+      const sbLen = Math.hypot(xb - xt, yt - baseH);
+      const ang = Math.atan2(yt - baseH, xt - xb); // direction foot -> top
+      const sbg = new T.CylinderGeometry(Dz * 0.12, Dz * 0.42, sbLen, 24, 1, false, 0, PI);
+      // half-round back on local +x (away from the strings); flat face at local x = 0
+      const sb = add(g, sbg, M('harpWoodDS', () => { const c = wood.clone(); c.side = T.DoubleSide; return c; }));
+      sb.scale.set(0.8, 1, 1);
+      const sbp = add(g, new T.PlaneGeometry(1, 1), board);
+      const mid = [(xb + xt) / 2, (baseH + yt) / 2];
+      [sb, sbp].forEach((m) => { m.position.set(mid[0], mid[1], 0); m.rotation.z = ang - PI / 2; });
+      // soundboard sits on the upper face; plane is a tapered strip
+      sbp.geometry = (() => {
+        const gg = new T.BufferGeometry();
+        const a = Dz * 0.42 * 0.95, b2 = Dz * 0.12 * 0.95, y0 = -sbLen / 2, y1 = sbLen / 2;
+        gg.setAttribute('position', new T.Float32BufferAttribute([0, y0, -a, 0, y0, a, 0, y1, b2, 0, y1, -b2], 3));
+        gg.setIndex([0, 1, 2, 0, 2, 3]);
+        gg.computeVertexNormals();
+        return gg;
+      })();
+      sbp.material = M('harpBoardDS', () => { const c = board.clone(); c.side = T.DoubleSide; return c; });
+      // the soundboard line in world space: points on the upper (string) side of the box
+      const nx = Math.cos(ang + PI / 2), ny = Math.sin(ang + PI / 2); // normal pointing up/back
+      const sbY = (x) => {
+        const t = (x - xb) / (xt - xb);
+        return baseH + (yt - baseH) * t;
+      };
+      // neck: S-curve from the column crown down over the middle and up to the knee over the soundbox top
+      const yc = colTop - 2.5;
+      const neckY = (x) => {
+        const u = (x - xt) / (xc - xt); // 0 at knee, 1 at column
+        const knee = yt + 6;
+        return knee + (yc - knee) * u - 6 * Math.sin(PI * Math.min(1, u * 1.25)) * (u > 0.15 ? 1 : u / 0.15) + 3 * Math.exp(-Math.pow((u - 0.12) / 0.08, 2));
+      };
+      const ns = new T.Shape(), N = 40, th = 4.5;
+      for (let i = 0; i <= N; i++) { const x = xt - 2 + ((xc + 1 - (xt - 2)) * i) / N; i ? ns.lineTo(x, neckY(x) + th / 2) : ns.moveTo(x, neckY(x) + th / 2); }
+      for (let i = N; i >= 0; i--) { const x = xt - 2 + ((xc + 1 - (xt - 2)) * i) / N; ns.lineTo(x, neckY(x) - th / 2); }
+      const ng = new T.ExtrudeGeometry(ns, { depth: 2.2, bevelEnabled: true, bevelThickness: 0.4, bevelSize: 0.4, bevelSegments: 2 });
+      ng.translate(0, 0, -1.1);
+      add(g, ng, wood);
+      // brass tuning pins and discs along the neck
+      for (let i = 0; i < 47; i += 2) {
+        const x = xt + 1 + ((xc - 3 - xt - 1) * i) / 46;
+        cyl(g, 0.22, 0.22, 0.8, gold, x, neckY(x) - th / 2 - 0.8, 1.4, 6);
+      }
+      // 47 strings, vertical, soundboard to neck; Cs red, Fs dark blue
+      const red = std(0xb01e1e, 0.5, 0, { key: 'harpC' }), blue = std(0x1c2c6a, 0.5, 0, { key: 'harpF' });
+      const gut = std(0xeadcbc, 0.5, 0, { key: 'harpStr' }), wire = std(0xb9a78a, 0.3, 0.8, { key: 'harpWire' });
+      for (let i = 0; i < 47; i++) {
+        const x = xt + 1.5 + ((xb - 2.5 - xt - 1.5) * i) / 46;
+        const y0 = sbY(x) + Dz * 0.03 + 0.4, y1 = neckY(x) - th / 2;
+        if (y1 - y0 < 2) continue;
+        const note = (46 - i) % 7; // counting up from the lowest string at the column end
+        const m = i > 38 ? wire : note === 0 ? red : note === 3 ? blue : gut;
+        const s = cyl(g, i > 38 ? 0.09 : 0.06, i > 38 ? 0.09 : 0.06, y1 - y0, m, x, y0, 0, 5);
+      }
     },
   });
 
   S.define('accordion', {
+    // Piano accordion standing on its end boxes: treble box (+x) with the keyboard down its front
+    // edge and a grille on top, bass box (-x) with the button board, black pleated bellows with
+    // silver corner guards in between, leather straps. Real 41-key: ~19 x 9 x 18".
     build(g, o, w, h, d) {
       const red = M('accRed', () => new T.MeshPhysicalMaterial({ color: o.color || 0x9a1a1a, roughness: 0.3, clearcoat: 1 }));
-      const hh = Math.max(h, 14);
-      boxB(g, w * 0.32, hh, d, red, -w * 0.34, 0, 0);
-      boxB(g, w * 0.32, hh, d, red, w * 0.34, 0, 0);
-      for (let i = 0; i < 9; i++) boxB(g, w * 0.04, hh * 0.96, d * (i % 2 ? 0.9 : 1), std(i % 2 ? 0x111111 : 0xe9e4d6, 0.6, 0, { key: 'bellows' + (i % 2) }), -w * 0.16 + i * w * 0.04, hh * 0.02, 0);
-      // piano keys on the right end, buttons on the left
-      if (S.pianoParts) {
-        const kg = new T.Group();
-        kg.rotation.z = PI / 2;
-        kg.position.set(w / 2 + 0.2, hh * 0.1, 0);
-        g.add(kg);
-        S.pianoParts.keyRow(kg, hh * 0.4, hh * 0.8, 0, d / 2, 26, 0, { wl: d * 0.5, bl: d * 0.3 });
+      const pearl = M('accPearl', () => new T.MeshPhysicalMaterial({ color: 0xf2ede2, roughness: 0.35, clearcoat: 1 }));
+      const hh = Math.max(h, 14), bw = w * 0.3;
+      // end boxes
+      rbox(g, bw, hh, d, 0.6, red, w / 2 - bw / 2, hh / 2, 0);
+      rbox(g, bw * 0.9, hh, d, 0.6, red, -w / 2 + bw * 0.45, hh / 2, 0);
+      // treble grille (chrome with dark slots) on the upper face of the treble box
+      const gx = w / 2 - (bw - 3.6) / 2 - 0.5, gwid = bw - 4.4;
+      boxB(g, gwid, hh * 0.4, 0.3, MAT.chrome(), gx, hh * 0.54, d / 2);
+      for (let i = 0; i < 7; i++) box(g, gwid * 0.75, 0.35, 0.1, std(0x111111, 0.8), gx, hh * 0.58 + i * hh * 0.045, d / 2 + 0.32);
+      // bellows: zigzag folds
+      const bx0 = -w / 2 + bw * 0.9, bx1 = w / 2 - bw;
+      const nf = 14;
+      const bm = M('bellowsBlk', () => { const m = std(0x161616, 0.75).clone(); m.side = T.DoubleSide; return m; });
+      for (let i = 0; i < nf; i++) {
+        const x = bx0 + ((bx1 - bx0) * (i + 0.5)) / nf;
+        const fw = (bx1 - bx0) / nf;
+        [-1, 1].forEach((k) => {
+          const p = box(g, fw * 0.62, hh * 0.94, 0.12, bm, x + (k * fw) / 4, hh / 2, d / 2 - 0.4 - (i % 2 ? 0.0 : 0.3));
+          p.rotation.y = k * 0.5;
+        });
+        box(g, fw * 0.62, 0.12, d - 0.8, bm, x, hh * 0.97, 0);
+        // silver corner guards
+        [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([sy, sz]) => box(g, fw * 0.5, 0.6, 0.6, MAT.chrome(), x, hh / 2 + sy * hh * 0.45, sz * (d / 2 - 0.5)));
       }
-      for (let i = 0; i < 24; i++) sphere(g, 0.35, std(0xf2efe6, 0.4), -w / 2 - 0.1, 2 + (i % 8) * (hh - 4) / 7, -d * 0.3 + Math.floor(i / 8) * d * 0.3, 8);
+      boxB(g, bx1 - bx0, hh * 0.9, d - 1.2, std(0x0a0a0a, 0.9), (bx0 + bx1) / 2, hh * 0.05, 0);
+      // keyboard down the front of the treble box, next to the bellows: keys stacked vertically,
+      // facing the front; grille beside it
+      const kx = w / 2 - bw + 1.6;
+      const n = 24, step = (hh * 0.86) / n;
+      box(g, 3.2, hh * 0.9, 0.6, red, kx, hh / 2, d / 2 + 0.2);
+      for (let i = 0; i < n; i++) {
+        box(g, 2.6, step * 0.88, 0.7, pearl, kx, hh * 0.07 + step * (i + 0.5), d / 2 + 0.75);
+        if ([0, 1, 3, 4, 5].includes(i % 7)) box(g, 1.5, step * 0.55, 0.5, std(0x0b0b0b, 0.3), kx - 0.55, hh * 0.07 + step * (i + 1), d / 2 + 1.25);
+      }
+      // bass buttons on the bass box's front edge
+      for (let i = 0; i < 6; i++) for (let j = 0; j < 10; j++) sphere(g, 0.32, pearl, -w / 2 + bw * 0.9 - 0.2 - i * 0.7, hh * 0.15 + j * hh * 0.075 + (i % 2) * 0.35, d / 2 - 1.8 - i * 0.3, 8);
+      // straps
+      [-1, 1].forEach((sz) => box(g, 0.25, hh * 0.8, 1.4, std(0x2a1a10, 0.8, 0, { key: 'accStrap' }), w / 2 - bw * 0.3, hh * 0.45, sz * 0.5 - d / 2 - 0.3));
     },
   });
 
@@ -583,7 +755,9 @@
     build(g, o, w, h, d) {
       const kind = o.kind || 'harmonica';
       if (kind === 'harmonica') {
-        boxB(g, w, Math.max(0.8, h), d, std(0xcfd2d6, 0.2, 1), 0, 0, 0);
+        const hh = Math.max(0.8, h);
+        boxB(g, w, hh * 0.4, d * 0.9, std(0x2a1c12, 0.6, 0, { key: 'harpComb' }), 0, hh * 0.3, 0);
+        [0, hh * 0.7].forEach((y) => boxB(g, w * 1.02, hh * 0.3, d, std(0xa7abb0, 0.38, 0.85, { key: 'harmPlate' }), 0, y, 0));
         for (let i = 0; i < 10; i++) box(g, w * 0.06, 0.3, 0.1, std(0x0b0b0b, 0.8), -w * 0.4 + i * w * 0.09, 0.4, d / 2 + 0.02);
       } else if (kind === 'ocarina') {
         const s = sphere(g, 1, std(0xb8784a, 0.6, 0, { key: 'clay' }), 0, h / 2 + 0.3, 0, 20);
@@ -658,6 +832,106 @@
   const plane = S.util.plane;
 
   // Cimbalom / hammered dulcimer: trapezoid box on legs, strings across
+  // Lap steel: flat solid body played lying on the lap or a stand; no frets, painted
+  // position markers, one pickup, 6 strings. Real ~ 30" x 8", body ~1.4" thick. Lies flat (+z = head).
+  S.define('lapsteel', {
+    build(g, o, w, h, d) {
+      const L = Math.min(d, 33), W = Math.min(w, 8.5);
+      const body = std(o.color || 0xe9e2cf, 0.35, 0, { key: 'lapsteelBody' });
+      const dark = std(0x111111, 0.4, 0, { key: 'lapsteelDark' });
+      const t = 1.4;
+      const sh = new T.Shape();
+      const bw = W / 2, nw = W * 0.3;
+      // body at -z (wide, rounded tail), long narrow neck towards +z
+      sh.moveTo(-bw, -L / 2 + 2);
+      sh.quadraticCurveTo(-bw, -L / 2, -bw + 2, -L / 2);
+      sh.lineTo(bw - 2, -L / 2);
+      sh.quadraticCurveTo(bw, -L / 2, bw, -L / 2 + 2);
+      sh.lineTo(bw, -L * 0.1);
+      sh.quadraticCurveTo(bw, L * 0.02, nw, L * 0.08);
+      sh.lineTo(nw, L / 2 - 6);
+      sh.lineTo(bw * 0.85, L / 2 - 4.5);
+      sh.lineTo(bw * 0.85, L / 2);
+      sh.lineTo(-bw * 0.85, L / 2);
+      sh.lineTo(-bw * 0.85, L / 2 - 4.5);
+      sh.lineTo(-nw, L / 2 - 6);
+      sh.lineTo(-nw, L * 0.08);
+      sh.quadraticCurveTo(-bw, L * 0.02, -bw, -L * 0.1);
+      sh.lineTo(-bw, -L / 2 + 2);
+      const geo = new T.ExtrudeGeometry(sh, { depth: t, bevelEnabled: true, bevelSize: 0.2, bevelThickness: 0.2, bevelSegments: 2, curveSegments: 16 });
+      geo.rotateX(PI / 2);
+      add(g, geo, body, 0, t + 0.2, 0);
+      // fretboard: black plate with painted lines and dots
+      const fb = M('lapFb', () => new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, map: canvasTex('lapFb', 64, 512, (c, cw, ch) => {
+        c.fillStyle = '#141414'; c.fillRect(0, 0, cw, ch);
+        c.fillStyle = '#e9e2cf';
+        let y = 0;
+        for (let i = 0; i < 24; i++) { y = ch * (1 - Math.pow(2, -i / 12)) * 1.3; if (y > ch) break; c.fillRect(0, ch - y - 1, cw, 2); if ([3, 5, 7, 9, 12, 15, 17, 19, 21].includes(i)) { c.beginPath(); c.arc(cw / 2, ch - y + 10, 4, 0, 7); c.fill(); } }
+      }) }));
+      const fbm = add(g, new T.PlaneGeometry(nw * 2 - 0.3, L * 0.42), fb, 0, t + 0.42, L * 0.08 + L * 0.21);
+      fbm.rotation.x = -PI / 2;
+      fbm.rotation.z = PI;
+      // pickup, bridge, knobs, head tuners, strings
+      box(g, W * 0.6, 0.35, 1.2, dark, 0, t + 0.55, -L * 0.22);
+      box(g, W * 0.5, 0.5, 0.9, MAT.chrome(), 0, t + 0.6, -L * 0.36);
+      [[-bw * 0.6, -L * 0.42], [bw * 0.6, -L * 0.42]].forEach(([x, z]) => cyl(g, 0.55, 0.55, 0.6, dark, x, t + 0.4, z, 16));
+      for (let i = 0; i < 6; i++) {
+        const sx = (i - 2.5) * 0.36;
+        box(g, 0.04, 0.04, L * 0.78, std(0xcfcfcf, 0.3, 1, { key: 'str' }), sx, t + 0.75, L * 0.02);
+        cyl(g, 0.35, 0.35, 0.6, MAT.chrome(), (i < 3 ? -1 : 1) * (bw * 0.85 + 0.4), t - 0.2, L / 2 - 1 - (i % 3) * 1.3, 8).rotation.z = PI / 2;
+      }
+      if (h > 6) [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => rod(g, [sx * W * 0.3, 0, sz * L * 0.3], [sx * W * 0.3, t + 0.2, sz * L * 0.3], 0.3, MAT.satin()));
+    },
+  });
+
+  // Pedal steel (single or double 10): lacquered body on four legs at ~26", strings along x,
+  // changer at the right end, keyhead at the left, pedal bar with pedals hanging to the floor
+  // and knee levers under the body. Player sits behind it (-z).
+  S.define('pedalsteel', {
+    build(g, o, w, h, d) {
+      const L = Math.min(w, 40), Dd = Math.min(d, 20) * 0.6;
+      const lac = M('psLac', () => new T.MeshPhysicalMaterial({ color: o.color || 0x3a0d10, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.1 }));
+      const alu = MAT.brushed ? MAT.brushed() : MAT.chrome();
+      const top = h - 3.2;
+      // body
+      rbox(g, L, 3.2, Dd, 0.5, lac, 0, top + 1.6, 0);
+      // two necks with printed fretboards
+      const fb = M('psFb', () => new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, map: canvasTex('psFb', 512, 64, (c, cw, ch) => {
+        c.fillStyle = '#101010'; c.fillRect(0, 0, cw, ch);
+        for (let i = 0; i < 25; i++) { const x = cw * (1 - Math.pow(2, -i / 12)) * 1.25; if (x > cw) break; c.fillStyle = [3, 5, 7, 9, 12, 15, 17, 19].includes(i) ? '#e6c26a' : '#cfcfcf'; c.fillRect(x, 0, 2, ch); }
+      }) }));
+      [-Dd * 0.22, Dd * 0.22].forEach((z) => {
+        const p = add(g, new T.PlaneGeometry(L * 0.62, Dd * 0.34), fb, -L * 0.05, top + 3.25, z);
+        p.rotation.x = -PI / 2;
+        for (let i = 0; i < 10; i++) box(g, L * 0.86, 0.04, 0.04, std(0xcfcfcf, 0.3, 1, { key: 'str' }), 0, top + 3.5, z - Dd * 0.15 + i * (Dd * 0.3) / 9);
+        box(g, 0.5, 0.5, Dd * 0.34, MAT.chrome(), -L * 0.38, top + 3.4, z); // nut
+      });
+      // changer end (right) and keyhead (left)
+      rbox(g, 3, 3.6, Dd, 0.4, alu, L / 2 - 1.5, top + 1.8, 0);
+      rbox(g, 4, 3.4, Dd, 0.4, alu, -L / 2 + 2, top + 1.7, 0);
+      for (let i = 0; i < 20; i++) cyl(g, 0.3, 0.3, 1, MAT.chrome(), -L / 2 + 0.8 + (i % 2) * 1.6, top + 3.6, -Dd * 0.45 + Math.floor(i / 2) * (Dd * 0.9) / 9, 8);
+      // pickups and volume pedal knob
+      [-Dd * 0.22, Dd * 0.22].forEach((z) => box(g, 2.4, 0.4, Dd * 0.36, std(0x111111, 0.4), L * 0.33, top + 3.3, z));
+      // four legs (chrome tubes with rubber feet)
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+        rod(g, [sx * (L / 2 - 2.5), 0.4, sz * Dd * 0.35], [sx * (L / 2 - 2.5), top, sz * Dd * 0.35], 0.45, MAT.chrome(), 12);
+        cyl(g, 0.7, 0.7, 0.5, MAT.rubber(), sx * (L / 2 - 2.5), 0, sz * Dd * 0.35, 10);
+      });
+      // pedal bar between the front legs (player side, -z) with pedals and rods up to the body
+      const pz = -Dd * 0.35 - 4;
+      rod(g, [-L * 0.32, 2.4, pz], [L * 0.2, 2.4, pz], 0.5, MAT.chrome());
+      [-L / 2 + 2.5, L / 2 - 2.5].forEach((x) => rod(g, [x, 5, -Dd * 0.35], [Math.max(-L * 0.32, Math.min(L * 0.2, x)), 2.4, pz], 0.35, MAT.chrome()));
+      for (let i = 0; i < 4; i++) {
+        const x = -L * 0.26 + i * 3.3;
+        const p = box(g, 2.4, 0.6, 6, std(0x161616, 0.5, 0, { key: 'psPedal' }), x, 3, pz - 2);
+        p.rotation.x = 0.3;
+        rod(g, [x, 3.4, pz + 0.5], [x, top - 0.2, -Dd * 0.1], 0.12, MAT.chrome(), 6);
+      }
+      // knee levers under the body
+      for (let i = 0; i < 4; i++) box(g, 0.5, 3, 0.5, MAT.chrome(), -L * 0.12 + i * 4, top - 1.6, -Dd * 0.45);
+    },
+  });
+
   S.define('cimbalom', {
     build(g, o, w, h, d) {
       const wood = M('cimbWood', () => new T.MeshPhysicalMaterial({ color: 0x6a3414, map: tex('maple'), roughness: 0.35, clearcoat: 0.8 }));

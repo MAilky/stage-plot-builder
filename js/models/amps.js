@@ -319,7 +319,28 @@
         knobRow(g, o.knobs || 8, -w * 0.35, w * 0.3, h - 0.6 - top / 2, z, 'marshall');
       }
       const gh = h - 2.4 - top;
-      plane(g, w - 1.6, gh, grille(o.grille || 'grilleBlack'), 0, 1.4 + gh / 2, z);
+      if (o.spk) {
+        // perforated black steel grille with the speaker cones faintly showing through
+        const lay = { '410': [2, 2], '210': [2, 1], '115': [1, 1], '112': [1, 1], '810h': [4, 2] }[o.spk] || [1, 1];
+        const gw = w - 1.6;
+        const key = 'spkGrille|' + o.spk + '|' + Math.round(gw) + 'x' + Math.round(gh);
+        const tx = S.util.canvasTex(key, 512, Math.round(512 * gh / gw), (c, cw, ch) => {
+          c.fillStyle = '#121212'; c.fillRect(0, 0, cw, ch);
+          const [nx, ny] = lay;
+          const rr = Math.min(cw / nx, ch / ny) * 0.42;
+          for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+            const cx = (cw * (i + 0.5)) / nx, cy = (ch * (j + 0.5)) / ny;
+            const gr = c.createRadialGradient(cx, cy, rr * 0.05, cx, cy, rr);
+            gr.addColorStop(0, '#3a3a3a'); gr.addColorStop(0.18, '#1c1c1c'); gr.addColorStop(0.8, '#262626'); gr.addColorStop(0.93, '#333'); gr.addColorStop(1, '#151515');
+            c.fillStyle = gr; c.beginPath(); c.arc(cx, cy, rr, 0, 7); c.fill();
+          }
+          // perforations
+          c.fillStyle = 'rgba(0,0,0,0.55)';
+          for (let y = 3; y < ch; y += 6) for (let x = (y / 6) % 2 ? 3 : 6; x < cw; x += 6) { c.beginPath(); c.arc(x, y, 1.6, 0, 7); c.fill(); }
+        });
+        const gmat = M(key, () => new T.MeshStandardMaterial({ map: tx, roughness: 0.55, metalness: 0.5 }));
+        plane(g, gw, gh, gmat, 0, 1.4 + gh / 2, z);
+      } else plane(g, w - 1.6, gh, grille(o.grille || 'grilleBlack'), 0, 1.4 + gh / 2, z);
       pipe(g, 0, 1.4 + gh / 2, z + 0.05, w - 1.6, gh, std(0xcfd2d6, 0.3, 0.8, { key: 'silverPipe2' }));
       if (o.corners !== false) corners(g, w, h, d, MAT.chrome(), 1.3);
       sideHandles(g, w, h, d);

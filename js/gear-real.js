@@ -70,7 +70,7 @@
   R('svt810', 'Ampeg SVT-810E 8×10 cab', 'cab810', 26, 16, 48, {}, { art: 'cab', o: { label: '8×10' }, ...IN(['Bass Amp', 'Dynamic', 'Short boom']) });
   R('svtcl', 'Ampeg SVT-CL head', 'bass-head', 24.5, 11.5, 10.5, {}, { art: 'head', ...IN(['Bass DI', 'DI', '']) });
   R('svt-rig', 'Ampeg SVT-CL on SVT-810E', 'bassrig', 26, 16, 58.5, {}, { art: 'cab', o: { label: 'SVT' }, ...IN(['Bass DI', 'DI', ''], ['Bass Amp', 'Dynamic', 'Short boom']) });
-  R('bass410', 'Bass cab 4×10', 'cab-generic', 24, 18, 25, {}, { art: 'cab', o: { label: '4×10' }, ...IN(['Bass Amp', 'Dynamic', 'Short boom']) });
+  R('bass410', 'Bass cab 4×10', 'cab-generic', 24, 18, 25, { spk: '410' }, { art: 'cab', o: { label: '4×10' }, ...IN(['Bass Amp', 'Dynamic', 'Short boom']) });
 
   C('Amps');
   R('twin', "Fender '65 Twin Reverb 2×12", 'combo-blackface', 25.75, 10.5, 20.5, { knobs: 11 }, { art: 'amp', ...IN(['Gtr Amp', 'Dynamic', 'Short boom']) });
@@ -235,7 +235,9 @@
   use('Steel guitar amp', 'combo-blackface', { knobs: 8 });
   use('bass-combo', 'cab-generic', { combo: true });
   use('bass-head', 'bass-head');
-  ['bass-410', 'bass-115', 'Bass cab 4x10', 'Bass cab 1x15', 'Bass cab 8x10 (horizontal)'].forEach((id) => use(id, 'cab-generic'));
+  ['bass-410', 'Bass cab 4x10'].forEach((id) => use(id, 'cab-generic', { spk: '410' }));
+  ['bass-115', 'Bass cab 1x15'].forEach((id) => use(id, 'cab-generic', { spk: '115' }));
+  use('Bass cab 8x10 (horizontal)', 'cab-generic', { spk: '810h' });
   ['bass-810', 'Bass cab 8x10 (vertical)'].forEach((id) => use(id, 'cab810'));
 
   use('kit-4', 'drumkit', { toms: 1, finish: 'oyster' });
@@ -394,7 +396,8 @@
   ['stool', 'g-stool'].forEach((id) => use(id, 'stool'));
   ['bar-stool', 'g-bar-stool'].forEach((id) => use(id, 'stool', { back: true }));
   use('font', 'font');
-  ['table-6', 'g-table-rectangle', 'g-table-square', 'perc-table'].forEach((id) => use(id, 'table', { skirt: true }));
+  ['table-6', 'g-table-rectangle', 'g-table-square'].forEach((id) => use(id, 'table', { skirt: true }));
+  use('perc-table', 'table', { skirt: true, perc: true });
   ['table-round', 'g-table-round'].forEach((id) => use(id, 'table', { round: true }));
   use('altar', 'table', { cloth: true, clothColor: 0xf2efe6 });
   ['sofa', 'g-sofa'].forEach((id) => use(id, 'sofa'));
@@ -430,8 +433,8 @@
   ['charango', 'cuatro', 'tiple', 'balalaika', 'saz', 'lute', 'citole', 'guitarron', 'tumbi', 'sitar'].forEach((k) => use('g-' + k, 'plucked', { kind: k }));
   use('g-resonator-guitar', 'plucked', { kind: 'resonator' });
   use('bass-acoustic', 'plucked', { kind: 'abass' });
-  use('g-lap-steel', 'plucked', { kind: 'resonator' });
-  use('g-pedal-steel', 'cimbalom', { table: false });
+  use('g-lap-steel', 'lapsteel');
+  use('g-pedal-steel', 'pedalsteel');
   ['g-cimbalom', 'g-dulcimer-on-table-stand'].forEach((id) => use(id, 'cimbalom'));
   use('g-hurdy-gurdy-zinfonia', 'hurdygurdy');
   ['trumpet', 'g-trumpet', 'g-cornet'].forEach((id) => use(id, 'brass', { kind: 'trumpet' }));
@@ -441,12 +444,15 @@
   use('g-euphonium', 'brass', { kind: 'euph', silver: true });
   ['sax', 'g-alto-sax', 'g-tenor-sax', 'g-baritone-sax'].forEach((id) => use(id, 'brass', { kind: 'sax' }));
   use('g-soprano-sax', 'brass', { kind: 'soprano' }); // the soprano is the straight one
-  ['clarinet', 'g-clarinet', 'g-bass-clarinet', 'g-contra-clarinet'].forEach((id) => use(id, 'woodwind', { kind: 'clarinet' }));
+  ['clarinet', 'g-clarinet'].forEach((id) => use(id, 'woodwind', { kind: 'clarinet' }));
+  use('g-bass-clarinet', 'woodwind', { kind: 'bassclar' });
+  use('g-contra-clarinet', 'woodwind', { kind: 'contraclar' });
   ['flute', 'g-flute'].forEach((id) => use(id, 'woodwind', { kind: 'flute' }));
   use('g-piccolo', 'woodwind', { kind: 'piccolo' });
   use('g-oboe', 'woodwind', { kind: 'oboe' });
   use('g-english-horn', 'woodwind', { kind: 'english' });
-  ['g-bassoon', 'g-contrabassoon'].forEach((id) => use(id, 'woodwind', { kind: 'bassoon' }));
+  use('g-bassoon', 'woodwind', { kind: 'bassoon' });
+  use('g-contrabassoon', 'woodwind', { kind: 'contrabassoon' });
   ['g-recorder', 'g-kaval'].forEach((id) => use(id, 'woodwind', { kind: 'recorder' }));
   ['harp', 'g-harp'].forEach((id) => use(id, 'harp'));
   ['accordion', 'g-accordion'].forEach((id) => use(id, 'accordion'));

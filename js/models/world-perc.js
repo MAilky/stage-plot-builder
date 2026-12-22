@@ -45,28 +45,58 @@
   });
 
   function kettle(g, dia, x, z, H) {
+    // Pedal timpano: deep polished copper bowl hung in a ring frame, tension rods running down
+    // the outside of the bowl to a spider, a centre post on a three-leg castor base, and a
+    // foot pedal toward the player (-z). Real 32": bowl ~17" deep, head at ~34".
     const R = dia / 2;
-    const copper = std(0xd08a52, 0.32, 0.62, { key: 'copperBowl' }); // polished copper bowl
+    const copper = std(0xd9925c, 0.3, 0.55, { key: 'copperBowl2' });
+    const depth = Math.min(dia * 0.55, H - 10);
+    const yb = H - depth;
+    const prof = (t) => {
+      // t 0 = bottom centre, 1 = rim; rounded bowl (half ellipsoid, slightly flattened at the base)
+      const th = (t * PI) / 2;
+      return [R * Math.pow(Math.sin(th), 0.9), yb + depth * (1 - Math.cos(th))];
+    };
     const pts = [];
-    for (let i = 0; i <= 14; i++) {
-      const t = i / 14;
-      pts.push([R * Math.sin(PI * 0.06 + t * PI * 0.44), H - 14 + t * 14]);
-    }
-    const k = lathe(g, [[0, H - 14], ...pts], copper, x, 0, z, 40);
-    k.material = copper;
-    const hd = add(g, new T.CircleGeometry(R, 40), std(0xf0e9d8, 0.6, 0, { key: 'timpHead' }), x, H + 0.1, z);
+    for (let i = 0; i <= 20; i++) pts.push(prof(i / 20));
+    const k = lathe(g, [[0.001, yb], ...pts.slice(1)], copper, x, 0, z, 48);
+    k.material = M('copperBowlDS', () => { const c = copper.clone(); c.side = T.DoubleSide; return c; });
+    const hd = add(g, new T.CircleGeometry(R + 0.3, 48), std(0xefe6d0, 0.65, 0, { key: 'timpHead' }), x, H + 0.35, z);
     hd.rotation.x = -PI / 2;
-    torus(g, R, 0.5, MAT.chrome(), x, H, z);
+    // counter hoop and frame ring
+    torus(g, R + 0.4, 0.45, MAT.chrome(), x, H + 0.25, z, PI / 2, 48);
+    torus(g, R + 0.8, 0.55, MAT.satin(), x, H - 1.6, z, PI / 2, 48);
+    // tension rods: from T-handles on the hoop down the outside of the bowl to a spider under it
+    const nr = dia > 27 ? 8 : 6;
+    for (let i = 0; i < nr; i++) {
+      const a = (i / nr) * PI * 2 + PI / nr;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const path = [];
+      for (let j = 0; j <= 8; j++) {
+        const [r, y] = prof(1 - j / 9);
+        path.push(new T.Vector3(x + ca * (r + 1), y + 0.2, z + sa * (r + 1)));
+      }
+      path.unshift(new T.Vector3(x + ca * (R + 1), H + 0.8, z + sa * (R + 1)));
+      add(g, new T.TubeGeometry(new T.CatmullRomCurve3(path), 24, 0.18, 6), MAT.chrome());
+      cyl(g, 0.5, 0.5, 0.9, MAT.chrome(), x + ca * (R + 1), H + 0.2, z + sa * (R + 1), 8);
+      rod(g, [x + ca * (R + 0.4), H + 1.3, z + sa * (R + 0.4)], [x + ca * (R + 1.8), H + 1.3, z + sa * (R + 1.8)], 0.2, MAT.chrome(), 6);
+    }
+    cyl(g, 2.2, 1.6, 1.5, MAT.satin(), x, yb - 1.6, z, 16);
+    // centre post and three-leg base on castors
+    const m = MAT.satin();
+    cyl(g, 1.1, 1.3, yb - 3, m, x, 2.5, z, 16);
     for (let i = 0; i < 3; i++) {
-      const a = (i / 3) * PI * 2 + PI / 6;
-      rod(g, [x + Math.cos(a) * R * 0.6, H - 12, z + Math.sin(a) * R * 0.6], [x + Math.cos(a) * R * 0.75, 0.8, z + Math.sin(a) * R * 0.75], 0.6, MAT.chrome());
-      sphere(g, 1.2, MAT.rubber(), x + Math.cos(a) * R * 0.75, 1, z + Math.sin(a) * R * 0.75, 8);
+      const a = (i / 3) * PI * 2 + PI / 2;
+      const fx = x + Math.cos(a) * R * 0.85, fz = z + Math.sin(a) * R * 0.85;
+      rod(g, [x, 3.5, z], [fx, 2.2, fz], 0.9, m, 10);
+      // frame strut from the foot up to the ring
+      rod(g, [fx, 2.2, fz], [x + Math.cos(a) * (R + 0.8), H - 1.6, z + Math.sin(a) * (R + 0.8)], 0.55, m, 10);
+      cyl(g, 1.0, 1.0, 1.2, MAT.rubber(), fx, 0.3, fz, 12).rotation.x = PI / 2;
     }
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * PI * 2;
-      rod(g, [x + Math.cos(a) * (R + 0.6), H, z + Math.sin(a) * (R + 0.6)], [x + Math.cos(a) * (R * 0.95), H - 6, z + Math.sin(a) * (R * 0.95)], 0.2, MAT.chrome(), 6);
-    }
-    boxB(g, 4, 1.5, 6, MAT.black(), x, 0.5, z - R * 0.6); // pedal toward the player
+    // pedal toward the player
+    const pd = boxB(g, 5, 0.8, 9, MAT.black(), x, 1.2, z - R * 0.6);
+    pd.rotation.x = -0.25;
+    boxB(g, 4.4, 0.2, 7, MAT.rubber(), x, 2.1, z - R * 0.62).rotation.x = -0.25;
   }
   S.define('timpani', {
     build(g, o, w, h, d) {
@@ -152,17 +182,34 @@
   });
 
   S.define('concertbd', {
+    // Orchestral bass drum (36" x 18-22") hung in a tilting ring stand: the ring pivots on two
+    // uprights rising from a castor base. Heads face left/right (±x) as it is played side-on.
     build(g, o, w, h, d) {
-      const dia = Math.min(h - 4, w);
+      const dia = Math.min(h - 6, d * 1.6, 36);
+      const len = Math.min(w * 0.5, 20);
+      const cy = dia / 2 + 5;
       const m = MAT.satin();
-      // tilting ring frame on castors
-      const ring = torus(g, dia / 2 + 2, 0.6, m, 0, dia / 2 + 4, 0, 0);
-      ring.rotation.y = PI / 2;
+      const RR = dia / 2 + 2.2;
+      const ring = torus(g, RR, 0.55, m, 0, cy, 0, 0, 48);
+      ring.rotation.set(0, PI / 2, 0);
+      // suspension straps from ring to the drum's hoops
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * PI * 2;
+        rod(g, [0, cy + Math.sin(a) * RR, Math.cos(a) * RR], [0, cy + Math.sin(a) * (dia / 2 + 0.3), Math.cos(a) * (dia / 2 + 0.3)], 0.25, std(0x2a2a2a, 0.9, 0, { key: 'strap' }), 6);
+      }
+      // pivots and uprights
+      const bz = Math.max(d / 2 - 1.5, RR + 1);
       [-1, 1].forEach((sz) => {
-        rod(g, [0, dia / 2 + 4, sz * (dia / 2 + 2)], [0, 2, sz * d * 0.45], 0.7, m);
-        sphere(g, 1.5, MAT.rubber(), 0, 1.5, sz * d * 0.45, 10);
+        cyl(g, 1, 1, 2.4, MAT.chrome(), 0, cy, sz * (RR + 0.6), 12).rotation.x = PI / 2;
+        rod(g, [0, cy, sz * (RR + 1.2)], [0, 2.5, sz * bz], 0.75, m, 12);
+        rod(g, [-w * 0.32, 2.5, sz * bz], [w * 0.32, 2.5, sz * bz], 0.7, m, 12);
+        [-1, 1].forEach((sx) => {
+          cyl(g, 1.2, 1.2, 1.1, MAT.rubber(), sx * w * 0.32, 0.4, sz * bz, 14).rotation.x = PI / 2;
+          box(g, 0.6, 1.5, 1.5, MAT.chrome(), sx * w * 0.32, 1.6, sz * bz);
+        });
       });
-      sideDrum(g, dia, w * 0.55, 'black', 0, dia / 2 + 4, 0, PI / 2, { woodHoops: true, lugs: 14 });
+      rod(g, [0, 2.5, -bz], [0, 2.5, bz], 0.7, m, 12);
+      sideDrum(g, dia, len, 'black', 0, cy, 0, PI / 2, { woodHoops: true, lugs: 14 });
     },
   });
 
