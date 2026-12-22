@@ -19,10 +19,10 @@ const GRAPHICS = [
 ];
 let graphics = GRAPHICS[0];
 const has3d = (page) => page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
-const launch = () =>
+const launch = (stock) =>
   _electron.launch({
-    ...(built ? { executablePath: path.resolve(built) } : { cwd: path.join(__dirname, '..') }),
-    args: [...(built ? [] : ['.', '--test-keys']), '--user-data-dir=' + data, ...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...graphics],
+    ...(built && !stock ? { executablePath: path.resolve(built) } : { cwd: path.join(__dirname, '..') }),
+    args: [...(built && !stock ? [] : ['.', '--test-keys']), '--user-data-dir=' + data, ...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...graphics],
   });
 const shot = (page, name) => shots && page.screenshot({ path: path.join(shots, name + '.png') });
 
@@ -34,6 +34,21 @@ const shot = (page, name) => shots && page.screenshot({ path: path.join(shots, n
     if (await has3d(page)) break;
     console.log('no 3D with', graphics.join(' '), JSON.stringify(await app.evaluate(({ app: a }) => a.getGPUFeatureStatus())));
     if (graphics !== GRAPHICS.at(-1)) await app.close();
+  }
+  const works3d = await has3d(page);
+  if (!works3d) {
+    // Is it our build or this machine? Ask plain Electron, straight from its makers.
+    await app.close();
+    for (graphics of GRAPHICS) {
+      const plain = await launch(true);
+      const ok = await has3d(await plain.firstWindow());
+      await plain.close();
+      assert.ok(!ok, 'plain Electron has 3D on this machine but the built app does not');
+    }
+    console.log('WARNING: this machine has no 3D at all, plain Electron included, so 3D is NOT tested here');
+    graphics = GRAPHICS[0];
+    app = await launch();
+    page = await app.firstWindow();
   }
   await page.waitForSelector('#key');
   assert.match(page.url(), /^app:\/\/licence\//);
@@ -86,7 +101,6 @@ const shot = (page, name) => shots && page.screenshot({ path: path.join(shots, n
   const tpl = page.locator('dialog[open] [data-tpl]').nth(1);
   if (await tpl.count()) await tpl.click();
   await page.waitForFunction(() => (JSON.parse(localStorage.getItem('spb.current.v1') || '{}').items || []).length > 5);
-  assert.ok(await has3d(page), '3D works');
   await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
   await shot(page, 'main');
   const out = path.join(data, 'export.pdf');
@@ -98,7 +112,7 @@ const shot = (page, name) => shots && page.screenshot({ path: path.join(shots, n
   await page.evaluate(() => document.getElementById('exGo').click());
   assert.equal(await app.evaluate(() => global.saved), 'completed');
   assert.equal(fs.readFileSync(out).subarray(0, 5).toString(), '%PDF-');
-  assert.ok(fs.statSync(out).size > 300000, 'the PDF has the detailed gear drawings: ' + fs.statSync(out).size);
+  if (works3d) assert.ok(fs.statSync(out).size > 300000, 'the PDF has the detailed gear drawings: ' + fs.statSync(out).size);
   console.log('ok: exports a PDF,', fs.statSync(out).size, 'bytes');
 
   await page.evaluate(() => { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); document.getElementById('btnShare').click(); });
