@@ -478,3 +478,19 @@ body.view-only .title-input { pointer-events: none; }
 .ul-msg:empty { display: none; }
 @media (max-width: 700px) { .appbar .unlock-btn { padding: 6px 10px; font-size: 12px; } .appbar:has(.unlock-btn:not([hidden])) { gap: 6px; } }
 .ul-key { margin-top: 12px; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; word-break: break-all; resize: none; }
+
+/* Tidy-up (22 Dec): folding sections, compact layer buttons, units in the card header */
+details.fold { border-top: 1px solid #ececef; margin-top: 10px; }
+details.fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; user-select: none; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary h3 { margin: 12px 0 8px !important; }
+details.fold > summary::after { content: ''; width: 7px; height: 7px; border-right: 1.6px solid #77777f; border-bottom: 1.6px solid #77777f; transform: rotate(-45deg); transition: transform .15s; margin-right: 4px; }
+details.fold[open] > summary::after { transform: rotate(45deg); }
+details.fold > summary:hover h3 { color: #141416; }
+.fold-body { padding-bottom: 4px; }
+.layer-row { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.layer-row .lbl { font-size: 12px; color: #77777f; margin-right: auto; }
+.layer-row button { width: 34px; padding: 4px 0; font-size: 15px; line-height: 1.2; }
+.insp-head { gap: 6px; }
+.insp-head b { flex: 1; }
+.insp-units .unit-switch { transform: scale(.92); }

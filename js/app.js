@@ -950,6 +950,7 @@
 
   let addOffset = 0;
   function addFromLibrary(ref, x, y) {
+    const clicked = x === undefined;
     if (!SP.unlock.ok(ref)) return SP.unlock.need(`“${getDef(ref).name}” is locked in the demo. You can use the top item in every list.`);
     if (x === undefined) {
       const W = wrap.clientWidth, H = wrap.clientHeight;
@@ -972,8 +973,35 @@
       });
       state.items.splice(firstGear < 0 ? state.items.length : firstGear, 0, it);
     }
+    if (clicked && !isUnder(def, ref)) freeSpot(it);
     sel = new Set([it.id]);
     commit();
+  }
+  const isUnder = (dd, ref) => !!(dd.stage || dd.art === 'riser' || dd.art === 'drummat' || dd.art === 'rug' || ref === 'area');
+  // Tidy-up (22 Dec): a clicked-in item used to land on the last one, and with
+  // auto stack it then sat on top of it in 3D. Move it to the nearest clear
+  // spot on the stage instead. Dragged-in items stay where they are dropped.
+  function freeSpot(it) {
+    const others = state.items.filter((o) => o !== it && !isUnder(getDef(o.ref), o.ref)).map(aabb);
+    const hits = (x, y) => {
+      const a = aabb({ ...it, x, y });
+      if (a.x1 < 0 || a.x2 > state.stage.w || a.y1 < 0 || a.y2 > state.stage.d) return true;
+      return others.some((b) => a.x1 < b.x2 - 1 && a.x2 > b.x1 + 1 && a.y1 < b.y2 - 1 && a.y2 > b.y1 + 1);
+    };
+    if (!hits(it.x, it.y)) return;
+    const step = 6;
+    for (let r = 1; r <= 60; r++) {
+      let best = null;
+      for (let k = -r; k <= r; k++) {
+        for (const [dx, dy] of [[k, -r], [k, r], [-r, k], [r, k]]) {
+          const x = snapV(it.x + dx * step), y = snapV(it.y + dy * step);
+          if (hits(x, y)) continue;
+          const d2 = (x - it.x) ** 2 + (y - it.y) ** 2;
+          if (!best || d2 < best[2]) best = [x, y, d2];
+        }
+      }
+      if (best) { it.x = best[0]; it.y = best[1]; return; }
+    }
   }
 
   // Keyboard
@@ -1259,6 +1287,20 @@
   const textField = (id, label, val, ph = '') =>
     `<label class="fld"><span class="lbl">${label}</span><input id="${id}" value="${esc(val || '')}" placeholder="${esc(ph)}"/></label>`;
 
+  // Folding sections (tidy-up, 22 Dec): less-used settings sit closed until
+  // opened, and each one remembers whether you left it open.
+  const FOLD_KEY = 'spb.folds';
+  let folds = {};
+  try { folds = JSON.parse(localStorage.getItem(FOLD_KEY) || '{}') || {}; } catch (e) {}
+  const fold = (key, title, body, open = false) =>
+    `<details class="fold" data-fold="${key}"${(key in folds ? folds[key] : open) ? ' open' : ''}><summary><h3>${title}</h3></summary><div class="fold-body">${body}</div></details>`;
+  document.addEventListener('toggle', (e) => {
+    const d = e.target;
+    if (!d.matches || !d.matches('details[data-fold]')) return;
+    folds[d.dataset.fold] = d.open;
+    try { localStorage.setItem(FOLD_KEY, JSON.stringify(folds)); } catch (er) {}
+  }, true);
+
   function renderPanel() {
     const body = $('drawerBody');
     const sw = (a, html) => (a === 'stage' || a === 'engineer' ? unitRow(a) : `<div class="units-bar">${unitSwitch(a)}</div>`) + inUnits(a, () => html());
@@ -1273,7 +1315,8 @@
     $('inspector').hidden = !items.length;
     if (items.length) {
       $('inspTitle').textContent = items.length === 1 ? items[0].label || getDef(items[0].ref).name : selGroup(items) ? `Group of ${items.length}` : `${items.length} items selected`;
-      $('inspectBody').innerHTML = `<div class="units-bar">${unitSwitch('item')}</div>` + inUnits('item', itemPanel);
+      $('inspUnits').innerHTML = unitSwitch('item');
+      $('inspectBody').innerHTML = inUnits('item', itemPanel);
     }
     updateHud();
   }
@@ -1332,20 +1375,19 @@
     const isText = it.ref === 'text' || it.ref === 'area' || def.editText;
     const nCh = state.channels.filter((c) => c.itemId === it.id).length;
     const fromFront = state.stage.d - it.y;
+    const sizeBody = `${fixedSize(it) ? `<p class="muted" style="font-size:12px;margin:0 0 6px">Real size: ${fmtLen(it.w)} × ${fmtLen(it.d)}. Drum kits are a set size, so they can't be stretched.</p>` : `
+      <div class="row">${numField('pW', 'Width', it.w, { min: 0.01 })}${numField('pD', 'Depth', it.d, { min: 0.01 })}</div>
+      <div class="row">${numField('pH', 'Height', it.h, { min: 0 })}<span></span></div>
+      <label class="check"><input type="checkbox" id="pAspect" ${it.aspect ? 'checked' : ''}/> Lock proportions when resizing</label>
+      <div class="btn-row"><button data-act="realsize" title="Back to the library's real-world size">Reset to real size</button></div>`}
+      <div class="row">${numField('pE', it.autoStack === false ? 'Height off the deck' : 'Extra height', it.elev || 0, { min: 0 })}<span></span></div>
+      <label class="check" title="Sits on top of whatever it is placed on: a riser, a table, a case, or a head on its cab"><input type="checkbox" id="pStack" ${it.autoStack !== false ? 'checked' : ''}/> Auto stack (sit on top of what's underneath)</label>`;
     return `
-      <h3>${esc(def.name)}</h3>
       ${isText ? `<div class="row one"><label class="fld"><span class="lbl">${it.ref === 'area' ? 'Area label' : 'Text'}</span><textarea id="pText" rows="2">${esc(it.o.text || '')}</textarea></label></div>` : ''}
       <div class="row one">${textField('pLabel', 'Label on plot', it.label, def.name)}</div>
       <label class="check"><input type="checkbox" id="pShowLabel" ${it.showLabel ? 'checked' : ''}/> Show label under item</label>
       <h3>Position</h3>
       <div class="row">${numField('pX', 'From stage left edge', it.x)}${numField('pY', 'From front edge', fromFront)}</div>
-      <div class="row">${numField('pE', it.autoStack === false ? 'Height off the deck' : 'Extra height', it.elev || 0, { min: 0 })}<span></span></div>
-      <label class="check" title="Sits on top of whatever it is placed on: a riser, a table, a case, or a head on its cab"><input type="checkbox" id="pStack" ${it.autoStack !== false ? 'checked' : ''}/> Auto stack (sit on top of what's underneath)</label>
-      ${fixedSize(it) ? `<p class="muted" style="font-size:12px;margin:6px 0 0">Real size: ${fmtLen(it.w)} × ${fmtLen(it.d)}. Drum kits are a set size, so they can't be stretched.</p>` : `<h3>Size</h3>
-      <div class="row">${numField('pW', 'Width', it.w, { min: 0.01 })}${numField('pD', 'Depth', it.d, { min: 0.01 })}</div>
-      <div class="row">${numField('pH', 'Height', it.h, { min: 0 })}<span></span></div>
-      <label class="check"><input type="checkbox" id="pAspect" ${it.aspect ? 'checked' : ''}/> Lock proportions when resizing</label>
-      <div class="btn-row"><button data-act="realsize" title="Back to the library's real-world size">Reset to real size</button></div>`}
       <h3>Rotation</h3>
       ${dialPicker(it.rot)}
       <div class="row three">
@@ -1357,10 +1399,11 @@
       ${def.kitSetup || (def.model === 'drumkit' && it.mo && it.mo.fixed) ? kitSetupPanel(it) : ''}
       ${def.model === 'drumkit' ? kitLookPanel(it, def) : ''}
       ${def.model === 'deskphoto' ? deskMountPanel(it, def) : ''}
+      ${fold('itemSize', 'Size and height', sizeBody)}
       ${nCh ? `<h3>Inputs</h3><p class="muted" style="font-size:12px;margin:0">Adds ${nCh} channel${nCh > 1 ? 's' : ''} (${channelNumbers(it.id)}) to the input list. <a role="button" tabindex="0" class="linkish" data-act="gotoInputs">Edit inputs</a></p>` : ''}
       <h3>Arrange</h3>
-      <div class="btn-row"><button data-act="front">To front</button><button data-act="up">Forward</button><button data-act="down">Backward</button><button data-act="back">To back</button></div>
-      <div class="btn-row"><button data-act="dup">Duplicate</button><button data-act="${it.lock ? 'unlock' : 'lock'}">${it.lock ? 'Unlock' : 'Lock'}</button><button data-act="addinput">+ Input</button><button data-act="del" class="danger">Delete</button></div>`;
+      <div class="btn-row"><button data-act="dup">Duplicate</button><button data-act="${it.lock ? 'unlock' : 'lock'}">${it.lock ? 'Unlock' : 'Lock'}</button><button data-act="addinput" title="Add an input for this item">+ Input</button><button data-act="del" class="danger">Delete</button></div>
+      <div class="layer-row"><span class="lbl">Layer</span><button data-act="back" title="Send to back ( [ )">⤓</button><button data-act="down" title="Send backward">↓</button><button data-act="up" title="Bring forward">↑</button><button data-act="front" title="Bring to front ( ] )">⤒</button></div>`;
   }
 
   // Drum kits are a set, real size (Mike, 17 Dec): no stretching
@@ -1513,32 +1556,32 @@
       </select></label></div>
       <div class="row">${numField('sH', 'Stage height (3D)', st.height ?? 36, { min: 0 })}<span></span></div>
       <p class="muted" style="font-size:12px;margin:6px 0 0">Risers, steps, thrusts and catwalks are in the next section down: <a role="button" tabindex="0" class="linkish" data-act="openStaging">Risers</a>.</p>
-      <h3>Grid</h3>
+      ${fold('stGrid', 'Grid and snapping', `
       <div class="row">
       <label class="fld"><span class="lbl">Snap step</span><select id="sSnapStep">${[[1, '1"'], [3, '3"'], [6, '6"'], [12, '1 ft']].map(([v, n]) => `<option value="${v}"${s.snapStep === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
       <label class="check"><input type="checkbox" id="sGrid" ${s.grid ? 'checked' : ''}/> Show 1 ft grid (bold every 5 ft)</label>
       <label class="check"><input type="checkbox" id="sSnap" ${s.snap ? 'checked' : ''}/> Snap to grid</label>
-      <div class="row one"><label class="fld"><span class="lbl">Rotation steps</span><select id="sRot">${[[1, 'Free (1°)'], [5, '5°'], [15, '15°'], [30, '30°'], [45, '45°'], [90, '90°']].map(([v, n]) => `<option value="${v}"${s.rotStep === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
-      <h3>Labels</h3>
+      <div class="row one"><label class="fld"><span class="lbl">Rotation steps</span><select id="sRot">${[[1, 'Free (1°)'], [5, '5°'], [15, '15°'], [30, '30°'], [45, '45°'], [90, '90°']].map(([v, n]) => `<option value="${v}"${s.rotStep === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>`, false)}
+      ${fold('stLabels', 'Labels', `
       <label class="check"><input type="checkbox" id="sLabels" ${s.showLabels ? 'checked' : ''}/> Show item labels</label>
       <label class="check"><input type="checkbox" id="sChannels" ${s.showChannels ? 'checked' : ''}/> Show channel and monitor numbers</label>
       <label class="check"><input type="checkbox" id="sDims" ${s.showDims ? 'checked' : ''}/> Show stage dimensions</label>
-      <div class="row one"><label class="fld"><span class="lbl">Label size</span><input type="range" id="sLabelSize" min="3" max="16" step="0.5" value="${s.labelSize}"/></label></div>
-      <h3>Off-stage areas</h3>
+      <div class="row one"><label class="fld"><span class="lbl">Label size</span><input type="range" id="sLabelSize" min="3" max="16" step="0.5" value="${s.labelSize}"/></label></div>`, false)}
+      ${fold('stWorlds', 'Off-stage areas', `
       <p class="muted" style="font-size:12px;margin-top:0">Wings and worlds beside the stage, each with its own floor height. Drag them on the plot.</p>
       ${worlds().map((w) => `<div class="world-card" data-wid="${w.id}">
         <div class="row" style="grid-template-columns:1fr auto"><input data-wf="label" value="${esc(w.label)}"/><button data-act="worldDel" data-id="${w.id}" class="danger" title="Remove">×</button></div>
         <div class="row three">${worldNum('w', 'Width', w.w)}${worldNum('d', 'Depth', w.d)}${worldNum('h', 'Height', w.h)}</div>
         <div class="row">${worldNum('lx', 'Left edge from stage left', w.x - w.w / 2)}${worldNum('fy', 'Front edge from stage front', state.stage.d - w.y - w.d / 2)}</div>
       </div>`).join('')}
-      <div class="btn-row"><button data-act="worldAdd" data-kind="monitor">+ Monitor world</button><button data-act="worldAdd" data-kind="lighting">+ Lighting world</button><button data-act="worldAdd" data-kind="foh">+ FOH</button><button data-act="worldAdd" data-kind="wing">+ Wing</button></div>
-      <h3>Backdrop</h3>
+      <div class="btn-row"><button data-act="worldAdd" data-kind="monitor">+ Monitor world</button><button data-act="worldAdd" data-kind="lighting">+ Lighting world</button><button data-act="worldAdd" data-kind="foh">+ FOH</button><button data-act="worldAdd" data-kind="wing">+ Wing</button></div>`, worlds().length > 0)}
+      ${fold('stBackdrop', 'Backdrop', `
       <label class="check"><input type="checkbox" id="setDrape" ${setd().drape ? 'checked' : ''}/> Black upstage drape</label>
       <div class="btn-row"><button data-act="backdropUpload">${setd().backdrop ? 'Replace backdrop picture' : 'Upload backdrop picture'}</button>${setd().backdrop ? '<button data-act="backdropRemove" class="danger">Remove</button>' : ''}</div>
       ${setd().backdrop ? `<img class="logo-prev" src="${setd().backdrop.img}" alt="Backdrop"/>` : ''}
       <div class="row"><label class="fld"><span class="lbl">Picture fit</span><select id="setFit">${[['fit', 'Fit (whole picture, centred)'], ['fill', 'Fill (crop to cover)'], ['stretch', 'Stretch to the drape'], ['tile', 'Tile']].map(([v, n]) => `<option value="${v}"${setd().fit === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>${numField('setH', 'Drape height', setd().height, { min: 1 })}</div>
-      <p class="muted" style="font-size:12px;margin:0">Shows in the 3D view along the back of the stage. The picture sits on the black drape.</p>
-      <h3>Lighting rig</h3>
+      <p class="muted" style="font-size:12px;margin:0">Shows in the 3D view along the back of the stage. The picture sits on the black drape.</p>`, false)}
+      ${fold('stRig', 'Lighting rig', `
       <div class="check-grid">
         <label class="check"><input type="checkbox" id="rigUs" ${rig().us ? 'checked' : ''}/> Upstage truss</label>
         <label class="check"><input type="checkbox" id="rigMs" ${rig().ms ? 'checked' : ''}/> Mid-stage truss</label>
@@ -1547,12 +1590,12 @@
       </div>
       <label class="check"><input type="checkbox" id="rigBeams" ${rig().beams ? 'checked' : ''}/> Light beams in the 3D view</label>
       <div class="row three">${numField('rigTrim', 'Trim height', rig().trim, { min: 1 })}<label class="fld"><span class="lbl">Lights per truss</span><input type="number" id="rigPer" min="2" max="16" step="1" value="${rig().perTruss}"/></label><label class="fld"><span class="lbl">Colour</span><select id="rigColour">${[['warm', 'Warm white'], ['cool', 'Cool white'], ['amber', 'Amber'], ['blue', 'Blue'], ['magenta', 'Magenta'], ['mixed', 'Mixed']].map(([v, n]) => `<option value="${v}"${rig().colour === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
-      <p class="muted" style="font-size:12px;margin:0">A generic rig to make the stage picture; trim is measured from the stage deck.</p>
-      <h3>Venue floor plan</h3>
+      <p class="muted" style="font-size:12px;margin:0">A generic rig to make the stage picture; trim is measured from the stage deck.</p>`, false)}
+      ${fold('stVenue', 'Venue floor plan', `
       <p class="muted" style="font-size:12px;margin-top:0">Put a picture of the venue's plan behind the stage, then set how wide it is in real life so it lines up to scale.</p>
       <div class="btn-row"><button data-act="bgUpload">${bg ? 'Replace image' : 'Upload image'}</button>${bg ? '<button data-act="bgRemove" class="danger">Remove</button>' : ''}</div>
       ${bg ? `<div class="row">${numField('bgW', 'Real width of image', bg.w, { min: 1 })}<label class="fld"><span class="lbl">Opacity</span><input type="range" id="bgOp" min="0.1" max="1" step="0.05" value="${bg.opacity}"/></label></div>
-      <div class="row">${numField('bgX', 'Image left', bg.x)}${numField('bgY', 'Image top', bg.y)}</div>` : ''}`;
+      <div class="row">${numField('bgX', 'Image left', bg.x)}${numField('bgY', 'Image top', bg.y)}</div>` : ''}`, !!bg)}`;
   }
 
   // Small "Are you sure?" pop-up for things that wipe a whole list.
@@ -2685,7 +2728,7 @@
     const total = p.inputs.concat(p.sends).reduce((s, r) => s + (r.cable ? r.cable.size * r.cable.n : 0), 0);
     const loomTotal = p.looms.filter((r) => r.on && r.cable).reduce((s, r) => s + r.cable.size * r.cable.n, 0);
     const unpatched = p.inputs.filter((r) => !r.box).length;
-    const intro = '<p class="muted" style="font-size:12px;margin:0 0 6px">Place the stage boxes where they sit on stage, then load or build the channel list. Every input patches into its nearest box (or the one you pick), and each connected box runs to ' + (p.pb ? 'the patch bay' : 'monitor world') + '.</p>';
+    const intro = '<p class="muted" style="font-size:12px;margin:0 0 6px">Add your stage boxes and drag them where they sit. Each input patches into its nearest box.</p>';
     const mwShort = p.mwA ? '' : '<p class="empty">No monitor world yet, so boxes have nothing to connect to.</p><div class="btn-row"><button data-act="worldAdd" data-kind="monitor" class="primary">+ Add monitor world</button></div>';
     if (part === 'monitors') return `
       <h3>Monitor world</h3>
@@ -2697,7 +2740,7 @@
     if (part === 'chans') return `
       <div class="h3-row"><h3>Channel list · ${p.inputs.length}</h3>${state.channels.length ? '<button class="clear-all" data-act="clearChans">Clear all</button>' : ''}</div>
       <div class="btn-row"><button data-act="chanUpload" title="Text PDF, Excel, CSV or TSV only, no photos or scans. Columns like Ch, Name, Mic, Stand, Box / Sat, Patch and Colour are picked up.">Upload channel list…</button></div>
-      <p class="muted" style="font-size:12px;margin:2px 0 6px"><b>Clear files only:</b> a PDF saved from Excel, Numbers or Word, or the spreadsheet itself (Excel or CSV). Photos and scans won't work. It needs column headings such as Ch, Name, Mic, Box / Sat, Patch, Colour. It replaces the input list and sets up the boxes; Undo puts it back.</p>
+      <p class="muted" style="font-size:12px;margin:2px 0 6px">A spreadsheet (Excel, CSV) or a PDF saved from one, with headings like Ch, Name, Mic, Box, Patch. Not photos or scans. Undo puts the old list back.</p>
       ${p.inputs.length ? `<table class="list"><thead><tr><th>Ch</th><th>Source</th><th>Box</th><th>Patch</th><th>Cable</th></tr></thead><tbody>${inRows}</tbody></table>${unpatched ? '' : ''}` : '<p class="empty">Inputs on the input list that belong to a piece on the plot show here.</p>'}
 `;
     return `${intro}${mwShort}
@@ -2705,14 +2748,12 @@
       ${p.boxes.length ? `<table class="list"><thead><tr><th>Box</th><th>Inputs</th><th>Used</th><th>Connect to ${p.pb ? 'patch bay' : 'mon world'}</th><th></th></tr></thead><tbody>${boxRows}</tbody></table>` : '<p class="empty">No stage boxes: every input runs to monitor world.</p>'}
       <div class="btn-row"><button data-act="sbAdd" class="primary">+ Add stage box</button><button data-act="sbSpread" title="Move every box next to the inputs nearest it">Spread near the inputs</button></div>
       ${p.looms.length && p.dest ? `<p class="muted" style="font-size:12px;margin:4px 0 0">Box links in all: ${loomTotal} ${unit}.</p>` : ''}
-      <h3>Patch bay</h3>
-      ${p.pb ? `<p style="margin:0 0 6px">Stage boxes run to the patch bay, and one main multi${p.main ? ` (<b>${p.main.cable.label}</b>)` : ''} runs from it to monitor world. Drag it on the plot to move it.</p>
+      ${fold('ioPatch', 'Patch bay and cable runs', `${p.pb ? `<p style="margin:0 0 6px">Stage boxes run to the patch bay, and one main multi${p.main ? ` (<b>${p.main.cable.label}</b>)` : ''} runs from it to monitor world. Drag it on the plot to move it.</p>
       <div class="btn-row"><button data-act="patchPlace">Click on the plot to move it</button><button data-act="patchDel">Remove</button></div>` : `<p class="muted" style="font-size:12px;margin:0 0 6px">No patch bay: the stage boxes run straight to monitor world.</p><div class="btn-row"><button data-act="patchPlace">+ Place a patch bay</button></div>`}
       <p class="muted" style="font-size:12px;margin:6px 0 0">Drag the round handle on any box run to send it a different way. Double-click a handle to put the run back on the automatic route.</p>
-      <div class="btn-row"><button data-act="routesReset">Reset all runs</button></div>
-      <h3>Pull list</h3>
-      ${pull ? `<table class="list"><tbody>${pull}</tbody></table><p class="muted" style="font-size:12px">Signal cable: ${total} ${unit} in all.</p>` : '<p class="empty">Nothing to pull yet.</p>'}
-      <div class="btn-row"><button data-act="engCsv">Download cable list (CSV)</button></div>
+      <div class="btn-row"><button data-act="routesReset">Reset all runs</button></div>`, !!p.pb)}
+      ${fold('ioPull', 'Pull list' + (pull ? ` · ${total} ${unit}` : ''), `${pull ? `<table class="list"><tbody>${pull}</tbody></table><p class="muted" style="font-size:12px">Signal cable: ${total} ${unit} in all.</p>` : '<p class="empty">Nothing to pull yet.</p>'}
+      <div class="btn-row"><button data-act="engCsv">Download cable list (CSV)</button></div>`, true)}
       <details class="eng-settings"><summary>Run settings</summary>
         <div class="row one"><label class="fld"><span class="lbl">Long runs go</span><select id="eRoute"><option value="edge"${e.route === 'edge' ? ' selected' : ''}>To the upstage or downstage edge, along, back in</option><option value="direct"${e.route === 'direct' ? ' selected' : ''}>Straight across, then up or down</option></select></label></div>
         <div class="row"><label class="fld"><span class="lbl">Spare on every run</span><select id="eSpare">${[0, 5, 10, 15, 20, 25].map((v) => `<option value="${v}"${e.spare === v ? ' selected' : ''}>${v}%</option>`).join('')}</select></label>${numField('eEnds', 'Tails (both ends)', e.ends, { min: 0 })}</div>
