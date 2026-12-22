@@ -2,8 +2,9 @@
 # Test build: accepts test licence keys. Release build: started by hand, real keys only.
 name: Desktop app
 on:
+  # not on every push: add the label "build desktop" to a pull request to build it
   pull_request:
-    paths: ['desktop/**', '.github/workflows/desktop.yml']
+    types: [labeled]
   workflow_dispatch:
     inputs:
       channel:
@@ -18,6 +19,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'build desktop'
     strategy:
       fail-fast: false
       matrix:

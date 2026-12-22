@@ -28,7 +28,8 @@ npm run build:test      # installers that accept test keys
 npm run build:release   # installers for customers
 ```
 
-The "Desktop app" GitHub workflow builds both installers and runs `test/smoke.js` on the built Mac and Windows apps.
+The "Desktop app" GitHub workflow runs only when asked: add the label `build desktop` to a pull request (remove and
+re-add it to build again), or start it by hand once it is on `main`. It builds both installers and runs `test/smoke.js` on the built Mac and Windows apps.
 
 ## Signing
 
