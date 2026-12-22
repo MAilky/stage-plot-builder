@@ -21,8 +21,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # the Apple silicon Mac machines had no capacity on 22 Dec 2026; the Intel ones build the same universal app
         include:
-          - { os: macos-latest, name: mac, app: 'dist/mac-universal/Stage Plot Builder.app/Contents/MacOS/Stage Plot Builder', file: 'desktop/dist/*.dmg' }
+          - { os: macos-15-intel, name: mac, app: 'dist/mac-universal/Stage Plot Builder.app/Contents/MacOS/Stage Plot Builder', file: 'desktop/dist/*.dmg' }
           - { os: windows-latest, name: windows, app: 'dist/win-unpacked/Stage Plot Builder.exe', file: 'desktop/dist/*.exe' }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
