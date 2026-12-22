@@ -48,8 +48,19 @@
     it.cat = r ? r[1] : RENAME[it.cat] || it.cat;
     keep.push(it);
   });
+  // Tidy-up (22 Dec): the catalogue pass added a second copy of many basics
+  // (Violin twice, Chair twice...). Show one of each name; the others still
+  // open in saved plots. A real-product item (rl-) wins, then the original.
+  const norm = (n) => n.toLowerCase().replace(/×/g, 'x').replace(/[^a-z0-9]+/g, ' ').trim();
+  const rank = (id) => (/^rl-/.test(id) ? 0 : /^g-/.test(id) ? 2 : 1);
+  const best = {};
+  keep.forEach((it) => {
+    const k = norm(it.name);
+    if (!best[k] || rank(it.id) < rank(best[k].id)) best[k] = it;
+  });
+  const shown = keep.filter((it) => best[norm(it.name)] === it);
   SP.library.length = 0;
-  SP.library.push(...keep);
-  SP.categories = [...new Set(keep.map((i) => i.cat))];
+  SP.library.push(...shown);
+  SP.categories = [...new Set(shown.map((i) => i.cat))];
   SP.firstCategory = 'Stage Boxes';
 })();
