@@ -1,0 +1,69 @@
+# Builds the Mac and Windows desktop apps. Files appear under "Artifacts" on the run page.
+# Test build: accepts test licence keys. Release build: started by hand, real keys only.
+name: Desktop app
+on:
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Which build
+        type: choice
+        options: [test, release]
+        default: test
+permissions:
+  contents: read
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, name: mac, app: 'dist/mac-universal/Stage Plot Builder.app/Contents/MacOS/Stage Plot Builder', file: 'desktop/dist/*.dmg' }
+          - { os: windows-latest, name: windows, app: 'dist/win-unpacked/Stage Plot Builder.exe', file: 'desktop/dist/*.exe' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      CHANNEL: ${{ inputs.channel || 'test' }}
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm test
+      - name: Build
+        env:
+          CSC_LINK: ${{ matrix.name == 'mac' && secrets.MAC_CERT_P12 || '' }}
+          CSC_KEY_PASSWORD: ${{ matrix.name == 'mac' && secrets.MAC_CERT_PASSWORD || '' }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          # empty values would be read as a broken certificate
+          [ -n "$CSC_LINK" ] || unset CSC_LINK CSC_KEY_PASSWORD
+          [ -n "$APPLE_ID" ] || unset APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+          if [ "$RUNNER_OS" = macOS ] && [ -z "$CSC_LINK" ]; then
+            [ "$CHANNEL" = test ] || { echo "A Mac release needs the Apple certificate secrets (see desktop/README.md)"; exit 1; }
+            # no certificate yet: sign without an identity so Apple silicon will run it
+            npm run build:test -- -c.mac.identity=- -c.mac.hardenedRuntime=false -c.mac.notarize=false
+          else
+            npm run "build:$CHANNEL"
+          fi
+      - name: Run the built app
+        if: env.CHANNEL == 'test'
+        run: |
+          npm i --no-save playwright
+          node test/smoke.js "${{ matrix.app }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage-plot-builder-${{ matrix.name }}-${{ env.CHANNEL }}
+          path: ${{ matrix.file }}
+          if-no-files-found: error
+          retention-days: 30
