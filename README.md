@@ -133,3 +133,10 @@ Import > Stage plot reads a PDF or a picture (JPEG, PNG, WebP, GIF, BMP).
 - Scale comes from the real widths of the gear you picked.
 - Optional free AI: `server/gemini-helper.gs` is a Google Apps Script that calls Gemini's free tier with a key kept in the script's own properties. Put its web app address in `js/config.js` (`aiUrl`) to show the "Ask the free AI" button. It sends only the plot picture.
 - Text reading needs the app served over http(s). Opened straight from a file, the check screen still works but words aren't read.
+
+## Paid unlock
+
+`js/unlock.js` turns the app into a demo until someone pays once: the top item of every category is free, everything
+else is locked. Switch it on with `unlock.on` in `js/config.js`; it is off by default. Wix does the logins, the payment
+(a one-time Pricing Plan) and the gift codes (coupons worth 100% off that plan). `server/licence-issuer.gs` makes the
+licence keys for the desktop app; set its web app address as `unlock.licenceUrl`.

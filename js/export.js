@@ -304,6 +304,7 @@
   ['exFormat', 'exPaper', 'exOrient', 'exLists', 'exDpi', 'exGrid'].forEach((id) => $(id).addEventListener('change', preview));
 
   $('btnExport').onclick = () => {
+    if (!SP.unlock.mayExport(app.state.items)) return;
     let saved = null;
     try {
       saved = JSON.parse(localStorage.getItem('spb.export') || 'null');

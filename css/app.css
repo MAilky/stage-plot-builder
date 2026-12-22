@@ -451,3 +451,30 @@ body.view-only .title-input { pointer-events: none; }
 
 .dlg-kit { width: min(460px, 94vw); }
 .kit-setup .check-grid { margin-top: 4px; }
+
+/* Paid unlock: locked rows, the top bar button and the dialog */
+.lib-row.locked { cursor: pointer; }
+.lib-row.locked .th, .lib-row.locked .tx { opacity: .42; }
+.lock { flex: none; color: var(--muted); vertical-align: -2px; }
+.appbar .unlock-btn { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.55); border-radius: 999px; padding: 6px 14px; font-weight: 600; }
+.appbar .unlock-btn:hover { background: rgba(255,255,255,.12); border-color: #fff; }
+.dlg-unlock { width: min(420px, 94vw); padding: 26px; }
+.dlg-unlock h2 { font-size: 22px; }
+.dlg-unlock.busy form { opacity: .55; pointer-events: none; }
+.ul-close { position: absolute; top: 12px; right: 12px; }
+.ul-why { margin: 8px 0 0; padding: 10px 12px; background: var(--accent-soft); border-radius: 8px; }
+.ul-price { margin: 14px 0 0; color: var(--muted); }
+.ul-price b { font-size: 28px; color: var(--ink); margin-right: 4px; }
+.ul-list { margin: 14px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+.ul-fld { display: grid; gap: 4px; margin-top: 12px; font-weight: 600; font-size: 13px; }
+.dlg-unlock .ul-fld input { padding: 9px 10px; font-weight: 400; border: 1px solid var(--line); border-radius: 6px; width: 100%; }
+.ul-btns { display: grid; gap: 8px; margin-top: 18px; }
+.ul-btns button { padding: 10px; font-weight: 600; }
+.ul-alt { margin: 14px 0 0; font-size: 13px; }
+.ul-link { border: 0; background: none; padding: 0; text-decoration: underline; }
+.ul-link:hover { background: none; }
+.ul-msg { margin: 12px 0 0; color: var(--danger); font-size: 13px; }
+.ul-msg.good { color: var(--ink); }
+.ul-msg:empty { display: none; }
+@media (max-width: 700px) { .appbar .unlock-btn { padding: 6px 10px; font-size: 12px; } .appbar:has(.unlock-btn:not([hidden])) { gap: 6px; } }
+.ul-key { margin-top: 12px; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; word-break: break-all; resize: none; }
