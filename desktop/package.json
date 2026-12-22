@@ -1,0 +1,22 @@
+{
+  "name": "stage-plot-builder-desktop",
+  "productName": "Stage Plot Builder",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Stage Plot Builder for Mac and Windows",
+  "author": "Mike Platt Audio Limited",
+  "homepage": "https://www.mikeplattaudio.com/stageplotbuilder",
+  "license": "UNLICENSED",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron . --test-keys",
+    "test": "node --test test/*.test.js",
+    "test:key": "node test/make-test-key.js",
+    "build:test": "electron-builder --publish never -c.extraMetadata.spbChannel=test",
+    "build:release": "node build/check-release.js && electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
+}

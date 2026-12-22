@@ -1,0 +1,25 @@
+{
+  "appId": "com.mikeplattaudio.stageplotbuilder",
+  "productName": "Stage Plot Builder",
+  "copyright": "Copyright © Mike Platt Audio Limited",
+  "asar": true,
+  "directories": { "output": "dist", "buildResources": "build" },
+  "files": [
+    "main.js",
+    "preload.js",
+    "licence/**",
+    { "from": "..", "to": "web", "filter": ["index.html", "css/**", "js/**", "vendor/**", "assets/**", "!assets/gear/catalog/**"] }
+  ],
+  "mac": {
+    "category": "public.app-category.graphics-design",
+    "target": [{ "target": "dmg", "arch": ["universal"] }],
+    "icon": "build/icon.png",
+    "artifactName": "Stage-Plot-Builder-${version}-mac.${ext}"
+  },
+  "win": {
+    "target": [{ "target": "nsis", "arch": ["x64"] }],
+    "icon": "build/icon.png",
+    "artifactName": "Stage-Plot-Builder-${version}-windows.${ext}"
+  },
+  "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true }
+}

@@ -154,7 +154,7 @@
     saveTimer = setTimeout(() => {
       try {
         localStorage.setItem(STORE_KEY, JSON.stringify(state));
-        $('saveState').textContent = 'Saved in this browser';
+        $('saveState').textContent = window.SPB_DESKTOP ? 'Saved on this computer' : 'Saved in this browser';
       } catch (e) {
         $('saveState').textContent = 'Browser storage full: use Save';
       }
@@ -2957,7 +2957,9 @@
     const { s, dropped } = shareableState();
     const raw = new TextEncoder().encode(JSON.stringify(s));
     const packed = window.CompressionStream ? 'z' + b64u(await pipeBytes(raw, new CompressionStream('deflate-raw'))) : 'j' + b64u(raw);
-    return { url: location.origin + location.pathname + '#view=' + packed, dropped };
+    // the desktop app has no web address of its own, so its links open in the web app
+    const base = window.SPB_DESKTOP ? window.SPB_DESKTOP.webUrl : location.origin + location.pathname;
+    return { url: base + '#view=' + packed, dropped };
   }
   async function readShareLink() {
     const t = location.hash.slice(6);
