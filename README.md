@@ -137,6 +137,6 @@ Import > Stage plot reads a PDF or a picture (JPEG, PNG, WebP, GIF, BMP).
 ## Paid unlock
 
 `js/unlock.js` turns the app into a demo until someone pays once: the top item of every category is free, everything
-else is locked. Switch it on with `unlock.on` in `js/config.js`; it is off by default. Wix does the logins, the payment
+else is locked, exports carry a big watermark and the 3D backdrop shows the SPB logo. Switch it on with `unlock.on` in `js/config.js`; it is off by default. Wix does the logins, the payment
 (a one-time Pricing Plan) and the gift codes (coupons worth 100% off that plan). `server/licence-issuer.gs` makes the
 licence keys for the desktop app; set its web app address as `unlock.licenceUrl`.

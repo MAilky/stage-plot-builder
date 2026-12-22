@@ -161,7 +161,10 @@
     const was = full;
     full = v;
     store.set(PASS_KEY, v ? { until: Date.now() + PASS_DAYS * 864e5 } : null);
-    if (was !== v && SP.app) SP.app.refreshLibrary();
+    if (was !== v && SP.app) {
+      SP.app.refreshLibrary();
+      if (SP.view3d) SP.view3d.changed(); // the demo logo on the backdrop comes and goes
+    }
     paint();
   }
   // Ask Wix; `tries` covers the few seconds between paying and the order going active.
@@ -197,7 +200,7 @@
     offer: () => `<h2>Unlock everything</h2>
       ${why ? '<p class="ul-why"></p>' : ''}
       <p class="ul-price"><b>${cfg.price}</b> once. Yours for life.</p>
-      <ul class="ul-list"><li>All ${SP.library.length} pieces of equipment, not just the top one in each list</li><li>Import stage plots and channel lists</li><li>Ready-made templates and your own icons</li><li>Log in on any computer</li></ul>
+      <ul class="ul-list"><li>All 600+ models unlocked</li><li>Download the offline desktop app</li><li>No watermarks on your exports or 3D view</li><li>Import stage plots and channel lists</li><li>Ready-made templates and your own icons</li><li>Lifetime licence: pay once, no subscription</li><li>Log in on any computer</li></ul>
       <div class="ul-btns"><button type="button" class="primary" data-ul="buy">Unlock for ${cfg.price}</button><button type="button" data-ul="gift">I have a gift code</button></div>
       <p class="muted ul-alt">${session ? `Logged in as <b class="ul-me"></b>. <button type="button" class="ul-link" data-ul="logout">Log out</button>` : `Already unlocked it? <button type="button" class="ul-link" data-ul="login">Log in</button>`}</p>`,
     join: () => `<h2>Make your login</h2>
