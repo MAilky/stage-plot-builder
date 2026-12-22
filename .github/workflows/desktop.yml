@@ -53,10 +53,16 @@ jobs:
           if [ "$RUNNER_OS" = macOS ] && [ -z "$CSC_LINK" ]; then
             [ "$CHANNEL" = test ] || { echo "A Mac release needs the Apple certificate secrets (see desktop/README.md)"; exit 1; }
             # no certificate yet: sign without an identity so Apple silicon will run it
+            export CSC_FOR_PULL_REQUEST=true
             npm run build:test -- -c.mac.identity=- -c.mac.hardenedRuntime=false -c.mac.notarize=false
           else
             npm run "build:$CHANNEL"
           fi
+      - name: Check the Mac signature
+        if: matrix.name == 'mac'
+        run: |
+          codesign --verify --deep --strict --verbose=2 "dist/mac-universal/Stage Plot Builder.app"
+          lipo -archs "${{ matrix.app }}"
       - name: Run the built app
         if: env.CHANNEL == 'test'
         run: |

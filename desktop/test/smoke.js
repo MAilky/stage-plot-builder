@@ -13,7 +13,7 @@ const shots = process.env.SHOTS;
 const launch = () =>
   _electron.launch({
     ...(built ? { executablePath: path.resolve(built) } : { cwd: path.join(__dirname, '..') }),
-    args: [...(built ? [] : ['.', '--test-keys']), '--user-data-dir=' + data, ...(process.platform === 'linux' ? ['--no-sandbox', '--enable-unsafe-swiftshader'] : [])],
+    args: [...(built ? [] : ['.', '--test-keys']), '--user-data-dir=' + data, ...(process.platform === 'linux' ? ['--no-sandbox'] : []), '--enable-unsafe-swiftshader'],
   });
 const shot = (page, name) => shots && page.screenshot({ path: path.join(shots, name + '.png') });
 
@@ -70,7 +70,9 @@ const shot = (page, name) => shots && page.screenshot({ path: path.join(shots, n
   await shot(page, 'templates');
   const tpl = page.locator('dialog[open] [data-tpl]').nth(1);
   if (await tpl.count()) await tpl.click();
-  await page.waitForTimeout(2500);
+  await page.waitForFunction(() => (JSON.parse(localStorage.getItem('spb.current.v1') || '{}').items || []).length > 5);
+  // build machines have no graphics card, so 3D runs in software there
+  assert.ok(await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), '3D works');
   await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
   await shot(page, 'main');
   const out = path.join(data, 'export.pdf');
@@ -82,6 +84,7 @@ const shot = (page, name) => shots && page.screenshot({ path: path.join(shots, n
   await page.evaluate(() => document.getElementById('exGo').click());
   assert.equal(await app.evaluate(() => global.saved), 'completed');
   assert.equal(fs.readFileSync(out).subarray(0, 5).toString(), '%PDF-');
+  assert.ok(fs.statSync(out).size > 300000, 'the PDF has the detailed gear drawings: ' + fs.statSync(out).size);
   console.log('ok: exports a PDF,', fs.statSync(out).size, 'bytes');
 
   await page.evaluate(() => { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); document.getElementById('btnShare').click(); });
