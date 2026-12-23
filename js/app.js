@@ -1513,12 +1513,74 @@
   // Barrier sections along the front edge, a set distance off, plus the
   // extensions past each end. Each section runs from one point on the offset
   // line to the next, so neighbours share their ends exactly (no gaps).
-  // Follow-edge run: 1 m pieces joined end to end. Where the front line turns, the
-  // piece is a Vario (hinged, bend set from the turn), so the run follows the curve
-  // with no gaps. Every piece's ends sit exactly on the shared joints.
+  // ---- Barrier runs as chains --------------------------------------------
+  // Every barrier piece is 1 m (BAR_LEN). A run is a chain: piece k+1 starts where
+  // piece k ends, and the heading turns by the average of the two pieces' turns,
+  // so the joint faces match on both sides. A straight piece turns 0, a Vario turns
+  // its bend, a corner base turns 180 minus its interior angle. Each run keeps its
+  // start point and heading (state.barrierRuns), and every change walks the whole
+  // run again, so the pieces stay joined.
+  const BAR_LEN = 39.37;
+  const barRad = (deg) => (deg * Math.PI) / 180;
+  const barMo = (it) => ({ ...(getDef(it.ref).mo || {}), ...(it.mo || {}) });
+  const barTurn = (it) => {
+    const mo = barMo(it);
+    if (mo.kind === 'vario') return +mo.bend || 0;
+    if (mo.kind === 'flex') return 180 - (+mo.bend || 90);
+    return 0;
+  };
+  const runItems = (runId) => state.items.filter((i) => i.run === runId).sort((a, b) => a.runIdx - b.runIdx);
+  // lay the pieces end to end from a start point and heading; returns the end point
+  function barrierWalk(items, S, H) {
+    let sx = S.x, sy = S.y, h = H;
+    items.forEach((it, k) => {
+      const t = barTurn(it), tn = k + 1 < items.length ? barTurn(items[k + 1]) : 0;
+      const hr = barRad(h), tr = barRad(t), w = it.w;
+      const c = w * Math.cos(tr / 2);
+      const ux = Math.cos(hr), uy = Math.sin(hr), nx = -uy, ny = ux;
+      const mx = sx + (c / 2) * ux, my = sy + (c / 2) * uy;
+      const k2 = (w / 2) * Math.sin(tr / 2); // the hinge sits this far off the chord (zero for straight)
+      it.x = mx - k2 * nx; it.y = my - k2 * ny; it.rot = h;
+      sx += c * ux; sy += c * uy;
+      h += (t + tn) / 2;
+    });
+    return { x: sx, y: sy };
+  }
+  // the start point of one piece's chord, from where it sits now
+  function barrierStartOf(it) {
+    const hr = barRad(it.rot), tr = barRad(barTurn(it)), w = it.w;
+    const ux = Math.cos(hr), uy = Math.sin(hr), nx = -uy, ny = ux;
+    const c = w * Math.cos(tr / 2), k2 = (w / 2) * Math.sin(tr / 2);
+    const mx = it.x + k2 * nx, my = it.y + k2 * ny;
+    return { x: mx - (c / 2) * ux, y: my - (c / 2) * uy };
+  }
+  function relinkRun(runId) {
+    const rec = state.barrierRuns && state.barrierRuns[runId];
+    const items = runItems(runId);
+    if (rec && items.length) barrierWalk(items, rec.S, rec.H);
+  }
+  function barrierLastRun() {
+    const ids = state.items.filter((i) => i.run && state.barrierRuns && state.barrierRuns[i.run]).map((i) => i.run);
+    return ids.length ? ids[ids.length - 1] : null;
+  }
+  function newRunId() {
+    state.barrierRuns = state.barrierRuns || {};
+    return uid('r');
+  }
+  // add one piece to the end of a run (links on); returns the new item
+  function barrierAppendPiece(runId, type) {
+    const def = getDef(type), rec = state.barrierRuns[runId];
+    const items = runItems(runId);
+    const it = makeItem(type, 0, 0, { w: BAR_LEN, d: def.d, h: def.h, rot: 0, aspect: false, label: def.name.replace(/\s*\(.*\)$/, ''), showLabel: false, run: runId, runIdx: items.length ? items[items.length - 1].runIdx + 1 : 0 });
+    if ((def.mo || {}).kind === 'vario') it.mo = { bend: 0 }; // straight until its angle is set
+    barrierWalk(items.concat([it]), rec.S, rec.H);
+    return it;
+  }
+  // Follow-edge run: 1 m pieces along the stage's own front edge, joined. Where the front
+  // turns, the piece is a Vario with the turn as its bend.
   function barrierRunPlace(def, b) {
     const st = state.stage;
-    const off = Math.max(0, b.gap || 0) * M_IN + (def.d || 0) / 2; // centre line of the run
+    const off = Math.max(0, b.gap || 0) * M_IN + (def.d || 0) / 2; // run centre line, set distance off the front
     const line = stageFrontLine(st).slice();
     const unit = (p, q) => { const dx = q.x - p.x, dy = q.y - p.y, L = Math.hypot(dx, dy) || 1; return { x: dx / L, y: dy / L }; };
     const ext0 = Math.max(0, b.extR || 0) * M_IN, ext1 = Math.max(0, b.extL || 0) * M_IN;
@@ -1526,7 +1588,6 @@
     const u0 = unit(a2, a), u1 = unit(z2, z);
     line.unshift({ x: a.x + u0.x * ext0, y: a.y + u0.y * ext0 });
     line.push({ x: z.x + u1.x * ext1, y: z.y + u1.y * ext1 });
-    // the run's centre line: the front line pushed out to the set distance (audience side)
     const nrm = (i) => {
       const t = unit(line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)]);
       let nx = -t.y, ny = t.x; if (ny < 0) { nx = -nx; ny = -ny; }
@@ -1536,7 +1597,7 @@
     const cum = [0];
     for (let i = 1; i < off2.length; i++) cum.push(cum[i - 1] + Math.hypot(off2[i].x - off2[i - 1].x, off2[i].y - off2[i - 1].y));
     const L = cum[cum.length - 1];
-    const n = Math.max(1, Math.round(L / 39.37));
+    const n = Math.max(1, Math.round(L / BAR_LEN));
     const at = (sArc) => {
       let i = 1;
       while (i < cum.length - 1 && cum[i] < sArc) i++;
@@ -1545,54 +1606,50 @@
     };
     const pts = [];
     for (let k = 0; k <= n; k++) pts.push(at((L * k) / n));
-    // chord angle of each 1 m piece, in degrees (plan convention, same as item rot)
     const T = [];
     for (let k = 0; k < n; k++) T.push((Math.atan2(pts[k + 1].y - pts[k].y, pts[k + 1].x - pts[k].x) * 180) / Math.PI);
-    const wrap = (a) => { let v = a % 360; if (v > 180) v -= 360; if (v <= -180) v += 360; return v; };
-    const made = [];
+    const wrap = (v) => { let r = v % 360; if (r > 180) r -= 360; if (r <= -180) r += 360; return r; };
+    const vdef = getDef('barrier-vario');
+    const runId = newRunId();
+    const items = [];
     for (let k = 0; k < n; k++) {
-      const p = pts[k], q = pts[k + 1];
-      const chord = Math.hypot(q.x - p.x, q.y - p.y);
-      const rot = T[k];
-      // the bend this piece needs: half the turn between its neighbours (a Vario absorbs it)
       const prev = k > 0 ? T[k - 1] : T[k], next = k < n - 1 ? T[k + 1] : T[k];
-      let bend = Math.round((wrap(next - prev) / 2) / 5) * 5;
-      bend = Math.max(-60, Math.min(60, bend));
-      const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
-      // N: the model's own normal for this rotation (its +z); the Vario's hinge sits on its far side
-      const Nx = -Math.sin((rot * Math.PI) / 180), Ny = Math.cos((rot * Math.PI) / 180);
-      if (Math.abs(bend) < 3) {
-        const it = makeItem(def.id, mx, my, { w: chord, d: def.d, h: def.h, rot: 0, aspect: false, label: def.name.replace(/\s*\(.*\)$/, ''), showLabel: false });
-        it.rot = rot;
-        made.push(it.id);
-      } else {
-        // the Vario's own width is the arc length: its ends sit on the chord, so w = chord / cos(bend/2)
-        const br = (bend * Math.PI) / 180;
-        const w = chord / Math.cos(br / 2);
-        const k2 = (w / 2) * Math.sin(br / 2);
-        const hx = mx - k2 * Nx, hy = my - k2 * Ny;
-        const vdef = getDef('barrier-vario');
-        const it = makeItem('barrier-vario', hx, hy, { w, d: def.d, h: def.h, rot: 0, aspect: false, label: vdef.name.replace(/\s*\(.*\)$/, ''), showLabel: false, mo: { ...(vdef.mo || {}), kind: 'vario', bend } });
-        it.rot = rot;
-        made.push(it.id);
-      }
+      const turn = wrap(next - prev) / 2;
+      const isVario = Math.abs(turn) >= 2.5;
+      const ref = isVario ? 'barrier-vario' : def.id;
+      const dd = isVario ? vdef : def;
+      const it = makeItem(ref, 0, 0, { w: BAR_LEN, d: dd.d, h: dd.h, rot: 0, aspect: false, label: dd.name.replace(/\s*\(.*\)$/, ''), showLabel: false, run: runId, runIdx: k });
+      if (isVario) it.mo = { bend: Math.max(-60, Math.min(60, Math.round(turn * 10) / 10)) };
+      items.push(it);
     }
-    return made;
+    state.barrierRuns[runId] = { S: { x: pts[0].x, y: pts[0].y }, H: T[0] };
+    barrierWalk(items, state.barrierRuns[runId].S, state.barrierRuns[runId].H);
+    return items.map((i) => i.id);
   }
-  function barrierPlace() {
+  function barrierPlace(newRun) {
     const b = barrierOpts();
     const st = state.stage;
     const def = getDef(b.type);
     const y0 = st.d + Math.max(0, b.gap || 0) * M_IN;
     sel = new Set();
-    if (RUN_KINDS.has(b.type) && b.follow) {
+    const last = newRun ? null : barrierLastRun();
+    if (last) {
+      // links on to the end of the last run
+      const it = barrierAppendPiece(last, b.type);
+      sel.add(it.id);
+      toast('Linked on to the end of the barrier. Set a Vario or corner angle on its card.');
+    } else if (RUN_KINDS.has(b.type) && b.follow) {
       const ids = barrierRunPlace(def, b);
       ids.forEach((id) => sel.add(id));
       toast(`Placed ${ids.length} barrier section${ids.length === 1 ? '' : 's'} along the front edge.`);
     } else {
-      const it = makeItem(b.type, snapV(st.w / 2), snapV(y0 + def.d / 2), { w: def.w, d: def.d, h: def.h, aspect: false, label: def.name.replace(/\s*\(.*\)$/, ''), showLabel: false });
+      const it = makeItem(b.type, snapV(st.w / 2), snapV(y0 + def.d / 2), { w: BAR_LEN, d: def.d, h: def.h, aspect: false, label: def.name.replace(/\s*\(.*\)$/, ''), showLabel: false });
+      if ((def.mo || {}).kind === 'vario') it.mo = { bend: 0 };
+      const runId = newRunId();
+      it.run = runId; it.runIdx = 0;
+      state.barrierRuns[runId] = { S: barrierStartOf(it), H: it.rot };
       sel.add(it.id);
-      toast(RUN_KINDS.has(b.type) ? 'Placed one section at the middle of the front edge.' : 'Placed. Set its angle on its card if it bends.');
+      toast('Placed. Set its angle on its card if it bends.');
     }
     commit();
   }
@@ -1609,7 +1666,8 @@
         <label class="fld"><span class="lbl">Past stage right (m)</span><input type="number" id="cbR" step="0.1" min="0" value="${b.extR}"/></label>
         <label class="fld"><span class="lbl">Past stage left (m)</span><input type="number" id="cbL" step="0.1" min="0" value="${b.extL}"/></label>
       </div>
-      <div class="btn-row"><button data-act="barrierAdd" class="primary">+ Add barrier</button></div>`, false);
+      <div class="btn-row"><button data-act="barrierAdd" class="primary">+ Add barrier</button> <button data-act="barrierNew">Start a new run</button></div>
+      <p class="muted" style="font-size:12px">Add barrier links on to the end of the last run. Changing a Vario or corner angle keeps the rest of the run joined.</p>`, false);
   }
 
   // Barrier pieces that bend (Vario, flex corner): pick the angle
@@ -1618,6 +1676,8 @@
     const [lo, hi, step] = def.bend;
     const opts = [];
     for (let a = lo; a <= hi; a += step) opts.push(a);
+    if (cur != null && !opts.includes(cur)) opts.push(cur);
+    opts.sort((x, y) => x - y);
     return `<h3>Angle</h3><div class="row one"><label class="fld"><span class="lbl">${def.mo.kind === 'flex' ? 'Corner angle' : 'Bend (+ toward the audience)'}</span><select id="pBend">${opts.map((a) => `<option value="${a}"${a === cur ? ' selected' : ''}>${a > 0 && def.mo.kind !== 'flex' ? '+' : ''}${a}°</option>`).join('')}</select></label></div>`;
   }
   function deskMountPanel(it, def) {
@@ -2341,7 +2401,7 @@
       case 'pShowLabel': if (it) it.showLabel = t.checked; break;
       case 'pAspect': if (it) it.aspect = t.checked; break;
       case 'pFlip': if (it) it.flip = t.checked; break;
-      case 'pBend': if (it) it.mo = { ...(it.mo || {}), bend: +t.value }; break;
+      case 'pBend': if (it) { it.mo = { ...(it.mo || {}), bend: +t.value }; if (it.run) relinkRun(it.run); } break;
       case 'cbType': barrierOpts().type = t.value; break;
       case 'cbFollow': barrierOpts().follow = t.checked; break;
       case 'cbGap': barrierOpts().gap = +t.value || 0; break;
@@ -2476,7 +2536,8 @@
       }
       case 'addmix': mixDialog(); return;
       case 'rackAdd': rackDialog(el.dataset.type, null); return;
-      case 'barrierAdd': barrierPlace(); return;
+      case 'barrierAdd': barrierPlace(false); return;
+      case 'barrierNew': barrierPlace(true); return;
       case 'rackEdit': { const it = items[0]; if (it && it.rack) rackDialog(it.rack.type || 'iem', it); return; }
       case 'monDeskAdd': deskDialog(); return;
       case 'sortInputs': {
@@ -3765,6 +3826,8 @@
 
   // Used by export.js
   SP.app = {
+    relinkRun,
+    runItems,
     cablePlan: () => inUnits('engineer', cablePlan),
     floorHeightAt,
     engOn: () => !!(state.eng && state.eng.show),
