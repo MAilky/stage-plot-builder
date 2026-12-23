@@ -1405,6 +1405,7 @@
       ${def.kitSetup || (def.model === 'drumkit' && it.mo && it.mo.fixed) ? kitSetupPanel(it) : ''}
       ${def.model === 'drumkit' ? kitLookPanel(it, def) : ''}
       ${def.model === 'deskphoto' ? deskMountPanel(it, def) : ''}
+      ${def.bend ? barrierBendPanel(it, def) : ''}
       ${it.rack ? rackPanel(it) : ''}
       ${it.patch ? patchPanel(it) : ''}
       ${fold('itemSize', 'Size and height', sizeBody)}
@@ -1480,6 +1481,14 @@
   function deskMountOf(it, def) {
     const o = { ...(def.mo || {}), ...(it.mo || {}) };
     return o.mount || (o.table ? 'table' : 'none');
+  }
+  // Barrier pieces that bend (Vario, flex corner): pick the angle
+  function barrierBendPanel(it, def) {
+    const cur = (it.mo && it.mo.bend != null ? it.mo.bend : def.mo.bend);
+    const [lo, hi, step] = def.bend;
+    const opts = [];
+    for (let a = lo; a <= hi; a += step) opts.push(a);
+    return `<h3>Angle</h3><div class="row one"><label class="fld"><span class="lbl">${def.mo.kind === 'flex' ? 'Corner angle' : 'Bend (+ toward the audience)'}</span><select id="pBend">${opts.map((a) => `<option value="${a}"${a === cur ? ' selected' : ''}>${a > 0 && def.mo.kind !== 'flex' ? '+' : ''}${a}°</option>`).join('')}</select></label></div>`;
   }
   function deskMountPanel(it, def) {
     const cur = deskMountOf(it, def);
@@ -2206,6 +2215,7 @@
       case 'pShowLabel': if (it) it.showLabel = t.checked; break;
       case 'pAspect': if (it) it.aspect = t.checked; break;
       case 'pFlip': if (it) it.flip = t.checked; break;
+      case 'pBend': if (it) it.mo = { ...(it.mo || {}), bend: +t.value }; break;
       case 'sShape': state.stage.shape = t.value; break;
       case 'sSnapStep': s.snapStep = +t.value; break;
       case 'sGrid': s.grid = t.checked; break;

@@ -513,58 +513,211 @@
     },
   });
 
-  // Barrier (Mojo-style crowd barrier section): steel frame, foot plate toward the audience
-  // Crowd barrier (Mojo-style section): the crowd stands on the foot plate (+z, audience side), a steel
-  // face with a padded top rail, A-frame braces and a step on the pit side (-z) for security.
+  // Crowd barrier family (Mike, 23 Dec): aluminium sections with a smooth face
+  // on the audience side (+z), a tread plate the crowd stands on, and on the pit
+  // side (-z) an A-frame at each end, a floor rail and a security step. Nothing
+  // pokes out past the face or above the top rail. Shapes are drawn from
+  // published sizes (1 m sections, about 1.2 m high); no maker artwork is used.
+  const barrierMats = () => ({
+    alu: std(0xb9bdc2, 0.38, 0.8, { key: 'barAlu' }),
+    face: std(0xa9adb2, 0.45, 0.7, { key: 'barFace' }),
+    dark: std(0x2b2d30, 0.6, 0.3, { key: 'barDark' }),
+    plate: M('barrierPlate', () => new T.MeshStandardMaterial({
+      map: canvasTex('treadPlate', 128, 128, (c, cw, ch) => {
+        c.fillStyle = '#b8bbbf';
+        c.fillRect(0, 0, cw, ch);
+        for (let y = 0; y < 4; y++)
+          for (let x = 0; x < 4; x++) {
+            c.save();
+            c.translate(x * 32 + 16, y * 32 + 16);
+            c.rotate((x + y) % 2 ? 0.785 : -0.785);
+            c.fillStyle = '#e4e6e8';
+            c.fillRect(-9, -2.5, 18, 5);
+            c.fillStyle = '#7d8084';
+            c.fillRect(-9, 2.5, 18, 1.5);
+            c.restore();
+          }
+      }, [8, 8]),
+      color: 0xffffff,
+      roughness: 0.45,
+      metalness: 0.6,
+    })),
+  });
+  // One straight section, centred on x = 0. zf is where the face meets the floor.
+  // opt: { plate, frames: [left, right], step, door, snake, end: -1|1 }
+  function barrierSection(g, w, h, zf, zb, zp, opt = {}) {
+    const m = barrierMats();
+    const lean = 3.2; // the face leans back toward the pit
+    const topY = h - 1.7;
+    const fz = (y) => zf - (lean * y) / topY; // face line at height y
+    const r = 1.7; // top rail radius
+    // tread plate for the crowd, flush with the face
+    if (opt.plate !== false) {
+      boxB(g, w, 0.4, zp - zf, m.plate, 0, 0, zf + (zp - zf) / 2);
+      boxB(g, w, 0.9, 0.9, m.alu, 0, 0, zp - 0.45); // folded front lip
+    }
+    // face sheet, set just behind the face line so the frame sits behind it
+    const faceH = topY - (opt.snake ? opt.snake : 0.6);
+    const y0 = opt.snake ? opt.snake : 0.6;
+    const sheet = new T.Group();
+    g.add(sheet);
+    sheet.position.set(0, y0, fz(y0));
+    sheet.rotation.x = -Math.atan(lean / topY);
+    const sh = faceH / Math.cos(Math.atan(lean / topY));
+    if (opt.door) {
+      // a door panel inset in the face, with its own frame, hinges and a handle
+      boxB(sheet, w, sh - 1, 0.25, m.face, 0, 0, -0.3);
+      const dw = Math.min(w - 6, 30);
+      boxB(sheet, dw + 2, sh - 4, 0.4, m.dark, 0, 1.5, 0.05);
+      boxB(sheet, dw, sh - 6, 0.3, m.face, 0, 2.5, 0.25);
+      [-1, 1].forEach((sy) => boxB(sheet, 0.9, 3, 0.9, m.alu, -dw / 2 - 0.2, sh / 2 + sy * (sh / 3) - 1.5, 0.3));
+      boxB(sheet, 0.8, 5, 1.2, m.dark, dw / 2 - 2.5, sh * 0.55, 0.6);
+    } else {
+      boxB(sheet, w, sh - 0.6, 0.25, m.face, 0, 0, -0.3);
+      // pressed stiffening ribs on the pit side of the sheet
+      [0.28, 0.56].forEach((f) => boxB(sheet, w - 2.5, 1.1, 0.6, m.alu, 0, sh * f, -0.75));
+    }
+    // top rail: a round tube right along the top, end caps flush with the section
+    const tz = fz(topY) - 0.6;
+    rod(g, [-w / 2, topY, tz], [w / 2, topY, tz], r, m.alu, 24).castShadow = true;
+    // the frames at each end: face post, diagonal strut to the rear foot, floor rail
+    (opt.frames || [-1, 1]).forEach((sx) => {
+      if (!sx) return;
+      const x = sx * (w / 2 - 1.1);
+      rod(g, [x, 0.5, fz(0.5) - 1], [x, topY - r * 0.6, tz], 0.85, m.alu, 12);
+      const sy = topY * 0.82;
+      rod(g, [x, sy, fz(sy) - 1.2], [x, 0.9, zb + 0.9], 0.85, m.alu, 12);
+      rod(g, [x, 0.9, zb + 0.9], [x, 0.9, fz(0.9) - 1], 0.85, m.alu, 12);
+      boxB(g, 3, 0.5, 4, m.dark, x, 0, zb + 1.6); // rear foot pad
+      // connection pins at the top and bottom of each end
+      cyl(g, 0.45, 0.45, 2.6, m.dark, sx * (w / 2 + 0.1), topY - 2.6, tz - 1.5, 12);
+      cyl(g, 0.45, 0.45, 2.6, m.dark, sx * (w / 2 + 0.1), 1.2, fz(1.2) - 1.5, 12);
+    });
+    // pit side floor rail and the security step
+    rod(g, [-w / 2 + 1.1, 0.9, zb + 0.9], [w / 2 - 1.1, 0.9, zb + 0.9], 0.85, m.alu, 12);
+    if (opt.step !== false) {
+      const stY = 19;
+      const z1 = fz(stY) - 1.4, z2 = zf - (zf - zb) * 0.45;
+      boxB(g, w - 3.2, 0.7, z1 - z2, m.plate, 0, stY, (z1 + z2) / 2);
+      boxB(g, w - 3.2, 1.6, 0.6, m.alu, 0, stY - 1.6, z2 + 0.3);
+    }
+    if (opt.end) {
+      // end piece: a closed end with a sloped cheek plate down to the floor
+      const x = opt.end * (w / 2 - 0.2);
+      const cheek = new T.Shape();
+      cheek.moveTo(zf, 0.4); cheek.lineTo(zf + 8, 0.4); cheek.lineTo(fz(topY) + 0.8, topY); cheek.lineTo(fz(topY) - 0.8, topY); cheek.lineTo(fz(0.4), 0.4);
+      const geo = new T.ExtrudeGeometry(cheek, { depth: 0.5, bevelEnabled: false });
+      const mesh = add(g, geo, m.face);
+      mesh.rotation.y = -Math.PI / 2;
+      mesh.position.set(x + 0.25, 0, 0);
+      rod(g, [x, 0.6, zf + 8], [x, topY, fz(topY) + 0.5], 1.0, m.alu, 12);
+    }
+    if (opt.snake) {
+      // SnakeGate: a tunnel under the face for a cable ramp to front of house
+      const ramp = std(0xf2c230, 0.7, 0, { key: 'rampYellow' });
+      const rw = Math.min(w - 4, 24);
+      const prof = new T.Shape();
+      prof.moveTo(-9, 0); prof.lineTo(-4, 3.2); prof.lineTo(4, 3.2); prof.lineTo(9, 0);
+      const rg = add(g, new T.ExtrudeGeometry(prof, { depth: rw, bevelEnabled: false }), ramp);
+      rg.rotation.y = Math.PI / 2;
+      rg.position.set(-rw / 2, 0.4, zf - 2);
+      rod(g, [-w / 2 + 1, opt.snake, fz(opt.snake) - 0.6], [w / 2 - 1, opt.snake, fz(opt.snake) - 0.6], 0.8, m.alu, 12);
+    }
+  }
   S.define('barrier', {
     build(g, o, w, h, d) {
-      const st = std(0x9a9ea3, 0.4, 0.75, { key: 'barrierSteel' });
-      const plate = M('barrierPlate', () => new T.MeshStandardMaterial({
-        // aluminium tread plate: raised diagonal bars
-        map: canvasTex('treadPlate', 128, 128, (c, cw, ch) => {
-          c.fillStyle = '#b8bbbf';
-          c.fillRect(0, 0, cw, ch);
-          for (let y = 0; y < 4; y++)
-            for (let x = 0; x < 4; x++) {
-              c.save();
-              c.translate(x * 32 + 16, y * 32 + 16);
-              c.rotate((x + y) % 2 ? 0.785 : -0.785);
-              c.fillStyle = '#e4e6e8';
-              c.fillRect(-9, -2.5, 18, 5);
-              c.fillStyle = '#7d8084';
-              c.fillRect(-9, 2.5, 18, 1.5);
-              c.restore();
-            }
-        }, [8, 8]),
-        color: 0xffffff,
-        roughness: 0.45,
-        metalness: 0.6,
-      }));
-      const zp = -d / 2 + d * 0.36; // face line
-      const plateD = d / 2 - zp;
-      boxB(g, w, 0.35, plateD, plate, 0, 0, zp + plateD / 2);
-      // face: a steel sheet with stiffening ribs, leaning back slightly toward the pit
-      const face = new T.Group();
-      face.position.set(0, 0, zp);
-      face.rotation.x = -0.08;
-      g.add(face);
-      boxB(face, w, h - 3, 0.2, st, 0, 0.35, 0);
-      [0.3, 0.6].forEach((f) => boxB(face, w, 1.2, 0.5, st, 0, (h - 3) * f, -0.3));
-      [-1, 1].forEach((sx) => boxB(face, 1.6, h - 2, 1.6, st, sx * (w / 2 - 0.8), 0, -0.8));
-      // top rail with a padded cover
-      const top = rod(face, [-w / 2, h - 2, -0.4], [w / 2, h - 2, -0.4], 1.1, st, 24);
-      top.castShadow = true;
-      rod(face, [-w / 2 + 0.5, h - 1.2, -0.4], [w / 2 - 0.5, h - 1.2, -0.4], 1.5, std(0x1a1a1a, 0.8, 0, { key: 'barrierPad' }), 24);
-      // pit side: A-frame braces at each end down to a floor rail, and a step
-      const fy = h - 3;
-      const zb = -d / 2 + 0.8;
-      [-1, 1].forEach((sx) => {
-        const x = sx * (w / 2 - 1.2);
-        rod(g, [x, fy, zp - 1], [x, 0.8, zb], 0.75, st, 16);
-        rod(g, [x, 0.8, zb], [x, 0.8, zp], 0.75, st, 16);
+      const kind = o.kind || 'straight';
+      const zb = -d / 2;
+      const zf = -d / 2 + d * 0.5;
+      const zp = d / 2;
+      // flex corners and corner bases give the angle on the audience side
+      // (90 to 270, 180 is straight); turn it into a bend like the Vario's
+      const deg = kind === 'flex' ? 180 - (o.bend || 90) : o.bend || 0;
+      const bend = (deg * Math.PI) / 180; // + brings the ends toward the audience
+      if (bend || kind === 'flex' || kind === 'vario') {
+        const m = barrierMats();
+        const L = zp - zf;
+        [-1, 1].forEach((sx) => {
+          const arm = new T.Group();
+          g.add(arm);
+          arm.position.set(0, 0, zf);
+          arm.rotation.y = -sx * bend / 2;
+          const sub = new T.Group();
+          arm.add(sub);
+          sub.position.set(sx * w / 4, 0, -zf);
+          barrierSection(sub, w / 2, h, zf, kind === 'flex' ? zb + d * 0.12 : zb, zp, { frames: [sx], step: kind === 'vario' });
+        });
+        // the plate between the two halves, so the floor has no gap
+        const a = bend / 2;
+        const tri = new T.Shape();
+        tri.moveTo(0, 0);
+        tri.lineTo(-L * Math.sin(a), L * Math.cos(a));
+        tri.lineTo(L * Math.sin(a), L * Math.cos(a));
+        const wedge = add(g, new T.ExtrudeGeometry(tri, { depth: 0.4, bevelEnabled: false }), m.plate);
+        wedge.rotation.x = Math.PI / 2;
+        wedge.position.set(0, 0.4, zf);
+        // hinge post
+        const pr = kind === 'flex' ? 2.2 : 1.4;
+        cyl(g, pr, pr, h - 2.2, m.alu, 0, 0, zf - 1.6, 24);
+        if (kind === 'flex') [0.3, 0.72].forEach((f) => cyl(g, pr + 0.3, pr + 0.3, 1.4, m.dark, 0, h * f, zf - 1.6, 24));
+        return;
+      }
+      barrierSection(g, w, h, zf, zb, zp, {
+        door: kind === 'gate' || kind === 'snake',
+        snake: kind === 'snake' ? 12 : 0,
+        end: kind === 'end' ? (o.side || 1) : 0,
+        step: kind !== 'snake',
       });
-      rod(g, [-w / 2 + 1.2, 0.8, zb], [w / 2 - 1.2, 0.8, zb], 0.75, st, 16);
-      boxB(g, w - 4, 0.5, (zp - zb) * 0.55, plate, 0, 9, zp - 1 - (zp - zb) * 0.3);
+    },
+  });
+  // Pit step / barrier extension: a two-step platform for security behind the barrier
+  S.define('barrierstep', {
+    build(g, o, w, h, d) {
+      const m = barrierMats();
+      const h1 = h / 2;
+      boxB(g, w, 0.8, d / 2, m.plate, 0, h1 - 0.8, -d / 4);
+      boxB(g, w, 0.8, d / 2, m.plate, 0, h - 0.8, d / 4);
+      [-1, 1].forEach((sx) => {
+        const x = sx * (w / 2 - 1);
+        [[-d / 2 + 1, h1], [-1, h1], [1, h], [d / 2 - 1, h]].forEach(([z, y]) => rod(g, [x, 0, z], [x, y - 0.8, z], 0.8, m.alu, 12));
+        rod(g, [x, 1, -d / 2 + 1], [x, 1, d / 2 - 1], 0.6, m.alu, 12);
+      });
+      boxB(g, w, h1 - 0.8, 0.4, m.alu, 0, 0, -d / 2 + 0.2);
+    },
+  });
+  // LineUpGate-style entry: two 60 cm lanes on a ridged floor panel, a hinged
+  // gate at the front of each lane and round bumpers at the mouth
+  S.define('lineupgate', {
+    build(g, o, w, h, d) {
+      const m = barrierMats();
+      const lanes = o.lanes || 2;
+      const floor = std(0x3a3c40, 0.8, 0.2, { key: 'lugFloor' });
+      boxB(g, w, 0.8, d, floor, 0, 0, 0);
+      for (let k = 0; k < 18; k++) boxB(g, w - 2, 0.3, 0.6, m.dark, 0, 0.8, -d / 2 + 3 + k * ((d - 6) / 17));
+      const rail = h - 4;
+      for (let k = 0; k <= lanes; k++) {
+        const x = -w / 2 + (k * w) / lanes;
+        const xi = Math.max(-w / 2 + 1, Math.min(w / 2 - 1, x));
+        rod(g, [xi, rail, -d / 2 + 2], [xi, rail, d / 2 - 8], 1.3, m.alu, 16);
+        rod(g, [xi, rail * 0.5, -d / 2 + 2], [xi, rail * 0.5, d / 2 - 8], 0.8, m.alu, 12);
+        [-d / 2 + 2, 0, d / 2 - 8].forEach((z) => rod(g, [xi, 0.8, z], [xi, rail, z], 1.0, m.alu, 12));
+        // bumper at the mouth of the lane
+        cyl(g, 3, 3, rail, std(0x1d1e20, 0.7, 0, { key: 'lugBump' }), xi, rail / 2 + 0.8, d / 2 - 4, 24);
+      }
+      // a gate across the front of each lane, swung half open
+      for (let k = 0; k < lanes; k++) {
+        const x0 = -w / 2 + (k * w) / lanes + 1.5;
+        const lw = w / lanes - 3;
+        const gate = new T.Group();
+        g.add(gate);
+        gate.position.set(x0, 0, d / 2 - 8);
+        gate.rotation.y = -0.5;
+        rod(gate, [0, rail - 2, 0], [lw, rail - 2, 0], 0.8, m.alu, 12);
+        rod(gate, [0, 8, 0], [lw, 8, 0], 0.8, m.alu, 12);
+        rod(gate, [lw, 8, 0], [lw, rail - 2, 0], 0.8, m.alu, 12);
+        boxB(gate, lw - 2, rail - 14, 0.3, m.face, lw / 2, 9, 0);
+        boxB(gate, 0.8, 4, 1.6, m.dark, lw - 2, rail * 0.55, 0.6);
+      }
     },
   });
 })();

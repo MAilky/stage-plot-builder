@@ -412,6 +412,8 @@
   ['choir-3', 'g-choral-riser-2-3-6-8-sections'].forEach((id) => use(id, 'choir'));
   ['g-backdrop', 'g-wings-left-right', 'g-legs-3-4-5-6-pairs-grand'].forEach((id) => use(id, 'curtain'));
   use('barrier', 'barrier');
+  // the rest of the barrier range keeps its own mo (kind, bend) from library.js
+  SP.library.filter((d) => /^barrier-/.test(d.id)).forEach((d) => { d.model = d.id === 'barrier-step' ? 'barrierstep' : d.id === 'barrier-lineup' ? 'lineupgate' : 'barrier'; });
   // video
   ['laptop', 'g-laptop'].forEach((id) => use(id, 'laptop'));
   use('tablet', 'tablet');
