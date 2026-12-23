@@ -1765,63 +1765,112 @@
     toast(`Mix ${state.mixes.length} added${m.loc ? ' at ' + m.loc : ''}. Drag it wherever it goes.`);
   }
 
-  // IEM transmitters and amps: what fits in one rack unit.
-  const IEM_SYSTEMS = [
-    ['shure-adtq', 'Shure Axient Digital PSM, ADTQ (4 mixes per 1U)', 4, 1],
-    ['shure-adtd', 'Shure Axient Digital PSM, ADTD (2 mixes per 1U)', 2, 1],
-    ['shure-psm1000', 'Shure PSM 1000, P10T (2 mixes per 1U)', 2, 1],
-    ['shure-psm900', 'Shure PSM 900, P9T (half rack, 2 per 1U)', 2, 1],
-    ['shure-psm300', 'Shure PSM 300, P3T (half rack, 2 per 1U)', 2, 1],
-    ['senn-spectera', 'Sennheiser Spectera base station (1U)', 16, 1],
-    ['senn-2000', 'Sennheiser 2000 IEM, SR 2050 (2 mixes per 1U)', 2, 1],
-    ['senn-g4', 'Sennheiser ew IEM G4, SR IEM G4 (half rack, 2 per 1U)', 2, 1],
-    ['senn-g3', 'Sennheiser ew 300 IEM G3, SR 300 (half rack, 2 per 1U)', 2, 1],
+  // ---- IEM, RF and amp racks (Mike, 23 Dec) --------------------------------------
+  // A rack is built in a pop-up: pick the case (1U to 24U, single or double
+  // wide), then the gear in it. Sizes come from the makers' published specs:
+  // full-width units are 1U; "half rack" units sit two to a 1U shelf.
+  // [id, group, name, face, channels per unit, half width, rack units]
+  const RACK_GEAR = [
+    ['sh-adtq', 'Shure in-ears', 'Shure Axient Digital PSM ADTQ (4 mixes)', 'iem', 4, false, 1],
+    ['sh-adtd', 'Shure in-ears', 'Shure Axient Digital PSM ADTD (2 mixes)', 'iem', 2, false, 1],
+    ['sh-p10t', 'Shure in-ears', 'Shure PSM 1000 P10T (2 mixes)', 'iem', 2, false, 1],
+    ['sh-p9t', 'Shure in-ears', 'Shure PSM 900 P9T (1 mix, half rack)', 'iem', 1, true, 1],
+    ['sh-p3tr', 'Shure in-ears', 'Shure PSM 300 P3TR (1 mix, half rack)', 'iem', 1, true, 1],
+    ['se-spectera', 'Sennheiser in-ears', 'Sennheiser Spectera base station (1U)', 'spectera', 16, false, 1],
+    ['se-sr2050', 'Sennheiser in-ears', 'Sennheiser 2000 SR 2050 IEM (2 mixes)', 'iem', 2, false, 1],
+    ['se-srg4', 'Sennheiser in-ears', 'Sennheiser ew IEM G4 SR IEM G4 (1 mix, half rack)', 'iem', 1, true, 1],
+    ['se-srg3', 'Sennheiser in-ears', 'Sennheiser ew 300 IEM G3 SR 300 (1 mix, half rack)', 'iem', 1, true, 1],
+    ['sh-pa821b', 'IEM antenna combiners', 'Shure PA821B combiner (8 into 1)', 'combiner', 8, false, 1],
+    ['sh-pa421b', 'IEM antenna combiners', 'Shure PA421B combiner (4 into 1)', 'combiner', 4, false, 1],
+    ['se-ac3200', 'IEM antenna combiners', 'Sennheiser AC 3200-II combiner (8 into 1)', 'combiner', 8, false, 1],
+    ['se-ac41', 'IEM antenna combiners', 'Sennheiser AC 41 combiner (4 into 1)', 'combiner', 4, false, 1],
+    ['sh-ad4q', 'Shure radio mic receivers', 'Shure Axient Digital AD4Q (4 channels)', 'rx', 4, false, 1],
+    ['sh-ad4d', 'Shure radio mic receivers', 'Shure Axient Digital AD4D (2 channels)', 'rx', 2, false, 1],
+    ['sh-ulxd4q', 'Shure radio mic receivers', 'Shure ULX-D ULXD4Q (4 channels)', 'rx', 4, false, 1],
+    ['sh-ulxd4d', 'Shure radio mic receivers', 'Shure ULX-D ULXD4D (2 channels)', 'rx', 2, false, 1],
+    ['sh-ulxd4', 'Shure radio mic receivers', 'Shure ULX-D ULXD4 (1 channel, half rack)', 'rx', 1, true, 1],
+    ['sh-slxd4d', 'Shure radio mic receivers', 'Shure SLX-D SLXD4D (2 channels)', 'rx', 2, false, 1],
+    ['sh-qlxd4', 'Shure radio mic receivers', 'Shure QLX-D QLXD4 (1 channel, half rack)', 'rx', 1, true, 1],
+    ['se-em6000', 'Sennheiser radio mic receivers', 'Sennheiser Digital 6000 EM 6000 (2 channels)', 'rx', 2, false, 1],
+    ['se-emdx4', 'Sennheiser radio mic receivers', 'Sennheiser EW-DX EM 4 Dante (4 channels)', 'rx', 4, false, 1],
+    ['se-emdx2', 'Sennheiser radio mic receivers', 'Sennheiser EW-DX EM 2 (2 channels)', 'rx', 2, false, 1],
+    ['se-emg4', 'Sennheiser radio mic receivers', 'Sennheiser ew 300/500 G4 EM (1 channel, half rack)', 'rx', 1, true, 1],
+    ['sh-ua845', 'Antenna distribution', 'Shure UA845UWB antenna distribution', 'split', 5, false, 1],
+    ['se-asa3000', 'Antenna distribution', 'Sennheiser ASA 3000 antenna splitter', 'split', 8, false, 1],
+    ['se-asa1', 'Antenna distribution', 'Sennheiser ASA 1 antenna splitter', 'split', 4, false, 1],
+    ['sh-axt600', 'Spectrum and control', 'Shure AXT600 spectrum manager', 'scan', 0, false, 1],
+    ['g-switch', 'Spectrum and control', 'Network switch (1U)', 'switch', 0, false, 1],
+    ['g-power', 'Power and other', 'Power distro (1U)', 'power', 0, false, 1],
+    ['g-charger', 'Power and other', 'Battery charger shelf (1U)', 'charger', 0, false, 1],
+    ['g-drawer', 'Power and other', 'Rack drawer (2U)', 'drawer', 0, false, 2],
+    ['g-blank', 'Power and other', 'Blank or vent panel (1U)', 'blank', 0, false, 1],
   ];
+  const gearById = (id) => RACK_GEAR.find((g) => g[0] === id);
   const AMP_MODELS = [
     ['db-d80', 'd&b D80 (4 channels, 2U)', 4, 2],
     ['db-d40', 'd&b D40 (4 channels, 2U)', 4, 2],
+    ['db-d20', 'd&b D20 (4 channels, 1U)', 4, 1],
     ['la-la12x', 'L-Acoustics LA12X (4 channels, 2U)', 4, 2],
+    ['la-la8', 'L-Acoustics LA8 (4 channels, 2U)', 4, 2],
     ['la-la4x', 'L-Acoustics LA4X (4 channels, 1U)', 4, 1],
+    ['la-la716', 'L-Acoustics LA7.16 (16 channels, 2U)', 16, 2],
     ['ps-x8', 'Powersoft X8 (8 channels, 1U)', 8, 1],
+    ['ps-x4', 'Powersoft X4 (4 channels, 1U)', 4, 1],
     ['lg-plm20000q', 'Lab.gruppen PLM 20000Q (4 channels, 2U)', 4, 2],
   ];
-  const RACK_SIZES = [['auto', 'Smallest that fits'], ['6s', '6U in a sleeve'], ['12', '12U rack case'], ['24', '24U rack case']];
-  const IEM_WAYS = [2, 4, 6, 8, 12, 16, 24];
   const needAmpCh = () => state.mixes.reduce((s, m) => s + ampChannels(m), 0);
   const needIem = () => state.mixes.filter((m) => m.kind === 'iem').length;
+  const RACK_ORDER = { combiner: 0, split: 0, iem: 1, spectera: 1, rx: 1, amp: 1, scan: 2, switch: 2, charger: 3, drawer: 4, blank: 5, power: 6 };
 
-  // Work out the faces (top to bottom), the size and the case for a rack.
+  // Turn a rack's gear list into faces for each bay, top to bottom.
   function rackBuild(r) {
-    const faces = [];
-    let units;
-    if (r.type === 'iem') {
-      const sys = IEM_SYSTEMS.find((s) => s[0] === r.system) || IEM_SYSTEMS[0];
-      const tx = Math.max(1, Math.ceil(r.ways / sys[2]));
-      if (r.system !== 'senn-spectera') faces.push({ kind: 'combiner', u: 1 });
-      for (let i = 0; i < tx; i++) faces.push({ kind: sys[2] === 2 && /psm900|psm300|g4|g3/.test(sys[0]) ? 'iemhalf' : 'iem', u: sys[3], n: Math.min(sys[2], r.ways - i * sys[2]) });
-      faces.push({ kind: 'power', u: 1 });
+    let units = [];
+    if (r.type === 'amp') {
+      const a = AMP_MODELS.find((x) => x[0] === r.model) || AMP_MODELS[0];
+      for (let i = 0; i < r.amps; i++) units.push({ kind: 'amp', u: a[3], n: a[2], o: 1 });
+      if (r.power) units.push({ kind: 'power', u: 1, o: 6 });
     } else {
-      const amp = AMP_MODELS.find((a) => a[0] === r.model) || AMP_MODELS[0];
-      for (let i = 0; i < r.amps; i++) faces.push({ kind: 'amp', u: amp[3], n: amp[2] });
-      faces.push({ kind: 'power', u: 1 });
+      const halves = [];
+      (r.gear || []).forEach(([id, qty]) => {
+        const g = gearById(id);
+        if (!g) return;
+        for (let i = 0; i < qty; i++) {
+          if (g[5]) halves.push({ kind: g[3], n: g[4] });
+          else units.push({ kind: g[3], u: g[6], n: g[4], o: RACK_ORDER[g[3]] ?? 3 });
+        }
+      });
+      for (let i = 0; i < halves.length; i += 2) units.push({ kind: halves[i].kind, u: 1, half: halves.slice(i, i + 2).length, n: 1, o: RACK_ORDER[halves[i].kind] ?? 1 });
+      units.sort((a, b) => a.o - b.o);
     }
-    units = faces.reduce((s, f) => s + f.u, 0);
-    let size = r.size;
-    if (size === 'auto') size = units <= 6 ? '6s' : units <= 12 ? '12' : '24';
-    const cap = size === '6s' ? 6 : +size;
-    const sleeve = size === '6s';
+    const cap = r.units;
+    const bays = r.wide === 2 ? 2 : 1;
+    const per = [[], []];
+    const used = [0, 0];
+    units.forEach((f) => {
+      const b = bays === 2 && used[0] + f.u > cap ? 1 : 0;
+      per[b].push(f);
+      used[b] += f.u;
+    });
+    const total = units.reduce((s, f) => s + f.u, 0);
+    const over = used[0] > cap || used[1] > cap;
+    const sleeve = cap <= 6;
     const H = cap * 1.75;
+    const mixes = units.filter((f) => f.kind === 'iem' || f.kind === 'spectera').reduce((s, f) => s + (f.half ? f.half : f.n), 0);
+    const rxCh = units.filter((f) => f.kind === 'rx').reduce((s, f) => s + (f.half ? f.half : f.n), 0);
+    const ampCh = units.filter((f) => f.kind === 'amp').reduce((s, f) => s + f.n, 0);
     return {
-      faces,
-      units,
-      cap,
-      over: units > cap,
-      w: 23.6,
+      total, cap, bays, over, mixes, rxCh, ampCh,
+      w: bays === 2 ? 45 : 23.6,
       d: sleeve ? 20 : 26,
-      h: sleeve ? H + 1.6 : H + 2 + 4,
-      mo: { open: true, faces, sleeve, castors: !sleeve, units: cap, bays: 1 },
-      label: r.type === 'iem' ? `IEM ${r.ways}-way` : `AMPS ×${r.amps}`,
+      h: sleeve ? H + 1.6 : H + 6,
+      mo: { open: true, faces: per[0], faces2: per[1], sleeve, castors: !sleeve, units: cap, bays },
     };
+  }
+  const rackTitle = (r) => (r.type === 'amp' ? 'Amp rack' : r.type === 'rf' ? 'RF rack' : 'IEM rack');
+  function rackLabel(r, b) {
+    if (r.type === 'amp') return `AMPS ×${r.amps}`;
+    if (r.type === 'rf') return `RF ${b.rxCh} ch`;
+    return `IEM ${b.mixes}-way`;
   }
   function applyRack(it, r) {
     const b = rackBuild(r);
@@ -1830,64 +1879,130 @@
     it.d = b.d;
     it.h = b.h;
     it.mo = { ...(it.mo || {}), ...b.mo };
-    if (!it.label || it.label === getDef(it.ref).name || /^(IEM \d|AMPS ×)/.test(it.label)) it.label = b.label;
+    if (!it.label || it.label === getDef(it.ref).name || /^(IEM \d|RF \d|AMPS ×)/.test(it.label)) it.label = rackLabel(r, b);
     return b;
   }
+  const mwBounds = () => { const mw = monWorld(); return { x1: mw.x - mw.w / 2, y1: mw.y - mw.d / 2, x2: mw.x + mw.w / 2, y2: mw.y + mw.d / 2 }; };
   // Put a piece in monitor world, making monitor world first if there isn't one.
   function placeInMonWorld(ref, over = {}) {
     const mw = monWorld() || addWorld('monitor');
     const it = makeItem(ref, snapV(mw.x), snapV(mw.y), over);
-    freeSpot(it, { x1: mw.x - mw.w / 2, y1: mw.y - mw.d / 2, x2: mw.x + mw.w / 2, y2: mw.y + mw.d / 2 });
+    freeSpot(it, mwBounds());
     return it;
   }
-  function addRack(type) {
-    const r = type === 'iem'
-      ? { type, system: 'shure-psm1000', ways: Math.max(2, needIem() || 8), size: 'auto' }
-      : { type, model: 'db-d80', amps: Math.max(1, Math.ceil((needAmpCh() || 8) / 4)), size: 'auto' };
-    const it = placeInMonWorld(type === 'iem' ? 'iem-rack' : 'rl-amprack');
-    const b = applyRack(it, r);
-    freeSpot(it, (() => { const mw = monWorld(); return { x1: mw.x - mw.w / 2, y1: mw.y - mw.d / 2, x2: mw.x + mw.w / 2, y2: mw.y + mw.d / 2 }; })());
-    sel = new Set([it.id]);
-    commit();
-    if (b.over) toast(`That needs ${b.units}U, more than the rack holds. Pick a bigger rack in the item card.`);
+  function newRack(type) {
+    if (type === 'amp') return { type, model: 'db-d80', amps: Math.max(1, Math.ceil((needAmpCh() || 8) / 4)), units: 12, wide: 1, power: true };
+    if (type === 'rf') return { type, units: 6, wide: 1, gear: [['sh-ad4q', 2], ['sh-ua845', 1], ['g-power', 1]] };
+    return { type, units: 6, wide: 1, gear: [['sh-pa821b', 1], ['sh-p10t', Math.max(1, Math.ceil((needIem() || 8) / 2))], ['g-power', 1]] };
+  }
+  // The rack pop-up. it = the rack being edited, or null for a new one.
+  function rackDialog(type, it) {
+    const r = clone(it ? it.rack : newRack(type));
+    const d = $('dlgBuild');
+    const opt = (list, cur) => list.map(([v, n]) => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${n}</option>`).join('');
+    const gearOpts = (cur) => {
+      const groups = [...new Set(RACK_GEAR.map((g) => g[1]))].filter((g) => (r.type === 'rf' ? !/in-ears|combiners/.test(g) : !/radio mic|distribution/.test(g)));
+      return groups.map((gr) => `<optgroup label="${esc(gr)}">${RACK_GEAR.filter((g) => g[1] === gr).map((g) => `<option value="${g[0]}"${g[0] === cur ? ' selected' : ''}>${esc(g[2])}</option>`).join('')}</optgroup>`).join('');
+    };
+    const draw = () => {
+      const b = rackBuild(r);
+      const caseRow = `<div class="row"><label class="fld"><span class="lbl">Case height</span><select data-rk="units">${opt(Array.from({ length: 24 }, (_, i) => [i + 1, `${i + 1}U${i + 1 <= 6 ? ' (sleeve)' : ''}`]), r.units)}</select></label>
+        <label class="fld"><span class="lbl">Width</span><select data-rk="wide">${opt([[1, 'Single wide'], [2, 'Double wide']], r.wide)}</select></label></div>`;
+      const used = `<p class="rk-sum${b.over ? ' bad' : ''}">${b.total}U of gear in ${b.bays === 2 ? 'two ' + b.cap + 'U bays' : 'a ' + b.cap + 'U case'}${b.over ? '. That is too much: make the case taller or double wide.' : '.'}${r.type === 'iem' ? ` Covers ${b.mixes} in-ear mix${b.mixes === 1 ? '' : 'es'} (you have ${needIem()}).` : r.type === 'rf' ? ` ${b.rxCh} radio mic channel${b.rxCh === 1 ? '' : 's'}.` : ` ${b.ampCh} amp channels (your wedges and fills need ${needAmpCh()}).`}</p>`;
+      if (r.type === 'amp') {
+        $('buildBody').innerHTML = `${caseRow}
+          <div class="row one"><label class="fld"><span class="lbl">Amplifier</span><select data-rk="model">${opt(AMP_MODELS.map((a) => [a[0], a[1]]), r.model)}</select></label></div>
+          <div class="row"><label class="fld"><span class="lbl">How many</span><select data-rk="amps">${opt(Array.from({ length: 12 }, (_, i) => [i + 1, i + 1]), r.amps)}</select></label><span></span></div>
+          <label class="check"><input type="checkbox" data-rk="power" ${r.power ? 'checked' : ''}/> Power distro (1U)</label>${used}`;
+      } else {
+        $('buildBody').innerHTML = `${caseRow}
+          <table class="list rk-gear"><thead><tr><th>Gear</th><th>How many</th><th></th></tr></thead><tbody>
+          ${r.gear.map(([id, q], i) => `<tr><td><select data-gi="${i}">${gearOpts(id)}</select></td><td><input type="number" min="1" max="24" data-gq="${i}" value="${q}"/></td><td><button class="icon-btn" data-gdel="${i}" title="Remove">×</button></td></tr>`).join('')}
+          </tbody></table>
+          <div class="btn-row"><button data-gadd="1">+ Add gear</button></div>${used}`;
+      }
+    };
+    $('buildTitle').textContent = (it ? 'Edit the ' : 'Add an ') + { iem: 'IEM rack', rf: 'RF rack', amp: 'amp rack' }[r.type];
+    $('buildIntro').textContent = r.type === 'amp' ? 'Pick the amps and the case. The rack goes in monitor world.' : 'Pick the case, then add the gear that goes in it. Half-rack units sit two to a shelf. The rack goes in monitor world.';
+    $('buildBody').onchange = (e) => {
+      const t = e.target;
+      if (t.dataset.rk) r[t.dataset.rk] = t.type === 'checkbox' ? t.checked : /units|wide|amps/.test(t.dataset.rk) ? +t.value : t.value;
+      if (t.dataset.gi) r.gear[+t.dataset.gi][0] = t.value;
+      if (t.dataset.gq) r.gear[+t.dataset.gq][1] = Math.max(1, Math.min(24, +t.value || 1));
+      draw();
+    };
+    $('buildBody').onclick = (e) => {
+      const t = e.target.closest('button');
+      if (!t) return;
+      if (t.dataset.gadd) r.gear.push([r.type === 'rf' ? 'sh-ad4q' : 'sh-p10t', 1]);
+      else if (t.dataset.gdel) r.gear.splice(+t.dataset.gdel, 1);
+      else return;
+      draw();
+    };
+    $('buildOk').onclick = () => {
+      d.close();
+      let item = it;
+      if (!item) item = placeInMonWorld(r.type === 'amp' ? 'rl-amprack' : 'iem-rack');
+      const b = applyRack(item, r);
+      if (!it) freeSpot(item, mwBounds());
+      sel = new Set([item.id]);
+      commit();
+      if (b.over) toast('The gear needs more room than the case has. Open the rack again to change it.');
+    };
+    draw();
+    d.showModal();
   }
   function rackPanel(it) {
     const r = it.rack;
     const b = rackBuild(r);
-    const opt = (list, cur) => list.map(([v, n]) => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${n}</option>`).join('');
-    const fill = `<p class="muted" style="font-size:12px;margin:4px 0 0">${b.units}U of gear in a ${b.cap === 6 ? '6U sleeve' : b.cap + 'U case'}.${b.over ? ' <b style="color:var(--danger)">Too much for this rack: pick a bigger one.</b>' : ''}</p>`;
-    if (r.type === 'iem') return `<h3>IEM rack</h3>
-      <div class="row one"><label class="fld"><span class="lbl">System</span><select id="pRkSys">${opt(IEM_SYSTEMS.map((s) => [s[0], s[1]]), r.system)}</select></label></div>
-      <div class="row"><label class="fld"><span class="lbl">Ways (mixes)</span><select id="pRkWays">${opt(IEM_WAYS.map((n) => [n, n + '-way']), r.ways)}</select></label><label class="fld"><span class="lbl">Rack</span><select id="pRkSize">${opt(RACK_SIZES, r.size)}</select></label></div>${fill}`;
-    return `<h3>Amp rack</h3>
-      <div class="row one"><label class="fld"><span class="lbl">Amplifier</span><select id="pRkAmp">${opt(AMP_MODELS.map((a) => [a[0], a[1]]), r.model)}</select></label></div>
-      <div class="row"><label class="fld"><span class="lbl">How many amps</span><select id="pRkAmps">${opt([1, 2, 3, 4, 5, 6, 8].map((n) => [n, n]), r.amps)}</select></label><label class="fld"><span class="lbl">Rack</span><select id="pRkSize">${opt(RACK_SIZES, r.size)}</select></label></div>
-      <p class="muted" style="font-size:12px;margin:4px 0 0">Your wedges and fills need ${needAmpCh()} amp channel${needAmpCh() === 1 ? '' : 's'}.</p>${fill}`;
+    const lines = r.type === 'amp' ? [`${r.amps} × ${(AMP_MODELS.find((a) => a[0] === r.model) || AMP_MODELS[0])[1]}`, r.power ? 'Power distro' : ''] : r.gear.map(([id, q]) => `${q} × ${(gearById(id) || [, , id])[2]}`);
+    return `<h3>${rackTitle(r)}</h3>
+      <p class="muted" style="font-size:12px;margin:0 0 6px">${b.cap}U ${b.bays === 2 ? 'double wide' : b.cap <= 6 ? 'sleeve' : 'case'}, ${b.total}U used${b.over ? ' <b style="color:var(--danger)">(too full)</b>' : ''}.<br/>${lines.filter(Boolean).map(esc).join('<br/>')}</p>
+      <div class="btn-row"><button data-act="rackEdit" class="primary">Edit rack…</button></div>`;
   }
-  function addMonDesk(ref) {
-    if (!ref) return;
-    const it = placeInMonWorld(ref);
-    sel = new Set([it.id]);
-    commit();
+
+  // Monitor desk pop-up: which desk and what it sits on. It goes in the middle
+  // of monitor world at 270°, its back to the stage (Mike, 23 Dec).
+  const MON_DESK_MOUNTS = [['table', 'On a table'], ['amprack', 'On top of the amp rack'], ['rack1', 'On a single 12U flight case'], ['rack2', 'On a double 12U flight case'], ['none', 'On its own']];
+  function deskDialog() {
+    const d = $('dlgBuild');
+    const desks = SP.library.filter((x) => x.cat === 'Mixing Desks').sort((a, b) => (a.id === 'mon-desk' ? -1 : b.id === 'mon-desk' ? 1 : 0));
+    $('buildTitle').textContent = 'Add the monitor desk';
+    $('buildIntro').textContent = 'Pick the desk and what it sits on. It goes in the middle of monitor world, facing the stage.';
+    $('buildBody').innerHTML = `<div class="row one"><label class="fld"><span class="lbl">Desk</span><select id="mdDesk">${desks.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></label></div>
+      <div class="rk-mounts">${MON_DESK_MOUNTS.map(([v, n], i) => `<label class="check"><input type="radio" name="mdMount" value="${v}" ${i === 0 ? 'checked' : ''}/> ${n}</label>`).join('')}</div>`;
+    $('buildBody').onchange = null;
+    $('buildBody').onclick = null;
+    $('buildOk').onclick = () => {
+      d.close();
+      const ref = $('mdDesk').value;
+      const mount = (document.querySelector('input[name="mdMount"]:checked') || {}).value || 'table';
+      const mw = monWorld() || addWorld('monitor');
+      const amp = state.items.find((i) => i.rack && i.rack.type === 'amp' && inWorld(i, mw));
+      const it = makeItem(ref, snapV(mw.x), snapV(mw.y), { label: getDef(ref).name.replace(/\s*\(.*\)$/, '') });
+      it.rot = 270;
+      if (getDef(ref).model === 'deskphoto') setDeskMount(it, mount === 'amprack' ? 'none' : mount);
+      if (mount === 'amprack') {
+        if (amp) { it.x = amp.x; it.y = amp.y; it.autoStack = true; }
+        else toast('There is no amp rack in monitor world yet, so the desk is on the floor. Add an amp rack and drag the desk onto it.');
+      }
+      sel = new Set([it.id]);
+      commit();
+    };
+    d.showModal();
   }
   function monGearPanel() {
     const mw = monWorld();
-    const racks = (type) => state.items.filter((i) => i.rack && i.rack.type === type);
-    const row = (i) => { const b = rackBuild(i.rack); return `<tr><td><span class="src" data-pick="${i.id}">${esc(i.label || getDef(i.ref).name)}</span></td><td>${b.cap === 6 ? '6U sleeve' : b.cap + 'U'}${b.over ? ' <b style="color:var(--danger)">too full</b>' : ''}</td></tr>`; };
+    const racks = (type) => state.items.filter((i) => i.rack && (i.rack.type || 'iem') === type);
+    const row = (i) => { const b = rackBuild(i.rack); return `<tr><td><span class="src" data-pick="${i.id}">${esc(i.label || getDef(i.ref).name)}</span></td><td>${b.cap}U${b.bays === 2 ? ' ×2' : ''}${b.over ? ' <b style="color:var(--danger)">too full</b>' : ''}</td></tr>`; };
     const list = (type) => (racks(type).length ? `<table class="list"><tbody>${racks(type).map(row).join('')}</tbody></table>` : '');
     const desks = state.items.filter((i) => getDef(i.ref).cat === 'Mixing Desks' && mw && inWorld(i, mw));
-    const deskOpts = SP.library.filter((d) => d.cat === 'Mixing Desks').sort((a, b) => (a.id === 'mon-desk' ? -1 : b.id === 'mon-desk' ? 1 : 0)).map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('');
-    const where = mw ? '' : '<p class="muted" style="font-size:12px;margin:0 0 6px">Monitor world is added for you, downstage left.</p>';
+    const cnt = (n) => (n ? ' · ' + n : '');
     return `
-      ${fold('monIem', 'IEM racks' + (racks('iem').length ? ' · ' + racks('iem').length : ''), `${where}${list('iem')}
-        <div class="btn-row"><button data-act="rackAdd" data-type="iem">+ Add IEM rack</button></div>
-        <p class="muted" style="font-size:12px;margin:4px 0 0">Pick the system, the number of ways and the rack (6U sleeve, 12U or 24U) in the item card. ${needIem()} in-ear mix${needIem() === 1 ? '' : 'es'} so far.</p>`, true)}
-      ${fold('monAmp', 'Amp racks' + (racks('amp').length ? ' · ' + racks('amp').length : ''), `${where}${list('amp')}
-        <div class="btn-row"><button data-act="rackAdd" data-type="amp">+ Add amp rack</button></div>
-        <p class="muted" style="font-size:12px;margin:4px 0 0">Wedges and fills need ${needAmpCh()} amp channel${needAmpCh() === 1 ? '' : 's'} (bi-amped ones take two).</p>`, true)}
-      ${fold('monDesk', 'Monitor desk' + (desks.length ? ' · ' + desks.length : ''), `${where}${desks.length ? `<table class="list"><tbody>${desks.map((i) => `<tr><td><span class="src" data-pick="${i.id}">${esc(i.label || getDef(i.ref).name)}</span></td></tr>`).join('')}</tbody></table>` : ''}
-        <div class="row one"><label class="fld"><span class="lbl">Desk</span><select id="monDeskPick">${deskOpts}</select></label></div>
-        <div class="btn-row"><button data-act="monDeskAdd">+ Add monitor desk</button></div>`, true)}`;
+      ${fold('mIem', 'IEM racks' + cnt(racks('iem').length), `${list('iem')}<div class="btn-row"><button data-act="rackAdd" data-type="iem">+ Add IEM rack</button></div>`)}
+      ${fold('mRf', 'RF racks' + cnt(racks('rf').length), `${list('rf')}<div class="btn-row"><button data-act="rackAdd" data-type="rf">+ Add RF rack</button></div>`)}
+      ${fold('mAmp', 'Amp racks' + cnt(racks('amp').length), `${list('amp')}<div class="btn-row"><button data-act="rackAdd" data-type="amp">+ Add amp rack</button></div>`)}
+      ${fold('mDesk', 'Monitor desk' + cnt(desks.length), `${desks.length ? `<table class="list"><tbody>${desks.map((i) => `<tr><td><span class="src" data-pick="${i.id}">${esc(i.label || getDef(i.ref).name)}</span></td></tr>`).join('')}</tbody></table>` : ''}<div class="btn-row"><button data-act="monDeskAdd">+ Add monitor desk</button></div>`)}`;
   }
 
   // Panel events
@@ -1921,17 +2036,6 @@
       case 'pE': if (it && ok()) it.elev = fromDisp(num()); break;
       case 'pRot': if (it && ok()) it.rot = ((num() % 360) + 360) % 360; break;
       case 'pDeskMount': if (it) setDeskMount(it, t.value); break;
-      case 'pRkSys': case 'pRkWays': case 'pRkSize': case 'pRkAmp': case 'pRkAmps':
-        if (it && it.rack) {
-          const r = { ...it.rack };
-          if (t.id === 'pRkSys') r.system = t.value;
-          if (t.id === 'pRkWays') r.ways = +t.value;
-          if (t.id === 'pRkSize') r.size = t.value;
-          if (t.id === 'pRkAmp') r.model = t.value;
-          if (t.id === 'pRkAmps') r.amps = +t.value;
-          applyRack(it, r);
-        }
-        break;
       case 'pStack': if (it) it.autoStack = t.checked; break;
       case 'pkRack': case 'pkFloors': case 'pkCrashes': case 'pkRide': case 'pkChina': case 'pkSplash': case 'pkDouble': case 'pkLefty':
         if (it) applyKit(it, readKitForm('pk'));
@@ -2153,8 +2257,9 @@
         break;
       }
       case 'addmix': mixDialog(); return;
-      case 'rackAdd': addRack(el.dataset.type); return;
-      case 'monDeskAdd': addMonDesk($('monDeskPick') && $('monDeskPick').value); return;
+      case 'rackAdd': rackDialog(el.dataset.type, null); return;
+      case 'rackEdit': { const it = items[0]; if (it && it.rack) rackDialog(it.rack.type || 'iem', it); return; }
+      case 'monDeskAdd': deskDialog(); return;
       case 'sortInputs': {
         const pos = (c) => { const it = c.itemId && getItem(c.itemId); return it ? it.x : 1e9; };
         const idx = new Map(state.channels.map((c, i) => [c.id, i]));
@@ -2278,7 +2383,7 @@
     const left = kind !== 'lighting';
     const wd = { id: uid('w'), kind, label: k.label + (n ? ' ' + (n + 1) : ''), w: k.w, d: k.d, h: kind === 'foh' ? 0 : st.height || 0 };
     if (kind === 'foh') Object.assign(wd, { x: st.w / 2, y: st.d + 60 * 12 });
-    else if (kind === 'monitor') Object.assign(wd, { x: st.w + k.w / 2 + 24 + n * (k.w + 24), y: st.d - k.d / 2 }); // downstage left (Mike, 23 Dec)
+    else if (kind === 'monitor') Object.assign(wd, { x: st.w + k.w / 2 + n * (k.w + 24), y: st.d - k.d / 2 }); // downstage left (Mike, 23 Dec)
     else Object.assign(wd, { x: left ? -k.w / 2 - 24 : st.w + k.w / 2 + 24, y: Math.min(st.d - k.d / 2, k.d / 2 + 24 + n * (k.d + 24)) });
     worlds().push(wd);
     return wd;
@@ -2982,10 +3087,10 @@
     const intro = '<p class="muted" style="font-size:12px;margin:0 0 6px">Add your stage boxes and drag them where they sit. Each input patches into its nearest box.</p>';
     const mwShort = p.mwA ? '' : '<p class="empty">No monitor world yet, so boxes have nothing to connect to.</p><div class="btn-row"><button data-act="worldAdd" data-kind="monitor" class="primary">+ Add monitor world</button></div>';
     if (part === 'monitors') return `
-      ${fold('monWorld', 'Monitor world', p.mwA ? `<p style="margin:0 0 6px"><b>${esc(p.mwA.label)}</b> · ${fmtLen(p.mwA.w)} wide × ${fmtLen(p.mwA.d)} deep · ${p.mwA.h ? fmtLen(p.mwA.h) + ' high' : 'floor level'}</p>
-      <div class="btn-row"><button data-act="engPlace">Click on the plot to move it</button><button data-act="gotoStage">Size and height…</button></div>` : `<p class="empty">No monitor world yet. It goes downstage left, 8 ft wide and 12 ft deep.</p><div class="btn-row"><button data-act="worldAdd" data-kind="monitor" class="primary">+ Add monitor world</button></div>`, true)}
+      ${fold('mWorld', 'Monitor world', p.mwA ? `<p style="margin:0 0 6px"><b>${esc(p.mwA.label)}</b> · ${fmtLen(p.mwA.w)} wide × ${fmtLen(p.mwA.d)} deep · ${p.mwA.h ? fmtLen(p.mwA.h) + ' high' : 'floor level'}</p>
+      <div class="btn-row"><button data-act="engPlace">Click on the plot to move it</button><button data-act="gotoStage">Size and height…</button></div>` : `<p class="empty">No monitor world yet. It goes downstage left, against the stage, 8 ft wide and 12 ft deep.</p><div class="btn-row"><button data-act="worldAdd" data-kind="monitor" class="primary">+ Add monitor world</button></div>`)}
       ${monGearPanel()}
-      ${fold('monSends', 'Monitor sends · ' + p.sends.length, p.sends.length ? `<table class="list"><thead><tr><th>Mix</th><th>To</th><th>Run</th><th>Cable</th></tr></thead><tbody>${sendRows}</tbody></table>` : `<p class="empty">${p.mw ? 'Wedges and fills with a mix show here.' : 'Add monitor world to work out the sends.'}</p>`)}
+      ${fold('mSends', 'Monitor sends · ' + p.sends.length, p.sends.length ? `<table class="list"><thead><tr><th>Mix</th><th>To</th><th>Run</th><th>Cable</th></tr></thead><tbody>${sendRows}</tbody></table>` : `<p class="empty">${p.mw ? 'Wedges and fills with a mix show here.' : 'Add monitor world to work out the sends.'}</p>`)}
 `;
     if (part === 'chans') return `
       <div class="h3-row"><h3>Channel list · ${p.inputs.length}</h3>${state.channels.length ? '<button class="clear-all" data-act="clearChans">Clear all</button>' : ''}</div>

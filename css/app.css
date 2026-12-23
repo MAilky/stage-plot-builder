@@ -473,3 +473,11 @@ details.fold > summary:hover h3 { color: #141416; }
 .appbar .donate-btn:hover { background: rgba(255,255,255,.12); border-color: #fff; }
 .appbar .donate-btn[hidden] { display: none; }
 @media (max-width: 700px) { .appbar .donate-btn { padding: 6px 10px; font-size: 12px; } }
+
+/* Rack and desk pop-ups (Mike, 23 Dec) */
+.dlg-build { width: min(560px, 96vw); }
+.rk-gear select { width: 100%; }
+.rk-gear input[type=number] { width: 4.5em; }
+.rk-sum { font-size: 13px; margin: 10px 0 0; padding: 8px 10px; background: #f3f3f5; border-radius: 6px; }
+.rk-sum.bad { background: #fdecea; color: #8c1d18; }
+.rk-mounts { display: grid; gap: 4px; margin-top: 8px; }
