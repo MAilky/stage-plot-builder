@@ -1826,6 +1826,7 @@
       <div class="row">${numField('setH', 'Drape height', setd().height, { min: 1 })}<span></span></div>
       <label class="check"><input type="checkbox" id="setWall" ${setd().wall ? 'checked' : ''}/> Video wall</label>
       <div class="row">${numField('setWW', 'Wall width', setd().wallW || state.stage.w, { min: 1 })}${numField('setWH', 'Wall height', setd().wallH || 12 * 12, { min: 1 })}</div>
+      <div class="row">${numField('setWX', 'Wall centre, from stage right', setd().wallX != null ? setd().wallX : state.stage.w / 2, { min: 0 })}${numField('setWB', 'Wall bottom, above the deck', setd().wallB || 0, { min: 0 })}</div>
       <div class="btn-row"><button data-act="backdropUpload">${setd().backdrop ? 'Replace wall picture' : 'Upload wall picture'}</button>${setd().backdrop ? '<button data-act="backdropRemove" class="danger">Remove picture</button>' : ''}</div>
       ${setd().backdrop ? `<img class="logo-prev" src="${setd().backdrop.img}" alt="Video wall picture"/>` : ''}
       <div class="row"><label class="fld"><span class="lbl">Picture fit</span><select id="setFit">${[['fit', 'Fit (whole picture, centred)'], ['fill', 'Fill (crop to cover)'], ['stretch', 'Stretch to the wall'], ['tile', 'Tile']].map(([v, n]) => `<option value="${v}"${setd().fit === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
@@ -2385,6 +2386,8 @@
       case 'setDW': if (ok() && num() > 0) setd().drapeW = fromDisp(num()); break;
       case 'setWW': if (ok() && num() > 0) setd().wallW = fromDisp(num()); break;
       case 'setWH': if (ok() && num() > 0) setd().wallH = fromDisp(num()); break;
+      case 'setWX': if (ok() && num() >= 0) setd().wallX = fromDisp(num()); break;
+      case 'setWB': if (ok() && num() >= 0) setd().wallB = fromDisp(num()); break;
       case 'rigTrim': if (ok() && num() > 0) rig().trim = fromDisp(num()); break;
       case 'rigPer': if (ok() && num() >= 2) rig().perTruss = Math.min(16, Math.round(num())); break;
       default: {
@@ -2794,9 +2797,9 @@
       s += `<text x="${f(st.w * 0.12)}" y="-10" font-family="Helvetica, Arial, sans-serif" font-size="6" font-weight="bold" text-anchor="middle" fill="#333">${esc(dm[0].toUpperCase())}</text>`;
     }
     if (sd && sd.wall) {
-      const ww = sd.wallW || st.w;
-      s += `<rect x="${f(st.w / 2 - ww / 2)}" y="-9" width="${f(ww)}" height="3" fill="#2a4a6a"/>`;
-      s += `<text x="${f(st.w * 0.88)}" y="-12" font-family="Helvetica, Arial, sans-serif" font-size="6" font-weight="bold" text-anchor="middle" fill="#2a4a6a">VIDEO WALL</text>`;
+      const ww = sd.wallW || st.w, wx = sd.wallX != null ? sd.wallX : st.w / 2;
+      s += `<rect x="${f(wx - ww / 2)}" y="-9" width="${f(ww)}" height="3" fill="#2a4a6a"/>`;
+      s += `<text x="${f(wx)}" y="-12" font-family="Helvetica, Arial, sans-serif" font-size="6" font-weight="bold" text-anchor="middle" fill="#2a4a6a">VIDEO WALL</text>`;
     }
     const r = state.rig;
     trussLines().forEach(([k, lab, y]) => {

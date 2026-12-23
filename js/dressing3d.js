@@ -148,7 +148,7 @@
       } else {
         screen = new T.Mesh(new T.PlaneGeometry(W, Hh), new T.MeshStandardMaterial({ map: testCardTexture(T), roughness: 0.6, emissive: 0xffffff, emissiveMap: testCardTexture(T), emissiveIntensity: 0.35 }));
       }
-      screen.position.set(st.w / 2, H + Hh / 2, -2);
+      screen.position.set(sd.wallX != null ? sd.wallX : st.w / 2, H + (sd.wallB || 0) + Hh / 2, -2);
       screen.receiveShadow = true;
       root.add(screen);
     }
