@@ -107,10 +107,10 @@
   }
   // The drape mesh: W wide and Hh high, with FOLDS waves across it. The folds are deeper at
   // the bottom, the way a hung curtain flares out.
-  function curtainGeometry(T, W, Hh) {
+  function curtainGeometry(T, W, Hh, scale = 1) {
     const g = new T.PlaneGeometry(W, Hh, FOLDS * 12, 16);
     const pos = g.attributes.position;
-    const amp = Math.min(W, Hh) * 0.012; // smaller waves
+    const amp = Math.min(W, Hh) * 0.012 * scale; // smaller waves
     for (let i = 0; i < pos.count; i++) {
       const u = pos.getX(i) / W + 0.5, v = pos.getY(i) / Hh + 0.5;
       const z = amp * (0.55 + 0.45 * v) * Math.sin(u * FOLDS * Math.PI * 2 + 0.35);
@@ -185,6 +185,31 @@
         c.position.set(st.w / 2 - W / 2 + (k * W) / FOLDS, H + Hh + 0.6, -4);
         root.add(c);
       }
+    }
+    if (sd.band && sd.band.img) {
+      // a custom band hung in front of the drape: fabric with a slight wave. The picture fills it, cropped to keep its shape.
+      const b = sd.band;
+      const W = b.w || st.w, Hh = b.h || 96;
+      const dz = b.dz != null ? b.dz : 4;
+      const z = -4 + dz;
+      const mat = dropMaterial(T, 'white');
+      const tx = imageTexture(T, b.img).clone();
+      tx.wrapS = tx.wrapT = T.ClampToEdgeWrapping;
+      tx.repeat.set(1, 1);
+      tx.offset.set(0, 0);
+      const pAr = W / Hh, ar = b.ar || pAr;
+      if (ar > pAr) { tx.repeat.set(pAr / ar, 1); tx.offset.set((1 - pAr / ar) / 2, 0); }
+      else { tx.repeat.set(1, ar / pAr); tx.offset.set(0, (1 - ar / pAr) / 2); }
+      tx.needsUpdate = true;
+      mat.map = tx;
+      mat.color.set(0xffffff);
+      mat.side = T.DoubleSide;
+      mat.needsUpdate = true;
+      const band = new T.Mesh(curtainGeometry(T, W, Hh, 0.35), mat);
+      band.position.set(b.x != null ? b.x : st.w / 2, SP.stage.deckAt(st, z) + (b.b || 0) + Hh / 2, z);
+      band.castShadow = true;
+      band.receiveShadow = true;
+      root.add(band);
     }
     if (sd.wall) {
       // the video wall sits just in front of the drape, on the deck

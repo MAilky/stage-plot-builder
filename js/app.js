@@ -1852,6 +1852,9 @@
         <div class="row">${worldNum('lx', 'Edge from stage right', w.x - w.w / 2)}${worldNum('fy', 'Front edge from stage front', state.stage.d - w.y - w.d / 2)}</div>
       </div>`).join('')}
       <div class="btn-row"><button data-act="worldAdd" data-kind="monitor">+ Monitor world</button><button data-act="worldAdd" data-kind="lighting">+ Lighting world</button><button data-act="worldAdd" data-kind="wingSR">+ SR wing</button><button data-act="worldAdd" data-kind="wingSL">+ SL wing</button><button data-act="worldAdd" data-kind="backwing">+ Upstage back wing</button><button data-act="worldAdd" data-kind="foh">+ FOH</button></div>`, worlds().length > 0)}
+      ${fold('stBand', 'Custom backdrop (fabric, in front of the drape)', `
+      <p class="muted" style="font-size:12px;margin-top:0">Your own backdrop picture, hung on fabric in front of the drape. It has a slight fabric wave. Set its size and where it stands.</p>
+      ${bandPanel()}`, false)}
       ${fold('stBackdrop', 'Backdrop / Video Wall', `
       <p class="muted" style="font-size:12px;margin-top:0">A drape sits upstage. A video wall sits just in front of it. Tick either or both; each has its own size.</p>
       <label class="check"><input type="checkbox" id="setDrape" ${setd().drape ? 'checked' : ''}/> Drape (upstage)</label>
@@ -2527,6 +2530,11 @@
       case 'setWH': if (ok() && num() > 0) setd().wallH = fromDisp(num()); break;
       case 'setWX': if (ok() && num() >= 0) setd().wallX = fromDisp(num()); break;
       case 'setWB': if (ok() && num() >= 0) setd().wallB = fromDisp(num()); break;
+      case 'setBW': if (ok() && num() > 0 && setd().band) setd().band.w = fromDisp(num()); break;
+      case 'setBH': if (ok() && num() > 0 && setd().band) setd().band.h = fromDisp(num()); break;
+      case 'setBX': if (ok() && num() >= 0 && setd().band) setd().band.x = fromDisp(num()); break;
+      case 'setBB': if (ok() && num() >= 0 && setd().band) setd().band.b = fromDisp(num()); break;
+      case 'setBD': if (ok() && num() >= 0 && setd().band) setd().band.dz = fromDisp(num()); break;
       case 'rigTrim': if (ok() && num() > 0) rig().trim = fromDisp(num()); break;
       case 'rigPer': if (ok() && num() >= 2) rig().perTruss = Math.min(16, Math.round(num())); break;
       default: {
@@ -2799,6 +2807,13 @@
       case 'bgRemove': state.bg = null; break;
       case 'backdropUpload': return pickImage((url, img) => { setd().backdrop = { img: url, ar: img.naturalWidth / img.naturalHeight }; setd().wall = true; commit(); }, 2400);
       case 'backdropRemove': setd().backdrop = null; break;
+      case 'bandUpload': return pickImage((url, img) => {
+        const old = setd().band || {};
+        const w = state.stage.w;
+        setd().band = { img: url, ar: img.naturalWidth / img.naturalHeight, w: old.w || w, h: old.h || 96, x: old.x != null ? old.x : w / 2, b: old.b || 0, dz: old.dz != null ? old.dz : 4 };
+        commit();
+      }, 2400);
+      case 'bandRemove': setd().band = null; break;
       case 'logoUpload': return pickImage((url) => { state.info.logo = url; commit(); }, 800);
       case 'logoRemove': state.info.logo = null; break;
       case 'kitFinish': { const it = items[0]; if (it) it.mo = { ...(it.mo || {}), finish: el.dataset.v }; break; }
@@ -2809,6 +2824,16 @@
   }
 
   // Read an image file, shrinking big photos so the plot file stays small.
+  // Custom backdrop (band) controls: upload, then size and position.
+  function bandPanel() {
+    const b = state.set && state.set.band;
+    if (!b || !b.img) return '<div class="btn-row"><button data-act="bandUpload">Upload backdrop picture</button></div>';
+    return `<div class="btn-row"><button data-act="bandUpload">Replace backdrop picture</button><button data-act="bandRemove" class="danger">Remove backdrop</button></div>
+      <img class="logo-prev" src="${b.img}" alt="Custom backdrop picture"/>
+      <div class="row">${numField('setBW', 'Width', b.w || state.stage.w, { min: 1 })}${numField('setBH', 'Height', b.h || 96, { min: 1 })}</div>
+      <div class="row">${numField('setBX', 'Centre, from stage right', b.x != null ? b.x : state.stage.w / 2, { min: 0 })}${numField('setBB', 'Bottom, above the deck', b.b || 0, { min: 0 })}</div>
+      <div class="row one">${numField('setBD', 'Distance downstage of the drape', b.dz != null ? b.dz : 4, { min: 0 })}</div>`;
+  }
   function pickImage(cb, maxPx) {
     const input = $('fileImage');
     input.value = '';
@@ -3861,6 +3886,7 @@
     if (s.bg) { s.bg = null; dropped = true; }
     if (s.info && isPic(s.info.logo)) { s.info.logo = null; dropped = true; }
     if (s.set && isPic(s.set.backdrop)) { s.set.backdrop = null; dropped = true; }
+    if (s.set && s.set.band && isPic(s.set.band.img)) { s.set.band = null; dropped = true; }
     if (s.skins && Object.keys(s.skins).length) dropped = true;
     delete s.skins;
     delete s.skinSrc;
