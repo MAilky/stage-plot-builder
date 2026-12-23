@@ -1392,6 +1392,7 @@
       ${isText ? `<div class="row one"><label class="fld"><span class="lbl">${it.ref === 'area' ? 'Area label' : 'Text'}</span><textarea id="pText" rows="2">${esc(it.o.text || '')}</textarea></label></div>` : ''}
       <div class="row one">${textField('pLabel', 'Label on plot', it.label, def.name)}</div>
       <label class="check"><input type="checkbox" id="pShowLabel" ${it.showLabel ? 'checked' : ''}/> Show label under item</label>
+      ${it.ref === 'area' ? areaLookPanel(it) : ''}
       <h3>Position</h3>
       <div class="row">${numField('pX', 'From stage right edge', it.x)}${numField('pY', 'From front edge', fromFront)}</div>
       <h3>Rotation</h3>
@@ -1414,6 +1415,26 @@
       <h3>Arrange</h3>
       <div class="btn-row"><button data-act="dup">Duplicate</button><button data-act="${it.lock ? 'unlock' : 'lock'}">${it.lock ? 'Unlock' : 'Lock'}</button><button data-act="addinput" title="Add an input for this item">+ Input</button><button data-act="del" class="danger">Delete</button></div>
       <div class="layer-row"><span class="lbl">Layer</span><button data-act="back" title="Send to back ( [ )">⤓</button><button data-act="down" title="Send backward">↓</button><button data-act="up" title="Bring forward">↑</button><button data-act="front" title="Bring to front ( ] )">⤒</button></div>`;
+  }
+
+  // Area look (Mike, 23 Dec): box colour or none, text colour, and a warning pattern
+  function areaLookPanel(it) {
+    const o = it.o || {};
+    const hasFill = !!(o.fill && o.fill !== 'none');
+    const hz = o.hazard || 'none';
+    return `<h3>Look</h3>
+      <div class="row">
+        <label class="fld"><span class="lbl">Box colour</span><input type="color" id="pFill" value="${hasFill ? o.fill : '#ffffff'}" ${hasFill ? '' : 'disabled'}/></label>
+        <label class="check"><input type="checkbox" id="pFillNone" ${hasFill ? '' : 'checked'}/> No fill (outline only)</label>
+      </div>
+      <div class="row">
+        <label class="fld"><span class="lbl">Text colour</span><input type="color" id="pTextCol" value="${o.textColor || '#111113'}"/></label>
+        <label class="fld"><span class="lbl">Warning pattern</span><select id="pHazard">
+          <option value="none" ${hz === 'none' ? 'selected' : ''}>None</option>
+          <option value="border" ${hz === 'border' ? 'selected' : ''}>Border: black and yellow tape</option>
+          <option value="fill" ${hz === 'fill' ? 'selected' : ''}>Fill: whole area hatched</option>
+        </select></label>
+      </div>`;
   }
 
   // Drum kits are a set, real size (Mike, 17 Dec): no stretching
@@ -2336,6 +2357,8 @@
     const num = () => parseFloat(t.value);
     const ok = () => Number.isFinite(num());
     switch (t.id) {
+      case 'pFill': if (it) it.o = { ...(it.o || {}), fill: t.value }; break;
+      case 'pTextCol': if (it) it.o = { ...(it.o || {}), textColor: t.value }; break;
       case 'pText':
         if (it) {
           it.o.text = t.value;
@@ -2453,6 +2476,10 @@
       case 'pShowLabel': if (it) it.showLabel = t.checked; break;
       case 'pAspect': if (it) it.aspect = t.checked; break;
       case 'pFlip': if (it) it.flip = t.checked; break;
+      case 'pFillNone': if (it) { it.o = { ...(it.o || {}), fill: t.checked ? 'none' : (it.o && it.o.fill && it.o.fill !== 'none' ? it.o.fill : '#ffffff') }; } break;
+      case 'pFill': if (it) it.o = { ...(it.o || {}), fill: t.value }; break;
+      case 'pTextCol': if (it) it.o = { ...(it.o || {}), textColor: t.value }; break;
+      case 'pHazard': if (it) it.o = { ...(it.o || {}), hazard: t.value }; break;
       case 'pBend': if (it) { it.mo = { ...(it.mo || {}), bend: +t.value }; if (it.run) relinkRun(it.run); } break;
       case 'cbType': barrierOpts().type = t.value; break;
       case 'cbFollow': barrierOpts().follow = t.checked; break;

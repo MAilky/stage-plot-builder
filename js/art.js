@@ -30,12 +30,12 @@
   const pline = (pts, s) => `<polyline points="${pts.map((p) => f(p[0]) + ',' + f(p[1])).join(' ')}"${s}/>`;
   const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   function text(x, y, t, size, opts = {}) {
-    return `<text x="${f(x)}" y="${f(y)}" font-family="Helvetica, Arial, sans-serif" font-size="${f(size)}" font-weight="${opts.bold ? 'bold' : 'normal'}" text-anchor="middle" dominant-baseline="central" fill="${INK}">${esc(t)}</text>`;
+    return `<text x="${f(x)}" y="${f(y)}" font-family="Helvetica, Arial, sans-serif" font-size="${f(size)}" font-weight="${opts.bold ? 'bold' : 'normal'}" text-anchor="middle" dominant-baseline="central" fill="${opts.fill || INK}">${esc(t)}</text>`;
   }
   // Label that fits inside a w x h box.
-  function fitText(x, y, t, w, h, max = 99) {
+  function fitText(x, y, t, w, h, max = 99, fill) {
     const size = Math.min(max, h * 0.42, (w * 1.7) / Math.max(String(t).length, 1));
-    return size > 0.6 ? text(x, y, t, size, { bold: true }) : '';
+    return size > 0.6 ? text(x, y, t, size, { bold: true, fill }) : '';
   }
 
   // Map a path written in 0..1 coordinates into a box.
@@ -791,7 +791,49 @@
 
   // Text and area are drawn specially by the renderer, but give them art for thumbnails.
   A.text = (w, h, sw, o) => fitText(w / 2, h / 2, o.text || 'Text', w, h * 2, 999);
-  A.area = (w, h, sw, o) => rect(0, 0, w, h, st(sw * 0.8, 'none').replace('stroke-linecap="round"', `stroke-dasharray="${f(sw * 5)} ${f(sw * 3)}"`), 2) + (o.text ? fitText(w / 2, h / 2, o.text, w * 0.8, h * 0.4, 14) : '');
+  // Warning tape: black and yellow diagonal stripes over the whole box.
+  function hazardStripes(w, h, band) {
+    let s = `<rect x="0" y="0" width="${f(w)}" height="${f(h)}" fill="#f5c400"/>`;
+    for (let x = -h; x < w + h; x += band * 2) {
+      s += `<path d="M ${f(x)} 0 L ${f(x + h)} ${f(h)}" stroke="#111" stroke-width="${f(band)}" fill="none"/>`;
+    }
+    return s;
+  }
+  // Area: an outlined box with an optional fill colour, a label in its own colour,
+  // and a warning pattern. o.hazard 'border' = tape round the edge, 'fill' = whole box.
+  A.area = (w, h, sw, o) => {
+    const ink = o.textColor || INK;
+    const fillCol = o.fill && o.fill !== 'none' ? o.fill : null;
+    const hz = o.hazard === 'border' || o.hazard === 'fill';
+    let s = '';
+    if (hz) {
+      const tape = o.hazard === 'fill' ? 0 : Math.max(sw * 3, Math.min(w, h) * 0.12);
+      const id = `hz${Math.round(w * 10)}_${Math.round(h * 10)}_${tape > 0 ? 'b' : 'f'}_${Math.round(tape * 10)}`;
+      const frame = tape > 0
+        ? `M0 0 H${f(w)} V${f(h)} H0 Z M${f(tape)} ${f(tape)} V${f(h - tape)} H${f(w - tape)} V${f(tape)} Z`
+        : `M0 0 H${f(w)} V${f(h)} H0 Z`;
+      s += `<defs><clipPath id="${id}"><path d="${frame}" clip-rule="evenodd"/></clipPath></defs>`;
+      s += `<g clip-path="url(#${id})">${hazardStripes(w, h, Math.max(sw * 2, Math.min(w, h) * 0.06))}</g>`;
+      if (tape > 0 && fillCol) s += `<rect x="${f(tape)}" y="${f(tape)}" width="${f(w - 2 * tape)}" height="${f(h - 2 * tape)}" fill="${fillCol}"/>`;
+      s += rect(0, 0, w, h, st(sw, 'none'), 0);
+    } else {
+      if (fillCol) s += `<rect x="0" y="0" width="${f(w)}" height="${f(h)}" fill="${fillCol}"/>`;
+      s += rect(0, 0, w, h, st(sw * 0.8, 'none').replace('stroke-linecap="round"', `stroke-dasharray="${f(sw * 5)} ${f(sw * 3)}"`), 2);
+    }
+    if (o.text) {
+      const tw = w * 0.8, th = h * 0.4;
+      const size = Math.min(14, th * 0.42, (tw * 1.7) / Math.max(String(o.text).length, 1));
+      if (size > 0.6) {
+        if (hz) {
+          // text sits on a white chip so it reads over the tape
+          const cw = String(o.text).length * size * 0.62 + size * 1.2, ch = size * 1.6;
+          s += `<rect x="${f(w / 2 - cw / 2)}" y="${f(h / 2 - ch / 2)}" width="${f(cw)}" height="${f(ch)}" rx="${f(size * 0.3)}" fill="#fff" stroke="#111" stroke-width="${f(sw * 0.6)}"/>`;
+        }
+        s += text(w / 2, h / 2, o.text, size, { bold: true, fill: ink });
+      }
+    }
+    return s;
+  };
 
   SP.art = A;
   SP.artUtil = {
