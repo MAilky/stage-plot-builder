@@ -106,6 +106,51 @@
     }
   }
 
+  // Named rack gear, top to bottom (monitor world racks, Mike 23 Dec):
+  // IEM transmitters (full or half width), an antenna combiner, amps and a
+  // power distro. Plain fronts with screens, knobs and LEDs, no logos.
+  function rackFaces(g, x, yTop, z, faces, seed) {
+    let y = yTop;
+    faces.forEach((f, i) => {
+      const hh = f.u * 1.75 - 0.08;
+      const cy = y - hh / 2 - 0.04;
+      const dark = f.kind === 'amp' ? 0x141416 : f.kind === 'power' ? 0x1d1d20 : 0x202125;
+      box(g, 19, hh, 0.3, std(dark, 0.45, 0.35, { key: 'rf' + dark }), x, cy, z);
+      paintedFace(g, 17.2, hh * 0.86, `rf|${f.kind}|${f.u}|${f.n || 0}`, 14, (c, cw, ch) => {
+        c.fillStyle = '#1b1c1f';
+        c.fillRect(0, 0, cw, ch);
+        const lcd = (x0, w0) => { c.fillStyle = '#0d3550'; c.fillRect(x0, ch * 0.22, w0, ch * 0.56); c.fillStyle = '#7fd0ff'; c.fillRect(x0 + 3, ch * 0.36, w0 * 0.55, 2); c.fillRect(x0 + 3, ch * 0.56, w0 * 0.35, 2); };
+        const knob = (cx, r0) => { c.fillStyle = '#0a0a0a'; c.beginPath(); c.arc(cx, ch / 2, r0, 0, PI * 2); c.fill(); c.strokeStyle = '#555'; c.lineWidth = 1; c.stroke(); };
+        const led = (cx, cy0, col) => { c.fillStyle = col; c.fillRect(cx, cy0, 3, 3); };
+        if (f.kind === 'iem' || f.kind === 'iemhalf') {
+          const n = f.kind === 'iemhalf' ? 2 : Math.max(1, Math.min(f.n || 2, 4));
+          const seg = cw / n;
+          for (let k = 0; k < n; k++) {
+            const x0 = k * seg;
+            if (k) { c.fillStyle = '#0b0b0c'; c.fillRect(x0 - 1, 0, 2, ch); }
+            lcd(x0 + seg * 0.08, seg * 0.38);
+            knob(x0 + seg * 0.62, Math.min(ch * 0.3, seg * 0.08));
+            for (let l = 0; l < 4; l++) led(x0 + seg * 0.76 + l * 5, ch * 0.4, l < 3 ? '#3aff6a' : '#ffd23a');
+            c.fillStyle = '#d8d8d8'; c.font = `${Math.floor(ch * 0.2)}px sans-serif`; c.fillText('TX', x0 + seg * 0.84, ch * 0.75);
+          }
+        } else if (f.kind === 'combiner') {
+          for (let k = 0; k < 8; k++) led(cw * (0.12 + k * 0.05), ch * 0.45, '#3aa0ff');
+          c.fillStyle = '#d8d8d8'; c.font = `${Math.floor(ch * 0.32)}px sans-serif`; c.fillText('ANTENNA COMBINER', cw * 0.55, ch * 0.62);
+        } else if (f.kind === 'amp') {
+          for (let k = 0; k < 26; k++) { c.fillStyle = '#060606'; c.fillRect(cw * (0.04 + k * 0.022), ch * 0.15, cw * 0.012, ch * 0.7); }
+          lcd(cw * 0.66, cw * 0.14);
+          const n = f.n || 4;
+          for (let k = 0; k < n; k++) for (let l = 0; l < 3; l++) led(cw * (0.83 + k * (0.14 / n)), ch * (0.3 + l * 0.17), l ? '#3aff6a' : '#ff4d3a');
+        } else if (f.kind === 'power') {
+          for (let k = 0; k < 6; k++) { c.fillStyle = '#0a0a0a'; c.fillRect(cw * (0.1 + k * 0.12), ch * 0.2, cw * 0.07, ch * 0.6); }
+          led(cw * 0.86, ch * 0.45, '#ff4d3a'); led(cw * 0.9, ch * 0.45, '#3aff6a');
+        }
+      }, x, cy, z + 0.17, { glow: 0.2 });
+      [-1, 1].forEach((sd) => box(g, 0.5, hh * 0.7, 1.2, MAT.chrome(), x + sd * 8.9, cy, z + 0.6));
+      y -= f.u * 1.75;
+    });
+  }
+
   S.define('rackcase', {
     build(g, o, w, h, d) {
       const bays = o.bays || 1;
@@ -125,7 +170,8 @@
           const x = -w / 2 + 1 + inner / 2 + b * (inner + 1.2);
           plane(g, inner, H - 2, std(0x050505, 1, 0, { key: 'void' }), x, y0 + H / 2, z - 0.4);
           [-1, 1].forEach((s) => box(g, 0.9, H - 2, 0.4, std(0x1a1a1a, 0.5, 0.5, { key: 'rail' }), x + s * 9.75, y0 + H / 2, z));
-          rackGear(g, x, y0 + 1, z + 0.1, Math.floor((H - 2) / 1.75), 101 + b * 7 + (o.seed || 0));
+          if (o.faces) rackFaces(g, x, y0 + H - 1, z + 0.1, o.faces, o.seed || 0);
+          else rackGear(g, x, y0 + 1, z + 0.1, Math.floor((H - 2) / 1.75), 101 + b * 7 + (o.seed || 0));
         }
       } else {
         shell(g, w, H, d, y0, { lidFront: lidF });

@@ -219,6 +219,11 @@
     const set = new Set(ids);
     state.items = state.items.filter((i) => !set.has(i.id));
     state.channels = state.channels.filter((c) => !set.has(c.itemId));
+    state.mixes.forEach((m) => {
+      if (!set.has(m.itemId)) return;
+      const other = state.items.find((i) => i.mixOf === m.id);
+      if (other) { m.itemId = other.id; delete other.mixOf; }
+    });
     state.mixes = state.mixes.filter((m) => !set.has(m.itemId));
     ids.forEach((id) => sel.delete(id));
   }
@@ -358,7 +363,8 @@
     return parts.join(', ');
   }
   function mixNumber(itemId) {
-    const i = state.mixes.findIndex((m) => m.itemId === itemId);
+    const it = getItem(itemId);
+    const i = state.mixes.findIndex((m) => m.itemId === itemId || (it && it.mixOf && m.id === it.mixOf));
     return i >= 0 ? i + 1 : 0;
   }
 
@@ -980,11 +986,12 @@
   // Tidy-up (22 Dec): a clicked-in item used to land on the last one, and with
   // auto stack it then sat on top of it in 3D. Move it to the nearest clear
   // spot on the stage instead. Dragged-in items stay where they are dropped.
-  function freeSpot(it) {
+  function freeSpot(it, area) {
     const others = state.items.filter((o) => o !== it && !isUnder(getDef(o.ref), o.ref)).map(aabb);
     const hits = (x, y) => {
       const a = aabb({ ...it, x, y });
-      if (a.x1 < 0 || a.x2 > state.stage.w || a.y1 < 0 || a.y2 > state.stage.d) return true;
+      const B = area || { x1: 0, y1: 0, x2: state.stage.w, y2: state.stage.d };
+      if (a.x1 < B.x1 || a.x2 > B.x2 || a.y1 < B.y1 || a.y2 > B.y2) return true;
       return others.some((b) => a.x1 < b.x2 - 1 && a.x2 > b.x1 + 1 && a.y1 < b.y2 - 1 && a.y2 > b.y1 + 1);
     };
     if (!hits(it.x, it.y)) return;
@@ -1304,7 +1311,7 @@
     const sw = (a, html) => (a === 'stage' || a === 'engineer' ? unitRow(a) : `<div class="units-bar">${unitSwitch(a)}</div>`) + inUnits(a, () => html());
     if (tab === 'stage') body.innerHTML = sw('stage', stagePanel);
     else if (tab === 'inputs') body.innerHTML = inputsPanel() + inUnits('engineer', () => engineerPanel('chans'));
-    else if (tab === 'monitors') body.innerHTML = monitorsPanel() + sw('engineer', () => engineerPanel('monitors'));
+    else if (tab === 'monitors') body.innerHTML = sw('engineer', () => monitorsPanel() + engineerPanel('monitors'));
     else if (tab === 'engineer') body.innerHTML = sw('engineer', () => engineerPanel('io'));
     else if (tab === 'info') body.innerHTML = infoPanel();
     else body.innerHTML = '';
@@ -1385,7 +1392,7 @@
       <div class="row one">${textField('pLabel', 'Label on plot', it.label, def.name)}</div>
       <label class="check"><input type="checkbox" id="pShowLabel" ${it.showLabel ? 'checked' : ''}/> Show label under item</label>
       <h3>Position</h3>
-      <div class="row">${numField('pX', 'From stage left edge', it.x)}${numField('pY', 'From front edge', fromFront)}</div>
+      <div class="row">${numField('pX', 'From stage right edge', it.x)}${numField('pY', 'From front edge', fromFront)}</div>
       <h3>Rotation</h3>
       ${dialPicker(it.rot)}
       <div class="row three">
@@ -1397,6 +1404,7 @@
       ${def.kitSetup || (def.model === 'drumkit' && it.mo && it.mo.fixed) ? kitSetupPanel(it) : ''}
       ${def.model === 'drumkit' ? kitLookPanel(it, def) : ''}
       ${def.model === 'deskphoto' ? deskMountPanel(it, def) : ''}
+      ${it.rack ? rackPanel(it) : ''}
       ${fold('itemSize', 'Size and height', sizeBody)}
       ${nCh ? `<h3>Inputs</h3><p class="muted" style="font-size:12px;margin:0">Adds ${nCh} channel${nCh > 1 ? 's' : ''} (${channelNumbers(it.id)}) to the input list. <a role="button" tabindex="0" class="linkish" data-act="gotoInputs">Edit inputs</a></p>` : ''}
       <h3>Arrange</h3>
@@ -1570,7 +1578,7 @@
       ${worlds().map((w) => `<div class="world-card" data-wid="${w.id}">
         <div class="row" style="grid-template-columns:1fr auto"><input data-wf="label" value="${esc(w.label)}"/><button data-act="worldDel" data-id="${w.id}" class="danger" title="Remove">×</button></div>
         <div class="row three">${worldNum('w', 'Width', w.w)}${worldNum('d', 'Depth', w.d)}${worldNum('h', 'Height', w.h)}</div>
-        <div class="row">${worldNum('lx', 'Left edge from stage left', w.x - w.w / 2)}${worldNum('fy', 'Front edge from stage front', state.stage.d - w.y - w.d / 2)}</div>
+        <div class="row">${worldNum('lx', 'Edge from stage right', w.x - w.w / 2)}${worldNum('fy', 'Front edge from stage front', state.stage.d - w.y - w.d / 2)}</div>
       </div>`).join('')}
       <div class="btn-row"><button data-act="worldAdd" data-kind="monitor">+ Monitor world</button><button data-act="worldAdd" data-kind="lighting">+ Lighting world</button><button data-act="worldAdd" data-kind="foh">+ FOH</button><button data-act="worldAdd" data-kind="wing">+ Wing</button></div>`, worlds().length > 0)}
       ${fold('stBackdrop', 'Backdrop', `
@@ -1627,14 +1635,23 @@
       .map((m, i) => {
         const it = m.itemId ? getItem(m.itemId) : null;
         return `<tr data-mx="${m.id}"><td class="num">${i + 1}</td>
-        <td><input data-f="name" value="${esc(m.name)}" placeholder="Who is it for?"/>${it ? `<span class="src" data-pick="${it.id}">${esc(it.label || getDef(it.ref).name)}</span>` : ''}</td>
+        <td><input data-f="name" value="${esc(m.name)}" placeholder="Who is it for?"/>${it ? `<span class="src" data-pick="${it.id}">${esc(mixSummary(m, it))}</span>` : ''}</td>
         <td><input data-f="notes" value="${esc(m.notes)}" placeholder="What's in it"/></td>
         <td class="act"><button data-mv="-1">↑</button><button data-mv="1">↓</button><button data-rm>×</button></td></tr>`;
       })
       .join('');
     return `<h3>Monitor mixes · ${state.mixes.length}</h3>
-      ${state.mixes.length ? `<table class="list"><thead><tr><th>#</th><th>Mix</th><th>Contents</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="empty">Each wedge, side fill or in-ear pack you place adds a mix here. Mix numbers show on the plot as M1, M2…</p>'}
-      <div class="btn-row"><button data-act="addmix">+ Add mix</button></div>`;
+      ${state.mixes.length ? `<table class="list"><thead><tr><th>#</th><th>Mix</th><th>Contents</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="empty">Press Add mix to say who it is for, where it goes and which monitor. It lands on the plan, ready to drag. Monitors placed from Equipment add a mix too.</p>'}
+      <div class="btn-row"><button data-act="addmix" class="primary">+ Add mix</button></div>`;
+  }
+  function mixSummary(m, it) {
+    const def = getDef(it.ref);
+    const bits = [];
+    if (m.loc) bits.push(m.loc);
+    bits.push((m.pair ? 'Pair of ' : '') + def.name.replace(/\s*\(.*\)$/, ''));
+    if (m.kind === 'iem') bits.push(m.stereo ? 'stereo' : 'mono');
+    else if (m.amp) bits.push(m.amp === 'bi' ? 'bi-amp' : 'single amp');
+    return bits.join(' · ');
   }
 
   function infoPanel() {
@@ -1649,6 +1666,228 @@
       <h3>Logo</h3>
       ${i.logo ? `<img class="logo-prev" src="${i.logo}" alt="Logo"/>` : ''}
       <div class="btn-row"><button data-act="logoUpload">${i.logo ? 'Replace logo' : 'Upload logo'}</button>${i.logo ? '<button data-act="logoRemove" class="danger">Remove</button>' : ''}</div>`;
+  }
+
+  // ---- Monitors (Mike, 23 Dec) ----------------------------------------------
+  // "Add mix" asks what the mix is (number, name, where it goes, single or
+  // pair, bi-amped or single amp, which monitor) and puts it on the plan.
+  // Monitor world holds the IEM racks, amp racks and the monitor desk.
+  const MON_KINDS = [
+    ['wedge', 'Wedge', (d) => d.art === 'wedge' || d.art === 'wedge2' || /wedge/i.test(d.name)],
+    ['iem', 'In-ears (IEM)', (d) => /iem|bodypack/.test(d.art) || /in-ear/i.test(d.name)],
+    ['sidefill', 'Side fill', (d) => /side ?fill/i.test(d.name)],
+    ['drumfill', 'Drum fill', (d) => /drum ?fill/i.test(d.name)],
+    ['other', 'Other speaker', () => true],
+  ];
+  const monKindOf = (d) => (MON_KINDS.find(([, , t]) => t(d)) || MON_KINDS[4])[0];
+  const monModels = (kind) => SP.library.filter((d) => d.mon && (kind === 'other' ? !['wedge', 'iem', 'sidefill', 'drumfill'].includes(monKindOf(d)) : monKindOf(d) === kind));
+  const MON_SPOTS = ['DSR', 'DSC', 'DSL', 'MSR', 'MSC', 'MSL', 'USR', 'USC', 'USL', 'Drums', 'Keys', 'Off SR', 'Off SL'];
+  const ampChannels = (m) => (m.kind === 'iem' ? 0 : (m.amp === 'bi' ? 2 : 1) * (m.pair ? 2 : 1));
+
+  function mixForm(m) {
+    const kinds = MON_KINDS.map(([v, n]) => `<option value="${v}"${m.kind === v ? ' selected' : ''}>${n}</option>`).join('');
+    const models = monModels(m.kind).map((d) => `<option value="${esc(d.id)}"${m.model === d.id ? ' selected' : ''}>${esc(d.name)}</option>`).join('');
+    const iem = m.kind === 'iem';
+    return `<div class="row"><label class="fld"><span class="lbl">Mix</span><input id="mxNum" value="Mix ${m.num}" disabled/></label>${textField('mxName', 'Name (who it is for)', m.name, 'e.g. Lead vocal')}</div>
+      <div class="row"><label class="fld"><span class="lbl">Location</span><input id="mxLoc" list="mxSpots" value="${esc(m.loc || '')}" placeholder="e.g. DSC, Drums, Keys"/><datalist id="mxSpots">${MON_SPOTS.map((s) => `<option value="${s}">`).join('')}</datalist></label>
+      <label class="fld"><span class="lbl">Type</span><select id="mxKind">${kinds}</select></label></div>
+      <div class="row one"><label class="fld"><span class="lbl">Monitor</span><select id="mxModel">${models}</select></label></div>
+      <div class="row">
+        <label class="fld"><span class="lbl">${iem ? 'Mix' : 'How many'}</span><select id="mxPair">${iem ? `<option value="0"${!m.stereo ? ' selected' : ''}>Mono</option><option value="1"${m.stereo ? ' selected' : ''}>Stereo</option>` : `<option value="0"${!m.pair ? ' selected' : ''}>Single</option><option value="1"${m.pair ? ' selected' : ''}>Pair</option>`}</select></label>
+        ${iem ? '<span></span>' : `<label class="fld"><span class="lbl">Amping</span><select id="mxAmp"><option value="single"${m.amp !== 'bi' ? ' selected' : ''}>Single amp (one channel each)</option><option value="bi"${m.amp === 'bi' ? ' selected' : ''}>Bi-amp (two channels each)</option></select></label>`}
+      </div>`;
+  }
+  function readMixForm(m) {
+    const v = (id) => ($(id) ? $(id).value : '');
+    m.name = v('mxName').trim();
+    m.loc = v('mxLoc').trim();
+    const kind = v('mxKind') || m.kind;
+    if (kind !== m.kind) { m.kind = kind; m.model = (monModels(kind)[0] || {}).id; return true; }
+    m.model = v('mxModel') || m.model;
+    if (m.kind === 'iem') { m.stereo = v('mxPair') === '1'; m.pair = false; } else { m.pair = v('mxPair') === '1'; m.amp = v('mxAmp') || 'single'; }
+    return false;
+  }
+  function mixDialog() {
+    const d = $('dlgMix');
+    const m = { num: state.mixes.length + 1, name: '', loc: '', kind: 'wedge', model: (monModels('wedge')[0] || {}).id, pair: false, amp: 'single' };
+    const draw = () => { $('mixDlgBody').innerHTML = mixForm(m); $('mxName') && $('mxName').focus(); };
+    $('mixDlgBody').onchange = (e) => { if (e.target.id === 'mxKind' && readMixForm(m)) draw(); };
+    $('mixDlgOk').onclick = () => { readMixForm(m); d.close(); placeMix(m); };
+    draw();
+    d.showModal();
+  }
+  const makeProbe = (ref) => { const d = getDef(ref); return { id: 'probe', ref, x: 0, y: 0, w: d.w, d: d.d, rot: 0 }; };
+  // Where a monitor goes: in front of the named spot, facing the performer.
+  function placeMix(m) {
+    const def = getDef(m.model);
+    if (!def || !m.model) return toast('Pick a monitor first.');
+    const st = state.stage;
+    const name = m.name || def.name;
+    // "Drums" and "Keys" find the kit or the keyboard even when it is called something else
+    const loc = String(m.loc || '').toLowerCase();
+    const byKind = /drum|kit/.test(loc) ? state.items.find((i) => getDef(i.ref).model === 'drumkit' || getDef(i.ref).kitSetup) : /key|piano|synth/.test(loc) ? state.items.find((i) => getDef(i.ref).cat === 'Keys / Pianos') : null;
+    const p = byKind ? { x: byKind.x, y: byKind.y, item: true } : posPoint(m.loc);
+    const n = m.kind === 'iem' ? 1 : m.pair ? 2 : 1;
+    const it0 = p && p.item ? state.items.find((i) => i.x === p.x && i.y === p.y) : null;
+    let x = p ? p.x : st.w / 2, y = p ? p.y : st.d - def.d / 2 - 6;
+    let rot = 0; // a wedge's speaker already faces upstage, towards whoever it is for
+    if (m.kind === 'drumfill' && it0) {
+      // beside the kit, level with the drummer
+      x = it0.x - it0.w / 2 - def.w / 2 - 6;
+      y = it0.y - it0.d * 0.15;
+    } else if (m.kind === 'sidefill') {
+      x = x <= st.w / 2 ? def.d / 2 + 6 : st.w - def.d / 2 - 6;
+      y = p ? p.y : st.d * 0.45;
+      rot = x < st.w / 2 ? 90 : 270;
+    } else if (it0 && m.kind !== 'iem') {
+      y = Math.min(st.d - def.d / 2 - 2, it0.y + it0.d / 2 + def.d / 2 + 8); // in front of them
+    }
+    // find room for the whole pair, then put the two side by side
+    const gap = 3;
+    const span = { ...makeProbe(m.model), x: snapV(x), y: snapV(y), rot, w: n * def.w + (n - 1) * gap };
+    freeSpot(span);
+    const made = [];
+    for (let k = 0; k < n; k++) {
+      const off = n === 2 ? (k ? 1 : -1) * (def.w / 2 + gap / 2) : 0;
+      const rad = (rot * Math.PI) / 180;
+      const it = makeItem(m.model, span.x + off * Math.cos(rad), span.y + off * Math.sin(rad), { label: name });
+      it.rot = rot;
+      made.push(it);
+    }
+    // makeItem added one mix per monitor; keep a single mix for the pair
+    const ids = new Set(made.map((i) => i.id));
+    state.mixes = state.mixes.filter((x2) => !ids.has(x2.itemId));
+    const mix = { id: uid('m'), itemId: made[0].id, name, notes: '', loc: m.loc, kind: m.kind, pair: !!m.pair, stereo: !!m.stereo, amp: m.kind === 'iem' ? '' : m.amp, model: m.model };
+    state.mixes.push(mix);
+    made.slice(1).forEach((i) => (i.mixOf = mix.id));
+    sel = new Set(made.map((i) => i.id));
+    commit();
+    toast(`Mix ${state.mixes.length} added${m.loc ? ' at ' + m.loc : ''}. Drag it wherever it goes.`);
+  }
+
+  // IEM transmitters and amps: what fits in one rack unit.
+  const IEM_SYSTEMS = [
+    ['shure-adtq', 'Shure Axient Digital PSM, ADTQ (4 mixes per 1U)', 4, 1],
+    ['shure-adtd', 'Shure Axient Digital PSM, ADTD (2 mixes per 1U)', 2, 1],
+    ['shure-psm1000', 'Shure PSM 1000, P10T (2 mixes per 1U)', 2, 1],
+    ['shure-psm900', 'Shure PSM 900, P9T (half rack, 2 per 1U)', 2, 1],
+    ['shure-psm300', 'Shure PSM 300, P3T (half rack, 2 per 1U)', 2, 1],
+    ['senn-spectera', 'Sennheiser Spectera base station (1U)', 16, 1],
+    ['senn-2000', 'Sennheiser 2000 IEM, SR 2050 (2 mixes per 1U)', 2, 1],
+    ['senn-g4', 'Sennheiser ew IEM G4, SR IEM G4 (half rack, 2 per 1U)', 2, 1],
+    ['senn-g3', 'Sennheiser ew 300 IEM G3, SR 300 (half rack, 2 per 1U)', 2, 1],
+  ];
+  const AMP_MODELS = [
+    ['db-d80', 'd&b D80 (4 channels, 2U)', 4, 2],
+    ['db-d40', 'd&b D40 (4 channels, 2U)', 4, 2],
+    ['la-la12x', 'L-Acoustics LA12X (4 channels, 2U)', 4, 2],
+    ['la-la4x', 'L-Acoustics LA4X (4 channels, 1U)', 4, 1],
+    ['ps-x8', 'Powersoft X8 (8 channels, 1U)', 8, 1],
+    ['lg-plm20000q', 'Lab.gruppen PLM 20000Q (4 channels, 2U)', 4, 2],
+  ];
+  const RACK_SIZES = [['auto', 'Smallest that fits'], ['6s', '6U in a sleeve'], ['12', '12U rack case'], ['24', '24U rack case']];
+  const IEM_WAYS = [2, 4, 6, 8, 12, 16, 24];
+  const needAmpCh = () => state.mixes.reduce((s, m) => s + ampChannels(m), 0);
+  const needIem = () => state.mixes.filter((m) => m.kind === 'iem').length;
+
+  // Work out the faces (top to bottom), the size and the case for a rack.
+  function rackBuild(r) {
+    const faces = [];
+    let units;
+    if (r.type === 'iem') {
+      const sys = IEM_SYSTEMS.find((s) => s[0] === r.system) || IEM_SYSTEMS[0];
+      const tx = Math.max(1, Math.ceil(r.ways / sys[2]));
+      if (r.system !== 'senn-spectera') faces.push({ kind: 'combiner', u: 1 });
+      for (let i = 0; i < tx; i++) faces.push({ kind: sys[2] === 2 && /psm900|psm300|g4|g3/.test(sys[0]) ? 'iemhalf' : 'iem', u: sys[3], n: Math.min(sys[2], r.ways - i * sys[2]) });
+      faces.push({ kind: 'power', u: 1 });
+    } else {
+      const amp = AMP_MODELS.find((a) => a[0] === r.model) || AMP_MODELS[0];
+      for (let i = 0; i < r.amps; i++) faces.push({ kind: 'amp', u: amp[3], n: amp[2] });
+      faces.push({ kind: 'power', u: 1 });
+    }
+    units = faces.reduce((s, f) => s + f.u, 0);
+    let size = r.size;
+    if (size === 'auto') size = units <= 6 ? '6s' : units <= 12 ? '12' : '24';
+    const cap = size === '6s' ? 6 : +size;
+    const sleeve = size === '6s';
+    const H = cap * 1.75;
+    return {
+      faces,
+      units,
+      cap,
+      over: units > cap,
+      w: 23.6,
+      d: sleeve ? 20 : 26,
+      h: sleeve ? H + 1.6 : H + 2 + 4,
+      mo: { open: true, faces, sleeve, castors: !sleeve, units: cap, bays: 1 },
+      label: r.type === 'iem' ? `IEM ${r.ways}-way` : `AMPS ×${r.amps}`,
+    };
+  }
+  function applyRack(it, r) {
+    const b = rackBuild(r);
+    it.rack = r;
+    it.w = b.w;
+    it.d = b.d;
+    it.h = b.h;
+    it.mo = { ...(it.mo || {}), ...b.mo };
+    if (!it.label || it.label === getDef(it.ref).name || /^(IEM \d|AMPS ×)/.test(it.label)) it.label = b.label;
+    return b;
+  }
+  // Put a piece in monitor world, making monitor world first if there isn't one.
+  function placeInMonWorld(ref, over = {}) {
+    const mw = monWorld() || addWorld('monitor');
+    const it = makeItem(ref, snapV(mw.x), snapV(mw.y), over);
+    freeSpot(it, { x1: mw.x - mw.w / 2, y1: mw.y - mw.d / 2, x2: mw.x + mw.w / 2, y2: mw.y + mw.d / 2 });
+    return it;
+  }
+  function addRack(type) {
+    const r = type === 'iem'
+      ? { type, system: 'shure-psm1000', ways: Math.max(2, needIem() || 8), size: 'auto' }
+      : { type, model: 'db-d80', amps: Math.max(1, Math.ceil((needAmpCh() || 8) / 4)), size: 'auto' };
+    const it = placeInMonWorld(type === 'iem' ? 'iem-rack' : 'rl-amprack');
+    const b = applyRack(it, r);
+    freeSpot(it, (() => { const mw = monWorld(); return { x1: mw.x - mw.w / 2, y1: mw.y - mw.d / 2, x2: mw.x + mw.w / 2, y2: mw.y + mw.d / 2 }; })());
+    sel = new Set([it.id]);
+    commit();
+    if (b.over) toast(`That needs ${b.units}U, more than the rack holds. Pick a bigger rack in the item card.`);
+  }
+  function rackPanel(it) {
+    const r = it.rack;
+    const b = rackBuild(r);
+    const opt = (list, cur) => list.map(([v, n]) => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${n}</option>`).join('');
+    const fill = `<p class="muted" style="font-size:12px;margin:4px 0 0">${b.units}U of gear in a ${b.cap === 6 ? '6U sleeve' : b.cap + 'U case'}.${b.over ? ' <b style="color:var(--danger)">Too much for this rack: pick a bigger one.</b>' : ''}</p>`;
+    if (r.type === 'iem') return `<h3>IEM rack</h3>
+      <div class="row one"><label class="fld"><span class="lbl">System</span><select id="pRkSys">${opt(IEM_SYSTEMS.map((s) => [s[0], s[1]]), r.system)}</select></label></div>
+      <div class="row"><label class="fld"><span class="lbl">Ways (mixes)</span><select id="pRkWays">${opt(IEM_WAYS.map((n) => [n, n + '-way']), r.ways)}</select></label><label class="fld"><span class="lbl">Rack</span><select id="pRkSize">${opt(RACK_SIZES, r.size)}</select></label></div>${fill}`;
+    return `<h3>Amp rack</h3>
+      <div class="row one"><label class="fld"><span class="lbl">Amplifier</span><select id="pRkAmp">${opt(AMP_MODELS.map((a) => [a[0], a[1]]), r.model)}</select></label></div>
+      <div class="row"><label class="fld"><span class="lbl">How many amps</span><select id="pRkAmps">${opt([1, 2, 3, 4, 5, 6, 8].map((n) => [n, n]), r.amps)}</select></label><label class="fld"><span class="lbl">Rack</span><select id="pRkSize">${opt(RACK_SIZES, r.size)}</select></label></div>
+      <p class="muted" style="font-size:12px;margin:4px 0 0">Your wedges and fills need ${needAmpCh()} amp channel${needAmpCh() === 1 ? '' : 's'}.</p>${fill}`;
+  }
+  function addMonDesk(ref) {
+    if (!ref) return;
+    const it = placeInMonWorld(ref);
+    sel = new Set([it.id]);
+    commit();
+  }
+  function monGearPanel() {
+    const mw = monWorld();
+    const racks = (type) => state.items.filter((i) => i.rack && i.rack.type === type);
+    const row = (i) => { const b = rackBuild(i.rack); return `<tr><td><span class="src" data-pick="${i.id}">${esc(i.label || getDef(i.ref).name)}</span></td><td>${b.cap === 6 ? '6U sleeve' : b.cap + 'U'}${b.over ? ' <b style="color:var(--danger)">too full</b>' : ''}</td></tr>`; };
+    const list = (type) => (racks(type).length ? `<table class="list"><tbody>${racks(type).map(row).join('')}</tbody></table>` : '');
+    const desks = state.items.filter((i) => getDef(i.ref).cat === 'Mixing Desks' && mw && inWorld(i, mw));
+    const deskOpts = SP.library.filter((d) => d.cat === 'Mixing Desks').sort((a, b) => (a.id === 'mon-desk' ? -1 : b.id === 'mon-desk' ? 1 : 0)).map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('');
+    const where = mw ? '' : '<p class="muted" style="font-size:12px;margin:0 0 6px">Monitor world is added for you, downstage left.</p>';
+    return `
+      ${fold('monIem', 'IEM racks' + (racks('iem').length ? ' · ' + racks('iem').length : ''), `${where}${list('iem')}
+        <div class="btn-row"><button data-act="rackAdd" data-type="iem">+ Add IEM rack</button></div>
+        <p class="muted" style="font-size:12px;margin:4px 0 0">Pick the system, the number of ways and the rack (6U sleeve, 12U or 24U) in the item card. ${needIem()} in-ear mix${needIem() === 1 ? '' : 'es'} so far.</p>`, true)}
+      ${fold('monAmp', 'Amp racks' + (racks('amp').length ? ' · ' + racks('amp').length : ''), `${where}${list('amp')}
+        <div class="btn-row"><button data-act="rackAdd" data-type="amp">+ Add amp rack</button></div>
+        <p class="muted" style="font-size:12px;margin:4px 0 0">Wedges and fills need ${needAmpCh()} amp channel${needAmpCh() === 1 ? '' : 's'} (bi-amped ones take two).</p>`, true)}
+      ${fold('monDesk', 'Monitor desk' + (desks.length ? ' · ' + desks.length : ''), `${where}${desks.length ? `<table class="list"><tbody>${desks.map((i) => `<tr><td><span class="src" data-pick="${i.id}">${esc(i.label || getDef(i.ref).name)}</span></td></tr>`).join('')}</tbody></table>` : ''}
+        <div class="row one"><label class="fld"><span class="lbl">Desk</span><select id="monDeskPick">${deskOpts}</select></label></div>
+        <div class="btn-row"><button data-act="monDeskAdd">+ Add monitor desk</button></div>`, true)}`;
   }
 
   // Panel events
@@ -1682,6 +1921,17 @@
       case 'pE': if (it && ok()) it.elev = fromDisp(num()); break;
       case 'pRot': if (it && ok()) it.rot = ((num() % 360) + 360) % 360; break;
       case 'pDeskMount': if (it) setDeskMount(it, t.value); break;
+      case 'pRkSys': case 'pRkWays': case 'pRkSize': case 'pRkAmp': case 'pRkAmps':
+        if (it && it.rack) {
+          const r = { ...it.rack };
+          if (t.id === 'pRkSys') r.system = t.value;
+          if (t.id === 'pRkWays') r.ways = +t.value;
+          if (t.id === 'pRkSize') r.size = t.value;
+          if (t.id === 'pRkAmp') r.model = t.value;
+          if (t.id === 'pRkAmps') r.amps = +t.value;
+          applyRack(it, r);
+        }
+        break;
       case 'pStack': if (it) it.autoStack = t.checked; break;
       case 'pkRack': case 'pkFloors': case 'pkCrashes': case 'pkRide': case 'pkChina': case 'pkSplash': case 'pkDouble': case 'pkLefty':
         if (it) applyKit(it, readKitForm('pk'));
@@ -1902,7 +2152,9 @@
         if (tab !== 'inputs') setTab('inputs');
         break;
       }
-      case 'addmix': state.mixes.push({ id: uid('m'), itemId: null, name: 'Mix ' + (state.mixes.length + 1), notes: '' }); break;
+      case 'addmix': mixDialog(); return;
+      case 'rackAdd': addRack(el.dataset.type); return;
+      case 'monDeskAdd': addMonDesk($('monDeskPick') && $('monDeskPick').value); return;
       case 'sortInputs': {
         const pos = (c) => { const it = c.itemId && getItem(c.itemId); return it ? it.x : 1e9; };
         const idx = new Map(state.channels.map((c, i) => [c.id, i]));
@@ -2010,7 +2262,7 @@
   // Off-stage areas: monitor world, lighting world, wings. Each has a size and
   // a floor height, and sits beside (or below) the stage on the venue floor.
   const WORLD_KINDS = {
-    monitor: { label: 'Monitor world', w: 12 * 12, d: 8 * 12 },
+    monitor: { label: 'Monitor world', w: 8 * 12, d: 12 * 12 },
     lighting: { label: 'Lighting world', w: 10 * 12, d: 8 * 12 },
     foh: { label: 'FOH', w: 16 * 12, d: 10 * 12 },
     wing: { label: 'Wing', w: 16 * 12, d: 16 * 12 },
@@ -2026,6 +2278,7 @@
     const left = kind !== 'lighting';
     const wd = { id: uid('w'), kind, label: k.label + (n ? ' ' + (n + 1) : ''), w: k.w, d: k.d, h: kind === 'foh' ? 0 : st.height || 0 };
     if (kind === 'foh') Object.assign(wd, { x: st.w / 2, y: st.d + 60 * 12 });
+    else if (kind === 'monitor') Object.assign(wd, { x: st.w + k.w / 2 + 24 + n * (k.w + 24), y: st.d - k.d / 2 }); // downstage left (Mike, 23 Dec)
     else Object.assign(wd, { x: left ? -k.w / 2 - 24 : st.w + k.w / 2 + 24, y: Math.min(st.d - k.d / 2, k.d / 2 + 24 + n * (k.d + 24)) });
     worlds().push(wd);
     return wd;
@@ -2628,7 +2881,7 @@
     if (mw) {
       state.mixes.forEach((m, i) => {
         const it = m.itemId && getItem(m.itemId);
-        if (!it) return;
+        if (!it || m.kind === 'iem' || /iem|bodypack/.test(getDef(it.ref).art || '')) return; // in-ears are wireless
         const pts = routePts(mw, it, -4 - (i % 3) * 2);
         const len = runLen(mw, it, pts);
         sends.push({ mix: i + 1, name: m.name, it, pts, len, cable: pickSize(len) });
@@ -2729,11 +2982,10 @@
     const intro = '<p class="muted" style="font-size:12px;margin:0 0 6px">Add your stage boxes and drag them where they sit. Each input patches into its nearest box.</p>';
     const mwShort = p.mwA ? '' : '<p class="empty">No monitor world yet, so boxes have nothing to connect to.</p><div class="btn-row"><button data-act="worldAdd" data-kind="monitor" class="primary">+ Add monitor world</button></div>';
     if (part === 'monitors') return `
-      <h3>Monitor world</h3>
-      ${p.mwA ? `<p style="margin:0 0 6px"><b>${esc(p.mwA.label)}</b> · ${fmtLen(p.mwA.w)} × ${fmtLen(p.mwA.d)} · ${p.mwA.h ? fmtLen(p.mwA.h) + ' high' : 'floor level'}</p>
-      <div class="btn-row"><button data-act="engPlace">Click on the plot to move it</button><button data-act="gotoStage">Size and height…</button></div>` : `<p class="empty">No monitor world yet, so no box links or monitor sends.</p><div class="btn-row"><button data-act="worldAdd" data-kind="monitor" class="primary">+ Add monitor world</button></div>`}
-      <h3>Monitor sends · ${p.sends.length}</h3>
-      ${p.sends.length ? `<table class="list"><thead><tr><th>Mix</th><th>To</th><th>Run</th><th>Cable</th></tr></thead><tbody>${sendRows}</tbody></table>` : `<p class="empty">${p.mw ? 'Wedges, fills and IEM packs with a mix show here.' : 'Add monitor world to work out the sends.'}</p>`}
+      ${fold('monWorld', 'Monitor world', p.mwA ? `<p style="margin:0 0 6px"><b>${esc(p.mwA.label)}</b> · ${fmtLen(p.mwA.w)} wide × ${fmtLen(p.mwA.d)} deep · ${p.mwA.h ? fmtLen(p.mwA.h) + ' high' : 'floor level'}</p>
+      <div class="btn-row"><button data-act="engPlace">Click on the plot to move it</button><button data-act="gotoStage">Size and height…</button></div>` : `<p class="empty">No monitor world yet. It goes downstage left, 8 ft wide and 12 ft deep.</p><div class="btn-row"><button data-act="worldAdd" data-kind="monitor" class="primary">+ Add monitor world</button></div>`, true)}
+      ${monGearPanel()}
+      ${fold('monSends', 'Monitor sends · ' + p.sends.length, p.sends.length ? `<table class="list"><thead><tr><th>Mix</th><th>To</th><th>Run</th><th>Cable</th></tr></thead><tbody>${sendRows}</tbody></table>` : `<p class="empty">${p.mw ? 'Wedges and fills with a mix show here.' : 'Add monitor world to work out the sends.'}</p>`)}
 `;
     if (part === 'chans') return `
       <div class="h3-row"><h3>Channel list · ${p.inputs.length}</h3>${state.channels.length ? '<button class="clear-all" data-act="clearChans">Clear all</button>' : ''}</div>
