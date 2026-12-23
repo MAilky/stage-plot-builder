@@ -3151,6 +3151,9 @@
 
   // Boot
   (function boot() {
+    // Donate button (Mike, 23 Dec): a plain link to his PayPal, shown only once the link is set
+    const donate = (SP.config && SP.config.donateUrl) || '';
+    if (/^https:\/\//.test(donate)) { $('btnDonate').href = donate; $('btnDonate').hidden = false; }
     const resume = SP.unlock.start(); // back from the payment page
     if (VIEW_ONLY) return bootViewOnly();
     // Mike (16 Dec): always open on an empty stage with a backdrop. The plot

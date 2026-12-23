@@ -9,4 +9,4 @@
      planIds: the Wix pricing plan(s) that unlock the app; the first one is sold.
      licenceUrl: server/licence-issuer.gs deployed as a web app; empty hides the desktop key. */
 window.SP = window.SP || {};
-window.SP.config = Object.assign({ aiUrl: 'https://script.google.com/macros/s/AKfycbwGwMfmN3WGNu404jo7sR2MuzvPaS9WTqpJNgME047KChhpmqu4iE_zWauFlEe6weLbjQ/exec', unlock: { on: false, clientId: '322f86ea-ff0e-464c-b489-ddfc1c59bec4', planIds: ['ef0fd07e-83b0-46be-83fb-faf6e2730809'], price: '£9.99', licenceUrl: '' } }, window.SP.config || {});
+window.SP.config = Object.assign({ donateUrl: '', aiUrl: 'https://script.google.com/macros/s/AKfycbwGwMfmN3WGNu404jo7sR2MuzvPaS9WTqpJNgME047KChhpmqu4iE_zWauFlEe6weLbjQ/exec', unlock: { on: false, clientId: '322f86ea-ff0e-464c-b489-ddfc1c59bec4', planIds: ['ef0fd07e-83b0-46be-83fb-faf6e2730809'], price: '£9.99', licenceUrl: '' } }, window.SP.config || {});

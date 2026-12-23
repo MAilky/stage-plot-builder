@@ -494,3 +494,9 @@ details.fold > summary:hover h3 { color: #141416; }
 .insp-head { gap: 6px; }
 .insp-head b { flex: 1; }
 .insp-units .unit-switch { transform: scale(.92); }
+
+/* Donate link (Mike, 23 Dec) */
+.appbar .donate-btn { color: #fff; text-decoration: none; border: 1px solid rgba(255,255,255,.55); border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 14px; white-space: nowrap; }
+.appbar .donate-btn:hover { background: rgba(255,255,255,.12); border-color: #fff; }
+.appbar .donate-btn[hidden] { display: none; }
+@media (max-width: 700px) { .appbar .donate-btn { padding: 6px 10px; font-size: 12px; } }
