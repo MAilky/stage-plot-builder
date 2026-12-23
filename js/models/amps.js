@@ -148,18 +148,15 @@
           g.fill();
         }
     }],
-    // wheat-coloured weave for an acoustic amp
-    wheat: [2, (g, w, h, r) => {
-      g.fillStyle = '#a88a58';
+    // dark brown weave for an acoustic amp
+    coffee: [1.8, (g, w, h, r) => {
+      g.fillStyle = '#2b1c11';
       g.fillRect(0, 0, w, h);
-      for (let x = 0; x < w; x += 6) {
-        g.fillStyle = `rgba(232,208,160,${0.4 + r() * 0.3})`;
-        g.fillRect(x, 0, 3, h);
-      }
-      for (let y = 0; y < h; y += 6) {
-        g.fillStyle = `rgba(60,40,18,${0.35 + r() * 0.25})`;
-        g.fillRect(0, y, w, 2);
-      }
+      for (let y = 0; y < h; y += 8)
+        for (let x = 0; x < w; x += 8) {
+          g.fillStyle = (x + y) % 16 === 0 ? `rgba(128,94,62,${0.5 + r() * 0.3})` : `rgba(86,60,38,${0.5 + r() * 0.3})`;
+          g.fillRect(x + 1, y + 1, 5, 5);
+        }
     }],
   };
   // a cloth panel w × h inches, the weave at its real size
@@ -419,28 +416,35 @@
 
   /* ----------------------------------------------- blackface combos */
 
-  const BF_NAMES = ['VOLUME', 'TREBLE', 'MIDDLE', 'BASS', 'VOLUME', 'TREBLE', 'BASS', 'REVERB', 'SPEED', 'INTENSITY', 'MASTER'];
-  // the black control panel across the top of a blackface front
+  // the black control panel across the top of a blackface front: a normal channel
+  // and a vibrato channel, each with its own inputs, then the name and the lamp
   function blackFace(g, o, w, ph, py, z) {
     const pw = w - 2;
     const n = o.knobs || 10;
-    const x0 = -pw * 0.34, x1 = pw * 0.2;
-    const r = Math.min(0.62, ((x1 - x0) / Math.max(1, n - 1)) * 0.4);
+    const first = n >= 11 ? 4 : 3;
+    const names = n >= 11
+      ? ['VOLUME', 'TREBLE', 'MIDDLE', 'BASS', 'VOLUME', 'TREBLE', 'MIDDLE', 'BASS', 'REVERB', 'SPEED', 'INTENSITY']
+      : ['VOLUME', 'TREBLE', 'BASS', 'VOLUME', 'TREBLE', 'BASS', 'REVERB', 'SPEED', 'INTENSITY', 'MASTER'];
+    const x0 = -pw * 0.35, x1 = pw * 0.21, gap = 1.8;
+    const step = (x1 - x0) / (n - 1 + gap);
+    const at = (i) => x0 + step * (i + (i >= first ? gap : 0));
+    const r = Math.min(0.62, step * 0.42);
     const nameFrom = x1 + r * 1.14 + 0.2, nameTo = pw * 0.462 - 0.7;
+    const inputs = [-pw * 0.465, -pw * 0.422, at(first - 1) + step * 1.05, at(first - 1) + step * 1.75];
     paintedFace(g, pw, ph, 'bfPanel|' + n + '|' + pw.toFixed(1) + '|' + ph.toFixed(1) + '|' + (o.panel || ''), 44, (c, cw, ch, px) => {
       c.fillStyle = '#0b0b0c';
       c.fillRect(0, 0, cw, ch);
       c.strokeStyle = '#c9ccd0';
       c.lineWidth = 2;
       c.strokeRect(5, 5, cw - 10, ch - 10);
-      const step = n > 1 ? (x1 - x0) / (n - 1) : 1;
-      for (let i = 0; i < n; i++) lettering(c, cw, ch, px, BF_NAMES[i % BF_NAMES.length], x0 + step * i, -ph * 0.34, Math.min(0.3, step * 0.19), '#e8e8e8');
-      lettering(c, cw, ch, px, 'NORMAL', -pw * 0.442, -ph * 0.34, 0.26, '#e8e8e8');
+      for (let i = 0; i < n; i++) lettering(c, cw, ch, px, names[i % names.length], at(i), -ph * 0.34, Math.min(0.3, step * 0.2), '#e8e8e8');
+      lettering(c, cw, ch, px, 'NORMAL', (inputs[0] + inputs[1]) / 2, -ph * 0.34, 0.26, '#e8e8e8');
+      lettering(c, cw, ch, px, 'VIBRATO', (inputs[2] + inputs[3]) / 2, -ph * 0.34, 0.24, '#e8e8e8');
       if (o.panel) lettering(c, cw, ch, px, o.panel, (nameFrom + nameTo) / 2, 0, ph * 0.3, '#f2f2f2', 'italic 700 {s}px "Segoe Script","Snell Roundhand","Brush Script MT",cursive', nameTo - nameFrom);
     }, 0, py, z, { rough: 0.3 });
-    knobs(g, n, x0, x1, py + ph * 0.1, z, 'skirt', r, 11);
-    jack(g, -pw * 0.465, py + ph * 0.1, z);
-    jack(g, -pw * 0.418, py + ph * 0.1, z);
+    const rand = rng(11 + n * 7);
+    for (let i = 0; i < n; i++) knob(g, at(i), py + ph * 0.1, z, 'skirt', r, (rand() - 0.5) * 3.2);
+    inputs.forEach((x) => jack(g, x, py + ph * 0.1, z));
     jewel(g, pw * 0.462, py, z);
   }
   // silver-sparkle cloth on its baffle, a black edge, a silver bead and the badge
@@ -813,22 +817,33 @@
     feet(g, W, zb, zf, ft);
     jackPlate(g, 0, h * 0.3, zb);
   }
-  // small brown acoustic combo with a wheat cloth
+  // small brown acoustic combo: a tan control strip over a dark brown cloth, leaning back
   function acousticCombo(g, o, w, h, d) {
-    const tol = covering(0x4b2c17);
-    const ft = 0.5, front = 0.45, back = 0.3, top = h - 1.4;
-    const D = d - front - back, zc = (back - front) / 2, z = zc + D / 2 + 0.02;
-    rbox(g, w, top - ft, D, 1.1, tol, 0, ft + (top - ft) / 2, zc);
-    const gw = w - 2, gh = top - ft - 2, gy = ft + 1 + gh / 2;
-    grille(g, 'wheat', gw, gh, 0, gy, z);
-    frame(g, 0, gy, z + 0.08, gw, gh, goldBead(), 0.16, 1);
-    plate(g, 0, gy + gh / 2 - 1.3, z + 0.06, Math.min(6, w * 0.45), 1.3, 'ACOUSTIC', 'block');
-    const pw = w - 2.6, pd = Math.min(3, D * 0.34), names = ['GAIN', 'BASS', 'TREBLE', 'REVERB', 'VOLUME'];
-    const p = topPanel(g, top, zc - D / 2 + pd / 2 + 1, pw, pd, topLabels(names, pw, pd, '#c9a96a', '#2a1a0a'), 'aaPanel|' + pw.toFixed(1) + '|' + pd.toFixed(1), 0.16);
-    knobs(p, 5, -pw * 0.4, pw * 0.4, 0.2, 0.02, 'plain', Math.min(0.55, pw * 0.045), 10);
-    strap(g, 0, top, zc + D * 0.22, Math.min(7, w * 0.45), brass());
-    feet(g, w, zc - D / 2, zc + D / 2, ft);
-    jackPlate(g, 0, h * 0.3, zc - D / 2);
+    const tol = covering(0x43271a);
+    const ft = 0.5, top = h - 1.4;
+    const zf = d / 2 - 0.65, zb = -d / 2 + 0.3, zc = (zf + zb) / 2;
+    const lean = Math.min(1.3, (zf - zb) * 0.13);
+    softProfile(g, [[zf, ft], [zf - lean, top], [zb, top], [zb, ft]], w, tol, 0.9);
+    const tilt = Math.atan2(lean, top - ft), L = Math.hypot(lean, top - ft);
+    const face = new T.Group();
+    face.position.set(0, ft, zf);
+    face.rotation.x = -tilt;
+    g.add(face);
+    const gw = w - 2, ph = Math.min(2.8, L * 0.2), py = L - 0.9 - ph / 2;
+    const names = ['GAIN', 'LOW', 'HIGH', 'GAIN', 'LOW', 'HIGH', 'REVERB', 'VOLUME'];
+    paintedFace(face, gw, ph, 'aaPanel|' + gw.toFixed(1) + '|' + ph.toFixed(1), 44, (c, cw, ch, px) => {
+      c.fillStyle = '#d2b47a';
+      c.fillRect(0, 0, cw, ch);
+      names.forEach((t, i) => lettering(c, cw, ch, px, t, -gw * 0.42 + (gw * 0.84 * i) / (names.length - 1), -ph * 0.33, 0.27, '#2a1a0a'));
+    }, 0, py, 0.03, { rough: 0.35, metal: 0.3 });
+    knobs(face, names.length, -gw * 0.42, gw * 0.42, py + ph * 0.13, 0.03, 'plain', Math.min(0.5, gw * 0.038), 10);
+    const gh = L - ph - 2.3, gy = 0.9 + gh / 2;
+    grille(face, 'coffee', gw, gh, 0, gy, 0.04);
+    frame(face, 0, gy, 0.1, gw, gh, goldBead(), 0.11, 0.7);
+    badge(face, 'ACOUSTIC', 'sans', w * 0.4, w * 0.07, 0, gy + gh / 2 - w * 0.085, 0.14);
+    strap(g, 0, top, zc - lean * 0.3, Math.min(7.5, w * 0.48));
+    feet(g, w, zb, zf, ft);
+    jackPlate(g, 0, h * 0.3, zb);
   }
   S.define('cab-generic', {
     build(g, o, w, h, d) {
