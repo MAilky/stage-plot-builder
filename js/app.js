@@ -1459,7 +1459,7 @@
     const tick = (id, label, on) => `<label class="check"><input type="checkbox" id="${pre}${id}" ${on ? 'checked' : ''}/> ${label}</label>`;
     if (o.style === 'electronic') return `<div class="kit-setup">${tick('Lefty', 'Left-handed (mirrored)', o.lefty)}</div>`;
     return `<div class="kit-setup">
-      <div class="row three">${sel('Rack', 'Rack toms', o.rack ?? 1, 4)}${sel('Floors', 'Floor toms', o.floors ?? 1, 3)}${sel('Crashes', 'Crash cymbals', o.crashes ?? 1, 3)}</div>
+      <div class="row three">${sel('Rack', 'Rack toms', o.rack ?? 1, 3)}${sel('Floors', 'Floor toms', o.floors ?? 1, 2)}${sel('Crashes', 'Crash cymbals', o.crashes ?? 1, 3)}</div>
       <div class="check-grid">${tick('Ride', 'Ride cymbal', o.ride !== false)}${tick('China', 'China', !!o.china)}${tick('Splash', 'Splash', !!o.splash)}${tick('Double', 'Double kick pedal', !!o.double)}${tick('Lefty', 'Left-handed (mirrored)', !!o.lefty)}</div>
     </div>`;
   }

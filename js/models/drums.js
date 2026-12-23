@@ -216,6 +216,23 @@
   }
 
   // Lay out a kit with the drummer's throne at the origin, facing +z (the audience).
+  // Standard kit layout (Mike, 23 Dec): rack toms across the front on the kick mount, small on the left and
+  // getting bigger to the right; floor toms carry on round the drummer's right on the same circle, getting
+  // bigger; ride to the right above the floor toms; crashes to the left and front; hi-hat and snare on the left.
+  // Limits: 3 rack toms, 2 floor toms, 3 crashes. Ground footprints are checked in the tests.
+  const LAYOUT = {
+    throne: { x: 0, z: 0, r: 9 },
+    kick: { x: 0, z: 28, r: 12 },
+    snare: { x: 9, z: 11, r: 4 },
+    hihat: { x: 20, z: 9, r: 5 },
+    floor: [{ x: -21.5, z: 18, dia: 16, dep: 16 }, { x: -27.9, z: -2.4, dia: 18, dep: 16 }],
+    ride: { fx: -33, fz: 28, cx: -22, cy: 45, cz: 21, R: 10.5 },
+    crash: [{ fx: 26, fz: 30, cx: 19, cy: 52, cz: 34, R: 9 }, { fx: -24, fz: 52, cx: -19, cy: 57, cz: 46, R: 9 }, { fx: 18, fz: 44, cx: 13, cy: 58, cz: 40, R: 9 }],
+    china: { fx: 32, fz: 46, cx: 27, cy: 50, cz: 40, R: 9 },
+    splash: { fx: 17, fz: 21, cx: 11, cy: 44, cz: 23, R: 5 },
+  };
+  SP.drumLayout = LAYOUT;
+
   function kit(g, o) {
     const f = o.finish || 'black';
     const toms = o.toms ?? 2;
@@ -258,8 +275,7 @@
       1: [[2.5, 12, 8]],
       2: [[6, 12, 8], [-6, 13, 9]],
       3: [[9, 10, 7], [0, 12, 8], [-9.5, 13, 9]],
-      4: [[12, 10, 7], [4, 10, 7], [-4.5, 12, 8], [-12.5, 13, 9]],
-    }[Math.max(0, Math.min(4, nRack))] || [];
+    }[Math.max(0, Math.min(3, nRack))] || [];
     const mountY = kd + 1;
     if (RACK.length) rod(g, [0, mountY - 0.5, kz - 1], [0, mountY + 3, kz - 1], 0.4, chrome, 8);
     RACK.forEach(([x, dia, dep]) => {
@@ -271,9 +287,8 @@
       rod(g, [0, mountY + 3, kz - 1], [x * 0.75, mountY + 3.5, z + 1], 0.3, chrome, 8);
     });
     // floor toms on legs, to the drummer's right, angled in a little
-    const FLOOR = [[-19, 16, 16, 13], [-27, 16, 16, 29], [-31, 18, 16, 6]].slice(0, Math.max(0, Math.min(3, nFloor)));
-    FLOOR.forEach(([x, dia, dep, z], i) => {
-      if (nFloor >= 2 && i === 0) dia = 14;
+    const FLOOR = LAYOUT.floor.slice(0, Math.max(0, Math.min(2, nFloor)));
+    FLOOR.forEach(({ x, z, dia, dep }) => {
       const t = drum(dia, dep, f);
       const top = 21;
       t.position.set(x, top - dep / 2, z);
@@ -286,11 +301,10 @@
       }
     });
     // cymbals
-    const crashes = [jazz ? [22, 24, 16, 46, 26, 9] : [24, 26, 17, 52, 30, 9], [-12, 42, -8, 57, 37, 9], [10, 44, 6, 58, 40, 9]];
-    crashes.slice(0, Math.max(0, Math.min(3, nCrash))).forEach((c) => cymbalStand(g, ...c));
-    if (hasRide) cymbalStand(g, -27 - (nFloor >= 3 ? 8 : 0), 34 + (nFloor >= 2 ? 10 : 0), -21 - (nFloor >= 3 ? 6 : 0), 45, 27 + (nFloor >= 2 ? 6 : 0), 10.5, { tilt: 0.2 });
-    if (hasChina) cymbalStand(g, 28, 40, 23, 50, 38, 9, { china: true, tilt: 0.15 });
-    if (hasSplash) cymbalStand(g, 14, 16, 10, 44, 22, 5, { tilt: 0.1 });
+    LAYOUT.crash.slice(0, Math.max(0, Math.min(3, nCrash))).forEach((c) => cymbalStand(g, c.fx, c.fz, c.cx, c.cy, c.cz, c.R));
+    if (hasRide) { const r = LAYOUT.ride; cymbalStand(g, r.fx, r.fz, r.cx, r.cy, r.cz, r.R, { tilt: 0.2 }); }
+    if (hasChina) { const c = LAYOUT.china; cymbalStand(g, c.fx, c.fz, c.cx, c.cy, c.cz, c.R, { china: true, tilt: 0.15 }); }
+    if (hasSplash) { const c = LAYOUT.splash; cymbalStand(g, c.fx, c.fz, c.cx, c.cy, c.cz, c.R, { tilt: 0.1 }); }
   }
 
   // Size of a kit as set up (for a fixed, real-size footprint): x/z span and centre.
