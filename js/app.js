@@ -1406,6 +1406,7 @@
       ${def.model === 'drumkit' ? kitLookPanel(it, def) : ''}
       ${def.model === 'deskphoto' ? deskMountPanel(it, def) : ''}
       ${def.bend ? barrierBendPanel(it, def) : ''}
+      ${barrierLinkPanel(it)}
       ${it.rack ? rackPanel(it) : ''}
       ${it.patch ? patchPanel(it) : ''}
       ${fold('itemSize', 'Size and height', sizeBody)}
@@ -1575,6 +1576,33 @@
     if ((def.mo || {}).kind === 'vario') it.mo = { bend: 0 }; // straight until its angle is set
     barrierWalk(items.concat([it]), rec.S, rec.H);
     return it;
+  }
+  // add one piece to the start of a run (links on before it); returns the new item
+  function barrierPrependPiece(runId, type) {
+    const def = getDef(type), rec = state.barrierRuns[runId];
+    const items = runItems(runId);
+    const first = items[0];
+    const it = makeItem(type, 0, 0, { w: BAR_LEN, d: def.d, h: def.h, rot: 0, aspect: false, label: def.name.replace(/\s*\(.*\)$/, ''), showLabel: false, run: runId, runIdx: first.runIdx - 1 });
+    if ((def.mo || {}).kind === 'vario') it.mo = { bend: 0 };
+    // the new piece's heading is set so the joint turns by the average of the two pieces' turns
+    const tNew = barTurn(it), tOld = barTurn(first);
+    const H = rec.H - (tNew + tOld) / 2;
+    const hr = barRad(H), c = BAR_LEN * Math.cos(barRad(tNew) / 2);
+    const S = { x: rec.S.x - c * Math.cos(hr), y: rec.S.y - c * Math.sin(hr) };
+    state.barrierRuns[runId] = { S, H };
+    barrierWalk([it].concat(items), S, H);
+    return it;
+  }
+  // the piece-card panel: links a new piece on at a run's end
+  function barrierLinkPanel(it) {
+    if (!it.run || !/^barrier/.test(it.ref)) return '';
+    const items = runItems(it.run);
+    if (!items.length) return '';
+    const first = items[0].id === it.id, last = items[items.length - 1].id === it.id;
+    if (!first && !last) return '';
+    const type = barrierOpts().type;
+    const name = getDef(type).name.replace(/\s*\(.*\)$/, '');
+    return `<h3>Link on</h3><div class="btn-row">${last ? '<button data-act="barrierLinkEnd" class="primary">+ Add barrier</button>' : ''}${first ? '<button data-act="barrierLinkStart">+ Add barrier before</button>' : ''}</div><p class="muted" style="font-size:12px">Adds a ${esc(name)} joined to this end of the run. Pick the type in Stage, Crowd barriers.</p>`;
   }
   // Follow-edge run: 1 m pieces along the stage's own front edge, joined. Where the front
   // turns, the piece is a Vario with the turn as its bend.
@@ -2538,6 +2566,8 @@
       case 'rackAdd': rackDialog(el.dataset.type, null); return;
       case 'barrierAdd': barrierPlace(false); return;
       case 'barrierNew': barrierPlace(true); return;
+      case 'barrierLinkEnd': { const it = items[0]; if (it && it.run) { const n = barrierAppendPiece(it.run, barrierOpts().type); sel = new Set([n.id]); toast('Linked on at this end.'); } break; }
+      case 'barrierLinkStart': { const it = items[0]; if (it && it.run) { const n = barrierPrependPiece(it.run, barrierOpts().type); sel = new Set([n.id]); toast('Linked on before this end.'); } break; }
       case 'rackEdit': { const it = items[0]; if (it && it.rack) rackDialog(it.rack.type || 'iem', it); return; }
       case 'monDeskAdd': deskDialog(); return;
       case 'sortInputs': {
@@ -3828,6 +3858,8 @@
   SP.app = {
     relinkRun,
     runItems,
+    barrierAppendPiece,
+    barrierPrependPiece,
     cablePlan: () => inUnits('engineer', cablePlan),
     floorHeightAt,
     engOn: () => !!(state.eng && state.eng.show),
