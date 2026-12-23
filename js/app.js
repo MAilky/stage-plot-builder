@@ -1528,6 +1528,7 @@
     const mo = barMo(it);
     if (mo.kind === 'vario') return +mo.bend || 0;
     if (mo.kind === 'flex') return 180 - (+mo.bend || 90);
+    if (mo.kind === 'fixed') return +mo.bend || 0; // fixed corners turn the run by their named angle
     return 0;
   };
   const runItems = (runId) => state.items.filter((i) => i.run === runId).sort((a, b) => a.runIdx - b.runIdx);
@@ -1706,7 +1707,7 @@
     for (let a = lo; a <= hi; a += step) opts.push(a);
     if (cur != null && !opts.includes(cur)) opts.push(cur);
     opts.sort((x, y) => x - y);
-    return `<h3>Angle</h3><div class="row one"><label class="fld"><span class="lbl">${def.mo.kind === 'flex' ? 'Corner angle' : 'Bend (+ toward the audience)'}</span><select id="pBend">${opts.map((a) => `<option value="${a}"${a === cur ? ' selected' : ''}>${a > 0 && def.mo.kind !== 'flex' ? '+' : ''}${a}°</option>`).join('')}</select></label></div>`;
+    return `<h3>Angle</h3><div class="row one"><label class="fld"><span class="lbl">${def.mo.kind === 'flex' ? 'Corner angle' : 'Angle: + bends toward the audience, − toward the stage'}</span><select id="pBend">${opts.map((a) => `<option value="${a}"${a === cur ? ' selected' : ''}>${a > 0 && def.mo.kind !== 'flex' ? '+' : ''}${a}°</option>`).join('')}</select></label></div>`;
   }
   function deskMountPanel(it, def) {
     const cur = deskMountOf(it, def);
@@ -3856,6 +3857,7 @@
 
   // Used by export.js
   SP.app = {
+    select: (ids) => { sel = new Set(ids); renderPanel(); renderScene(); },
     relinkRun,
     runItems,
     barrierAppendPiece,
