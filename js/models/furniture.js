@@ -547,7 +547,7 @@
   // opt: { plate, frames: [left, right], step, door, snake, end: -1|1 }
   function barrierSection(g, w, h, zf, zb, zp, opt = {}) {
     const m = barrierMats();
-    const lean = 3.2; // the face leans back toward the pit
+    const lean = 0; // the face is dead vertical (Mike, 23 Dec)
     const topY = h - 1.7;
     const fz = (y) => zf - (lean * y) / topY; // face line at height y
     const r = 1.7; // top rail radius
@@ -562,8 +562,7 @@
     const sheet = new T.Group();
     g.add(sheet);
     sheet.position.set(0, y0, fz(y0));
-    sheet.rotation.x = -Math.atan(lean / topY);
-    const sh = faceH / Math.cos(Math.atan(lean / topY));
+    const sh = faceH;
     if (opt.door) {
       // a door panel inset in the face, with its own frame, hinges and a handle
       boxB(sheet, w, sh - 1, 0.25, m.face, 0, 0, -0.3);
@@ -578,16 +577,16 @@
       [0.28, 0.56].forEach((f) => boxB(sheet, w - 2.5, 1.1, 0.6, m.alu, 0, sh * f, -0.75));
     }
     // top rail: a round tube right along the top, end caps flush with the section
-    const tz = fz(topY) - 0.6;
+    const tz = zf - 0.4;
     rod(g, [-w / 2, topY, tz], [w / 2, topY, tz], r, m.alu, 24).castShadow = true;
     // the frames at each end: face post, diagonal strut to the rear foot, floor rail
     (opt.frames || [-1, 1]).forEach((sx) => {
       if (!sx) return;
       const x = sx * (w / 2 - 1.1);
-      rod(g, [x, 0.5, fz(0.5) - 1], [x, topY - r * 0.6, tz], 0.85, m.alu, 12);
+      boxB(g, 1.8, topY - 0.5, 1.8, m.alu, x, 0.4, zf - 1.4); // square end post, upright behind the face
       const sy = topY * 0.82;
-      rod(g, [x, sy, fz(sy) - 1.2], [x, 0.9, zb + 0.9], 0.85, m.alu, 12);
-      rod(g, [x, 0.9, zb + 0.9], [x, 0.9, fz(0.9) - 1], 0.85, m.alu, 12);
+      rod(g, [x, sy, zf - 2.2], [x, 0.9, zb + 0.9], 0.85, m.alu, 12);
+      rod(g, [x, 0.9, zb + 0.9], [x, 0.9, zf - 2.2], 0.85, m.alu, 12);
       boxB(g, 3, 0.5, 4, m.dark, x, 0, zb + 1.6); // rear foot pad
       // connection pins at the top and bottom of each end
       cyl(g, 0.45, 0.45, 2.6, m.dark, sx * (w / 2 + 0.1), topY - 2.6, tz - 1.5, 12);
@@ -602,15 +601,15 @@
       boxB(g, w - 3.2, 1.6, 0.6, m.alu, 0, stY - 1.6, z2 + 0.3);
     }
     if (opt.end) {
-      // end piece: a closed end with a sloped cheek plate down to the floor
-      const x = opt.end * (w / 2 - 0.2);
+      // end piece: the side of its end frame is closed with a panel (pit side),
+      // and the rail turns down as a rounded end; the face stays upright
+      const x = opt.end * (w / 2 - 0.3);
       const cheek = new T.Shape();
-      cheek.moveTo(zf, 0.4); cheek.lineTo(zf + 8, 0.4); cheek.lineTo(fz(topY) + 0.8, topY); cheek.lineTo(fz(topY) - 0.8, topY); cheek.lineTo(fz(0.4), 0.4);
-      const geo = new T.ExtrudeGeometry(cheek, { depth: 0.5, bevelEnabled: false });
-      const mesh = add(g, geo, m.face);
+      cheek.moveTo(zf - 1, 1.6); cheek.lineTo(zf - 1, topY * 0.82); cheek.lineTo(zb + 2.6, 1.6); cheek.lineTo(zf - 1, 1.6);
+      const mesh = add(g, new T.ExtrudeGeometry(cheek, { depth: 0.4, bevelEnabled: false }), m.face);
       mesh.rotation.y = -Math.PI / 2;
-      mesh.position.set(x + 0.25, 0, 0);
-      rod(g, [x, 0.6, zf + 8], [x, topY, fz(topY) + 0.5], 1.0, m.alu, 12);
+      mesh.position.set(x + 0.2, 0, 0);
+      sphere(g, r + 0.15, m.alu, opt.end * (w / 2 - r * 0.4), topY, zf - 0.4, 24);
     }
     if (opt.snake) {
       // SnakeGate: a tunnel under the face for a cable ramp to front of house
