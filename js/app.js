@@ -951,7 +951,6 @@
   let addOffset = 0;
   function addFromLibrary(ref, x, y) {
     const clicked = x === undefined;
-    if (!SP.unlock.ok(ref)) return SP.unlock.need(`“${getDef(ref).name}” is locked in the demo. You can use the top item in every list.`);
     if (x === undefined) {
       const W = wrap.clientWidth, H = wrap.clientHeight;
       x = snapV(view.x + W / view.s / 2 + ((addOffset % 5) - 2) * 12);
@@ -1132,7 +1131,6 @@
     return inUnits('gear', () => `${fmtLen(def.w)} × ${fmtLen(def.d)}`);
   }
 
-  const LOCK = '<svg class="lock" role="img" aria-label="Locked" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
   let libCat = null; // category chip that is picked; null = first category
 
   function renderLibrary() {
@@ -1147,7 +1145,7 @@
       .map((c) => `<button data-cat="${esc(c)}" class="${!q && c === libCat ? 'on' : ''}">${esc(c)}</button>`)
       .join('');
     const row = (d) =>
-      `<div class="lib-row${SP.unlock.ok(d.id) ? '' : ' locked'}" draggable="true" data-ref="${esc(d.id)}" title="${esc(d.name)} · ${sizeLabel(d)} · ${SP.unlock.ok(d.id) ? 'click or drag onto the stage' : 'locked in the demo'}"><span class="th">${thumb(d)}</span><span class="tx"><span class="nm">${esc(d.name)}</span><span class="sz">${sizeLabel(d)}</span></span>${d.custom ? `<button class="del" data-del="${esc(d.id)}" title="Remove from library">×</button>` : ''}${SP.unlock.ok(d.id) ? '<button class="add" tabindex="-1" aria-hidden="true">+</button>' : LOCK}</div>`;
+      `<div class="lib-row" draggable="true" data-ref="${esc(d.id)}" title="${esc(d.name)} · ${sizeLabel(d)} · click or drag onto the stage"><span class="th">${thumb(d)}</span><span class="tx"><span class="nm">${esc(d.name)}</span><span class="sz">${sizeLabel(d)}</span></span>${d.custom ? `<button class="del" data-del="${esc(d.id)}" title="Remove from library">×</button>` : ''}<button class="add" tabindex="-1" aria-hidden="true">+</button></div>`;
     let html = '';
     if (q) {
       cats.forEach((cat) => {
@@ -1255,7 +1253,7 @@
     renderAll();
   });
   $('plotFile').addEventListener('change', (e) => { const fl = e.target.files[0]; if (fl) importPlot(fl); });
-  $('btnImport').onclick = (e) => { e.stopPropagation(); if (!SP.unlock.need('Importing stage plots and channel lists is part of the full version.')) return; $('importMenu').hidden = !$('importMenu').hidden; };
+  $('btnImport').onclick = (e) => { e.stopPropagation(); $('importMenu').hidden = !$('importMenu').hidden; };
   document.addEventListener('click', (e) => { if (!e.target.closest('.rail-import')) $('importMenu').hidden = true; });
   $('btnImportPlot').onclick = () => { $('importMenu').hidden = true; $('plotFile').value = ''; $('plotFile').click(); };
   $('btnImportChans').onclick = () => { $('importMenu').hidden = true; $('chanFile').value = ''; $('chanFile').click(); };
@@ -2801,8 +2799,6 @@
   let saver;
   if (window.claude && window.claude.use) window.claude.use('downloads').then((d) => (saver = d)).catch(() => {});
   function download(blob, name) {
-    // saving your own work is always allowed; anything else is an export
-    if (!/\.stageplot\.json$/.test(name) && !SP.unlock.mayExport(state.items)) return false;
     if (saver) {
       saver.save({ filename: name, data: blob }).then(
         () => {},
@@ -2830,7 +2826,7 @@
   };
   $('btnOpen').onclick = () => $('fileOpen').click();
   $('btnLast').onclick = () => openLast();
-  $('btnShare').onclick = () => SP.unlock.mayExport(state.items) && shareDialog();
+  $('btnShare').onclick = () => shareDialog();
   window.addEventListener('hashchange', () => { if (VIEW_ONLY || /^#view=/.test(location.hash)) location.reload(); });
   $('shareCopy').onclick = async () => { const u = $('shareUrl').value; try { await navigator.clipboard.writeText(u); toast('Link copied.'); } catch (e) { $('shareUrl').select(); document.execCommand('copy'); toast('Link copied.'); } };
   $('shareOpen').onclick = () => window.open($('shareUrl').value, '_blank', 'noopener');
@@ -2901,7 +2897,7 @@
         const b = worldBounds(12);
         const mk = sceneMarkup({ hair: (b.x2 - b.x1) / 300, grid: false, interactive: false, idp: 't' + t.id });
         state = saved;
-        return `<button class="tpl" data-tpl="${t.id}"><svg viewBox="${f(b.x1)} ${f(b.y1)} ${f(b.x2 - b.x1)} ${f(b.y2 - b.y1)}">${mk}</svg><b>${esc(t.name)}${t.id === 'blank' || SP.unlock.isFull() ? '' : ' ' + LOCK}</b><span>${esc(t.desc)}</span></button>`;
+        return `<button class="tpl" data-tpl="${t.id}"><svg viewBox="${f(b.x1)} ${f(b.y1)} ${f(b.x2 - b.x1)} ${f(b.y2 - b.y1)}">${mk}</svg><b>${esc(t.name)}</b><span>${esc(t.desc)}</span></button>`;
       })
       .join('');
   }
@@ -2914,7 +2910,6 @@
   $('tplList').addEventListener('click', (e) => {
     const b = e.target.closest('[data-tpl]');
     if (!b) return;
-    if (b.dataset.tpl !== 'blank' && !SP.unlock.need('Ready-made templates are part of the full version. The blank stage is free.')) return;
     buildTemplate(SP.templates.find((t) => t.id === b.dataset.tpl));
     $('plotTitle').value = '';
     $('dlgNew').close();
@@ -2926,7 +2921,6 @@
   // Your own icon
   let iconImg = null;
   $('btnAddIcon').onclick = () => {
-    if (!SP.unlock.need('Adding your own icons is part of the full version.')) return;
     iconImg = null;
     ['icName', 'icCat', 'icW', 'icD', 'icInputs'].forEach((id) => ($(id).value = ''));
     $('icFile').value = '';
@@ -3128,7 +3122,28 @@
     });
   });
 
-  // Used by export.js, view3d.js and unlock.js
+  // Boot
+  (function boot() {
+    if (VIEW_ONLY) return bootViewOnly();
+    // Mike (16 Dec): always open on an empty stage with a backdrop. The plot
+    // from last time is kept aside and can be opened again from the File menu.
+    try {
+      const saved = localStorage.getItem(STORE_KEY);
+      if (saved && JSON.parse(saved).items && JSON.parse(saved).items.length) localStorage.setItem(LAST_KEY, saved);
+    } catch (e) {}
+    startEmpty();
+    lastSnapshot = JSON.stringify(state);
+    if (hasLast()) setTimeout(() => toastAction('Opened an empty stage.', 'Open last plot', openLast), 600);
+    $('plotTitle').value = state.title || '';
+    renderLibrary();
+    updateUndoButtons();
+    requestAnimationFrame(() => {
+      fitView();
+      setTab('stage');
+    });
+  })();
+
+  // Used by export.js
   SP.app = {
     cablePlan: () => inUnits('engineer', cablePlan),
     floorHeightAt,
@@ -3145,8 +3160,6 @@
     fileBase,
     download,
     toast,
-    refreshLibrary: renderLibrary,
-    saveNow() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {} },
   };
 
   // Boot
@@ -3154,7 +3167,6 @@
     // Donate button (Mike, 23 Dec): a plain link to his PayPal, shown only once the link is set
     const donate = (SP.config && SP.config.donateUrl) || '';
     if (/^https:\/\//.test(donate)) { $('btnDonate').href = donate; $('btnDonate').hidden = false; }
-    const resume = SP.unlock.start(); // back from the payment page
     if (VIEW_ONLY) return bootViewOnly();
     // Mike (16 Dec): always open on an empty stage with a backdrop. The plot
     // from last time is kept aside and can be opened again from the File menu.
@@ -3164,8 +3176,7 @@
     } catch (e) {}
     startEmpty();
     lastSnapshot = JSON.stringify(state);
-    if (resume && hasLast()) setTimeout(openLast, 0);
-    else if (hasLast()) setTimeout(() => toastAction('Opened an empty stage.', 'Open last plot', openLast), 600);
+    if (hasLast()) setTimeout(() => toastAction('Opened an empty stage.', 'Open last plot', openLast), 600);
     $('plotTitle').value = state.title || '';
     renderLibrary();
     updateUndoButtons();

@@ -647,23 +647,7 @@
     if (dirty) build();
     placeCamera();
     renderer.render(scene, camera);
-    let pic = renderer.domElement;
-    if (!SP.unlock.isFull()) { // demo: the same watermark as the exported sheets
-      const c = document.createElement('canvas');
-      c.width = pic.width;
-      c.height = pic.height;
-      const g = c.getContext('2d');
-      g.drawImage(pic, 0, 0);
-      g.translate(c.width / 2, c.height / 2);
-      g.rotate(-Math.atan2(c.height, c.width));
-      const fs = Math.hypot(c.width, c.height) * 0.135;
-      g.font = `bold ${fs}px Helvetica, Arial, sans-serif`;
-      g.textAlign = 'center';
-      g.fillStyle = 'rgba(255,255,255,.4)';
-      g.fillText('SPB DEMO', 0, fs * 0.35);
-      pic = c;
-    }
-    pic.toBlob((b) => b && app.download(b, app.fileBase() + ' - 3D.png'), 'image/png');
+    renderer.domElement.toBlob((b) => b && app.download(b, app.fileBase() + ' - 3D.png'), 'image/png');
   }
 
   function show(on) {

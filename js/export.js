@@ -232,17 +232,8 @@
     return { W, H, pages, ratio };
   }
 
-  // Demo only: a big diagonal watermark over the whole page.
-  function watermark(W, H) {
-    if (SP.unlock.isFull()) return '';
-    const diag = Math.hypot(W, H);
-    const fs = diag * 0.135;
-    const line = (y, s, size) => `<text x="0" y="${f(y)}" font-family="${FONT}" font-size="${f(size)}" font-weight="bold" text-anchor="middle" fill="#555" fill-opacity="0.26">${esc(s)}</text>`;
-    return `<g transform="translate(${f(W / 2)} ${f(H / 2)}) rotate(${f((-Math.atan2(H, W) * 180) / Math.PI)})">${line(fs * 0.3, 'SPB DEMO', fs)}${line(fs * 0.62, 'Stage Plot Builder · mikeplattaudio.com', fs * 0.22)}</g>`;
-  }
-
   const wrapSvg = (W, H, inner, px) =>
-    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${px ? Math.round(px.w) : f(W) + 'mm'}" height="${px ? Math.round(px.h) : f(H) + 'mm'}" viewBox="0 0 ${f(W)} ${f(H)}">${inner}${watermark(W, H)}</svg>`;
+    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${px ? Math.round(px.w) : f(W) + 'mm'}" height="${px ? Math.round(px.h) : f(H) + 'mm'}" viewBox="0 0 ${f(W)} ${f(H)}">${inner}</svg>`;
 
   /* --------------------------------------------------------------- dialog */
 
@@ -313,7 +304,6 @@
   ['exFormat', 'exPaper', 'exOrient', 'exLists', 'exDpi', 'exGrid'].forEach((id) => $(id).addEventListener('change', preview));
 
   $('btnExport').onclick = () => {
-    if (!SP.unlock.mayExport(app.state.items)) return;
     let saved = null;
     try {
       saved = JSON.parse(localStorage.getItem('spb.export') || 'null');

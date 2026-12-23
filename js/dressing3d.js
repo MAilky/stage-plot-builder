@@ -43,40 +43,6 @@
     return t;
   }
 
-  // Demo only: the SPB logo in a row along the backdrop, over any picture on
-  // it. The dark glow keeps the white logo visible on a pale picture.
-  function logoTexture(T) {
-    if (texCache.has('demo')) return texCache.get('demo');
-    const c = document.createElement('canvas');
-    c.width = 768;
-    c.height = 640;
-    const t = new T.CanvasTexture(c);
-    t.wrapS = T.RepeatWrapping;
-    if ('colorSpace' in t) t.colorSpace = T.SRGBColorSpace;
-    const im = new Image();
-    im.onload = () => {
-      const g = c.getContext('2d');
-      g.shadowColor = '#000';
-      g.shadowBlur = 22;
-      g.drawImage(im, 84, 87, 600, 466);
-      t.needsUpdate = true;
-      window.dispatchEvent(new Event('sp:models-ready'));
-    };
-    im.src = 'assets/logo-spb.png';
-    texCache.set('demo', t);
-    return t;
-  }
-
-  function addDemoMark(T, root, st, W, Hh, H) {
-    if (SP.unlock.isFull()) return;
-    const tex = logoTexture(T);
-    const h = Math.min(Hh * 0.75, W / 1.2);
-    tex.repeat.set(Math.max(1, Math.round(W / (h * 1.2))), 1);
-    const mark = new T.Mesh(new T.PlaneGeometry(W, h), new T.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.5, depthWrite: false }));
-    mark.position.set(st.w / 2, H + Hh / 2, -2);
-    root.add(mark);
-  }
-
   function addWorlds(T, root, state, mats) {
     (state.worlds || []).forEach((w) => {
       const h = Math.max(w.h || 0, 0.4);
@@ -105,7 +71,6 @@
     drape.position.set(st.w / 2, H + Hh / 2, -4);
     drape.receiveShadow = true;
     root.add(drape);
-    addDemoMark(T, root, st, W, Hh, H);
     if (!sd.backdrop) return;
     const base = imageTexture(T, sd.backdrop.img);
     const t = base.clone();
