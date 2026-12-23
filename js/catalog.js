@@ -222,7 +222,7 @@
   K('Keyboardist standing - male / female', 'player', 52, 30, 68, { inst: 'keys' });
   K('Keyboardist seated - male (2) / female', 'player', 52, 36, 52, { inst: 'keys', seated: true });
   K('Percussionist - female / male (2)', 'player', 36, 30, 68, { inst: 'perc', female: true });
-  K('Drummer (2 styles)', 'player', 60, 60, 54, { inst: 'drums' });
+  K('Drummer (2 styles)', 'player', 86, 70, 54, { inst: 'drums' });
   K('Trumpet player', 'player', 24, 24, 68, { inst: 'trumpet' });
   K('Trombonist', 'player', 24, 36, 68, { inst: 'trombone' });
   K('Resonator guitar player', 'player', 24, 18, 68, { inst: 'reso' });

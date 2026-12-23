@@ -694,6 +694,8 @@
     root.traverse((m) => {
       if (!m.isMesh) return;
       const swap = (mat) => {
+        // a material can bring its own picture for the plan (cymbals would look dull from above)
+        if (mat && mat.userData.plan) return mat.userData.plan();
         if (!mat || !mat.isMeshPhysicalMaterial || !(mat.clearcoat > 0)) return mat;
         if (!satinMats.has(mat.uuid)) {
           const sm = new T.MeshStandardMaterial({ color: mat.color, map: mat.map, roughness: Math.max(0.5, mat.roughness), metalness: mat.metalness, side: mat.side, transparent: mat.transparent, opacity: mat.opacity, envMapIntensity: 0.35 });

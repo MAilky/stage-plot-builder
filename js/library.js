@@ -103,7 +103,7 @@
   I('kit-lefty', 'Drum kit (left-handed)', 'drumkit', 84, 72, 48, { o: { toms: 2, lefty: true }, inputs: [['Kick', 'Dynamic', 'Short boom'], ['Snare', 'Dynamic', 'Short boom'], ['Hi-hat', 'Condenser', 'Short boom'], ['Tom 1', 'Dynamic', 'Clip'], ['Tom 2', 'Dynamic', 'Clip'], ['Floor Tom', 'Dynamic', 'Clip'], ['OH L', 'Condenser', 'Tall boom'], ['OH R', 'Condenser', 'Tall boom']] });
   I('kit-jazz', 'Jazz kit', 'drumkit', 60, 56, 44, { o: { toms: 1 }, inputs: [['Kick', 'Dynamic', 'Short boom'], ['Snare', 'Dynamic', 'Short boom'], ['OH L', 'Condenser', 'Tall boom'], ['OH R', 'Condenser', 'Tall boom']] });
   I('kit-e', 'Electronic kit', 'ekit', 60, 48, 48, { inputs: [['E-kit L', 'DI', ''], ['E-kit R', 'DI', '']] });
-  I('kick', 'Kick drum 22"', 'kick', 26, 24, 22, { inputs: [['Kick', 'Dynamic', 'Short boom']] });
+  I('kick', 'Kick drum 22"', 'kick', 26, 32, 22, { inputs: [['Kick', 'Dynamic', 'Short boom']] });
   I('snare', 'Snare 14"', 'drum', 15, 15, 24, { o: { kind: 'snare' }, inputs: [['Snare', 'Dynamic', 'Short boom']] });
   I('tom-10', 'Rack tom 10"', 'drum', 11, 11, 30, { inputs: [['Tom', 'Dynamic', 'Clip']] });
   I('tom-12', 'Rack tom 12"', 'drum', 13, 13, 30, { inputs: [['Tom', 'Dynamic', 'Clip']] });

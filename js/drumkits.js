@@ -1,21 +1,22 @@
 /* Drum kits you set up (Mike, 17 Dec 2026).
-   The library offers four kits (Rock, Jazz, Fusion, Electronic). Adding one asks
-   how many rack toms, floor toms and cymbals it has; the item card can change that
-   later, and left-handed or double pedal. Kits are real size: the footprint comes
+   The library offers five kits (Rock, Double bass rock, Jazz, Fusion, Electronic).
+   Adding one asks how many kicks, rack toms, floor toms and cymbals it has; the item
+   card can change that later, and left-handed or double pedal. Kits are real size: the footprint comes
    from the set-up, it can't be stretched. The older kit items stay readable for
    saved plots, but are no longer listed. Loads after gear-real.js, before categories.js. */
 (function () {
   const SP = (window.SP = window.SP || {});
   const STYLES = {
     rock: { name: 'Rock kit', rack: 1, floors: 2, crashes: 2, ride: true, china: false, splash: false, jazz: false, finish: 'black' },
-    jazz: { name: 'Jazz kit', rack: 1, floors: 1, crashes: 1, ride: true, china: false, splash: false, jazz: true, finish: 'white' },
+    rock2: { name: 'Double bass rock kit', style: 'rock', kicks: 2, rack: 3, floors: 2, crashes: 3, ride: true, china: true, splash: false, jazz: false, finish: 'black' },
+    jazz: { name: 'Jazz kit', rack: 1, floors: 1, crashes: 1, ride: true, china: false, splash: false, jazz: true, finish: 'white', head: '#f3efe4' },
     fusion: { name: 'Fusion kit', rack: 3, floors: 1, crashes: 2, ride: true, china: false, splash: true, jazz: false, finish: 'natural' },
   };
 
   // The channels a kit set-up needs.
   function kitInputs(o) {
     if (o.style === 'electronic') return [['E-kit L', 'DI', ''], ['E-kit R', 'DI', '']];
-    const rows = [['Kick', 'Dynamic', 'Short boom']];
+    const rows = (o.kicks === 2 ? ['Kick R', 'Kick L'] : ['Kick']).map((n) => [n, 'Dynamic', 'Short boom']);
     if (!o.jazz) rows.push(['Kick Sub', 'Dynamic', 'Short boom']);
     rows.push(['Snare', 'Dynamic', 'Short boom']);
     if (!o.jazz) rows.push(['Snare Bottom', 'Dynamic', 'Clip']);
@@ -28,7 +29,7 @@
   }
 
   const items = Object.entries(STYLES).map(([style, k]) => {
-    const mo = { style, rack: k.rack, floors: k.floors, crashes: k.crashes, ride: k.ride, china: k.china, splash: k.splash, jazz: k.jazz, finish: k.finish, fixed: true };
+    const mo = { style: k.style || style, kicks: k.kicks || 1, rack: k.rack, floors: k.floors, crashes: k.crashes, ride: k.ride, china: k.china, splash: k.splash, jazz: k.jazz, finish: k.finish, fixed: true, ...(k.head ? { reso: k.head } : {}) };
     return { id: 'dk-' + style, name: k.name, cat: 'Drums', art: 'drumkit', model: 'drumkit', mo, o: { toms: k.rack + k.floors }, w: 84, d: 72, h: 58, real: true, kitSetup: true, inputs: kitInputs(mo) };
   });
   items.push({ id: 'dk-electronic', name: 'Electronic kit', cat: 'Drums', art: 'ekit', model: 'ekit', mo: { style: 'electronic' }, w: 60, d: 48, h: 48, real: true, kitSetup: true, inputs: kitInputs({ style: 'electronic' }) });

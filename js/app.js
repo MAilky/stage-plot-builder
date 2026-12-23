@@ -1458,14 +1458,18 @@
     const sel = (id, label, n, max) => `<label class="fld"><span class="lbl">${label}</span><select id="${pre}${id}">${Array.from({ length: max + 1 }, (_, i) => `<option value="${i}"${i === n ? ' selected' : ''}>${i}</option>`).join('')}</select></label>`;
     const tick = (id, label, on) => `<label class="check"><input type="checkbox" id="${pre}${id}" ${on ? 'checked' : ''}/> ${label}</label>`;
     if (o.style === 'electronic') return `<div class="kit-setup">${tick('Lefty', 'Left-handed (mirrored)', o.lefty)}</div>`;
+    const two = o.kicks === 2;
+    const kicks = `<label class="fld"><span class="lbl">Kick drums</span><select id="${pre}Kicks">${[1, 2].map((n) => `<option value="${n}"${(two ? 2 : 1) === n ? ' selected' : ''}>${n === 2 ? '2 (double bass)' : '1'}</option>`).join('')}</select></label>`;
     return `<div class="kit-setup">
-      <div class="row three">${sel('Rack', 'Rack toms', o.rack ?? 1, 3)}${sel('Floors', 'Floor toms', o.floors ?? 1, 2)}${sel('Crashes', 'Crash cymbals', o.crashes ?? 1, 3)}</div>
-      <div class="check-grid">${tick('Ride', 'Ride cymbal', o.ride !== false)}${tick('China', 'China', !!o.china)}${tick('Splash', 'Splash', !!o.splash)}${tick('Double', 'Double kick pedal', !!o.double)}${tick('Lefty', 'Left-handed (mirrored)', !!o.lefty)}</div>
+      <div class="row">${kicks}${sel('Rack', 'Rack toms', o.rack ?? 1, 3)}</div>
+      <div class="row">${sel('Floors', 'Floor toms', o.floors ?? 1, 2)}${sel('Crashes', 'Crash cymbals', o.crashes ?? 1, 3)}</div>
+      <div class="check-grid">${tick('Ride', 'Ride cymbal', o.ride !== false)}${tick('China', 'China', !!o.china)}${tick('Splash', 'Splash', !!o.splash)}${tick('Lefty', 'Left-handed (mirrored)', !!o.lefty)}<label class="check" id="${pre}DoubleRow"${two ? ' hidden' : ''}><input type="checkbox" id="${pre}Double" ${o.double ? 'checked' : ''}/> Double kick pedal</label></div>
     </div>`;
   }
   function readKitForm(pre) {
     const v = (id) => $(pre + id);
     const out = {};
+    if (v('Kicks')) out.kicks = +v('Kicks').value;
     if (v('Rack')) out.rack = +v('Rack').value;
     if (v('Floors')) out.floors = +v('Floors').value;
     if (v('Crashes')) out.crashes = +v('Crashes').value;
@@ -1498,6 +1502,9 @@
     const d = $('dlgKit');
     $('kitDlgTitle').textContent = 'Set up the ' + getDef(it.ref).name.toLowerCase();
     $('kitDlgBody').innerHTML = kitSetupForm(kitOpts(it), 'kd');
+    // two kick drums have a pedal each, so the double pedal tick goes
+    const kicks = $('kdKicks');
+    if (kicks) kicks.onchange = () => ($('kdDoubleRow').hidden = kicks.value === '2');
     $('kitDlgOk').onclick = () => { applyKit(it, readKitForm('kd')); d.close(); commit(); };
     d.showModal();
   }
@@ -2486,7 +2493,7 @@
       case 'pRot': if (it && ok()) it.rot = ((num() % 360) + 360) % 360; break;
       case 'pDeskMount': if (it) setDeskMount(it, t.value); break;
       case 'pStack': if (it) it.autoStack = t.checked; break;
-      case 'pkRack': case 'pkFloors': case 'pkCrashes': case 'pkRide': case 'pkChina': case 'pkSplash': case 'pkDouble': case 'pkLefty':
+      case 'pkKicks': case 'pkRack': case 'pkFloors': case 'pkCrashes': case 'pkRide': case 'pkChina': case 'pkSplash': case 'pkDouble': case 'pkLefty':
         if (it) applyKit(it, readKitForm('pk'));
         break;
       case 'pKitHead':

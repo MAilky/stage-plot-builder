@@ -196,7 +196,7 @@
     [1, -1].forEach((s) => {
       const hp = hip.clone().add(V(s * hipW, -1 * k, 0));
       // standing: weight on one foot, the other a little forward and turned out
-      const ft = sit ? V(s * (hipW + 1.5 * k), 3 * k, hip.z + 15 * k) : V(s * (hipW + 1.1 * k), 3 * k, (s > 0 ? 1.8 : -0.6) * k);
+      const ft = (o.feet && o.feet[s > 0 ? 'l' : 'r']) || (sit ? V(s * (hipW + 1.5 * k), 3 * k, hip.z + 15 * k) : V(s * (hipW + 1.1 * k), 3 * k, (s > 0 ? 1.8 : -0.6) * k));
       leg(g, hp, ft, L1, L2, 2.5 * k, mats, 1, s * (sit ? 0.08 : 0.2));
     });
     // arms
@@ -330,12 +330,21 @@
       const k = H / 52;
       if (o.kit && S.registry.drumkit) {
         S.registry.drumkit.build(g, { toms: 2, finish: 'black' }, w, 48, d);
-        // throne sits at z = -19·s in the kit layout
-        const s = Math.min(w / 76, d / 60);
+        // sit the drummer on the kit's own throne
+        const { x, z, s } = g.userData.throne;
         const fg = new T.Group();
-        fg.position.z = -19 * s + 2;
+        fg.position.set(x, 0, z);
         g.add(fg);
-        figure(fg, 68 * s, { ...o, sit: 22 * s, lean: 0.08, arms: { l: V(8 * s, 29 * s, 14 * s), r: V(-8 * s, 29 * s, 14 * s) } });
+        // hands crossed as a drummer plays: right hand over to the hi-hat, left on the snare;
+        // feet on the hi-hat pedal and the kick pedal
+        const at = (x, y, zz) => V(x * s, y * s, zz * s);
+        const P = figure(fg, 68 * s, { ...o, sit: 21 * s, lean: 0.1, feet: { l: at(13, 3, 10), r: at(-6, 3, 11) }, arms: { l: at(7, 31, 8), r: at(1, 38, 10) }, grip: { l: true, r: true } });
+        const wood = std(0xd9b27c, 0.55, 0, { key: 'stick' });
+        [[P.handL, at(2, 27, 14)], [P.handR, at(17, 35.5, 14)]].forEach(([hd, tip]) => {
+          const palm = hd.clone().addScaledVector(hd.fd, 1.7 * s);
+          const d = tip.clone().sub(palm).normalize();
+          rod(fg, palm.clone().addScaledVector(d, -3 * s).toArray(), palm.clone().addScaledVector(d, 13 * s).toArray(), 0.32 * s, wood, 8);
+        });
         return;
       }
       if (S.drumParts) S.drumParts.throne(g, 0, -3, 21 * k);

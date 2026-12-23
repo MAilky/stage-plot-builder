@@ -142,57 +142,6 @@
   });
   const torus = S.util.torus;
 
-  /* -------------------------------------------------- electronic kit */
-
-  S.define('ekit', {
-    build(g, o, w, h, d) {
-      const dp = S.drumParts;
-      const m = std(0x1a1a1a, 0.4, 0.5, { key: 'ekRack' });
-      const mesh = std(0x2c2c2e, 0.9, 0, { map: S.util.tex('tolex'), key: 'ekMesh' });
-      const rim = std(0x111111, 0.5, 0.3, { key: 'ekRim' });
-      // the drummer's throne at the back (-z), facing the audience (+z) like the acoustic kits
-      const tz = -d / 2 + 9;
-      if (dp && dp.throne) dp.throne(g, 0, tz, 21);
-      // curved rack: two uprights and a front bar
-      const rz = tz + 22, rh = 30;
-      [-1, 1].forEach((sx) => {
-        cyl(g, 0.8, 0.8, rh, m, sx * w * 0.32, 0, rz, 12);
-        boxB(g, 1.5, 1, 14, m, sx * w * 0.32, 0, rz);
-        rod(g, [sx * w * 0.32, rh - 2, rz], [sx * w * 0.42, rh - 4, tz + 6], 0.7, m);
-      });
-      rod(g, [-w * 0.32, rh - 3, rz], [w * 0.32, rh - 3, rz], 0.75, m);
-      const pad = (r, x, y, z, tilt = 0.35) => {
-        const p = new T.Group();
-        p.position.set(x, y, z);
-        p.rotation.x = tilt;
-        g.add(p);
-        cyl(p, r, r, 2.8, rim, 0, -1.4, 0, 32);
-        cyl(p, r - 0.4, r - 0.4, 0.1, mesh, 0, 1.4, 0, 32);
-        return p;
-      };
-      pad(6, -5, 26, tz + 13, 0.3); // snare
-      pad(5, -4.5, 33, rz - 2, 0.55); // toms
-      pad(5, 5, 33, rz - 2, 0.55);
-      pad(6.5, 12, 24, tz + 14, 0.25);
-      // kick tower and pedal
-      boxB(g, 8, 12, 6, rim, 0, 0, tz + 20);
-      box(g, 7, 9, 0.2, mesh, 0, 7, tz + 16.9);
-      boxB(g, 3.5, 1.4, 9, MAT.brushed(), 0, 0, tz + 12);
-      // rubber cymbal pads
-      const cym = (r, x, y, z) => {
-        const c = cyl(g, r, r * 0.95, 0.4, std(0x101010, 0.8, 0, { key: 'cymPad' }), x, y, z, 32);
-        rod(g, [x, 0, z], [x, y, z], 0.4, m);
-        return c;
-      };
-      cym(7, -16, 37, tz + 14);
-      cym(8, 16, 40, rz - 3);
-      cym(9, 20, 34, tz + 6);
-      cym(6.5, -14, 30, tz + 8); // hi-hat
-      // module on the rack
-      boxB(g, 8, 5, 2, std(0x161616, 0.4, 0.2), -w * 0.32 + 6, rh - 2, rz + 1.4);
-    },
-  });
-
   /* ------------------------------------------------ rugs and shields */
 
   S.define('rug', {
