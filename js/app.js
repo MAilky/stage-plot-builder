@@ -958,6 +958,7 @@
   let addOffset = 0;
   function addFromLibrary(ref, x, y) {
     const clicked = x === undefined;
+    if (ref === 'barrier' && clicked) { barrierDialog(); return; }
     if (x === undefined) {
       const W = wrap.clientWidth, H = wrap.clientHeight;
       x = snapV(view.x + W / view.s / 2 + ((addOffset % 5) - 2) * 12);
@@ -1481,6 +1482,51 @@
   function deskMountOf(it, def) {
     const o = { ...(def.mo || {}), ...(it.mo || {}) };
     return o.mount || (o.table ? 'table' : 'none');
+  }
+  // Crowd barrier from the library (Mike, 23 Dec): run it along the front of the
+  // stage, a set distance off the edge, across the stage width plus an
+  // extension in metres past each side. Sections are 1 m, tiled to fit.
+  const M_IN = 39.3701;
+  function barrierDialog() {
+    const d = $('dlgBuild');
+    $('buildTitle').textContent = 'Add crowd barrier';
+    $('buildIntro').textContent = 'Put the barrier in front of the stage. It is built from 1 m sections, the audience side facing out.';
+    $('buildBody').innerHTML = `<label class="check"><input type="checkbox" id="bkFollow" checked/> Follow the front edge of the stage</label>
+      <div class="row"><label class="fld"><span class="lbl">Distance from the front edge (m)</span><input id="bkGap" type="number" step="0.1" min="0" value="1.2"/></label><span></span></div>
+      <div class="row"><label class="fld"><span class="lbl">Past stage right (m)</span><input id="bkR" type="number" step="0.1" min="0" value="1"/></label>
+      <label class="fld"><span class="lbl">Past stage left (m)</span><input id="bkL" type="number" step="0.1" min="0" value="1"/></label></div>
+      <p class="muted" style="font-size:12px">Untick the box to place one section where you click instead.</p>`;
+    $('buildBody').onchange = null;
+    $('buildBody').onclick = null;
+    const syncOff = () => { const on = $('bkFollow').checked; ['bkGap', 'bkR', 'bkL'].forEach((id) => ($(id).disabled = !on)); };
+    $('bkFollow').onchange = syncOff;
+    $('buildOk').onclick = () => {
+      const st = state.stage;
+      const follow = $('bkFollow').checked;
+      const gap = Math.max(0, +$('bkGap').value || 0) * M_IN;
+      const ext = [Math.max(0, +$('bkR').value || 0) * M_IN, Math.max(0, +$('bkL').value || 0) * M_IN];
+      d.close();
+      const y = st.d + gap + 47 / 2;
+      let spans = [];
+      if (follow) {
+        const x0 = -ext[0], x1 = st.w + ext[1];
+        const total = x1 - x0;
+        const n = Math.max(1, Math.round(total / 39.37));
+        const sec = total / n;
+        for (let i = 0; i < n; i++) spans.push({ x: x0 + sec * (i + 0.5), w: sec });
+      } else {
+        spans.push({ x: st.w / 2, w: 39.37 });
+      }
+      sel = new Set();
+      spans.forEach((sp) => {
+        const it = makeItem('barrier', snapV(sp.x), snapV(y), { w: sp.w, d: 47, h: 47, aspect: false, label: 'Barrier', showLabel: false });
+        sel.add(it.id);
+      });
+      commit();
+      toast(`Placed ${spans.length} barrier section${spans.length === 1 ? '' : 's'}.`);
+    };
+    d.showModal();
+    syncOff();
   }
   // Barrier pieces that bend (Vario, flex corner): pick the angle
   function barrierBendPanel(it, def) {

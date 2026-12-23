@@ -41,6 +41,8 @@
   I('front-rounded', 'Rounded front', 'stage', ft(24), ft(4), 36, { free: true, o: { shape: 'roundfront' }, stage: true });
   I('front-pointed', 'Pointed front', 'stage', ft(16), ft(6), 36, { free: true, o: { shape: 'pointed' }, stage: true });
   I('platform-round', 'Round platform', 'stage', ft(10), ft(10), 36, { free: true, o: { shape: 'round' }, stage: true });
+  // crowd barriers sit with the stage furniture, not with the risers (Mike, 23 Dec)
+  C('Cases & Furniture');
   I('barrier', 'Crowd barrier (1 m)', 'barrier', 39.4, 47, 47, { o: {} });
   // the rest of the crowd barrier range (Mike, 23 Dec), sized from the StageDex range
   I('barrier-end', 'Crowd barrier end piece', 'barrier', 39.4, 47, 47, { mo: { kind: 'end', side: 1 } });
@@ -48,8 +50,8 @@
   I('barrier-snake-100', 'SnakeGate barrier, 100 cm (cable pass + door)', 'barrier', 39.4, 47, 47, { mo: { kind: 'snake' } });
   I('barrier-snake-50', 'SnakeGate barrier, 50 cm (cable pass + door)', 'barrier', 19.7, 47, 47, { mo: { kind: 'snake' } });
   I('barrier-flex', 'Crowd barrier flex corner (90° to 270°)', 'barrier', 30, 47, 47, { mo: { kind: 'flex', bend: 90 }, bend: [90, 270, 15] });
-  I('barrier-cb-90', 'Crowd barrier corner base 90°', 'barrier', 30, 47, 47, { mo: { kind: 'flex', bend: 90 } });
-  I('barrier-cb-135', 'Crowd barrier corner base 135°', 'barrier', 30, 47, 47, { mo: { kind: 'flex', bend: 135 } });
+  I('barrier-cb-90', 'Crowd barrier corner base 90°', 'barrier', 30, 47, 47, { mo: { kind: 'flex', bend: 90 }, bend: [90, 270, 15] });
+  I('barrier-cb-135', 'Crowd barrier corner base 135°', 'barrier', 30, 47, 47, { mo: { kind: 'flex', bend: 135 }, bend: [90, 270, 15] });
   I('barrier-vario', 'Vario barrier (hinged, -60° to +60°)', 'barrier', 39.4, 47, 47, { mo: { kind: 'vario', bend: 30 }, bend: [-60, 60, 5] });
   [5, 22.5, 45].forEach((a) => {
     I(`barrier-fc-in-${a}`, `Crowd barrier fixed corner ${a}° inside`, 'barrier', 39.4, 47, 47, { mo: { kind: 'fixed', bend: a } });
