@@ -534,6 +534,7 @@
 
   ['case-s', 'case-l', 'trunk', 'Flight case'].forEach((id) => use(id, 'trunk'));
   ['rack-case', 'iem-rack', 'rf-rack', 'Equipment rack'].forEach((id, i) => use(id, 'rackcase', { open: true, seed: i }));
+  use('patch-split', 'rackcase', { open: true, units: 12 });
   use('distro', 'rackcase', { castors: true });
   use('playback', 'rackcase', { open: true, seed: 7, castors: false });
 

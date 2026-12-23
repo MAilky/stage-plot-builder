@@ -212,6 +212,7 @@
       state.channels.push({ id: uid('c'), itemId: it.id, name, mic: mic || '', stand: stand || '', notes: '' })
     );
     if (def.mon) state.mixes.push({ id: uid('m'), itemId: it.id, name: `${it.label}`, notes: '' });
+    if (ref === 'patch-split' && !it.patch) applyPatch(it, newPatch());
     return it;
   }
 
@@ -1405,6 +1406,7 @@
       ${def.model === 'drumkit' ? kitLookPanel(it, def) : ''}
       ${def.model === 'deskphoto' ? deskMountPanel(it, def) : ''}
       ${it.rack ? rackPanel(it) : ''}
+      ${it.patch ? patchPanel(it) : ''}
       ${fold('itemSize', 'Size and height', sizeBody)}
       ${nCh ? `<h3>Inputs</h3><p class="muted" style="font-size:12px;margin:0">Adds ${nCh} channel${nCh > 1 ? 's' : ''} (${channelNumbers(it.id)}) to the input list. <a role="button" tabindex="0" class="linkish" data-act="gotoInputs">Edit inputs</a></p>` : ''}
       <h3>Arrange</h3>
@@ -1961,6 +1963,81 @@
       <div class="btn-row"><button data-act="rackEdit" class="primary">Edit rack…</button></div>`;
   }
 
+  // Patch bay (Mike, 23 Dec): a 12U XLR split rack on the plot. Every stage box
+  // run starts from it. Click it for its properties, rotate it like any piece.
+  const PATCH_WAYS = [24, 32, 48, 56, 64, 72, 96];
+  const SPLIT_TO = ['Front of house', 'Monitors', 'Broadcast', 'Recording', 'Analogue split', 'Spare'];
+  const SPLIT_KINDS = [['iso', 'Transformer isolated'], ['active', 'Active (powered)'], ['passive', 'Passive (hard wired)']];
+  const SPLIT_SHORT = { 'Front of house': 'FOH', Monitors: 'MON', Broadcast: 'BCAST', Recording: 'REC', 'Analogue split': 'ANALOG', Spare: 'SPARE' };
+  const newPatch = () => ({ ways: 48, split: 2, kind: 'iso', to: ['Monitors', 'Front of house', 'Broadcast', 'Recording'] });
+  const patchItem = () => state.items.find((i) => i.patch);
+  function patchBuild(p) {
+    const faces = [];
+    const panels = Math.ceil(p.ways / 16);
+    for (let k = 0; k < panels; k++) faces.push({ kind: 'xlr', u: 1, n: 16, t: `IN ${k * 16 + 1}-${Math.min(p.ways, k * 16 + 16)}` });
+    const outs = p.split > 1 ? p.split : 1;
+    for (let k = 0; k < outs; k++) faces.push({ kind: 'multi', u: 1, n: Math.max(1, Math.min(4, Math.ceil(p.ways / 24))), t: p.split > 1 ? SPLIT_SHORT[p.to[k]] || 'SPLIT' : 'MULTI' });
+    if (p.kind === 'active') faces.push({ kind: 'power', u: 1 });
+    const used = faces.reduce((t, f) => t + f.u, 0);
+    const cap = Math.max(12, used);
+    while (faces.reduce((t, f) => t + f.u, 0) < cap) faces.push({ kind: 'blank', u: 1 });
+    return { cap, used, w: 23.6, d: 26, h: cap * 1.75 + 6, mo: { open: true, faces, faces2: [], sleeve: false, castors: true, units: cap, bays: 1 } };
+  }
+  const patchLabel = (p) => `PATCH ${p.ways}${p.split > 1 ? ' · ' + p.split + '-WAY SPLIT' : ''}`;
+  function applyPatch(it, p) {
+    const b = patchBuild(p);
+    it.patch = p;
+    it.w = b.w; it.d = b.d; it.h = b.h;
+    it.mo = { ...(it.mo || {}), ...b.mo };
+    it.aspect = true;
+    if (!it.label || it.label === getDef(it.ref).name || /^PATCH/.test(it.label)) it.label = patchLabel(p);
+    return b;
+  }
+  function patchDialog(it) {
+    const p = clone(it ? it.patch : newPatch());
+    const d = $('dlgBuild');
+    const opt = (list, cur) => list.map(([v, n]) => `<option value="${esc(String(v))}"${String(cur) === String(v) ? ' selected' : ''}>${esc(n)}</option>`).join('');
+    const draw = () => {
+      const b = patchBuild(p);
+      $('buildBody').innerHTML = `<div class="row"><label class="fld"><span class="lbl">Channels</span><select data-pk="ways">${opt(PATCH_WAYS.map((n) => [n, n + '-way']), p.ways)}</select></label>
+        <label class="fld"><span class="lbl">Split</span><select data-pk="split">${opt([[1, 'No split'], [2, '2-way split'], [3, '3-way split'], [4, '4-way split']], p.split)}</select></label></div>
+        ${p.split > 1 ? `<div class="row one"><label class="fld"><span class="lbl">Split type</span><select data-pk="kind">${opt(SPLIT_KINDS, p.kind)}</select></label></div>
+        <table class="list rk-gear"><thead><tr><th>Split</th><th>Goes to</th></tr></thead><tbody>${Array.from({ length: p.split }, (_, k) => `<tr><td>${k === 0 ? 'Direct (A)' : 'Split ' + 'ABCD'[k]}</td><td><select data-to="${k}">${opt(SPLIT_TO.map((n) => [n, n]), p.to[k])}</select></td></tr>`).join('')}</tbody></table>` : ''}
+        <p class="rk-sum">${b.cap}U split rack: ${Math.ceil(p.ways / 16)}U of XLR inputs${p.split > 1 ? ` and a multipin panel for each of the ${p.split} outputs` : ' and a multipin out'}.</p>`;
+    };
+    $('buildTitle').textContent = it ? 'Edit the patch bay' : 'Add a patch bay';
+    $('buildIntro').textContent = 'A split rack: every stage box runs to it. Drag it where it sits and rotate it from its card.';
+    $('buildBody').onchange = (e) => {
+      const t = e.target;
+      if (t.dataset.pk) p[t.dataset.pk] = t.dataset.pk === 'kind' ? t.value : +t.value;
+      if (t.dataset.to) p.to[+t.dataset.to] = t.value;
+      draw();
+    };
+    $('buildBody').onclick = null;
+    $('buildOk').onclick = () => {
+      d.close();
+      let item = it;
+      if (!item) {
+        const mw = monWorld();
+        const st = state.stage;
+        // by monitor world if there is one, else downstage at the stage left edge
+        item = mw ? makeItem('patch-split', snapV(mw.x - mw.w / 2 + 18), snapV(mw.y - mw.d / 2 + 18)) : makeItem('patch-split', snapV(st.w - 18), snapV(st.d - 24));
+        if (mw) freeSpot(item, mwBounds());
+      }
+      applyPatch(item, p);
+      sel = new Set([item.id]);
+      commit();
+    };
+    draw();
+    d.showModal();
+  }
+  function patchPanel(it) {
+    const p = it.patch;
+    return `<h3>Patch bay</h3>
+      <p class="muted" style="font-size:12px;margin:0 0 6px">${p.ways}-way, ${p.split > 1 ? `${p.split}-way split (${esc((SPLIT_KINDS.find((k) => k[0] === p.kind) || SPLIT_KINDS[0])[1].toLowerCase())})<br/>${p.to.slice(0, p.split).map((t, k) => `${'ABCD'[k]}: ${esc(t)}`).join(' · ')}` : 'no split'}.<br/>Every stage box runs to here.</p>
+      <div class="btn-row"><button data-act="patchEdit" class="primary">Edit patch bay…</button></div>`;
+  }
+
   // Monitor desk pop-up: which desk and what it sits on. It goes in the middle
   // of monitor world at 270°, its back to the stage (Mike, 23 Dec).
   const MON_DESK_MOUNTS = [['table', 'On a table'], ['amprack', 'On top of the amp rack'], ['rack1', 'On a single 12U flight case'], ['rack2', 'On a double 12U flight case'], ['none', 'On its own']];
@@ -2286,9 +2363,11 @@
       }
       case 'chanUpload': $('chanFile').value = ''; $('chanFile').click(); return;
       case 'worldDel': state.worlds = worlds().filter((w) => w.id !== el.dataset.id); break;
-      case 'patchPlace': placingPatch = true; svg.style.cursor = 'crosshair'; toast('Click on the plot where the patch bay goes'); return;
-      case 'patchDel': delete eng().patch; delete eng().mainVia; break;
-      case 'routesReset': eng().boxes.forEach((b) => delete b.via); delete eng().mainVia; break;
+      case 'patchAdd': { const pi = patchItem(); if (pi) { sel = new Set([pi.id]); render(); toast('There is already a patch bay. Its card is open.'); return; } patchDialog(null); return; }
+      case 'patchEdit': { const pi = (items[0] && items[0].patch && items[0]) || patchItem(); if (pi) patchDialog(pi); return; }
+      case 'patchSel': { const pi = patchItem(); if (pi) { sel = new Set([pi.id]); render(); } return; }
+      case 'patchDel': { const pi = patchItem(); if (pi) state.items = state.items.filter((i) => i !== pi); break; }
+      case 'routesReset': eng().boxes.forEach((b) => delete b.via); break;
       case 'engPlace': if (!monWorld()) addWorld('monitor'); placingMW = true; svg.style.cursor = 'crosshair'; toast('Click on the plot where monitor world goes'); return;
       case 'alignL': { const v = Math.min(...items.map((i) => bx(i).x1)); unlocked.forEach((i) => (i.x += v - bx(i).x1)); break; }
       case 'alignR': { const v = Math.max(...items.map((i) => bx(i).x2)); unlocked.forEach((i) => (i.x += v - bx(i).x2)); break; }
@@ -2933,6 +3012,10 @@
     const e = eng();
     const mwA = monWorld();
     const mw = mwA ? { x: mwA.x, y: mwA.y } : null;
+    // every run starts at the patch bay; with no patch bay, monitor world stands in
+    const pbIt = patchItem();
+    const pb = pbIt ? { x: pbIt.x, y: pbIt.y, it: pbIt } : null;
+    const dest = pb || mw;
     const boxes = e.boxes;
     const used = new Map(boxes.map((b) => [b.id, 0]));
     const inputs = [];
@@ -2954,16 +3037,13 @@
       }
       let patch = null;
       if (box) { const nx = used.get(box.id) + 1; used.set(box.id, nx); patch = c.socket && c.box === box.id ? c.socket : nx; }
-      const to = box || mw;
+      const to = box || dest;
       if (!to) { inputs.push({ c, ch: i + 1, name: c.name, src, box: null, manual, patch, pts: null, len: 0, cable: null }); return; }
       // a mic to its local box is a short direct run; straight to monitor world goes round the edge
       const pts = box ? [src, { x: to.x, y: src.y }, to] : routePts(src, to);
       const len = runLen(src, to, pts);
       inputs.push({ c, ch: i + 1, name: c.name, src, box, manual, patch, pts, len, cable: pickSize(len) });
     });
-    // stage boxes run to the patch bay if there is one, else to monitor world
-    const pb = e.patch || null;
-    const dest = pb || mw;
     const viaPts = (a, v, b) => [a, { x: a.x, y: v.y }, { x: v.x, y: v.y }, { x: v.x, y: b.y }, b];
     const looms = boxes.map((b, bi) => {
       const n = used.get(b.id);
@@ -2976,12 +3056,7 @@
       const len = runLen(b, dest, pts);
       return { box: b, used: n, on, cap: b.ch, pts, len, cable: pickSize(len, true) };
     });
-    let main = null;
-    if (pb && mw) {
-      const pts = e.mainVia ? viaPts(pb, e.mainVia, mw) : routePts(pb, mw);
-      const len = runLen(pb, mw, pts);
-      main = { pts, len, cable: pickSize(len, true) };
-    }
+    const main = null;
     const sends = [];
     if (mw) {
       state.mixes.forEach((m, i) => {
@@ -3002,7 +3077,6 @@
     inputs.forEach((r) => add('Mic / line (XLR)', r.cable));
     sends.forEach((r) => add('Monitor send', r.cable));
     looms.filter((r) => r.on).forEach((r) => add('Stage box link (multi)', r.cable));
-    if (main) add('Main multi (patch bay to monitor world)', main.cable);
     return { mw, mwA, pb, dest, main, boxes, inputs, looms, sends, pull };
   }
 
@@ -3018,7 +3092,8 @@
       const w = t.length * 3.6 + 6;
       return `<g transform="translate(${f(p.x)} ${f(p.y)})"><rect x="${f(-w / 2)}" y="-5" width="${f(w)}" height="10" rx="2" fill="#fff" stroke="${c}" stroke-width="0.6"/><text y="0" font-family="Helvetica, Arial, sans-serif" font-size="6.5" text-anchor="middle" dominant-baseline="central" fill="#222">${esc(t)}</text></g>`;
     };
-    const line = (r, col, w, dash, label, firstLeg) => {
+    const tags = [];
+    const line = (r, col, w, dash, label, firstLeg, stripe) => {
       if (!r.pts) return '';
       const d = 'M' + r.pts.map((p) => `${f(p.x)} ${f(p.y)}`).join(' L');
       // label sits on the leg out of the box, or else the middle of the longest leg
@@ -3026,33 +3101,34 @@
       const l0 = Math.abs(r.pts[1].x - r.pts[0].x) + Math.abs(r.pts[1].y - r.pts[0].y);
       if (firstLeg && l0 > 30) { best = Infinity; mid = { x: (r.pts[0].x + r.pts[1].x) / 2, y: (r.pts[0].y + r.pts[1].y) / 2 }; }
       r.pts.slice(1).forEach((p, i) => { const q = r.pts[i]; const l = Math.abs(p.x - q.x) + Math.abs(p.y - q.y); if (l > best) { best = l; mid = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }; } });
-      return `<path d="${d}" fill="none" stroke="${col}" stroke-width="${f(w)}"${dash ? ` stroke-dasharray="${dash}"` : ''} stroke-linejoin="round" opacity="0.85"/>` + (label ? lenTag(mid, label, col) : '');
+      if (label) tags.push({ x: mid.x, y: mid.y, w: label.length * 3.6 + 6 });
+      // stage box links: a black multi with the box colour down the middle (Mike, 23 Dec)
+      const core = stripe ? `<path d="${d}" fill="none" stroke="${stripe}" stroke-width="${f(w * 0.4)}" stroke-linejoin="round"/>` : '';
+      return `<path d="${d}" fill="none" stroke="${col}" stroke-width="${f(w)}"${dash ? ` stroke-dasharray="${dash}"` : ''} stroke-linejoin="round" opacity="${stripe ? 1 : 0.85}"/>` + core + (label ? lenTag(mid, label, col) : '');
     };
     const lab = e.labels || 'boxes';
     const all = lab === 'all';
     let s = '<g class="cables" pointer-events="none">';
     plan.inputs.forEach((r) => (s += line(r, '#8a8a92', Math.max(hair * 1.5, 0.8), '3 2', all && r.cable ? r.cable.label : '')));
     plan.sends.forEach((r) => (s += line(r, '#4a4a52', Math.max(hair * 1.5, 0.8), '5 2', all ? r.cable.label : '')));
-    plan.looms.filter((r) => r.on).forEach((r) => (s += line(r, '#111113', Math.max(hair * 4, 2.2), '', lab !== 'none' && r.cable ? r.cable.label : '', true)));
-    if (plan.main) s += line(plan.main, '#111113', Math.max(hair * 6, 3.2), '', lab !== 'none' ? 'MAIN ' + plan.main.cable.label : '', true);
+    plan.looms.filter((r) => r.on).forEach((r) => (s += line(r, '#111113', Math.max(hair * 5, 3), '', lab !== 'none' && r.cable ? r.cable.label : '', true, r.box.colour && r.box.colour.toLowerCase() !== '#1a1a1c' ? r.box.colour : '')));
     s += '</g>';
-    if (plan.pb) {
-      const q = plan.pb;
-      s += `<g${interactive ? ' data-patch="1" style="cursor:move"' : ''} transform="translate(${f(q.x)} ${f(q.y)})"><rect x="-17" y="-9" width="34" height="18" rx="2" fill="#111113" stroke="#fff" stroke-width="1"/>`;
-      for (let i = 0; i < 6; i++) s += `<circle cx="${f(-11.5 + i * 4.6)}" cy="-3" r="1.3" fill="#d0d0d4"/>`;
-      s += `<text y="4.6" font-family="Helvetica, Arial, sans-serif" font-size="4.6" font-weight="bold" text-anchor="middle" dominant-baseline="central" fill="#fff">PATCH BAY</text></g>`;
-    }
     // corner handles to drag a run somewhere else (engineer section only)
     if (interactive && tab === 'engineer') {
+      const placed = [];
       const handle = (id, r, custom) => {
         if (!r.pts || r.pts.length < 3) return '';
         const c = r.pts[2];
-        // the handle sits halfway along the long run; dragging it moves the run and where it turns
-        const m = { x: (r.pts[1].x + c.x) / 2, y: c.y };
-        return `<g data-via="${id}" data-x="${f(c.x)}" data-y="${f(c.y)}" style="cursor:grab"><title>Drag to move this run. Double-click to put it back.</title><circle cx="${f(m.x)}" cy="${f(m.y)}" r="${f(Math.max(4.5, 7 * hair))}" fill="${custom ? '#111113' : '#fff'}" stroke="#111113" stroke-width="${f(Math.max(1, 1.6 * hair))}"/></g>`;
+        const a = r.pts[1];
+        const rad = Math.max(4.5, 7 * hair);
+        // the handle sits on the long run, but never on top of a length label
+        const clear = (q) => !tags.some((t) => Math.abs(q.x - t.x) < t.w / 2 + rad + 1.5 && Math.abs(q.y - t.y) < 5 + rad + 1.5) && !placed.some((q2) => Math.hypot(q.x - q2.x, q.y - q2.y) < rad * 2.2);
+        const at = (k) => ({ x: a.x + (c.x - a.x) * k, y: a.y + (c.y - a.y) * k });
+        const m = [0.5, 0.3, 0.7, 0.18, 0.82, 0.1, 0.9].map(at).find(clear) || at(0.5);
+        placed.push(m);
+        return `<g data-via="${id}" data-x="${f(c.x)}" data-y="${f(c.y)}" style="cursor:grab"><title>Drag to move this run. Double-click to put it back.</title><circle cx="${f(m.x)}" cy="${f(m.y)}" r="${f(rad)}" fill="${custom ? '#111113' : '#fff'}" stroke="#111113" stroke-width="${f(Math.max(1, 1.6 * hair))}"/></g>`;
       };
       plan.looms.filter((r) => r.on).forEach((r) => (s += handle(r.box.id, r, !!r.box.via)));
-      if (plan.main) s += handle('main', plan.main, !!eng().mainVia);
     }
     plan.looms.forEach((r) => {
       const b = r.box;
@@ -3073,7 +3149,7 @@
     const p = cablePlan();
     const unit = U() === 'm' ? 'm' : 'ft';
     const cab = (c) => (c ? `<b>${c.label}</b>` : '<span class="muted">–</span>');
-    const boxRows = p.looms.map((r) => `<tr data-sb="${r.box.id}" class="${r.used > r.cap ? 'hl' : ''}"><td style="white-space:nowrap"><input type="color" data-sbf="colour" value="${r.box.colour || '#1a1a1c'}" title="Box colour" class="sb-colour"/><input data-sbf="name" value="${esc(r.box.name)}" style="width:4.5em"/></td><td><select data-sbf="ch">${BOX_SIZES.map((n) => `<option value="${n}"${r.box.ch === n ? ' selected' : ''}>${n}</option>`).join('')}</select></td><td>${r.used}/${r.cap}</td><td><label class="sb-link" title="Run a link from this box to ${p.pb ? 'the patch bay' : 'monitor world'}"><input type="checkbox" data-sbf="link" ${r.on ? 'checked' : ''}/> ${r.on ? (r.cable ? cab(r.cable) : 'Yes') : 'Connect'}</label></td><td><button class="icon-btn" data-act="sbDel" data-id="${r.box.id}" title="Remove this box">×</button></td></tr>`).join('');
+    const boxRows = p.looms.map((r) => `<tr data-sb="${r.box.id}" class="${r.used > r.cap ? 'hl' : ''}"><td class="sb-col"><input type="color" data-sbf="colour" value="${r.box.colour || '#1a1a1c'}" title="Box and cable colour" class="sb-colour"/></td><td><input data-sbf="name" value="${esc(r.box.name)}" style="width:4.5em"/></td><td><select data-sbf="ch">${BOX_SIZES.map((n) => `<option value="${n}"${r.box.ch === n ? ' selected' : ''}>${n}</option>`).join('')}</select></td><td>${r.used}/${r.cap}</td><td><label class="sb-link" title="Run a link from this box to ${p.pb ? 'the patch bay' : 'monitor world'}"><input type="checkbox" data-sbf="link" ${r.on ? 'checked' : ''}/> ${r.on ? (r.cable ? cab(r.cable) : 'Yes') : 'Connect'}</label></td><td><button class="icon-btn" data-act="sbDel" data-id="${r.box.id}" title="Remove this box">×</button></td></tr>`).join('');
     const boxOpts = (r) => `<option value="">Auto${!r.manual && r.box ? ': ' + esc(r.box.name) : ''}</option>` + p.boxes.map((b) => `<option value="${b.id}"${r.manual && r.box === b ? ' selected' : ''}>${esc(b.name)}</option>`).join('');
     const inRows = p.inputs.map((r) => `<tr data-chb="${r.c.id}"><td class="num">${r.ch}</td><td>${r.c.colour ? `<span class="ch-dot" style="background:${esc(r.c.colour)}"></span>` : ''}${esc(r.name)}${r.off ? ' <span class="muted" title="Not on the plot, so no cable length">·&nbsp;not on plot</span>' : ''}</td><td><select data-chbox="1">${boxOpts(r)}</select></td><td>${r.box ? esc(r.box.name) + '-' + r.patch : r.off ? '<span class="muted">–</span>' : '<i>mon world</i>'}</td><td>${cab(r.cable)}</td></tr>`).join('');
     const sendRows = p.sends.map((r) => `<tr><td class="num">M${r.mix}</td><td>${esc(r.name)}</td><td>${fmtLen(r.len)}</td><td>${cab(r.cable)}</td></tr>`).join('');
@@ -3084,8 +3160,11 @@
     const total = p.inputs.concat(p.sends).reduce((s, r) => s + (r.cable ? r.cable.size * r.cable.n : 0), 0);
     const loomTotal = p.looms.filter((r) => r.on && r.cable).reduce((s, r) => s + r.cable.size * r.cable.n, 0);
     const unpatched = p.inputs.filter((r) => !r.box).length;
-    const intro = '<p class="muted" style="font-size:12px;margin:0 0 6px">Add your stage boxes and drag them where they sit. Each input patches into its nearest box.</p>';
-    const mwShort = p.mwA ? '' : '<p class="empty">No monitor world yet, so boxes have nothing to connect to.</p><div class="btn-row"><button data-act="worldAdd" data-kind="monitor" class="primary">+ Add monitor world</button></div>';
+    const intro = '<p class="muted" style="font-size:12px;margin:0 0 6px">Add the patch bay, then your stage boxes, and drag them where they sit. Each input patches into its nearest box, and each box runs to the patch bay.</p>';
+    const pi = p.pb && p.pb.it;
+    const patchSec = `<div class="h3-row"><h3>Patch bay</h3></div>${pi ? `<p style="margin:0 0 6px"><b>${esc(pi.label)}</b><br/><span class="muted" style="font-size:12px">${pi.patch.ways}-way${pi.patch.split > 1 ? ', split to ' + pi.patch.to.slice(0, pi.patch.split).map(esc).join(', ') : ', no split'}. Click it on the plot to move, rotate or change it.</span></p>
+      <div class="btn-row"><button data-act="patchEdit">Edit patch bay…</button><button data-act="patchDel">Remove</button></div>` : `<p class="muted" style="font-size:12px;margin:0 0 6px">A split rack where every stage box runs to.${p.mw ? ' Until you add one, boxes run to monitor world.' : ''}</p><div class="btn-row"><button data-act="patchAdd" class="primary">+ Add patch bay</button></div>`}`;
+    const mwShort = '';
     if (part === 'monitors') return `
       ${fold('mWorld', 'Monitor world', p.mwA ? `<p style="margin:0 0 6px"><b>${esc(p.mwA.label)}</b> · ${fmtLen(p.mwA.w)} wide × ${fmtLen(p.mwA.d)} deep · ${p.mwA.h ? fmtLen(p.mwA.h) + ' high' : 'floor level'}</p>
       <div class="btn-row"><button data-act="engPlace">Click on the plot to move it</button><button data-act="gotoStage">Size and height…</button></div>` : `<p class="empty">No monitor world yet. It goes downstage left, against the stage, 8 ft wide and 12 ft deep.</p><div class="btn-row"><button data-act="worldAdd" data-kind="monitor" class="primary">+ Add monitor world</button></div>`)}
@@ -3098,15 +3177,13 @@
       <p class="muted" style="font-size:12px;margin:2px 0 6px">A spreadsheet (Excel, CSV) or a PDF saved from one, with headings like Ch, Name, Mic, Box, Patch. Not photos or scans. Undo puts the old list back.</p>
       ${p.inputs.length ? `<table class="list"><thead><tr><th>Ch</th><th>Source</th><th>Box</th><th>Patch</th><th>Cable</th></tr></thead><tbody>${inRows}</tbody></table>${unpatched ? '' : ''}` : '<p class="empty">Inputs on the input list that belong to a piece on the plot show here.</p>'}
 `;
-    return `${intro}${mwShort}
+    return `${intro}${patchSec}
       <div class="h3-row"><h3>Stage boxes · ${p.boxes.length}</h3>${p.boxes.length ? '<button class="clear-all" data-act="clearBoxes">Clear all</button>' : ''}</div>
-      ${p.boxes.length ? `<table class="list"><thead><tr><th>Box</th><th>Inputs</th><th>Used</th><th>Connect to ${p.pb ? 'patch bay' : 'mon world'}</th><th></th></tr></thead><tbody>${boxRows}</tbody></table>` : '<p class="empty">No stage boxes: every input runs to monitor world.</p>'}
-      <div class="btn-row"><button data-act="sbAdd" class="primary">+ Add stage box</button><button data-act="sbSpread" title="Move every box next to the inputs nearest it">Spread near the inputs</button></div>
+      ${p.boxes.length ? `<table class="list sb-table"><thead><tr><th>Colour</th><th>Box</th><th>Inputs</th><th>Used</th><th>Connect to ${p.pb ? 'patch bay' : 'mon world'}</th><th></th></tr></thead><tbody>${boxRows}</tbody></table>` : `<p class="empty">No stage boxes: every input runs to ${p.pb ? 'the patch bay' : 'monitor world'}.</p>`}
+      <div class="btn-row"><button data-act="sbAdd" class="primary">+ Add stage box</button></div>
       ${p.looms.length && p.dest ? `<p class="muted" style="font-size:12px;margin:4px 0 0">Box links in all: ${loomTotal} ${unit}.</p>` : ''}
-      ${fold('ioPatch', 'Patch bay and cable runs', `${p.pb ? `<p style="margin:0 0 6px">Stage boxes run to the patch bay, and one main multi${p.main ? ` (<b>${p.main.cable.label}</b>)` : ''} runs from it to monitor world. Drag it on the plot to move it.</p>
-      <div class="btn-row"><button data-act="patchPlace">Click on the plot to move it</button><button data-act="patchDel">Remove</button></div>` : `<p class="muted" style="font-size:12px;margin:0 0 6px">No patch bay: the stage boxes run straight to monitor world.</p><div class="btn-row"><button data-act="patchPlace">+ Place a patch bay</button></div>`}
-      <p class="muted" style="font-size:12px;margin:6px 0 0">Drag the round handle on any box run to send it a different way. Double-click a handle to put the run back on the automatic route.</p>
-      <div class="btn-row"><button data-act="routesReset">Reset all runs</button></div>`, !!p.pb)}
+      ${fold('ioPatch', 'Cable runs', `      <p class="muted" style="font-size:12px;margin:6px 0 0">Drag the round handle on any box run to send it a different way. Double-click a handle to put the run back on the automatic route.</p>
+      <div class="btn-row"><button data-act="routesReset">Reset all runs</button></div>`)}
       ${fold('ioPull', 'Pull list' + (pull ? ` · ${total} ${unit}` : ''), `${pull ? `<table class="list"><tbody>${pull}</tbody></table><p class="muted" style="font-size:12px">Signal cable: ${total} ${unit} in all.</p>` : '<p class="empty">Nothing to pull yet.</p>'}
       <div class="btn-row"><button data-act="engCsv">Download cable list (CSV)</button></div>`, true)}
       <details class="eng-settings"><summary>Run settings</summary>
@@ -3127,7 +3204,6 @@
     const cl = (c) => (c ? c.label : '');
     let csv = 'Type,Ref,From,To,Patch,Run,Cable\n';
     p.looms.filter((r) => r.on).forEach((r) => (csv += ['Stage box link', '', q(r.box.name), p.pb ? 'Patch bay' : 'Monitor world', q(r.used + '/' + r.cap), q(r.cable ? fmtLen(r.len) : ''), q(cl(r.cable))].join(',') + '\n'));
-    if (p.main) csv += ['Main multi', '', 'Patch bay', 'Monitor world', '', q(fmtLen(p.main.len)), q(p.main.cable.label)].join(',') + '\n';
     p.inputs.forEach((r) => (csv += ['Input', r.ch, q(r.name), q(r.box ? r.box.name : 'Monitor world'), q(r.box ? r.box.name + '-' + r.patch : ''), q(r.cable ? fmtLen(r.len) : ''), q(cl(r.cable))].join(',') + '\n'));
     p.sends.forEach((r) => (csv += ['Monitor send', 'M' + r.mix, 'Monitor world', q(r.name), '', q(fmtLen(r.len)), q(cl(r.cable))].join(',') + '\n'));
     csv += '\nPull list\nType,Length,Quantity\n';
@@ -3211,6 +3287,13 @@
     Object.values(state.custom || {}).forEach((d) => {
       if (!customLib[d.id]) customLib[d.id] = d;
     });
+    // old plots kept the patch bay as a point; it is now a split rack on the plot
+    if (state.eng && state.eng.patch) {
+      const old = state.eng.patch;
+      delete state.eng.patch;
+      delete state.eng.mainVia;
+      if (!state.items.some((i) => i.patch)) makeItem('patch-split', old.x, old.y);
+    }
     sel.clear();
     $('plotTitle').value = state.title || '';
     renderLibrary();

@@ -280,6 +280,13 @@ table.list tr.hl td { background: var(--accent-soft); }
 #canvas .sbox:hover rect { stroke: var(--accent, #111113); stroke-width: 1.5; }
 .ch-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: middle; border: 1px solid rgba(0,0,0,.25); }
 .sb-colour { width: 22px; height: 22px; padding: 0; border: 1px solid var(--line, #d6d6db); border-radius: 4px; margin-right: 4px; vertical-align: middle; background: none; }
+/* stage box colour: a big swatch filling its cell, with a border (Mike, 23 Dec) */
+.sb-table td.sb-col { padding: 3px 4px; width: 40px; }
+.sb-table select { min-width: 50px; }
+.sb-table .sb-colour { display: block; width: 100%; min-width: 34px; height: 28px; margin: 0; border: 2px solid #111; border-radius: 6px; cursor: pointer; box-shadow: inset 0 0 0 2px #fff; }
+.sb-table .sb-colour::-webkit-color-swatch-wrapper { padding: 2px; }
+.sb-table .sb-colour::-webkit-color-swatch { border: 0; border-radius: 3px; }
+.sb-table .sb-colour::-moz-color-swatch { border: 0; border-radius: 3px; }
 select[data-chbox] { min-width: 5.2em; }
 
 /* ------------------------------------------------------------ phones */

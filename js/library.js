@@ -169,6 +169,7 @@
   I('sidefill', 'Side fill', 'speaker', 24, 20, 60, { mon: true, o: { label: 'SIDEFILL' } });
   I('drumfill', 'Drum fill (sub + top)', 'sub', 26, 26, 50, { mon: true, o: { label: 'DRUM FILL' } });
   I('iem', 'In-ear monitor pack', 'iem', 4, 5, 1, { mon: true, o: { label: 'IEM' } });
+  I('patch-split', 'Patch bay (XLR split rack)', 'case', 23.6, 26, 27, { o: { label: 'PATCH' } });
   I('iem-rack', 'IEM transmitter rack', 'case', 24, 24, 20, { o: { label: 'IEM TX' } });
 
   C('PA');

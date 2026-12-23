@@ -231,7 +231,7 @@
 
   // Sound engineer runs in 3D: stage box links, inputs and monitor sends lie
   // on the deck or the floor (dropping off the stage edge), with the boxes
-  // and the patch bay as small cases.
+  // as small cases. The patch bay is a split rack item on the plot.
   function addCables(T, root, state) {
     const app = SP.app;
     if (!app || !app.engOn || !app.engOn()) return;
@@ -250,11 +250,11 @@
       c.quaternion.setFromUnitVectors(up, v.normalize());
       g.add(c);
     };
-    const run = (pts, r, m) => {
+    const run = (pts, r, m, lift = 0) => {
       if (!pts || pts.length < 2) return;
       // walk the run in short steps so it follows the deck, drops off the edge and runs along the floor
       const out = [];
-      const hAt = (x, y) => app.floorHeightAt({ x, y }) + r + 0.2;
+      const hAt = (x, y) => app.floorHeightAt({ x, y }) + r + 0.2 + lift;
       for (let i = 0; i < pts.length - 1; i++) {
         const a = pts[i], b = pts[i + 1];
         const L = Math.hypot(b.x - a.x, b.y - a.y);
@@ -279,20 +279,17 @@
     };
     plan.inputs.forEach((r) => run(r.pts, 0.45, M.input));
     plan.sends.forEach((r) => run(r.pts, 0.55, M.send));
-    plan.looms.filter((r) => r.on).forEach((r) => run(r.pts, 1.1, M.loom));
-    if (plan.main) run(plan.main.pts, 1.6, M.main);
+    // stage box links: black multi with the box colour running down the middle (Mike, 23 Dec)
+    plan.looms.filter((r) => r.on).forEach((r) => {
+      run(r.pts, 1.1, M.loom);
+      if (r.box.colour) run(r.pts, 0.42, mat(new T.Color(r.box.colour)), 1.55);
+    });
     plan.boxes.forEach((b) => {
       const h = app.floorHeightAt(b);
       const m = new T.Mesh(new T.BoxGeometry(20, 9, 14), mat(b.colour ? new T.Color(b.colour) : 0x1a1a1c));
       m.position.set(b.x, h + 4.5, b.y);
       g.add(m);
     });
-    if (plan.pb) {
-      const h = app.floorHeightAt(plan.pb);
-      const m = new T.Mesh(new T.BoxGeometry(34, 22, 18), mat(0x0c0c0d));
-      m.position.set(plan.pb.x, h + 11, plan.pb.y);
-      g.add(m);
-    }
     root.add(g);
   }
 

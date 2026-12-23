@@ -21,7 +21,7 @@
   const HIDE = new Set(['pulpit', 'altar', 'choir-3', 'font']);
   const rules = [
     // stage boxes get their own category, first in the list
-    [/^(stagebox-|g-stage-box)/, 'Stage Boxes'],
+    [/^(stagebox-|g-stage-box|patch-split)/, 'Stage Boxes'],
     [/^(di|di-st)$|^g-di-box/, 'DI Boxes'],
     // bass: amps with the amps, basses with the guitars, double bass is classical
     [/^(rl-svt|rl-bass410|bass-combo|bass-head|bass-410|bass-810|bass-115|g-bass-cab|g-vintage-bass-amp)/, 'Instrument Amplifiers'],

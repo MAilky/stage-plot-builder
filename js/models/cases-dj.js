@@ -115,7 +115,7 @@
       const hh = f.u * 1.75 - 0.08;
       const cy = y - hh / 2 - 0.04;
       box(g, 19, hh, 0.3, std(0x1d1e21, 0.45, 0.35, { key: 'rf1d' }), x, cy, z);
-      paintedFace(g, 17.2, hh * 0.86, `rf2|${f.kind}|${f.u}|${f.n || 0}|${f.half || 0}`, 14, (c, cw, ch) => {
+      paintedFace(g, 17.2, hh * 0.86, `rf2|${f.kind}|${f.u}|${f.n || 0}|${f.half || 0}|${f.t || ''}`, 14, (c, cw, ch) => {
         c.fillStyle = '#1b1c1f';
         c.fillRect(0, 0, cw, ch);
         const lcd = (x0, w0, col = '#0d3550') => { c.fillStyle = col; c.fillRect(x0, ch * 0.22, w0, ch * 0.56); c.fillStyle = '#9adcff'; c.fillRect(x0 + 3, ch * 0.34, w0 * 0.55, 2); c.fillRect(x0 + 3, ch * 0.5, w0 * 0.35, 2); c.fillRect(x0 + 3, ch * 0.64, w0 * 0.45, 2); };
@@ -160,6 +160,29 @@
           lcd(cw * 0.66, cw * 0.14);
           const n = Math.min(f.n || 4, 8);
           for (let k = 0; k < n; k++) for (let l = 0; l < 3; l++) led(cw * (0.83 + k * (0.14 / n)), ch * (0.3 + l * 0.17), l ? '#3aff6a' : '#ff4d3a');
+        } else if (f.kind === 'xlr') {
+          // XLR split panel: a strip for the channel numbers, then a row of female XLRs
+          const n = f.n || 16;
+          const r0 = Math.min(ch * 0.26, (cw * 0.86) / n / 2.3);
+          for (let k = 0; k < n; k++) {
+            const cx = cw * 0.07 + (k + 0.5) * ((cw * 0.86) / n);
+            c.fillStyle = '#c9cacd'; c.beginPath(); c.arc(cx, ch * 0.58, r0, 0, PI * 2); c.fill();
+            c.fillStyle = '#111'; c.beginPath(); c.arc(cx, ch * 0.58, r0 * 0.78, 0, PI * 2); c.fill();
+            c.fillStyle = '#c9cacd'; [[-0.35, -0.2], [0.35, -0.2], [0, 0.38]].forEach(([dx, dy]) => { c.beginPath(); c.arc(cx + dx * r0, ch * 0.58 + dy * r0, r0 * 0.14, 0, PI * 2); c.fill(); });
+            c.fillStyle = '#f2f2f2'; c.fillRect(cx - r0 * 0.9, ch * 0.08, r0 * 1.8, ch * 0.16);
+          }
+          if (f.t) { c.fillStyle = '#cfd0d3'; c.font = `${Math.max(6, Math.floor(ch * 0.16))}px sans-serif`; c.fillText(f.t, cw * 0.005, ch * 0.95); }
+        } else if (f.kind === 'multi') {
+          // multipin outputs for one side of the split, with a label strip
+          c.fillStyle = '#f2f2f2'; c.fillRect(cw * 0.03, ch * 0.25, cw * 0.2, ch * 0.5);
+          c.fillStyle = '#111'; c.font = `bold ${Math.max(6, Math.floor(ch * 0.34))}px sans-serif`; c.fillText((f.t || 'SPLIT').slice(0, 10), cw * 0.04, ch * 0.62);
+          const n = Math.max(1, Math.min(f.n || 2, 4));
+          for (let k = 0; k < n; k++) {
+            const cx = cw * (0.36 + k * 0.17);
+            c.fillStyle = '#9a9ba0'; c.fillRect(cx - cw * 0.06, ch * 0.14, cw * 0.12, ch * 0.72);
+            c.fillStyle = '#202124'; c.fillRect(cx - cw * 0.05, ch * 0.22, cw * 0.1, ch * 0.56);
+            for (let l = 0; l < 18; l++) { c.fillStyle = '#c9a54a'; c.fillRect(cx - cw * 0.045 + (l % 9) * cw * 0.011, ch * (0.34 + Math.floor(l / 9) * 0.2), 2, 2); }
+          }
         } else if (f.kind === 'power') {
           for (let k = 0; k < 6; k++) { c.fillStyle = '#0a0a0a'; c.fillRect(cw * (0.1 + k * 0.12), ch * 0.2, cw * 0.07, ch * 0.6); }
           led(cw * 0.86, ch * 0.45, '#ff4d3a'); led(cw * 0.9, ch * 0.45, '#3aff6a');
