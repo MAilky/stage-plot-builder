@@ -1,11 +1,10 @@
 /* Drives the real app: node test/smoke.js [path to a built app]
-   Needs Playwright (npm i --no-save playwright). Test keys only. */
+   Needs Playwright (npm i --no-save playwright). */
 const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { _electron } = require('playwright');
-const { sign } = require('./make-test-key');
 
 const built = process.argv[2];
 const data = fs.mkdtempSync(path.join(os.tmpdir(), 'spb-'));
@@ -22,7 +21,7 @@ const has3d = (page) => page.evaluate(() => !!document.createElement('canvas').g
 const launch = (stock) =>
   _electron.launch({
     ...(built && !stock ? { executablePath: path.resolve(built) } : { cwd: path.join(__dirname, '..') }),
-    args: [...(built && !stock ? [] : ['.', '--test-keys']), '--user-data-dir=' + data, ...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...graphics],
+    args: [...(built && !stock ? [] : ['.']), '--user-data-dir=' + data, ...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...graphics],
   });
 const shot = (page, name) => shots && page.screenshot({ path: path.join(shots, name + '.png') });
 
@@ -50,33 +49,12 @@ const shot = (page, name) => shots && page.screenshot({ path: path.join(shots, n
     app = await launch();
     page = await app.firstWindow();
   }
-  await page.waitForSelector('#key');
-  assert.match(page.url(), /^app:\/\/licence\//);
-  await page.fill('#key', 'SPB1.nonsense.key');
-  await page.click('#go');
-  await page.waitForFunction(() => document.getElementById('error').textContent);
-  await shot(page, 'licence-wrong');
-  await page.fill('#key', sign({ id: 'TEST-smoke', name: 'Test Buyer', email: 'buyer@example.com', plan: 'lifetime', iat: 1 }));
-  await page.click('#go');
-  await page.waitForSelector('#done:not([hidden])');
-  await shot(page, 'licence-done');
-  const opened = app.waitForEvent('window');
-  await page.click('#start');
-  await opened;
-  await app.close();
-  console.log('ok: bad key refused, good key accepted');
-
-  // second start: straight in, with the network cut off
-  app = await launch();
-  page = await app.firstWindow();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await app.context().setOffline(true);
   await page.waitForSelector('#libList *', { state: 'attached' });
   assert.match(page.url(), /^app:\/\/spb\//);
-  const info = await page.evaluate(() => window.SPB_DESKTOP);
-  assert.equal(info.licensed, true);
-  assert.equal(info.name, 'Test Buyer');
+  assert.ok(await page.evaluate(() => window.SPB_DESKTOP.version));
   const box = await page.evaluate(() => fetch('vendor/ocr/eng.traineddata.gz', { method: 'HEAD' }).then((r) => r.ok));
   assert.ok(box, 'word list for reading pictures is in the app');
   assert.equal(await page.evaluate(() => fetch('app://spb/..%2f..%2fdesktop%2fmain.js').then((r) => r.status)), 404);
@@ -92,7 +70,7 @@ const shot = (page, name) => shots && page.screenshot({ path: path.join(shots, n
     return r.data.text;
   });
   assert.match(text, /BASS/);
-  console.log('ok: starts unlocked offline, reads text in pictures offline');
+  console.log('ok: starts with no key or login, works offline, reads text in pictures offline');
 
   // File menu > New shows the templates; export a PDF to a real file
   await page.evaluate(() => document.getElementById('btnNew').click());

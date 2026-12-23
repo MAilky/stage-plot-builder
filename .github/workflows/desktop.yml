@@ -1,5 +1,5 @@
 # Builds the Mac and Windows desktop apps. Files appear under "Artifacts" on the run page.
-# Test build: accepts test licence keys. Release build: started by hand, real keys only.
+# Test build: works without an Apple certificate. Release build: started by hand, must be signed.
 name: Desktop app
 on:
   # not on every push: add the label "build desktop" to a pull request to build it
@@ -40,7 +40,6 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
-      - run: npm test
       - name: Build
         env:
           CSC_LINK: ${{ matrix.name == 'mac' && secrets.MAC_CERT_P12 || '' }}
@@ -56,9 +55,9 @@ jobs:
             [ "$CHANNEL" = test ] || { echo "A Mac release needs the Apple certificate secrets (see desktop/README.md)"; exit 1; }
             # no certificate yet: sign without an identity so Apple silicon will run it
             export CSC_FOR_PULL_REQUEST=true
-            npm run build:test -- -c.mac.identity=- -c.mac.hardenedRuntime=false -c.mac.notarize=false
+            npm run build -- -c.mac.identity=- -c.mac.hardenedRuntime=false -c.mac.notarize=false
           else
-            npm run "build:$CHANNEL"
+            npm run build
           fi
       - name: Check the Mac signature
         if: matrix.name == 'mac'

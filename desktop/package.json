@@ -9,11 +9,8 @@
   "license": "UNLICENSED",
   "main": "main.js",
   "scripts": {
-    "start": "electron . --test-keys",
-    "test": "node --test test/*.test.js",
-    "test:key": "node test/make-test-key.js",
-    "build:test": "electron-builder --publish never -c.extraMetadata.spbChannel=test",
-    "build:release": "node build/check-release.js && electron-builder --publish never"
+    "start": "electron .",
+    "build": "electron-builder --publish never"
   },
   "devDependencies": {
     "electron": "45.8.2",

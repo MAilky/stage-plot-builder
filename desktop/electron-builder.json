@@ -7,7 +7,6 @@
   "files": [
     "main.js",
     "preload.js",
-    "licence/**",
     { "from": "..", "to": "web", "filter": ["index.html", "css/**", "js/**", "vendor/**", "assets/**", "!assets/gear/catalog/**"] }
   ],
   "mac": {
