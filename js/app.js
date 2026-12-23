@@ -1819,12 +1819,17 @@
         <div class="row">${worldNum('lx', 'Edge from stage right', w.x - w.w / 2)}${worldNum('fy', 'Front edge from stage front', state.stage.d - w.y - w.d / 2)}</div>
       </div>`).join('')}
       <div class="btn-row"><button data-act="worldAdd" data-kind="monitor">+ Monitor world</button><button data-act="worldAdd" data-kind="lighting">+ Lighting world</button><button data-act="worldAdd" data-kind="wingSR">+ SR wing</button><button data-act="worldAdd" data-kind="wingSL">+ SL wing</button><button data-act="worldAdd" data-kind="backwing">+ Upstage back wing</button><button data-act="worldAdd" data-kind="foh">+ FOH</button></div>`, worlds().length > 0)}
-      ${fold('stBackdrop', 'Backdrop', `
-      <label class="check"><input type="checkbox" id="setDrape" ${setd().drape ? 'checked' : ''}/> Black upstage drape</label>
-      <div class="btn-row"><button data-act="backdropUpload">${setd().backdrop ? 'Replace backdrop picture' : 'Upload backdrop picture'}</button>${setd().backdrop ? '<button data-act="backdropRemove" class="danger">Remove</button>' : ''}</div>
-      ${setd().backdrop ? `<img class="logo-prev" src="${setd().backdrop.img}" alt="Backdrop"/>` : ''}
-      <div class="row"><label class="fld"><span class="lbl">Picture fit</span><select id="setFit">${[['fit', 'Fit (whole picture, centred)'], ['fill', 'Fill (crop to cover)'], ['stretch', 'Stretch to the drape'], ['tile', 'Tile']].map(([v, n]) => `<option value="${v}"${setd().fit === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>${numField('setH', 'Drape height', setd().height, { min: 1 })}</div>
-      <p class="muted" style="font-size:12px;margin:0">Shows in the 3D view along the back of the stage. The picture sits on the black drape.</p>`, false)}
+      ${fold('stBackdrop', 'Backdrop / Video Wall', `
+      <p class="muted" style="font-size:12px;margin-top:0">A drape sits upstage. A video wall sits just in front of it. Tick either or both; each has its own size.</p>
+      <label class="check"><input type="checkbox" id="setDrape" ${setd().drape ? 'checked' : ''}/> Drape (upstage)</label>
+      <div class="row"><label class="fld"><span class="lbl">Drape material</span><select id="setMat">${Object.entries(DROP_MATS).map(([k, m]) => `<option value="${k}"${(setd().mat || 'black') === k ? ' selected' : ''}>${m[0]}</option>`).join('')}</select></label>${numField('setDW', 'Drape width', setd().drapeW || state.stage.w + 24, { min: 1 })}</div>
+      <div class="row">${numField('setH', 'Drape height', setd().height, { min: 1 })}<span></span></div>
+      <label class="check"><input type="checkbox" id="setWall" ${setd().wall ? 'checked' : ''}/> Video wall</label>
+      <div class="row">${numField('setWW', 'Wall width', setd().wallW || state.stage.w, { min: 1 })}${numField('setWH', 'Wall height', setd().wallH || 12 * 12, { min: 1 })}</div>
+      <div class="btn-row"><button data-act="backdropUpload">${setd().backdrop ? 'Replace wall picture' : 'Upload wall picture'}</button>${setd().backdrop ? '<button data-act="backdropRemove" class="danger">Remove picture</button>' : ''}</div>
+      ${setd().backdrop ? `<img class="logo-prev" src="${setd().backdrop.img}" alt="Video wall picture"/>` : ''}
+      <div class="row"><label class="fld"><span class="lbl">Picture fit</span><select id="setFit">${[['fit', 'Fit (whole picture, centred)'], ['fill', 'Fill (crop to cover)'], ['stretch', 'Stretch to the wall'], ['tile', 'Tile']].map(([v, n]) => `<option value="${v}"${setd().fit === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
+      <p class="muted" style="font-size:12px;margin:0">With no picture the wall shows a colour test screen with the app's logo.</p>`, false)}
       ${fold('stRig', 'Lighting rig', `
       <div class="check-grid">
         <label class="check"><input type="checkbox" id="rigUs" ${rig().us ? 'checked' : ''}/> Upstage truss</label>
@@ -2373,6 +2378,9 @@
       case 'iNotes': state.info.notes = t.value; break;
       case 'eEnds': if (ok() && num() >= 0) eng().ends = fromDisp(num()); break;
       case 'setH': if (ok() && num() > 0) setd().height = fromDisp(num()); break;
+      case 'setDW': if (ok() && num() > 0) setd().drapeW = fromDisp(num()); break;
+      case 'setWW': if (ok() && num() > 0) setd().wallW = fromDisp(num()); break;
+      case 'setWH': if (ok() && num() > 0) setd().wallH = fromDisp(num()); break;
       case 'rigTrim': if (ok() && num() > 0) rig().trim = fromDisp(num()); break;
       case 'rigPer': if (ok() && num() >= 2) rig().perTruss = Math.min(16, Math.round(num())); break;
       default: {
@@ -2454,6 +2462,8 @@
       case 'sDims': s.showDims = t.checked; break;
       case 'eShow': eng().show = t.checked; break;
       case 'setDrape': setd().drape = t.checked; break;
+      case 'setWall': setd().wall = t.checked; break;
+      case 'setMat': setd().mat = t.value; break;
       case 'setFit': setd().fit = t.value; break;
       case 'rigUs': rig().us = t.checked; break;
       case 'rigMs': rig().ms = t.checked; break;
@@ -2634,7 +2644,7 @@
         fitView();
       }, 2400);
       case 'bgRemove': state.bg = null; break;
-      case 'backdropUpload': return pickImage((url, img) => { setd().backdrop = { img: url, ar: img.naturalWidth / img.naturalHeight }; setd().drape = true; commit(); }, 2400);
+      case 'backdropUpload': return pickImage((url, img) => { setd().backdrop = { img: url, ar: img.naturalWidth / img.naturalHeight }; setd().wall = true; commit(); }, 2400);
       case 'backdropRemove': setd().backdrop = null; break;
       case 'logoUpload': return pickImage((url) => { state.info.logo = url; commit(); }, 800);
       case 'logoRemove': state.info.logo = null; break;
@@ -2737,8 +2747,20 @@
 
   // Set dressing: a backdrop picture or a black drape on the upstage edge, and
   // a generic lighting rig of trusses with lights on them.
+  // Drape materials: label and colour. Black cloth keeps the striped look; star cloth is
+  // dark blue with stars; the metallics are shiny.
+  const DROP_MATS = {
+    black: ['Black cloth', 0x0d0d10],
+    white: ['White cloth', 0xe8e6e1],
+    grey: ['Grey cloth', 0x6b6b70],
+    blue: ['Dark blue cloth', 0x101a3a],
+    red: ['Deep red cloth', 0x5a0d12],
+    gold: ['Gold metallic', 0xc9a13b, 'metal'],
+    silver: ['Silver metallic', 0xc8c9cc, 'metal'],
+    star: ['Star cloth', 0x070818, 'stars'],
+  };
   function setd() {
-    if (!state.set) state.set = { drape: false, backdrop: null, fit: 'fit', height: 16 * 12 };
+    if (!state.set) state.set = { drape: false, backdrop: null, fit: 'fit', height: 16 * 12, mat: 'black', drapeW: null, wall: false, wallW: null, wallH: 12 * 12 };
     return state.set;
   }
   function rig() {
@@ -2761,10 +2783,16 @@
     let s = '';
     const st = state.stage;
     const sd = state.set;
-    if (sd && (sd.drape || sd.backdrop)) {
-      const lab = sd.backdrop ? 'BACKDROP' : 'UPSTAGE DRAPE';
-      s += `<rect x="0" y="-5" width="${f(st.w)}" height="5" fill="${sd.backdrop ? '#7a5a40' : '#111'}"/>`;
-      s += `<text x="${f(st.w * 0.12)}" y="-10" font-family="Helvetica, Arial, sans-serif" font-size="6" font-weight="bold" text-anchor="middle" fill="#333">${lab}</text>`;
+    if (sd && sd.drape) {
+      const dw = sd.drapeW || st.w + 24, dm = DROP_MATS[sd.mat || 'black'] || DROP_MATS.black;
+      const col = '#' + dm[1].toString(16).padStart(6, '0');
+      s += `<rect x="${f(st.w / 2 - dw / 2)}" y="-5" width="${f(dw)}" height="5" fill="${col}"/>`;
+      s += `<text x="${f(st.w * 0.12)}" y="-10" font-family="Helvetica, Arial, sans-serif" font-size="6" font-weight="bold" text-anchor="middle" fill="#333">${esc(dm[0].toUpperCase())}</text>`;
+    }
+    if (sd && sd.wall) {
+      const ww = sd.wallW || st.w;
+      s += `<rect x="${f(st.w / 2 - ww / 2)}" y="-9" width="${f(ww)}" height="3" fill="#2a4a6a"/>`;
+      s += `<text x="${f(st.w * 0.88)}" y="-12" font-family="Helvetica, Arial, sans-serif" font-size="6" font-weight="bold" text-anchor="middle" fill="#2a4a6a">VIDEO WALL</text>`;
     }
     const r = state.rig;
     trussLines().forEach(([k, lab, y]) => {

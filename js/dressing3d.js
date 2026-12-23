@@ -59,43 +59,99 @@
     });
   }
 
-  function addDrape(T, root, state, H) {
-    const sd = state.set;
-    if (!sd || !(sd.drape || sd.backdrop)) return;
-    const st = state.stage;
-    const W = st.w + 24, Hh = sd.height || 192;
-    const tex = drapeTexture(T).clone();
-    tex.needsUpdate = true;
-    tex.repeat.set(W / 96, 1);
-    const drape = new T.Mesh(new T.PlaneGeometry(W, Hh), new T.MeshStandardMaterial({ map: tex, roughness: 1, color: 0xffffff }));
-    drape.position.set(st.w / 2, H + Hh / 2, -4);
-    drape.receiveShadow = true;
-    root.add(drape);
-    if (!sd.backdrop) return;
-    const base = imageTexture(T, sd.backdrop.img);
+  // A flat picture on a plane: fit, fill, stretch or tile
+  function picturePlane(T, img, ar, fit, W, Hh) {
+    const base = imageTexture(T, img);
     const t = base.clone();
     t.needsUpdate = true;
-    const ar = sd.backdrop.ar || 16 / 9;
     let pw = W, ph = Hh;
     const pAr = W / Hh;
-    if (sd.fit === 'fit') {
+    if (fit === 'fit') {
       if (ar > pAr) ph = W / ar;
       else pw = Hh * ar;
-    } else if (sd.fit === 'fill') {
-      if (ar > pAr) {
-        t.repeat.set(pAr / ar, 1);
-        t.offset.set((1 - pAr / ar) / 2, 0);
-      } else {
-        t.repeat.set(1, ar / pAr);
-        t.offset.set(0, (1 - ar / pAr) / 2);
-      }
-    } else if (sd.fit === 'tile') {
+    } else if (fit === 'fill') {
+      if (ar > pAr) { t.repeat.set(pAr / ar, 1); t.offset.set((1 - pAr / ar) / 2, 0); }
+      else { t.repeat.set(1, ar / pAr); t.offset.set(0, (1 - ar / pAr) / 2); }
+    } else if (fit === 'tile') {
       t.wrapS = t.wrapT = T.RepeatWrapping;
       t.repeat.set(W / (Hh * ar), 1);
     }
-    const pic = new T.Mesh(new T.PlaneGeometry(pw, ph), new T.MeshStandardMaterial({ map: t, roughness: 0.95, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.25 }));
-    pic.position.set(st.w / 2, H + Hh - ph / 2 - (Hh - ph) / 2, -3);
-    root.add(pic);
+    return { mesh: new T.Mesh(new T.PlaneGeometry(pw, ph), new T.MeshStandardMaterial({ map: t, roughness: 0.95, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.25 })), ph };
+  }
+  // Drape cloth: black keeps the striped look, star cloth has stars, metals are shiny
+  function dropMaterial(T, key, W) {
+    const DM = { black: 0x0d0d10, white: 0xe8e6e1, grey: 0x6b6b70, blue: 0x101a3a, red: 0x5a0d12, gold: 0xc9a13b, silver: 0xc8c9cc, star: 0x070818 };
+    const kind = { gold: 'metal', silver: 'metal', star: 'stars' }[key];
+    if (key === 'black') {
+      const t = drapeTexture(T).clone();
+      t.repeat.set((W || 384) / 96, 1);
+      t.needsUpdate = true;
+      return new T.MeshStandardMaterial({ map: t, roughness: 1, color: 0xffffff, side: T.DoubleSide });
+    }
+    if (kind === 'stars') {
+      if (!texCache.has('stars')) {
+        const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+        const g = c.getContext('2d');
+        g.fillStyle = '#070818'; g.fillRect(0, 0, 512, 256);
+        let seed = 7;
+        const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+        for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(255,255,255,${0.4 + rnd() * 0.6})`; g.fillRect(rnd() * 512, rnd() * 256, 1.5 + rnd() * 1.5, 1.5 + rnd() * 1.5); }
+        const t = new T.CanvasTexture(c);
+        if ('colorSpace' in t) t.colorSpace = T.SRGBColorSpace;
+        texCache.set('stars', t);
+      }
+      return new T.MeshStandardMaterial({ map: texCache.get('stars'), roughness: 1, side: T.DoubleSide });
+    }
+    if (kind === 'metal') return new T.MeshStandardMaterial({ color: DM[key], metalness: 0.85, roughness: 0.25, side: T.DoubleSide });
+    return new T.MeshStandardMaterial({ color: DM[key] || DM.black, roughness: 1, side: T.DoubleSide });
+  }
+  // Colour test card for a video wall with no picture: colour bars, and the app's logo
+  function testCardTexture(T) {
+    if (texCache.has('testcard')) return texCache.get('testcard');
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 576;
+    const g = c.getContext('2d');
+    const cols = ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000', '#c000c0', '#c00000', '#0000c0'];
+    cols.forEach((col, i) => { g.fillStyle = col; g.fillRect((i * c.width) / 7, 0, c.width / 7 + 1, c.height * 0.75); });
+    g.fillStyle = '#111'; g.fillRect(0, c.height * 0.75, c.width, c.height * 0.25);
+    g.fillStyle = '#fff'; g.font = 'bold 44px Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('VIDEO WALL TEST', c.width / 2, c.height * 0.875);
+    const t = new T.CanvasTexture(c);
+    if ('colorSpace' in t) t.colorSpace = T.SRGBColorSpace;
+    texCache.set('testcard', t);
+    const logo = new Image();
+    logo.onload = () => {
+      const lw = 320, lh = (320 * logo.naturalHeight) / logo.naturalWidth;
+      g.drawImage(logo, (c.width - lw) / 2, (c.height * 0.75 - lh) / 2, lw, lh);
+      t.needsUpdate = true;
+    };
+    logo.src = 'assets/logo-spb.png';
+    return t;
+  }
+
+  function addDrape(T, root, state, H) {
+    const sd = state.set;
+    if (!sd) return;
+    const st = state.stage;
+    if (sd.drape) {
+      const W = sd.drapeW || st.w + 24, Hh = sd.height || 192;
+      const drape = new T.Mesh(new T.PlaneGeometry(W, Hh), dropMaterial(T, sd.mat || 'black', W));
+      drape.position.set(st.w / 2, H + Hh / 2, -4);
+      drape.receiveShadow = true;
+      root.add(drape);
+    }
+    if (sd.wall) {
+      // the video wall sits just in front of the drape, on the deck
+      const W = sd.wallW || st.w, Hh = sd.wallH || 12 * 12;
+      let screen;
+      if (sd.backdrop) {
+        screen = picturePlane(T, sd.backdrop.img, sd.backdrop.ar || 16 / 9, sd.fit || 'fit', W, Hh).mesh;
+      } else {
+        screen = new T.Mesh(new T.PlaneGeometry(W, Hh), new T.MeshStandardMaterial({ map: testCardTexture(T), roughness: 0.6, emissive: 0xffffff, emissiveMap: testCardTexture(T), emissiveIntensity: 0.35 }));
+      }
+      screen.position.set(st.w / 2, H + Hh / 2, -2);
+      screen.receiveShadow = true;
+      root.add(screen);
+    }
   }
 
   function truss(T, len, mats) {
