@@ -80,7 +80,7 @@
   }
   // Drape cloth. The folds are real: the drape is a mesh whose surface is pushed in and out
   // in waves (curtain folds), and the cloth shading matches those folds.
-  const FOLDS = 9;
+  const FOLDS = 18; // finer folds than before
   function clothTexture(T, hex) {
     const key = 'cloth|' + hex;
     if (texCache.has(key)) return texCache.get(key);
@@ -103,7 +103,7 @@
   function curtainGeometry(T, W, Hh) {
     const g = new T.PlaneGeometry(W, Hh, FOLDS * 12, 16);
     const pos = g.attributes.position;
-    const amp = Math.min(W, Hh) * 0.03;
+    const amp = Math.min(W, Hh) * 0.012; // smaller waves
     for (let i = 0; i < pos.count; i++) {
       const u = pos.getX(i) / W + 0.5, v = pos.getY(i) / Hh + 0.5;
       const z = amp * (0.55 + 0.45 * v) * Math.sin(u * FOLDS * Math.PI * 2 + 0.35);
@@ -128,10 +128,10 @@
         if ('colorSpace' in t) t.colorSpace = T.SRGBColorSpace;
         texCache.set('stars', t);
       }
-      return new T.MeshStandardMaterial({ map: texCache.get('stars'), roughness: 0.9, side: T.DoubleSide });
+      return new T.MeshStandardMaterial({ map: texCache.get('stars'), roughness: 0.9, side: T.FrontSide });
     }
-    if (kind === 'metal') return new T.MeshStandardMaterial({ map: clothTexture(T, DM[key]), color: 0xffffff, metalness: 0.8, roughness: 0.3, side: T.DoubleSide });
-    return new T.MeshStandardMaterial({ map: clothTexture(T, DM[key] || DM.black), color: 0xffffff, roughness: 0.95, side: T.DoubleSide });
+    if (kind === 'metal') return new T.MeshStandardMaterial({ map: clothTexture(T, DM[key]), color: 0xffffff, metalness: 0.8, roughness: 0.3, side: T.FrontSide });
+    return new T.MeshStandardMaterial({ map: clothTexture(T, DM[key] || DM.black), color: 0xffffff, roughness: 0.95, side: T.FrontSide });
   }
   // Colour test card for a video wall with no picture: colour bars, and the app's logo
   function testCardTexture(T) {
@@ -164,6 +164,17 @@
       drape.position.set(st.w / 2, H + Hh / 2, -4);
       drape.receiveShadow = true;
       root.add(drape);
+      // a truss bar across the top, with clips where the drape is hung
+      const tm = new T.MeshStandardMaterial({ color: 0x8a9096, metalness: 0.7, roughness: 0.4 });
+      const bar = truss(T, W + 12, { truss: tm });
+      bar.position.set(st.w / 2, H + Hh + 6, -4);
+      root.add(bar);
+      const clip = new T.BoxGeometry(2.4, 2.4, 2.4);
+      for (let k = 0; k <= FOLDS; k++) {
+        const c = new T.Mesh(clip, tm);
+        c.position.set(st.w / 2 - W / 2 + (k * W) / FOLDS, H + Hh + 0.6, -4);
+        root.add(c);
+      }
     }
     if (sd.wall) {
       // the video wall sits just in front of the drape, on the deck

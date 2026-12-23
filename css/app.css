@@ -214,7 +214,8 @@ table.list tr.hl td { background: var(--accent-soft); }
 .logo-prev { max-width: 100%; max-height: 80px; display: block; margin: 6px 0; border: 1px solid var(--line); border-radius: 6px; }
 
 /* Dialogs */
-.dlg { border: 0; border-radius: 12px; padding: 20px; width: min(720px, 94vw); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+.dlg { border: 0; border-radius: 12px; padding: 20px; width: min(720px, 94vw); box-shadow: 0 20px 60px rgba(0,0,0,.25); color: var(--ink); color-scheme: light; }
+.dlg input, .dlg select, .dlg textarea { color: var(--ink); background: #fff; }
 .dlg::backdrop { background: rgba(0,0,0,.35); }
 .dlg h2 { margin: 0 0 6px; font-size: 18px; }
 .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
