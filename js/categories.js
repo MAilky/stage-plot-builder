@@ -21,8 +21,12 @@
   const HIDE = new Set(['pulpit', 'altar', 'choir-3', 'font']);
   const rules = [
     // stage boxes get their own category, first in the list
+    // stage boxes and the patch bay are set up in Audio I/O (Mike, 23 Dec), so they are not listed here
     [/^(stagebox-|g-stage-box|patch-split)/, 'Stage Boxes'],
-    [/^(di|di-st)$|^g-di-box/, 'DI Boxes'],
+    // DI boxes live with the PA (Mike, 23 Dec)
+    [/^(di|di-st)$|^g-di-box/, 'PA Systems'],
+    // music stands, plain and with a lamp, are Classical
+    [/^(music-stand|g-music-stand)/, 'Classical'],
     // bass: amps with the amps, basses with the guitars, double bass is classical
     [/^(rl-svt|rl-bass410|bass-combo|bass-head|bass-410|bass-810|bass-115|g-bass-cab|g-vintage-bass-amp)/, 'Instrument Amplifiers'],
     [/^(upright-bass|g-upright-double-bass)$/, 'Classical'],
@@ -59,6 +63,12 @@
     if (it.cat === 'Cables & DI' && !/^g-di-box/.test(it.id)) return; // cable adaptor drawings dropped
     const r = rules.find(([re]) => re.test(it.id));
     it.cat = r ? r[1] : RENAME[it.cat] || it.cat;
+    if (it.cat === 'Instrument Amplifiers') {
+      it.cat = 'Amplifiers';
+      it.sub = /kb-amp|keyboard/i.test(it.id) ? 'Keyboard amps' : /bass|svt/i.test(it.id) ? 'Bass amps' : 'Guitar amps';
+    }
+    if (it.cat === 'Flight Cases & Racks') it.cat = 'Racks & Cases';
+    if (/^(stagebox-|g-stage-box|patch-split)/.test(it.id)) it.noList = true;
     keep.push(it);
   });
   // Tidy-up (22 Dec): the catalogue pass added a second copy of many basics
@@ -76,5 +86,5 @@
   SP.library.length = 0;
   SP.library.push(...shown);
   SP.categories = [...new Set(shown.map((i) => i.cat))];
-  SP.firstCategory = 'Stage Boxes';
+  SP.firstCategory = 'Drums';
 })();

@@ -120,6 +120,8 @@
 
   C('PA');
   R('kara-flown', 'L-Acoustics Kara II array, flown (12 boxes)', 'linearray', mm(733), mm(500), 300, { box: 'kara', n: 12, flown: true }, { art: 'linearray', o: { label: 'KARA' } });
+  R('k1-flown', 'L-Acoustics K1 array, flown (12 boxes)', 'linearray', mm(1000), mm(560), 300, { box: 'k1', n: 12, flown: true }, { art: 'linearray', o: { label: 'K1' } });
+  R('k2-flown', 'L-Acoustics K2 array, flown (12 boxes)', 'linearray', mm(1000), mm(560), 300, { box: 'k2', n: 12, flown: true }, { art: 'linearray', o: { label: 'K2' } });
   R('kara-ground', 'L-Acoustics Kara II ground stack (4 on KS28)', 'linearray', mm(1342), mm(700), 63, { box: 'kara', n: 4, subs: 1 }, { art: 'linearray', o: { label: 'KARA' } });
   R('j8-flown', 'd&b J8 array, flown (12 boxes)', 'linearray', mm(1100), mm(570), 330, { box: 'j8', n: 12, flown: true }, { art: 'linearray', o: { label: 'J8' } });
   R('ks28', 'L-Acoustics KS28 sub', 'sub', mm(1342), mm(700), mm(550), { kind: 'ks28' }, { art: 'sub', o: { label: 'KS28' } });

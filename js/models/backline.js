@@ -522,6 +522,20 @@
   });
 
   // Music stand: tripod base, desk tilted toward the player at -z
+  let glowTex = null;
+  function lampGlowTexture() {
+    if (glowTex) return glowTex;
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const x = c.getContext('2d');
+    const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = gr;
+    x.fillRect(0, 0, 64, 64);
+    glowTex = new T.CanvasTexture(c);
+    return glowTex;
+  }
   S.define('musicstand', {
     build(g, o, w, h, d) {
       const m = MAT.satin();
@@ -541,6 +555,17 @@
       if (o.lamp) {
         rod(desk, [0, 13, 0], [0, 15, -3], 0.2, m);
         cyl(desk, 0.6, 1.4, 1.6, std(0x161616, 0.5), 0, 14.2, -3.6, 16);
+        // a small, dim incandescent bulb: warm glow on the head, a faint wash on the music and a pool on the floor
+        const bulb = new T.Mesh(new T.SphereGeometry(0.7, 10, 8), new T.MeshStandardMaterial({ color: 0x3a2410, emissive: 0xffa04d, emissiveIntensity: 0.7, roughness: 0.4 }));
+        bulb.position.set(0, 14.2, -3.6);
+        desk.add(bulb);
+        const wash = new T.Mesh(new T.PlaneGeometry(w * 0.9, 13), new T.MeshBasicMaterial({ map: lampGlowTexture(), color: 0xffb070, transparent: true, opacity: 0.18, blending: T.AdditiveBlending, depthWrite: false }));
+        wash.position.set(0, 0.3, 0.2);
+        desk.add(wash);
+        const pool = new T.Mesh(new T.PlaneGeometry(w * 2.2, 30), new T.MeshBasicMaterial({ map: lampGlowTexture(), color: 0xffb070, transparent: true, opacity: 0.1, blending: T.AdditiveBlending, depthWrite: false }));
+        pool.rotation.x = -Math.PI / 2;
+        pool.position.set(0, 0.3, -8);
+        g.add(pool);
       }
     },
   });

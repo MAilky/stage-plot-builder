@@ -958,6 +958,8 @@
   let addOffset = 0;
   function addFromLibrary(ref, x, y) {
     const clicked = x === undefined;
+    const pdef = getDef(ref);
+    if (clicked && pdef.mo && pdef.mo.flown && pdef.mo.box) return openPaDialog(pdef);
     if (x === undefined) {
       const W = wrap.clientWidth, H = wrap.clientHeight;
       x = snapV(view.x + W / view.s / 2 + ((addOffset % 5) - 2) * 12);
@@ -1161,7 +1163,12 @@
         if (list.length) html += `<div class="lib-sec">${esc(cat)}</div>` + list.map(row).join('');
       });
     } else {
-      html = all.filter((d) => d.cat === libCat).map(row).join('');
+      const list = all.filter((d) => d.cat === libCat);
+      if (list.some((d) => d.sub)) {
+        // grouped drop-down sections, e.g. Guitar / Bass / Keyboard amps
+        const groups = [...new Set(list.map((d) => d.sub || 'Other'))];
+        html = groups.map((g) => `<details class="lib-group" open><summary>${esc(g)}</summary>${list.filter((d) => (d.sub || 'Other') === g).map(row).join('')}</details>`).join('');
+      } else html = list.map(row).join('');
     }
     $('libList').innerHTML = html || '<p class="empty" style="padding:12px">No equipment matches that search.</p>';
   }
@@ -1409,6 +1416,7 @@
       ${def.bend ? barrierBendPanel(it, def) : ''}
       ${barrierLinkPanel(it)}
       ${it.rack ? rackPanel(it) : ''}
+      ${paPanel(it, def)}
       ${it.patch ? patchPanel(it) : ''}
       ${fold('itemSize', 'Size and height', sizeBody)}
       ${nCh ? `<h3>Inputs</h3><p class="muted" style="font-size:12px;margin:0">Adds ${nCh} channel${nCh > 1 ? 's' : ''} (${channelNumbers(it.id)}) to the input list. <a role="button" tabindex="0" class="linkish" data-act="gotoInputs">Edit inputs</a></p>` : ''}
@@ -2160,6 +2168,94 @@
     if (type === 'rf') return { type, units: 6, wide: 1, gear: [['sh-ad4q', 2], ['sh-ua845', 1], ['g-power', 1]] };
     return { type, units: 6, wide: 1, gear: [['sh-pa821b', 1], ['sh-p10t', Math.max(1, Math.ceil((needIem() || 8) / 2))], ['g-power', 1]] };
   }
+  // PA arrays (Mike, 23 Dec): pick the box and count, a stereo pair or one stack, where the
+  // stacks hang, and optional delays or side hangs. Positions are in inches internally.
+  const PA_BOXES = [['k1', 'L-Acoustics K1'], ['k2', 'L-Acoustics K2'], ['kara', 'L-Acoustics Kara II'], ['j8', 'd&b J8']];
+  const FT = 12;
+  let paDef = null;
+  function paBoxSize(kind) {
+    return (SP.paBoxSize && SP.paBoxSize(kind)) || { w: 733, h: 252, d: 500 };
+  }
+  function openPaDialog(def) {
+    paDef = def;
+    const d = $('dlgPa');
+    const cur = def.mo.box || 'kara';
+    const opt = (list, v) => list.map(([k, n]) => `<option value="${k}"${String(k) === String(v) ? ' selected' : ''}>${n}</option>`).join('');
+    $('paBody').innerHTML = `
+      <div class="row">
+        <label class="fld"><span class="lbl">Box</span><select id="paBox">${opt(PA_BOXES, cur)}</select></label>
+        <label class="fld"><span class="lbl">Boxes in the array</span><input type="number" id="paN" min="1" max="24" value="${def.mo.n || 12}"/></label>
+      </div>
+      <div class="row">
+        <label class="fld"><span class="lbl">Stereo system?</span><select id="paStereo"><option value="yes" selected>Yes: two stacks, left and right</option><option value="no">No: one stack</option></select></label>
+        <label class="fld"><span class="lbl">Bumper height (ft)</span><input type="number" id="paH" min="1" value="25"/></label>
+      </div>
+      <div class="row">
+        <label class="fld"><span class="lbl">Stacks from centre line (ft)</span><input type="number" id="paOff" min="0" value="16"/></label>
+        <label class="fld"><span class="lbl">From front edge (ft)</span><input type="number" id="paFront" min="0" value="0"/></label>
+      </div>
+      <h3>Delays or side hangs</h3>
+      <div class="row">
+        <label class="fld"><span class="lbl">Delay</span><select id="paDelay"><option value="none" selected>None</option><option value="k1">K1 delay tower</option><option value="k2">K2 delay tower</option><option value="kara">Kara II delay tower</option><option value="side">Side hangs</option></select></label>
+        <label class="fld"><span class="lbl">Boxes</span><input type="number" id="paDN" min="1" max="24" value="4"/></label>
+      </div>
+      <div class="row">
+        <label class="fld"><span class="lbl">Height (ft)</span><input type="number" id="paDH" min="1" value="12"/></label>
+        <label class="fld"><span class="lbl">Tower distance out front (ft)</span><input type="number" id="paDD" min="0" value="40"/></label>
+      </div>
+      <p class="muted" style="font-size:12px">A delay tower goes out front at the distance you set. Side hangs go on each side of the stage, up to 5 m back from the front edge, angled 45° out, with the same box as the array.</p>`;
+    d.showModal();
+  }
+  $('paOk').addEventListener('click', () => {
+    if (!paDef) return;
+    const num = (id, min, dflt) => {
+      const v = parseFloat($(id).value);
+      return Number.isFinite(v) ? Math.max(min, v) : dflt;
+    };
+    const box = $('paBox').value;
+    const n = Math.round(num('paN', 1, 12));
+    const H = num('paH', 1, 25) * FT;
+    const off = num('paOff', 0, 16) * FT;
+    const front = num('paFront', 0, 0) * FT;
+    const st = state.stage;
+    const cx = st.w / 2;
+    const y = st.d - front;
+    const made = [];
+    const short = (k) => (PA_BOXES.find(([v]) => v === k) || [k, k])[1].replace(/^L-Acoustics |^d&b /, '');
+    const place = (x, yy, rot, k, cnt, h, what) => {
+      const b = paBoxSize(k);
+      made.push(makeItem(paDef.id, x, yy, { w: b.w, d: b.d, h, rot, label: `${what || short(k)} · ${cnt} boxes`, mo: { box: k, n: cnt, flown: true } }));
+    };
+    place(cx + off, y, 0, box, n, H);
+    if ($('paStereo').value === 'yes') place(cx - off, y, 0, box, n, H);
+    const delay = $('paDelay').value;
+    const dn = Math.round(num('paDN', 1, 4));
+    const dh = num('paDH', 1, 12) * FT;
+    if (delay === 'side') {
+      const back = Math.min(5 * 39.37, st.d / 2);
+      place(st.w, st.d - back, -45, box, dn, dh, 'Side hang');
+      place(0, st.d - back, 45, box, dn, dh, 'Side hang');
+    } else if (delay !== 'none') {
+      place(cx, st.d + num('paDD', 0, 40) * FT, 0, delay, dn, dh, `${short(delay)} delay`);
+    }
+    sel = new Set(made.map((i) => i.id));
+    commit();
+    $('dlgPa').close();
+  });
+  // The second stack, on the opposite side at the same distance from the centre line.
+  function mirrorPa(src) {
+    const st = state.stage;
+    const it = makeItem(src.ref, st.w - src.x, src.y, { w: src.w, d: src.d, h: src.h, rot: -(src.rot || 0), mo: { ...(src.mo || {}) } });
+    sel = new Set([it.id]);
+    commit();
+    return it;
+  }
+  function paPanel(it, def) {
+    const mo = { ...((def && def.mo) || {}), ...(it.mo || {}) };
+    if (!(mo.flown && mo.box)) return '';
+    return `<h3>PA array</h3><p class="muted" style="font-size:12px;margin:0 0 6px">${esc(PA_BOXES.find(([k]) => k === mo.box)?.[1] || mo.box)} · ${mo.n || '?'} boxes</p><div class="btn-row"><button data-act="paMirror" title="Adds a second stack on the other side of the centre line, at the same distance">Mirror to other side</button></div>`;
+  }
+
   // The rack pop-up. it = the rack being edited, or null for a new one.
   function rackDialog(type, it) {
     const r = clone(it ? it.rack : newRack(type));
@@ -2651,6 +2747,7 @@
       }
       case 'chanUpload': $('chanFile').value = ''; $('chanFile').click(); return;
       case 'worldDel': state.worlds = worlds().filter((w) => w.id !== el.dataset.id); break;
+      case 'paMirror': { const src = items[0]; if (src) { mirrorPa(src); return; } break; }
       case 'patchAdd': { const pi = patchItem(); if (pi) { sel = new Set([pi.id]); render(); toast('There is already a patch bay. Its card is open.'); return; } patchDialog(null); return; }
       case 'patchEdit': { const pi = (items[0] && items[0].patch && items[0]) || patchItem(); if (pi) patchDialog(pi); return; }
       case 'patchSel': { const pi = patchItem(); if (pi) { sel = new Set([pi.id]); render(); } return; }

@@ -493,6 +493,11 @@ details.fold > summary:hover h3 { color: #141416; }
 /* About pop-up: tip QR and anonymous feedback */
 .dlg-about { width: min(560px, 96vw); }
 .dlg-about h3 { margin: 0 0 4px; font-size: 15px; }
+.lib-group { margin: 0 0 4px; }
+.lib-group > summary { cursor: pointer; padding: 6px 10px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); list-style: none; }
+.lib-group > summary::-webkit-details-marker { display: none; }
+.lib-group > summary::before { content: "▾ "; }
+.lib-group:not([open]) > summary::before { content: "▸ "; }
 .about-tip { display: flex; gap: 18px; align-items: center; margin: 14px 0 6px; padding: 14px; border: 1px solid var(--line, #ddd); border-radius: 10px; background: #fff; }
 .about-tip img { width: 180px; height: 180px; flex: none; }
 .about-tip p { margin: 0 0 10px; }

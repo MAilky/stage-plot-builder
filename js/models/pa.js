@@ -145,7 +145,7 @@
 
   /* line array element, side profile slightly trapezoid (front taller) */
   function element(g, kind, w, H, D) {
-    const c = kind === 'kara' ? 0x3d3632 : 0x2a2a2b;
+    const c = ['kara', 'k1', 'k2'].includes(kind) ? LA_BROWN : DB_BLACK;
     const body = paint(c);
     const back = H * 0.72;
     profileX(g, [[D / 2 - 1.1, 0], [D / 2 - 1.1, H], [-D / 2, H - (H - back) / 2], [-D / 2, (H - back) / 2]], w, body, 0.3);
@@ -166,7 +166,7 @@
     const sg = new T.Group();
     sg.position.y = y;
     g.add(sg);
-    const c = kind === 'ks28' ? 0x3d3632 : 0x2a2a2b;
+    const c = kind === 'ks28' ? LA_BROWN : DB_BLACK;
     cab(sg, w, H, D, paint(c), 0, 0.6);
     const gw = w - 1.4, gh = H - 1.4;
     const n = cones || (kind === 'gen' ? 1 : 2);
@@ -182,7 +182,11 @@
     // skids under the cabinet
     [-1, 1].forEach((sx) => box(sg, 2, 0.6, D - 4, MAT.rubber(), sx * (w / 2 - 3), -0.2, -0.5));
   }
-  const ELEM = { kara: [mm(733), mm(252), mm(500)], j8: [mm(1100), mm(360), mm(570)] };
+  // K1 and K2 sizes are approximate (Mike, 23 Dec): check against the maker's spec sheet.
+  const ELEM = { kara: [mm(733), mm(252), mm(500)], k1: [mm(1000), mm(330), mm(560)], k2: [mm(1000), mm(340), mm(560)], j8: [mm(1100), mm(360), mm(570)] };
+  // L-Acoustics cabinets are brown, d&b cabinets black (Mike, 23 Dec)
+  const LA_BROWN = 0x6b4a2e, DB_BLACK = 0x161616;
+  if (window.SP) window.SP.paBoxSize = (kind) => (ELEM[kind] ? { w: ELEM[kind][0], h: ELEM[kind][1], d: ELEM[kind][2] } : null);
   const SUB = { ks28: [mm(1342), mm(550), mm(700)], jsub: [mm(1100), mm(540), mm(1062)] };
 
   S.define('linearray', {
