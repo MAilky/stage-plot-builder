@@ -1489,26 +1489,86 @@
   const M_IN = 39.3701;
   const RUN_KINDS = new Set(['barrier', 'barrier-gate', 'barrier-snake-100', 'barrier-snake-50']);
   const barrierOpts = () => state.barrier || (state.barrier = { type: 'barrier', follow: true, gap: 1.2, extR: 1, extL: 1 });
+  // The stage's front edge as a line running left to right (x rising), for the
+  // shape the stage is drawn in. Straight shapes are one segment; the oval and
+  // curved front are sampled so the barrier can follow the curve.
+  function stageFrontLine(st) {
+    const { w, d, shape } = st;
+    if (shape === 'ellipse') {
+      const pts = [];
+      for (let k = 0; k <= 48; k++) { const t = Math.PI * (k / 48); pts.push({ x: w / 2 + (w / 2) * Math.cos(t), y: d / 2 + (d / 2) * Math.sin(t) }); }
+      return pts.reverse(); // the arc runs from x = w back to 0, so flip it
+    }
+    if (shape === 'curvedfront') {
+      const pts = [];
+      for (let k = 0; k <= 48; k++) {
+        const u = k / 48;
+        // quadratic from (w, 0.8d) through (w/2, 1.2d) to (0, 0.8d), as stagePath draws it
+        pts.push({ x: (1 - u) * (1 - u) * w + 2 * (1 - u) * u * (w / 2) + u * u * 0, y: (1 - u) * (1 - u) * 0.8 * d + 2 * (1 - u) * u * 1.2 * d + u * u * 0.8 * d });
+      }
+      return pts.reverse();
+    }
+    return [{ x: 0, y: d }, { x: w, y: d }];
+  }
+  // Barrier sections along the front edge, a set distance off, plus the
+  // extensions past each end. Each section runs from one point on the offset
+  // line to the next, so neighbours share their ends exactly (no gaps).
+  function barrierRunPlace(def, b) {
+    const st = state.stage;
+    const off = Math.max(0, b.gap || 0) * M_IN;
+    const line = stageFrontLine(st).slice();
+    const seg = (p, q) => { const dx = q.x - p.x, dy = q.y - p.y, L = Math.hypot(dx, dy) || 1; return { x: dx / L, y: dy / L }; };
+    // extend both ends in the direction the front already runs, away from the stage
+    const ext0 = Math.max(0, b.extR || 0) * M_IN, ext1 = Math.max(0, b.extL || 0) * M_IN;
+    const a = line[0], a2 = line[1], z = line[line.length - 1], z2 = line[line.length - 2];
+    const u0 = seg(a2, a), u1 = seg(z2, z);
+    line.unshift({ x: a.x + u0.x * ext0, y: a.y + u0.y * ext0 });
+    line.push({ x: z.x + u1.x * ext1, y: z.y + u1.y * ext1 });
+    // arc length along the line
+    const cum = [0];
+    for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y));
+    const L = cum[cum.length - 1];
+    const n = Math.max(1, Math.round(L / 39.37));
+    const at = (sArc) => {
+      let i = 1;
+      while (i < cum.length - 1 && cum[i] < sArc) i++;
+      const t = (sArc - cum[i - 1]) / (cum[i] - cum[i - 1] || 1);
+      return { x: line[i - 1].x + (line[i].x - line[i - 1].x) * t, y: line[i - 1].y + (line[i].y - line[i - 1].y) * t, dir: seg(line[i - 1], line[i]) };
+    };
+    // outward normal: toward the audience (+y), perpendicular to the front
+    const normalAt = (p) => { let nx = -p.dir.y, ny = p.dir.x; if (ny < 0) { nx = -nx; ny = -ny; } return { x: nx, y: ny }; };
+    const ptsOff = [];
+    for (let k = 0; k <= n; k++) {
+      const p = at((L * k) / n), nn = normalAt(p);
+      ptsOff.push({ x: p.x + nn.x * off, y: p.y + nn.y * off });
+    }
+    const made = [];
+    for (let k = 0; k < n; k++) {
+      const p = ptsOff[k], q = ptsOff[k + 1];
+      const cx = (p.x + q.x) / 2, cy = (p.y + q.y) / 2;
+      const mid = at((L * (k + 0.5)) / n), nn = normalAt(mid);
+      const len = Math.hypot(q.x - p.x, q.y - p.y);
+      const rot = (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
+      const depth = def.d;
+      const it = makeItem(def.id, snapV(cx + nn.x * depth / 2), snapV(cy + nn.y * depth / 2), { w: len, d: depth, h: def.h, rot: 0, aspect: false, label: def.name.replace(/\s*\(.*\)$/, ''), showLabel: false });
+      it.rot = rot;
+      made.push(it.id);
+    }
+    return made;
+  }
   function barrierPlace() {
     const b = barrierOpts();
     const st = state.stage;
     const def = getDef(b.type);
     const y0 = st.d + Math.max(0, b.gap || 0) * M_IN;
     sel = new Set();
-    const add = (x, w, y) => {
-      const it = makeItem(b.type, snapV(x), snapV(y), { w, d: def.d, h: def.h, aspect: false, label: def.name.replace(/\s*\(.*\)$/, ''), showLabel: false });
-      sel.add(it.id);
-    };
     if (RUN_KINDS.has(b.type) && b.follow) {
-      const x0 = -Math.max(0, b.extR || 0) * M_IN;
-      const x1 = st.w + Math.max(0, b.extL || 0) * M_IN;
-      const total = x1 - x0;
-      const n = Math.max(1, Math.round(total / 39.37));
-      const sec = total / n;
-      for (let i = 0; i < n; i++) add(x0 + sec * (i + 0.5), sec, y0 + def.d / 2);
-      toast(`Placed ${n} barrier section${n === 1 ? '' : 's'}.`);
+      const ids = barrierRunPlace(def, b);
+      ids.forEach((id) => sel.add(id));
+      toast(`Placed ${ids.length} barrier section${ids.length === 1 ? '' : 's'} along the front edge.`);
     } else {
-      add(st.w / 2, def.w, y0 + def.d / 2);
+      const it = makeItem(b.type, snapV(st.w / 2), snapV(y0 + def.d / 2), { w: def.w, d: def.d, h: def.h, aspect: false, label: def.name.replace(/\s*\(.*\)$/, ''), showLabel: false });
+      sel.add(it.id);
       toast(RUN_KINDS.has(b.type) ? 'Placed one section at the middle of the front edge.' : 'Placed. Set its angle on its card if it bends.');
     }
     commit();

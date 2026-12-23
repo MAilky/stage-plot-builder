@@ -582,18 +582,17 @@
     // the frames at each end: face post, diagonal strut to the rear foot, floor rail
     (opt.frames || [-1, 1]).forEach((sx) => {
       if (!sx) return;
-      const x = sx * (w / 2 - 1.1);
+      const x = sx * (w / 2 - 0.9); // posts sit on the section edge so neighbours run flush
       boxB(g, 1.8, topY - 0.5, 1.8, m.alu, x, 0.4, zf - 1.4); // square end post, upright behind the face
       const sy = topY * 0.82;
       rod(g, [x, sy, zf - 2.2], [x, 0.9, zb + 0.9], 0.85, m.alu, 12);
       rod(g, [x, 0.9, zb + 0.9], [x, 0.9, zf - 2.2], 0.85, m.alu, 12);
       boxB(g, 3, 0.5, 4, m.dark, x, 0, zb + 1.6); // rear foot pad
       // connection pins at the top and bottom of each end
-      cyl(g, 0.45, 0.45, 2.6, m.dark, sx * (w / 2 + 0.1), topY - 2.6, tz - 1.5, 12);
-      cyl(g, 0.45, 0.45, 2.6, m.dark, sx * (w / 2 + 0.1), 1.2, fz(1.2) - 1.5, 12);
+      cyl(g, 0.45, 0.45, 2.6, m.dark, x, topY - 2.6, tz - 1.5, 12); // pins inside the post, nothing sticks out between sections
     });
     // pit side floor rail and the security step
-    rod(g, [-w / 2 + 1.1, 0.9, zb + 0.9], [w / 2 - 1.1, 0.9, zb + 0.9], 0.85, m.alu, 12);
+    rod(g, [-w / 2, 0.9, zb + 0.9], [w / 2, 0.9, zb + 0.9], 0.85, m.alu, 12);
     if (opt.step !== false) {
       const stY = 19;
       const z1 = fz(stY) - 1.4, z2 = zf - (zf - zb) * 0.45;
