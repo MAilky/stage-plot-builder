@@ -196,7 +196,7 @@
         screen = fitPlane(T, testCardTexture(T), 16 / 9, sd.fit || 'fit', W, Hh, true).mesh;
       }
       // the wall stands 30 cm (about 12 in) downstage of its old spot, 2 in in front of the drape (Mike, 23 Dec)
-      screen.position.set(sd.wallX != null ? sd.wallX : st.w / 2, H + (sd.wallB || 0) + Hh / 2, WALL_Z);
+      screen.position.set(sd.wallX != null ? sd.wallX : st.w / 2, SP.stage.deckAt(st, WALL_Z) + (sd.wallB || 0) + Hh / 2, WALL_Z);
       screen.receiveShadow = true;
       root.add(screen);
     }

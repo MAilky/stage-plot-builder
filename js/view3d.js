@@ -14,6 +14,14 @@
   const svg2d = document.getElementById('canvas');
   if (!T || !host) return;
 
+  // Venue background choices for the 3D view. bg null = the page's own grey.
+  const VENUE_BG = {
+    default: { bg: null, floor: 0xcfd0d3 },
+    black: { bg: 0x000000, floor: 0x0d0d0f },
+    smoke: { bg: 0x2b2d31, floor: 0x3b3d42, fog: [0x2b2d31, 0.0004] },
+    grey: { bg: 0x8e9196, floor: 0xa7a9ad },
+    blackfloor: { bg: null, floor: 0x0b0b0c },
+  };
   const COLORS = {
     floor: 0xcfd0d3,
     stageSide: 0x26262a,
@@ -246,21 +254,7 @@
   /* ------------------------------------------------------------- shapes */
 
   function stageShape(st) {
-    const { w, d, shape } = st;
-    const s = new T.Shape();
-    if (shape === 'ellipse') s.absellipse(w / 2, d / 2, w / 2, d / 2, 0, Math.PI * 2, false);
-    else if (shape === 'rounded') {
-      const r = Math.min(w, d) * 0.08;
-      s.moveTo(r, 0); s.lineTo(w - r, 0); s.quadraticCurveTo(w, 0, w, r); s.lineTo(w, d - r); s.quadraticCurveTo(w, d, w - r, d);
-      s.lineTo(r, d); s.quadraticCurveTo(0, d, 0, d - r); s.lineTo(0, r); s.quadraticCurveTo(0, 0, r, 0);
-    } else if (shape === 'curvedfront') {
-      s.moveTo(0, 0); s.lineTo(w, 0); s.lineTo(w, d * 0.8); s.quadraticCurveTo(w / 2, d * 1.2, 0, d * 0.8); s.lineTo(0, 0);
-    } else if (shape === 'trapezoid') {
-      s.moveTo(w * 0.12, 0); s.lineTo(w * 0.88, 0); s.lineTo(w, d); s.lineTo(0, d); s.lineTo(w * 0.12, 0);
-    } else {
-      s.moveTo(0, 0); s.lineTo(w, 0); s.lineTo(w, d); s.lineTo(0, d); s.lineTo(0, 0);
-    }
-    return s;
+    return SP.stage.threeShape(T, st);
   }
   function pieceShape(w, d, shape) {
     const s = new T.Shape();
@@ -393,9 +387,7 @@
 
   // Where an item rests: on the floor, the stage deck, or a platform under it.
   function inStage(x, y) {
-    const st = app.state.stage;
-    if (st.shape === 'ellipse') return ((x - st.w / 2) / (st.w / 2)) ** 2 + ((y - st.d / 2) / (st.d / 2)) ** 2 <= 1;
-    return x >= 0 && x <= st.w && y >= 0 && y <= st.d * (st.shape === 'curvedfront' ? 1.1 : 1);
+    return SP.stage.inside(app.state.stage, x, y);
   }
   function inside(p, it) {
     const t = (-it.rot * Math.PI) / 180;
@@ -407,7 +399,10 @@
   function build() {
     const state = app.state;
     const st = state.stage;
-    const H = st.height ?? 36;
+    // the deck: an upstage height and a downstage height (a rake), see js/stagegeom.js
+    const G = SP.stage.dims(st);
+    const H = G.hUp;
+    const deckTop = Math.max(G.hUp, G.hDown);
     const M = mats();
     const shared = new Set(Object.values(M));
     root.traverse((o) => {
@@ -422,6 +417,12 @@
     });
     root.clear();
 
+    // venue background and floor colour, as chosen in the stage panel
+    const vb = VENUE_BG[app.state.settings.venueBg] || VENUE_BG.default;
+    scene.background = vb.bg == null ? null : new T.Color(vb.bg);
+    scene.fog = vb.fog ? new T.FogExp2(vb.fog[0], vb.fog[1]) : null;
+    M.floor.color.set(vb.floor);
+
     // floor
     const floor = new T.Mesh(new T.PlaneGeometry(st.w * 8 + 2400, st.d * 8 + 2400), M.floor);
     floor.rotation.x = -Math.PI / 2;
@@ -430,8 +431,8 @@
     root.add(floor);
 
     // stage deck
-    if (H > 0) {
-      const g = extrudeUp(stageShape(st), H);
+    if (deckTop > 0) {
+      const g = SP.stage.rakeTop(extrudeUp(stageShape(st), deckTop), st, Math.max(deckTop, 0.2));
       const top = new T.MeshStandardMaterial({ map: stageTexture(st), roughness: 0.82 });
       top.map.repeat.set(1 / st.w, 1 / st.d);
       top.map.flipY = false;
@@ -461,7 +462,7 @@
     state.items.forEach((it) => {
       const def = app.getDef(it.ref);
       const style = def.img ? (def.free ? 'flat' : 'solid') : STYLE[def.art] || 'plate';
-      let base = inStage(it.x, it.y) ? H : 0;
+      let base = inStage(it.x, it.y) ? SP.stage.deckAt(st, it.y) : 0;
       const wd = SP.dressing3d && SP.dressing3d.worldAt(state, it.x, it.y);
       if (wd) base = wd.h || 0;
       // Auto stack (on unless the item card turns it off): sit on top of whatever

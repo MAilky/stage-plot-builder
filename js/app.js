@@ -27,7 +27,7 @@
       v: 1,
       title: '',
       stage: { w: 32 * 12, d: 20 * 12, shape: 'rect', height: 36 },
-      settings: { units: 'ft', grid: true, snap: true, snapStep: 6, rotStep: 15, showLabels: true, labelSize: 6, showChannels: true, showDims: true },
+      settings: { units: 'ft', grid: true, snap: true, snapStep: 6, rotStep: 15, showLabels: true, labelSize: 6, showChannels: true, showDims: true, venueBg: 'default' },
       items: [],
       channels: [],
       mixes: [],
@@ -378,7 +378,7 @@
     if (s.showLabels && it.showLabel && it.label) {
       const lw = it.label.length * size * 0.56 + size * 0.4;
       out += `<rect x="${f(it.x - lw / 2)}" y="${f(a.y2 + size * 0.2)}" width="${f(lw)}" height="${f(size * 1.3)}" rx="${f(size * 0.3)}" fill="#fff" fill-opacity="0.85"/>`;
-      out += SP.artUtil.text(it.x, a.y2 + size * 0.85, it.label, size);
+      out += SP.artUtil.text(it.x, a.y2 + size * 0.85, it.label, size, { fill: it.labelColour });
     }
     if (s.showChannels) {
       const ch = channelNumbers(it.id);
@@ -403,15 +403,7 @@
   // video wall depth in plan, matching dressing3d.js (inches from the upstage edge)
   const WALL_Z = 9.8;
   function stagePath() {
-    const { w, d, shape } = state.stage;
-    if (shape === 'rounded') {
-      const r = Math.min(w, d) * 0.08;
-      return `<rect x="0" y="0" width="${f(w)}" height="${f(d)}" rx="${f(r)}"`;
-    }
-    if (shape === 'ellipse') return `<ellipse cx="${f(w / 2)}" cy="${f(d / 2)}" rx="${f(w / 2)}" ry="${f(d / 2)}"`;
-    if (shape === 'curvedfront') return `<path d="M 0 0 L ${f(w)} 0 L ${f(w)} ${f(d * 0.8)} Q ${f(w / 2)} ${f(d * 1.2)} 0 ${f(d * 0.8)} Z"`;
-    if (shape === 'trapezoid') return `<path d="M ${f(w * 0.12)} 0 L ${f(w * 0.88)} 0 L ${f(w)} ${f(d)} L 0 ${f(d)} Z"`;
-    return `<rect x="0" y="0" width="${f(w)}" height="${f(d)}"`;
+    return `<path d="${SP.stage.svgD(state.stage)}"`;
   }
 
   /*
@@ -1405,6 +1397,7 @@
       ${isText ? `<div class="row one"><label class="fld"><span class="lbl">${it.ref === 'area' ? 'Area label' : 'Text'}</span><textarea id="pText" rows="2">${esc(it.o.text || '')}</textarea></label></div>` : ''}
       <div class="row one">${textField('pLabel', 'Label on plot', it.label, def.name)}</div>
       <label class="check"><input type="checkbox" id="pShowLabel" ${it.showLabel ? 'checked' : ''}/> Show label under item</label>
+      <div class="row"><label class="fld"><span class="lbl">Label colour</span><input type="color" id="pLabelCol" value="${it.labelColour || '#111111'}"/></label><span></span></div>
       ${it.ref === 'area' ? areaLookPanel(it) : ''}
       <h3>Position</h3>
       <div class="row">${numField('pX', 'From stage right edge', it.x)}${numField('pY', 'From front edge', fromFront)}</div>
@@ -1829,15 +1822,20 @@
     const bg = state.bg;
     return `
       <h3>Stage size</h3>
-      <div class="row">${numField('sW', 'Width', st.w, { min: 1 })}${numField('sD', 'Depth', st.d, { min: 1 })}</div>
+      <div class="row">${numField('sWU', 'Upstage width', SP.stage.dims(st).wUp, { min: 1 })}${numField('sWD', 'Downstage width', SP.stage.dims(st).wDown, { min: 1 })}</div>
+      <div class="row">${numField('sD', 'Depth', st.d, { min: 1 })}<span></span></div>
       <div class="row one"><label class="fld"><span class="lbl">Shape</span><select id="sShape">
-        ${[['rect', 'Rectangle'], ['rounded', 'Rounded corners'], ['curvedfront', 'Curved front'], ['trapezoid', 'Wider at the front'], ['ellipse', 'Oval / round']].map(([v, n]) => `<option value="${v}"${st.shape === v ? ' selected' : ''}>${n}</option>`).join('')}
+        ${[['rect', 'Rectangle'], ['rounded', 'Rounded corners'], ['curvedfront', 'Curved front'], ['ellipse', 'Oval / round']].map(([v, n]) => `<option value="${v}"${SP.stage.dims(st).shape === v ? ' selected' : ''}>${n}</option>`).join('')}
       </select></label></div>
-      <div class="row">${numField('sH', 'Stage height (3D)', st.height ?? 36, { min: 0 })}<span></span></div>
+      <p class="muted" style="font-size:12px;margin:4px 0 2px">Rake: leave the heights the same for a flat stage.</p>
+      <div class="row">${numField('sHU', 'Upstage height (3D)', SP.stage.dims(st).hUp, { min: 0 })}${numField('sHD', 'Downstage height (3D)', SP.stage.dims(st).hDown, { min: 0 })}</div>
       <p class="muted" style="font-size:12px;margin:6px 0 0">Risers, steps, thrusts and catwalks are in the next section down: <a role="button" tabindex="0" class="linkish" data-act="openStaging">Risers</a>.</p>
       ${fold('stGrid', 'Grid and snapping', `
+      ${unitRow('stage')}
       <div class="row">
-      <label class="fld"><span class="lbl">Snap step</span><select id="sSnapStep">${[[1, '1"'], [3, '3"'], [6, '6"'], [12, '1 ft']].map(([v, n]) => `<option value="${v}"${s.snapStep === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
+      <label class="fld"><span class="lbl">Snap step</span><select id="sSnapStep">${(areaUnits('stage') === 'm'
+        ? [[0.984, '2.5 cm'], [1.969, '5 cm'], [3.937, '10 cm'], [5.906, '15 cm'], [19.685, '50 cm'], [39.37, '1 m']]
+        : [[1, '1"'], [3, '3"'], [6, '6"'], [12, '1 ft']]).map(([v, n]) => `<option value="${v}"${Math.abs(s.snapStep - v) < 0.1 ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
       <label class="check"><input type="checkbox" id="sGrid" ${s.grid ? 'checked' : ''}/> Show 1 ft grid (bold every 5 ft)</label>
       <label class="check"><input type="checkbox" id="sSnap" ${s.snap ? 'checked' : ''}/> Snap to grid</label>
       <div class="row one"><label class="fld"><span class="lbl">Rotation steps</span><select id="sRot">${[[1, 'Free (1°)'], [5, '5°'], [15, '15°'], [30, '30°'], [45, '45°'], [90, '90°']].map(([v, n]) => `<option value="${v}"${s.rotStep === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>`, false)}
@@ -1876,6 +1874,9 @@
       <label class="check"><input type="checkbox" id="rigBeams" ${rig().beams ? 'checked' : ''}/> Light beams in the 3D view</label>
       <div class="row three">${numField('rigTrim', 'Trim height', rig().trim, { min: 1 })}<label class="fld"><span class="lbl">Lights per truss</span><input type="number" id="rigPer" min="2" max="16" step="1" value="${rig().perTruss}"/></label><label class="fld"><span class="lbl">Colour</span><select id="rigColour">${[['warm', 'Warm white'], ['cool', 'Cool white'], ['amber', 'Amber'], ['blue', 'Blue'], ['magenta', 'Magenta'], ['mixed', 'Mixed']].map(([v, n]) => `<option value="${v}"${rig().colour === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
       <p class="muted" style="font-size:12px;margin:0">A generic rig to make the stage picture; trim is measured from the stage deck.</p>`, false)}
+      ${fold('stBg', 'Venue background', `
+      <div class="row one"><label class="fld"><span class="lbl">Background behind the stage (3D)</span><select id="sVenueBg">${[['default', 'Default (as now)'], ['black', 'Black'], ['smoke', 'Dark smoke'], ['grey', 'Grey'], ['blackfloor', 'Black floor']].map(([v, n]) => `<option value="${v}"${(s.venueBg || 'default') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
+      <p class="muted" style="font-size:12px;margin:0">Changes only the 3D view: the backdrop and floor colour.</p>`, false)}
       ${barrierPanel()}`;
   }
 
@@ -2460,6 +2461,7 @@
     const ok = () => Number.isFinite(num());
     switch (t.id) {
       case 'pFill': if (it) it.o = { ...(it.o || {}), fill: t.value }; break;
+      case 'pLabelCol': if (it) it.labelColour = t.value; break;
       case 'pTextCol': if (it) it.o = { ...(it.o || {}), textColor: t.value }; break;
       case 'pText':
         if (it) {
@@ -2491,9 +2493,21 @@
           if (src) { setSkin(it, src, t.value); return; }
         }
         break;
-      case 'sW': if (ok() && num() > 0) state.stage.w = fromDisp(num()); break;
+      case 'sWU': case 'sWD': if (ok() && num() > 0) {
+        const g = SP.stage.dims(state.stage);
+        if (t.id === 'sWU') state.stage.wUp = fromDisp(num()); else state.stage.wDown = fromDisp(num());
+        state.stage.wUp = isFinite(state.stage.wUp) ? state.stage.wUp : g.wUp;
+        state.stage.wDown = isFinite(state.stage.wDown) ? state.stage.wDown : g.wDown;
+        state.stage.w = Math.max(state.stage.wUp, state.stage.wDown); // the plot's overall width
+      } break;
       case 'sD': if (ok() && num() > 0) state.stage.d = fromDisp(num()); break;
-      case 'sH': if (ok() && num() >= 0) state.stage.height = fromDisp(num()); break;
+      case 'sHU': case 'sHD': if (ok() && num() >= 0) {
+        const g = SP.stage.dims(state.stage);
+        if (t.id === 'sHU') state.stage.hUp = fromDisp(num()); else state.stage.hDown = fromDisp(num());
+        state.stage.hUp = isFinite(state.stage.hUp) ? state.stage.hUp : g.hUp;
+        state.stage.hDown = isFinite(state.stage.hDown) ? state.stage.hDown : g.hDown;
+        state.stage.height = (state.stage.hUp + state.stage.hDown) / 2; // off-stage areas use this
+      } break;
       case 'sLabelSize': state.settings.labelSize = num(); break;
       case 'bgW': if (state.bg && ok() && num() > 0) { const k = fromDisp(num()) / state.bg.w; state.bg.w *= k; state.bg.h *= k; } break;
       case 'bgX': if (state.bg && ok()) state.bg.x = fromDisp(num()); break;
@@ -2580,6 +2594,7 @@
       case 'pFlip': if (it) it.flip = t.checked; break;
       case 'pFillNone': if (it) { it.o = { ...(it.o || {}), fill: t.checked ? 'none' : (it.o && it.o.fill && it.o.fill !== 'none' ? it.o.fill : '#ffffff') }; } break;
       case 'pFill': if (it) it.o = { ...(it.o || {}), fill: t.value }; break;
+      case 'pLabelCol': if (it) it.labelColour = t.value; break;
       case 'pTextCol': if (it) it.o = { ...(it.o || {}), textColor: t.value }; break;
       case 'pHazard': if (it) it.o = { ...(it.o || {}), hazard: t.value }; break;
       case 'pBend': if (it) { it.mo = { ...(it.mo || {}), bend: +t.value }; if (it.run) relinkRun(it.run); } break;
@@ -2590,6 +2605,7 @@
       case 'cbL': barrierOpts().extL = +t.value || 0; break;
       case 'sShape': state.stage.shape = t.value; break;
       case 'sSnapStep': s.snapStep = +t.value; break;
+      case 'sVenueBg': s.venueBg = t.value; break;
       case 'sGrid': s.grid = t.checked; break;
       case 'sSnap': s.snap = t.checked; break;
       case 'sRot': s.rotStep = +t.value; break;
@@ -2878,7 +2894,7 @@
     const w = worlds().find((w) => inWorld(p, w));
     if (w) return w.h || 0;
     const st = state.stage;
-    return p.x >= 0 && p.x <= st.w && p.y >= 0 && p.y <= st.d ? st.height || 0 : 0;
+    return SP.stage.inside(st, p.x, p.y) ? SP.stage.deckAt(st, p.y) : 0;
   }
   const monWorld = () => worlds().find((w) => w.kind === 'monitor') || null;
 
