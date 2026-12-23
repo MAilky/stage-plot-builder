@@ -1149,7 +1149,9 @@
     const q = $('libSearch').value.trim().toLowerCase();
     const all = SP.library.concat(Object.values(customLib)).filter((d) => !d.noList);
     const riserMode = tab === 'risers';
-    const cats = [...new Set([...new Set(Object.values(customLib).map((d) => d.cat))].concat(SP.categories))].filter((c) => all.some((d) => d.cat === c)).filter((c) => (riserMode ? c === RISER_CAT : c !== RISER_CAT)).sort((x, y) => (x === SP.firstCategory ? -1 : y === SP.firstCategory ? 1 : x.localeCompare(y)));
+    const corder = SP.categoryOrder || [];
+    const cidx = (c) => { const i = corder.indexOf(c); return i < 0 ? 999 : i; };
+    const cats = [...new Set([...new Set(Object.values(customLib).map((d) => d.cat))].concat(SP.categories))].filter((c) => all.some((d) => d.cat === c)).filter((c) => (riserMode ? c === RISER_CAT : c !== RISER_CAT)).sort((x, y) => cidx(x) - cidx(y) || x.localeCompare(y));
     if (!libCat || !cats.includes(libCat)) libCat = cats[0];
     $('libChips').innerHTML = cats
       .map((c) => `<button data-cat="${esc(c)}" class="${!q && c === libCat ? 'on' : ''}">${esc(c)}</button>`)
@@ -1166,7 +1168,9 @@
       const list = all.filter((d) => d.cat === libCat);
       if (list.some((d) => d.sub)) {
         // grouped drop-down sections, e.g. Guitar / Bass / Keyboard amps
-        const groups = [...new Set(list.map((d) => d.sub || 'Other'))];
+        const sorder = (SP.subOrder && SP.subOrder[libCat]) || [];
+        const sidx = (g) => { const i = sorder.indexOf(g); return i < 0 ? 999 : i; };
+        const groups = [...new Set(list.map((d) => d.sub || 'Other'))].sort((a, b) => sidx(a) - sidx(b));
         html = groups.map((g) => `<details class="lib-group" open><summary>${esc(g)}</summary>${list.filter((d) => (d.sub || 'Other') === g).map(row).join('')}</details>`).join('');
       } else html = list.map(row).join('');
     }

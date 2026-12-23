@@ -19,6 +19,32 @@
     'Cases & Furniture': 'Stage Furniture',
   };
   const HIDE = new Set(['pulpit', 'altar', 'choir-3', 'font']);
+  // Sub-sections inside each list, in the order they show (Mike, 23 Dec). First match wins.
+  const SUBS = {
+    Amplifiers: [[/kb-amp|keyboard/i, 'Keyboard amps'], [/bass|svt/i, 'Bass amps'], [/.*/, 'Guitar amps']],
+    Drums: [[/^dk-/, 'Full kits'], [/^(snare|g-snare)$/, 'Snares'], [/tom/, 'Toms'], [/kick/, 'Kick drums'], [/cymbal|hihat|hi-hat|ride|crash|splash|china/, 'Cymbals'], [/.*/, 'Accessories']],
+    Classical: [[/timpani|marimba|vibes|xylophone|glock|gong|chimes|tubular|concert-bass-drum|celesta/, 'Percussion'], [/violin|viola|cello|upright|^(g-)?harp$|cimbalom/, 'Strings'], [/trumpet|trombone|french-horn|tuba|cornet|euphonium/, 'Brass'], [/sax|flute|clarinet|oboe|piccolo|recorder|bassoon|english-horn|bagpipe|kaval|ocarina|harmonica/, 'Woodwind'], [/music-stand/, 'Music stands'], [/.*/, 'Other']],
+    'Keys / Pianos': [[/organ|rotary|tonewheel/, 'Organs'], [/^(piano-|g-grand-piano|g-baby-grand)/, 'Acoustic pianos'], [/electric|wurlitzer|nord-electro|clavinet/, 'Electric pianos'], [/bench|stand|keyboards-double-tier|no-stand/, 'Stands & benches'], [/.*/, 'Stage keyboards & synths']],
+    Guitars: [[/stand|rack/, 'Stands & racks'], [/pedalboard|effects-pedal|modeller/, 'Pedals & modellers'], [/bass|guitarron/, 'Bass guitars'], [/steel/, 'Steel guitars'], [/electric|lespaul|strat|tele|guitar-synth/, 'Electric guitars'], [/acoustic|classical|twelve|j45|resonator|gtr-12/, 'Acoustic guitars'], [/.*/, 'Folk & world strings']],
+    'Mics & Stands': [[/stand|boom|rl-km|overheads|straight|short|mic-boom/, 'Mic stands'], [/.*/, 'Microphones']],
+    'DJ Kit': [[/cdj|turntable|vinyl|media-player|cd-/, 'Players & turntables'], [/mixer|djm/, 'Mixers'], [/.*/, 'Controllers & tables']],
+    Percussion: [[/pad-electronic|sample-pad|drum-machine/, 'Electronic pads'], [/stand|table/, 'Stands & tables'], [/pan\b|pans|steel-pan|tenor-pan|guitar-pan/, 'Steel pans'], [/conga|bongo|cajon|djembe|timbale|tambourine|tabla|dhol|daf|doumbek|dumbek|tarabuka|nagada|darbuka|matka|tambora|tamborim|surdo|atabaque|caja|guira|tambor/, 'Hand & Latin drums'], [/.*/, 'Small percussion']],
+    'Mixing Desks': [[/^(foh|mon-desk|g-mixing)/, 'Generic desks'], [/.*/, 'Digital consoles']],
+    'Stage Monitors': [[/wedge|db-m|drumfill/, 'Wedges'], [/sidefill/, 'Side fills'], [/iem|in-ear|personal-monitor/, 'In-ear monitors'], [/.*/, 'Other']],
+    'Lighting & Rigging': [[/truss|tbar|batten/, 'Truss & rigging'], [/par|profile|fresnel|followspot|blinder|moving|strobe/, 'Lights'], [/hazer|fogger|fan|mirrorball|lx-desk/, 'Effects & control'], [/.*/, 'Other']],
+    'Video & Conference': [[/screen|led-wall|projector|projection/, 'Screens & projection'], [/tv|confidence|playback/, 'Displays & playback'], [/camera/, 'Cameras'], [/laptop|tablet/, 'Laptops & tablets'], [/.*/, 'Other']],
+    'Racks & Cases': [[/rack/, 'Racks'], [/case|trunk|flight/, 'Cases & trunks'], [/.*/, 'Outboard gear']],
+    'Safety & Text': [[/cable/, 'Cables & ramps'], [/extinguisher|first-aid|exit|sandbag/, 'Safety'], [/.*/, 'Markers & text']],
+    'Stage Furniture': [[/chair|stool|sofa/, 'Seating'], [/table|lectern|podium/, 'Tables & lecterns'], [/stand/, 'Stands'], [/.*/, 'Floor & decor']],
+    'Staging & Risers': [[/stair|steps/, 'Steps & stairs'], [/thrust|catwalk|front-/, 'Thrusts & catwalks'], [/gobo|backdrop|wings|shield|legs|baffle/, 'Backdrops & panels'], [/litedeck|riser|deck|platform/, 'Decks & risers'], [/.*/, 'Other']],
+    'Performers / Artists': [[/^p-|man-|woman-|generic/, 'Figures & markers'], [/conductor|dancer|crew|presenter/, 'Crew & presenters'], [/.*/, 'Musicians']],
+    'PA Systems': [[/flown/, 'Flown arrays'], [/^(sub-|rl-ks28|rl-jsub|g-subwoofer|ks28)/, 'Subs'], [/^(di|di-st)$|g-di-box/, 'DI boxes'], [/.*/, 'Ground stacks']],
+  };
+  // The order the lists show in the library (Mike, 23 Dec). Anything not named goes after these.
+  const CAT_ORDER = ['Drums', 'Amplifiers', 'Classical', 'DJ Kit', 'Guitars', 'Keys / Pianos', 'Percussion', 'Mics & Stands', 'Mixing Desks', 'PA Systems', 'Stage Monitors', 'Staging & Risers', 'Stage Furniture', 'Lighting & Rigging', 'Video & Conference', 'Racks & Cases', 'Safety & Text', 'Power', 'Performers / Artists', 'Extras'];
+  SP.categoryOrder = CAT_ORDER;
+  SP.subOrder = {};
+  Object.keys(SUBS).forEach((c) => { SP.subOrder[c] = [...new Set(SUBS[c].map(([, n]) => n))]; });
   const rules = [
     // stage boxes get their own category, first in the list
     // stage boxes and the patch bay are set up in Audio I/O (Mike, 23 Dec), so they are not listed here
@@ -63,11 +89,13 @@
     if (it.cat === 'Cables & DI' && !/^g-di-box/.test(it.id)) return; // cable adaptor drawings dropped
     const r = rules.find(([re]) => re.test(it.id));
     it.cat = r ? r[1] : RENAME[it.cat] || it.cat;
-    if (it.cat === 'Instrument Amplifiers') {
-      it.cat = 'Amplifiers';
-      it.sub = /kb-amp|keyboard/i.test(it.id) ? 'Keyboard amps' : /bass|svt/i.test(it.id) ? 'Bass amps' : 'Guitar amps';
-    }
+    if (it.cat === 'Instrument Amplifiers') it.cat = 'Amplifiers';
     if (it.cat === 'Flight Cases & Racks') it.cat = 'Racks & Cases';
+    const sr = SUBS[it.cat];
+    if (sr) {
+      const hit = sr.find(([re]) => re.test(it.id));
+      it.sub = hit ? hit[1] : 'Other';
+    }
     if (/^(stagebox-|g-stage-box|patch-split)/.test(it.id)) it.noList = true;
     keep.push(it);
   });
