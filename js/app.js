@@ -3766,6 +3766,13 @@
       delete state.eng.mainVia;
       if (!state.items.some((i) => i.patch)) makeItem('patch-split', old.x, old.y);
     }
+    // set-up drum kits are drawn real size, so a saved one takes the current kit's footprint
+    state.items.forEach((it) => {
+      const def = getDef(it.ref);
+      if (!def || def.model !== 'drumkit' || !(it.mo && it.mo.fixed) || !SP.drumKits) return;
+      const k = SP.drumKits.size(kitOpts(it));
+      if (k) { it.w = Math.round(k.w); it.d = Math.round(k.d); }
+    });
     sel.clear();
     $('plotTitle').value = state.title || '';
     renderLibrary();
