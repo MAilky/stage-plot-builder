@@ -195,8 +195,22 @@
       } else {
         screen = fitPlane(T, testCardTexture(T), 16 / 9, sd.fit || 'fit', W, Hh, true).mesh;
       }
-      // the wall stands 30 cm (about 12 in) downstage of its old spot, 2 in in front of the drape (Mike, 23 Dec)
-      screen.position.set(sd.wallX != null ? sd.wallX : st.w / 2, SP.stage.deckAt(st, WALL_Z) + (sd.wallB || 0) + Hh / 2, WALL_Z);
+      // the wall is a black box 6 in deep, its front face at WALL_Z, so it stays whole whatever the picture size
+      const cx = sd.wallX != null ? sd.wallX : st.w / 2;
+      const bottom = SP.stage.deckAt(st, WALL_Z) + (sd.wallB != null ? sd.wallB : 24);
+      const DEPTH = 6;
+      const body = new T.Mesh(new T.BoxGeometry(W, Hh, DEPTH), new T.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.9 }));
+      body.position.set(cx, bottom + Hh / 2, WALL_Z - DEPTH / 2);
+      body.castShadow = true;
+      body.receiveShadow = true;
+      root.add(body);
+      // black rigging bar along the top, hung from the front of the wall
+      const barMat = new T.MeshStandardMaterial({ color: 0x111113, metalness: 0.5, roughness: 0.5 });
+      const rigBar = truss(T, W + 12, { truss: barMat });
+      rigBar.position.set(cx, bottom + Hh + 6, WALL_Z - DEPTH / 2);
+      root.add(rigBar);
+      // the picture sits on the front face, centred on the box
+      screen.position.set(cx, bottom + Hh / 2, WALL_Z + 0.1);
       screen.receiveShadow = true;
       root.add(screen);
     }

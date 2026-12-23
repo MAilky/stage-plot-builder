@@ -45,6 +45,8 @@
   SP.categoryOrder = CAT_ORDER;
   SP.subOrder = {};
   Object.keys(SUBS).forEach((c) => { SP.subOrder[c] = [...new Set(SUBS[c].map(([, n]) => n))]; });
+  // Staging & Risers: risers first, then thrusts and catwalks, stairs, then backdrops and panels (Mike, 23 Dec)
+  SP.subOrder['Staging & Risers'] = ['Decks & risers', 'Thrusts & catwalks', 'Steps & stairs', 'Backdrops & panels', 'Other'];
   const rules = [
     // stage boxes get their own category, first in the list
     // stage boxes and the patch bay are set up in Audio I/O (Mike, 23 Dec), so they are not listed here

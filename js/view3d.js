@@ -418,7 +418,7 @@
     root.clear();
 
     // venue background and floor colour, as chosen in the stage panel
-    const vb = VENUE_BG[app.state.settings.venueBg] || VENUE_BG.default;
+    const vb = VENUE_BG[app.state.settings.venueBg || 'smoke'] || VENUE_BG.smoke;
     scene.background = vb.bg == null ? null : new T.Color(vb.bg);
     scene.fog = vb.fog ? new T.FogExp2(vb.fog[0], vb.fog[1]) : null;
     M.floor.color.set(vb.floor);

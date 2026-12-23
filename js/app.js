@@ -27,7 +27,7 @@
       v: 1,
       title: '',
       stage: { w: 32 * 12, d: 20 * 12, shape: 'rect', height: 36 },
-      settings: { units: 'ft', grid: true, snap: true, snapStep: 6, rotStep: 15, showLabels: true, labelSize: 6, showChannels: true, showDims: true, venueBg: 'default' },
+      settings: { units: 'ft', grid: true, snap: true, snapStep: 6, rotStep: 15, showLabels: true, labelSize: 6, showChannels: true, showDims: true, venueBg: 'smoke' },
       items: [],
       channels: [],
       mixes: [],
@@ -1859,7 +1859,7 @@
       <div class="row">${numField('setH', 'Drape height', setd().height, { min: 1 })}<span></span></div>
       <label class="check"><input type="checkbox" id="setWall" ${setd().wall ? 'checked' : ''}/> Video wall</label>
       <div class="row">${numField('setWW', 'Wall width', setd().wallW || state.stage.w, { min: 1 })}${numField('setWH', 'Wall height', setd().wallH || 12 * 12, { min: 1 })}</div>
-      <div class="row">${numField('setWX', 'Wall centre, from stage right', setd().wallX != null ? setd().wallX : state.stage.w / 2, { min: 0 })}${numField('setWB', 'Wall bottom, above the deck', setd().wallB || 0, { min: 0 })}</div>
+      <div class="row">${numField('setWX', 'Wall centre, from stage right', setd().wallX != null ? setd().wallX : state.stage.w / 2, { min: 0 })}${numField('setWB', 'Wall bottom, above the deck', (setd().wallB != null ? setd().wallB : 24), { min: 0 })}</div>
       <div class="btn-row"><button data-act="backdropUpload">${setd().backdrop ? 'Replace wall picture' : 'Upload wall picture'}</button>${setd().backdrop ? '<button data-act="backdropRemove" class="danger">Remove picture</button>' : ''}</div>
       ${setd().backdrop ? `<img class="logo-prev" src="${setd().backdrop.img}" alt="Video wall picture"/>` : ''}
       <div class="row"><label class="fld"><span class="lbl">Picture fit</span><select id="setFit">${[['fit', 'Fit (whole picture, centred)'], ['fill', 'Fill (crop to cover)'], ['stretch', 'Stretch to the wall'], ['tile', 'Tile']].map(([v, n]) => `<option value="${v}"${setd().fit === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
@@ -1875,7 +1875,7 @@
       <div class="row three">${numField('rigTrim', 'Trim height', rig().trim, { min: 1 })}<label class="fld"><span class="lbl">Lights per truss</span><input type="number" id="rigPer" min="2" max="16" step="1" value="${rig().perTruss}"/></label><label class="fld"><span class="lbl">Colour</span><select id="rigColour">${[['warm', 'Warm white'], ['cool', 'Cool white'], ['amber', 'Amber'], ['blue', 'Blue'], ['magenta', 'Magenta'], ['mixed', 'Mixed']].map(([v, n]) => `<option value="${v}"${rig().colour === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
       <p class="muted" style="font-size:12px;margin:0">A generic rig to make the stage picture; trim is measured from the stage deck.</p>`, false)}
       ${fold('stBg', 'Venue background', `
-      <div class="row one"><label class="fld"><span class="lbl">Background behind the stage (3D)</span><select id="sVenueBg">${[['default', 'Default (as now)'], ['black', 'Black'], ['smoke', 'Dark smoke'], ['grey', 'Grey'], ['blackfloor', 'Black floor']].map(([v, n]) => `<option value="${v}"${(s.venueBg || 'default') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
+      <div class="row one"><label class="fld"><span class="lbl">Background behind the stage (3D)</span><select id="sVenueBg">${[['smoke', 'Dark smoke (default)'], ['default', 'Plain grey (old look)'], ['black', 'Black'], ['grey', 'Grey'], ['blackfloor', 'Black floor']].map(([v, n]) => `<option value="${v}"${(s.venueBg || 'smoke') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
       <p class="muted" style="font-size:12px;margin:0">Changes only the 3D view: the backdrop and floor colour.</p>`, false)}
       ${barrierPanel()}`;
   }
