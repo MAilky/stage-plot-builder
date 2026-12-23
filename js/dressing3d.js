@@ -154,6 +154,8 @@
     return t;
   }
 
+  // video wall depth: z in inches, from the upstage edge of the stage (the drape is at -4)
+  const WALL_Z = 9.8;
   function addDrape(T, root, state, H) {
     const sd = state.set;
     if (!sd) return;
@@ -185,7 +187,8 @@
       } else {
         screen = new T.Mesh(new T.PlaneGeometry(W, Hh), new T.MeshStandardMaterial({ map: testCardTexture(T), roughness: 0.6, emissive: 0xffffff, emissiveMap: testCardTexture(T), emissiveIntensity: 0.35 }));
       }
-      screen.position.set(sd.wallX != null ? sd.wallX : st.w / 2, H + (sd.wallB || 0) + Hh / 2, -2);
+      // the wall stands 30 cm (about 12 in) downstage of its old spot, 2 in in front of the drape (Mike, 23 Dec)
+      screen.position.set(sd.wallX != null ? sd.wallX : st.w / 2, H + (sd.wallB || 0) + Hh / 2, WALL_Z);
       screen.receiveShadow = true;
       root.add(screen);
     }

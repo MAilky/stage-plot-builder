@@ -400,6 +400,8 @@
     return out;
   }
 
+  // video wall depth in plan, matching dressing3d.js (inches from the upstage edge)
+  const WALL_Z = 9.8;
   function stagePath() {
     const { w, d, shape } = state.stage;
     if (shape === 'rounded') {
@@ -2926,7 +2928,7 @@
     }
     if (sd && sd.wall) {
       const ww = sd.wallW || st.w, wx = sd.wallX != null ? sd.wallX : st.w / 2;
-      s += `<rect x="${f(wx - ww / 2)}" y="-9" width="${f(ww)}" height="3" fill="#2a4a6a"/>`;
+      s += `<rect x="${f(wx - ww / 2)}" y="${f(WALL_Z - 1.5)}" width="${f(ww)}" height="3" fill="#2a4a6a"/>`;
       s += `<text x="${f(wx)}" y="-12" font-family="Helvetica, Arial, sans-serif" font-size="6" font-weight="bold" text-anchor="middle" fill="#2a4a6a">VIDEO WALL</text>`;
     }
     const r = state.rig;
