@@ -958,7 +958,6 @@
   let addOffset = 0;
   function addFromLibrary(ref, x, y) {
     const clicked = x === undefined;
-    if (ref === 'barrier' && clicked) { barrierDialog(); return; }
     if (x === undefined) {
       const W = wrap.clientWidth, H = wrap.clientHeight;
       x = snapV(view.x + W / view.s / 2 + ((addOffset % 5) - 2) * 12);
@@ -1146,7 +1145,7 @@
     const gu = areaUnits('gear');
     document.querySelectorAll('#libUnits [data-u]').forEach((x) => x.classList.toggle('on', x.dataset.u === gu));
     const q = $('libSearch').value.trim().toLowerCase();
-    const all = SP.library.concat(Object.values(customLib));
+    const all = SP.library.concat(Object.values(customLib)).filter((d) => !d.noList);
     const riserMode = tab === 'risers';
     const cats = [...new Set([...new Set(Object.values(customLib).map((d) => d.cat))].concat(SP.categories))].filter((c) => all.some((d) => d.cat === c)).filter((c) => (riserMode ? c === RISER_CAT : c !== RISER_CAT)).sort((x, y) => (x === SP.firstCategory ? -1 : y === SP.firstCategory ? 1 : x.localeCompare(y)));
     if (!libCat || !cats.includes(libCat)) libCat = cats[0];
@@ -1483,51 +1482,53 @@
     const o = { ...(def.mo || {}), ...(it.mo || {}) };
     return o.mount || (o.table ? 'table' : 'none');
   }
-  // Crowd barrier from the library (Mike, 23 Dec): run it along the front of the
-  // stage, a set distance off the edge, across the stage width plus an
-  // extension in metres past each side. Sections are 1 m, tiled to fit.
+  // Crowd barriers (Mike, 23 Dec): chosen from the Stage section. A straight
+  // run goes along the front edge, a set distance off, across the stage plus a
+  // metre extension each side, built from 1 m sections. Corners and special
+  // pieces are placed once, at the middle of the front edge.
   const M_IN = 39.3701;
-  function barrierDialog() {
-    const d = $('dlgBuild');
-    $('buildTitle').textContent = 'Add crowd barrier';
-    $('buildIntro').textContent = 'Put the barrier in front of the stage. It is built from 1 m sections, the audience side facing out.';
-    $('buildBody').innerHTML = `<label class="check"><input type="checkbox" id="bkFollow" checked/> Follow the front edge of the stage</label>
-      <div class="row"><label class="fld"><span class="lbl">Distance from the front edge (m)</span><input id="bkGap" type="number" step="0.1" min="0" value="1.2"/></label><span></span></div>
-      <div class="row"><label class="fld"><span class="lbl">Past stage right (m)</span><input id="bkR" type="number" step="0.1" min="0" value="1"/></label>
-      <label class="fld"><span class="lbl">Past stage left (m)</span><input id="bkL" type="number" step="0.1" min="0" value="1"/></label></div>
-      <p class="muted" style="font-size:12px">Untick the box to place one section where you click instead.</p>`;
-    $('buildBody').onchange = null;
-    $('buildBody').onclick = null;
-    const syncOff = () => { const on = $('bkFollow').checked; ['bkGap', 'bkR', 'bkL'].forEach((id) => ($(id).disabled = !on)); };
-    $('bkFollow').onchange = syncOff;
-    $('buildOk').onclick = () => {
-      const st = state.stage;
-      const follow = $('bkFollow').checked;
-      const gap = Math.max(0, +$('bkGap').value || 0) * M_IN;
-      const ext = [Math.max(0, +$('bkR').value || 0) * M_IN, Math.max(0, +$('bkL').value || 0) * M_IN];
-      d.close();
-      const y = st.d + gap + 47 / 2;
-      let spans = [];
-      if (follow) {
-        const x0 = -ext[0], x1 = st.w + ext[1];
-        const total = x1 - x0;
-        const n = Math.max(1, Math.round(total / 39.37));
-        const sec = total / n;
-        for (let i = 0; i < n; i++) spans.push({ x: x0 + sec * (i + 0.5), w: sec });
-      } else {
-        spans.push({ x: st.w / 2, w: 39.37 });
-      }
-      sel = new Set();
-      spans.forEach((sp) => {
-        const it = makeItem('barrier', snapV(sp.x), snapV(y), { w: sp.w, d: 47, h: 47, aspect: false, label: 'Barrier', showLabel: false });
-        sel.add(it.id);
-      });
-      commit();
-      toast(`Placed ${spans.length} barrier section${spans.length === 1 ? '' : 's'}.`);
+  const RUN_KINDS = new Set(['barrier', 'barrier-gate', 'barrier-snake-100', 'barrier-snake-50']);
+  const barrierOpts = () => state.barrier || (state.barrier = { type: 'barrier', follow: true, gap: 1.2, extR: 1, extL: 1 });
+  function barrierPlace() {
+    const b = barrierOpts();
+    const st = state.stage;
+    const def = getDef(b.type);
+    const y0 = st.d + Math.max(0, b.gap || 0) * M_IN;
+    sel = new Set();
+    const add = (x, w, y) => {
+      const it = makeItem(b.type, snapV(x), snapV(y), { w, d: def.d, h: def.h, aspect: false, label: def.name.replace(/\s*\(.*\)$/, ''), showLabel: false });
+      sel.add(it.id);
     };
-    d.showModal();
-    syncOff();
+    if (RUN_KINDS.has(b.type) && b.follow) {
+      const x0 = -Math.max(0, b.extR || 0) * M_IN;
+      const x1 = st.w + Math.max(0, b.extL || 0) * M_IN;
+      const total = x1 - x0;
+      const n = Math.max(1, Math.round(total / 39.37));
+      const sec = total / n;
+      for (let i = 0; i < n; i++) add(x0 + sec * (i + 0.5), sec, y0 + def.d / 2);
+      toast(`Placed ${n} barrier section${n === 1 ? '' : 's'}.`);
+    } else {
+      add(st.w / 2, def.w, y0 + def.d / 2);
+      toast(RUN_KINDS.has(b.type) ? 'Placed one section at the middle of the front edge.' : 'Placed. Set its angle on its card if it bends.');
+    }
+    commit();
   }
+  function barrierPanel() {
+    const b = barrierOpts();
+    const kinds = SP.library.filter((d) => /^barrier/.test(d.id));
+    const opts = kinds.map((d) => `<option value="${esc(d.id)}"${d.id === b.type ? ' selected' : ''}>${esc(d.name)}</option>`).join('');
+    return fold('stBarrier', 'Crowd barriers', `
+      <p class="muted" style="font-size:12px;margin-top:0">Straight runs go along the front edge of the stage. Corners and special pieces are placed once: set their angle on their card.</p>
+      <div class="row one"><label class="fld"><span class="lbl">Barrier</span><select id="cbType">${opts}</select></label></div>
+      <label class="check"><input type="checkbox" id="cbFollow" ${b.follow ? 'checked' : ''}/> Follow the front edge of the stage</label>
+      <div class="row three">
+        <label class="fld"><span class="lbl">Distance from front (m)</span><input type="number" id="cbGap" step="0.1" min="0" value="${b.gap}"/></label>
+        <label class="fld"><span class="lbl">Past stage right (m)</span><input type="number" id="cbR" step="0.1" min="0" value="${b.extR}"/></label>
+        <label class="fld"><span class="lbl">Past stage left (m)</span><input type="number" id="cbL" step="0.1" min="0" value="${b.extL}"/></label>
+      </div>
+      <div class="btn-row"><button data-act="barrierAdd" class="primary">+ Add barrier</button></div>`, false);
+  }
+
   // Barrier pieces that bend (Vario, flex corner): pick the angle
   function barrierBendPanel(it, def) {
     const cur = (it.mo && it.mo.bend != null ? it.mo.bend : def.mo.bend);
@@ -1654,11 +1655,7 @@
       <label class="check"><input type="checkbox" id="rigBeams" ${rig().beams ? 'checked' : ''}/> Light beams in the 3D view</label>
       <div class="row three">${numField('rigTrim', 'Trim height', rig().trim, { min: 1 })}<label class="fld"><span class="lbl">Lights per truss</span><input type="number" id="rigPer" min="2" max="16" step="1" value="${rig().perTruss}"/></label><label class="fld"><span class="lbl">Colour</span><select id="rigColour">${[['warm', 'Warm white'], ['cool', 'Cool white'], ['amber', 'Amber'], ['blue', 'Blue'], ['magenta', 'Magenta'], ['mixed', 'Mixed']].map(([v, n]) => `<option value="${v}"${rig().colour === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
       <p class="muted" style="font-size:12px;margin:0">A generic rig to make the stage picture; trim is measured from the stage deck.</p>`, false)}
-      ${fold('stVenue', 'Venue floor plan', `
-      <p class="muted" style="font-size:12px;margin-top:0">Put a picture of the venue's plan behind the stage, then set how wide it is in real life so it lines up to scale.</p>
-      <div class="btn-row"><button data-act="bgUpload">${bg ? 'Replace image' : 'Upload image'}</button>${bg ? '<button data-act="bgRemove" class="danger">Remove</button>' : ''}</div>
-      ${bg ? `<div class="row">${numField('bgW', 'Real width of image', bg.w, { min: 1 })}<label class="fld"><span class="lbl">Opacity</span><input type="range" id="bgOp" min="0.1" max="1" step="0.05" value="${bg.opacity}"/></label></div>
-      <div class="row">${numField('bgX', 'Image left', bg.x)}${numField('bgY', 'Image top', bg.y)}</div>` : ''}`, !!bg)}`;
+      ${barrierPanel()}`;
   }
 
   // Small "Are you sure?" pop-up for things that wipe a whole list.
@@ -2262,6 +2259,11 @@
       case 'pAspect': if (it) it.aspect = t.checked; break;
       case 'pFlip': if (it) it.flip = t.checked; break;
       case 'pBend': if (it) it.mo = { ...(it.mo || {}), bend: +t.value }; break;
+      case 'cbType': barrierOpts().type = t.value; break;
+      case 'cbFollow': barrierOpts().follow = t.checked; break;
+      case 'cbGap': barrierOpts().gap = +t.value || 0; break;
+      case 'cbR': barrierOpts().extR = +t.value || 0; break;
+      case 'cbL': barrierOpts().extL = +t.value || 0; break;
       case 'sShape': state.stage.shape = t.value; break;
       case 'sSnapStep': s.snapStep = +t.value; break;
       case 'sGrid': s.grid = t.checked; break;
@@ -2391,6 +2393,7 @@
       }
       case 'addmix': mixDialog(); return;
       case 'rackAdd': rackDialog(el.dataset.type, null); return;
+      case 'barrierAdd': barrierPlace(); return;
       case 'rackEdit': { const it = items[0]; if (it && it.rack) rackDialog(it.rack.type || 'iem', it); return; }
       case 'monDeskAdd': deskDialog(); return;
       case 'sortInputs': {

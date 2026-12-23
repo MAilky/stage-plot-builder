@@ -41,6 +41,8 @@
     [/^g-(sampler|graphic-eq|compressor|noise-gates|cd-player)$/, 'Flight Cases & Racks'],
   ];
   const keep = [];
+  // crowd barriers are placed from the Stage section (Mike, 23 Dec), so they are not listed here
+  SP.library.forEach((it) => { if (/^barrier/.test(it.id)) it.noList = true; });
   SP.library.forEach((it) => {
     if (HIDE.has(it.id) || it.cat === 'Worship') return; // dropped
     if (it.cat === 'Cables & DI' && !/^g-di-box/.test(it.id)) return; // cable adaptor drawings dropped
