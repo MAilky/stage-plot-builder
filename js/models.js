@@ -120,76 +120,6 @@
           g.stroke();
         }
       }),
-    // grille cloths
-    grilleFender: () =>
-      canvasTex('gF', 256, 256, (g, w, h) => {
-        g.fillStyle = '#b9b7b0';
-        g.fillRect(0, 0, w, h);
-        for (let y = 0; y < h; y += 4) {
-          g.fillStyle = 'rgba(60,60,60,0.45)';
-          g.fillRect(0, y, w, 1);
-        }
-        for (let x = 0; x < w; x += 4) {
-          g.fillStyle = 'rgba(40,40,40,0.35)';
-          g.fillRect(x, 0, 1, h);
-        }
-        noise(g, w, h, 1400, 0.9, 9, true); // silver sparkle
-      }, [5, 5]),
-    grilleVox: () =>
-      canvasTex('gV', 256, 256, (g, w, h) => {
-        g.fillStyle = '#3c2a1e';
-        g.fillRect(0, 0, w, h);
-        g.strokeStyle = '#a47c55';
-        g.lineWidth = 3;
-        const s = 32;
-        for (let i = -h; i < w + h; i += s) {
-          g.beginPath();
-          g.moveTo(i, 0);
-          g.lineTo(i + h, h);
-          g.moveTo(i + h, 0);
-          g.lineTo(i, h);
-          g.stroke();
-        }
-        g.strokeStyle = 'rgba(0,0,0,0.5)';
-        g.lineWidth = 1;
-        for (let y = 0; y < h; y += 3) {
-          g.beginPath();
-          g.moveTo(0, y);
-          g.lineTo(w, y);
-          g.stroke();
-        }
-      }, [4, 4]),
-    grilleBasket: () =>
-      canvasTex('gB', 256, 256, (g, w, h) => {
-        g.fillStyle = '#121212';
-        g.fillRect(0, 0, w, h);
-        const s = 16;
-        for (let y = 0; y < h; y += s)
-          for (let x = 0; x < w; x += s) {
-            const across = ((x + y) / s) % 2 === 0;
-            // Marshall-style basketweave: pale threads woven over black, so the cloth reads grey from a distance
-            g.fillStyle = 'rgba(190,186,172,0.62)';
-            for (let k = 2; k < s; k += 4) {
-              if (across) g.fillRect(x + 1, y + k, s - 2, 2);
-              else g.fillRect(x + k, y + 1, 2, s - 2);
-            }
-          }
-      }, [6, 6]),
-    grilleBlack: () =>
-      canvasTex('gK', 256, 256, (g, w, h) => {
-        // black speaker cloth: a fine weave with a slight silvery thread
-        g.fillStyle = '#1c1c1c';
-        g.fillRect(0, 0, w, h);
-        for (let y = 0; y < h; y += 3) {
-          g.fillStyle = 'rgba(120,120,120,0.42)';
-          g.fillRect(0, y, w, 1);
-        }
-        for (let x = 0; x < w; x += 3) {
-          g.fillStyle = 'rgba(95,95,95,0.22)';
-          g.fillRect(x, 0, 1, h);
-        }
-        noise(g, w, h, 2500, 0.18, 4, true);
-      }, [6, 6]),
     // perforated steel grille (pro loudspeakers)
     perf: () =>
       canvasTex('perf', 128, 128, (g, w, h) => {
@@ -473,10 +403,11 @@
   // Lettering is a generic script or sans in the spirit of an amp badge, never a copy of a maker's logo.
   const BADGE = {
     script: { font: '{s}px SPDarshalls,"Brush Script MT",cursive', fill: '#f4f1e8', stroke: 'rgba(0,0,0,0.55)' },
-    chrome: { font: '{s}px SPSender,"Segoe Script",cursive', fill: 'chrome', stroke: '#111' },
+    chrome: { font: '{s}px SPSender,"Segoe Script",cursive', fill: 'chrome', stroke: '#1c1c1e' },
     cream: { font: '{s}px SPBampeg,"Trebuchet MS",sans-serif', fill: '#efe6cf', stroke: 'rgba(0,0,0,0.6)' },
     sans: { font: '800 {s}px "Arial Rounded MT Bold","Helvetica Rounded","Arial Black","DejaVu Sans",sans-serif', fill: '#ffffff', stroke: null },
     block: { font: '700 {s}px Georgia,"Times New Roman","DejaVu Serif",serif', fill: '#efe6cf', stroke: 'rgba(0,0,0,0.5)' },
+    gold: { font: '700 {s}px Georgia,"Times New Roman","DejaVu Serif",serif', fill: 'gold', stroke: 'rgba(30,18,0,0.85)' },
   };
   // load the embedded badge fonts; once in, repaint any badges drawn with a fallback font
   const badgeRedraws = [];
@@ -516,9 +447,15 @@
       if (st.fill === 'chrome') {
         const gr = c.createLinearGradient(0, ch * 0.2, 0, ch * 0.85);
         gr.addColorStop(0, '#ffffff');
-        gr.addColorStop(0.45, '#b9bec4');
-        gr.addColorStop(0.55, '#7d838a');
-        gr.addColorStop(1, '#e8ebee');
+        gr.addColorStop(0.45, '#dfe3e8');
+        gr.addColorStop(0.55, '#b4bac1');
+        gr.addColorStop(1, '#f6f8fa');
+        c.fillStyle = gr;
+      } else if (st.fill === 'gold') {
+        const gr = c.createLinearGradient(0, ch * 0.2, 0, ch * 0.85);
+        gr.addColorStop(0, '#fff3c4');
+        gr.addColorStop(0.5, '#d9ae48');
+        gr.addColorStop(1, '#f0d488');
         c.fillStyle = gr;
       } else c.fillStyle = st.fill;
       c.fillText(text, cw / 2, ch * 0.54);
@@ -529,7 +466,7 @@
       draw(t.image.getContext('2d'), t.image.width, t.image.height);
       t.needsUpdate = true;
     });
-    const mat = M('bm|' + key, () => new T.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.15, roughness: 0.35, metalness: st.fill === 'chrome' ? 0.6 : 0.1 }));
+    const mat = M('bm|' + key, () => new T.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.15, roughness: 0.35, metalness: st.fill === 'chrome' ? 0.25 : st.fill === 'gold' ? 0.45 : 0.1 }));
     const m = plane(g, w, h, mat, x, y, z);
     m.castShadow = false;
     return m;

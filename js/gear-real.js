@@ -73,8 +73,8 @@
   R('bass410', 'Bass cab 4×10', 'cab-generic', 24, 18, 25, { spk: '410' }, { art: 'cab', o: { label: '4×10' }, ...IN(['Bass Amp', 'Dynamic', 'Short boom']) });
 
   C('Amps');
-  R('twin', "Fender '65 Twin Reverb 2×12", 'combo-blackface', 25.75, 10.5, 20.5, { knobs: 11 }, { art: 'amp', ...IN(['Gtr Amp', 'Dynamic', 'Short boom']) });
-  R('deluxe', "Fender '65 Deluxe Reverb 1×12", 'combo-blackface', 24.5, 9.5, 17.5, { knobs: 9 }, { art: 'amp', ...IN(['Gtr Amp', 'Dynamic', 'Short boom']) });
+  R('twin', "Fender '65 Twin Reverb 2×12", 'combo-blackface', 25.75, 10.5, 20.5, { knobs: 11, spk: '212', casters: true, legs: true, panel: 'Twin Reverb' }, { art: 'amp', ...IN(['Gtr Amp', 'Dynamic', 'Short boom']) });
+  R('deluxe', "Fender '65 Deluxe Reverb 1×12", 'combo-blackface', 24.5, 9.5, 17.5, { knobs: 9, spk: '112', panel: 'Deluxe Reverb' }, { art: 'amp', ...IN(['Gtr Amp', 'Dynamic', 'Short boom']) });
   R('ac30', 'Vox AC30C2 2×12', 'combo-ac30', mm(702), mm(265), mm(556), {}, { art: 'amp', ...IN(['Gtr Amp', 'Dynamic', 'Short boom']) });
   R('jcm800', 'Marshall JCM800 2203 head', 'marshall-head', 29.5, 8.3, 12.2, {}, { art: 'head' });
   R('1960a', 'Marshall 1960A 4×12 (angled)', 'cab412', 30, 14, 30.5, { angled: true }, { art: 'cab', o: { label: '4×12' }, ...IN(['Gtr Cab', 'Dynamic', 'Short boom']) });
@@ -175,9 +175,9 @@
       const cabH = h * (48 / 58.5);
       S.registry.cab810.build(g, o, w, cabH, d);
       const top = new window.THREE.Group();
-      top.position.set(0, cabH + 0.4, -d / 2 + 11.5 / 2 + 0.5);
+      top.position.set(0, cabH, -d / 2 + 11.5 / 2 + 0.5);
       g.add(top);
-      S.registry['bass-head'].build(top, o, w * 0.94, h - cabH - 0.4, Math.min(11.5, d * 0.72));
+      S.registry['bass-head'].build(top, o, w * 0.94, h - cabH, Math.min(11.5, d * 0.72));
     },
   });
 
@@ -220,10 +220,10 @@
   use('bass-5', 'guitar', { type: 'jbass' });
   use('Electric bass', 'guitar', { type: 'pbass' });
 
-  use('combo-112', 'combo-blackface', { knobs: 9 });
-  use('combo-212', 'combo-blackface', { knobs: 11 });
-  use('combo-410', 'combo-blackface', { knobs: 10 });
-  use('Guitar combo amp (US-style)', 'combo-blackface', { knobs: 9 });
+  use('combo-112', 'combo-blackface', { knobs: 9, spk: '112' });
+  use('combo-212', 'combo-blackface', { knobs: 11, spk: '212' });
+  use('combo-410', 'combo-blackface', { knobs: 10, spk: '410' });
+  use('Guitar combo amp (US-style)', 'combo-blackface', { knobs: 9, spk: '112' });
   use('Guitar combo amp (UK-style)', 'combo-ac30');
   use('amp-head', 'marshall-head');
   use('cab-412', 'cab412', { angled: true });
@@ -231,11 +231,11 @@
   use('half-stack', 'stack');
   use('Guitar half stack (head + 4x12)', 'stack');
   use('full-stack', 'stack', { full: true });
-  use('kb-amp', 'cab-generic', { combo: true });
-  use('Keyboard amp', 'cab-generic', { combo: true });
-  use('ac-amp', 'cab-generic', { combo: true, grille: 'grilleVox', corners: false });
+  use('kb-amp', 'cab-generic', { combo: true, kind: 'keys' });
+  use('Keyboard amp', 'cab-generic', { combo: true, kind: 'keys' });
+  use('ac-amp', 'cab-generic', { combo: true, kind: 'acoustic' });
   use('Steel guitar amp', 'combo-blackface', { knobs: 8 });
-  use('bass-combo', 'cab-generic', { combo: true });
+  use('bass-combo', 'cab-generic', { combo: true, kind: 'bass' });
   use('bass-head', 'bass-head');
   ['bass-410', 'Bass cab 4x10'].forEach((id) => use(id, 'cab-generic', { spk: '410' }));
   ['bass-115', 'Bass cab 1x15'].forEach((id) => use(id, 'cab-generic', { spk: '115' }));
@@ -490,7 +490,7 @@
   ['g-tambora-dominicana', 'g-dholak'].forEach((id) => use(id, 'handdrum', { kind: 'side' }));
   ['g-dhumbuk-doumbek', 'g-tarabuka'].forEach((id) => use(id, 'handdrum', { kind: 'goblet', metal: true }));
   use('g-matka', 'handdrum', { kind: 'pot' });
-  use('g-vintage-bass-amp-piggyback', 'bassrig');
+  use('g-vintage-bass-amp-piggyback', 'piggyback');
 
   /* ---- general pass, batch C: people and stage shapes ---- */
   use('thrust', 'stagedeck');
