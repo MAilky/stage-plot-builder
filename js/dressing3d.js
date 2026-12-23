@@ -141,8 +141,6 @@
     const cols = ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000', '#c000c0', '#c00000', '#0000c0'];
     cols.forEach((col, i) => { g.fillStyle = col; g.fillRect((i * c.width) / 7, 0, c.width / 7 + 1, c.height * 0.75); });
     g.fillStyle = '#111'; g.fillRect(0, c.height * 0.75, c.width, c.height * 0.25);
-    g.fillStyle = '#fff'; g.font = 'bold 44px Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('VIDEO WALL TEST', c.width / 2, c.height * 0.875);
     const t = new T.CanvasTexture(c);
     if ('colorSpace' in t) t.colorSpace = T.SRGBColorSpace;
     texCache.set('testcard', t);

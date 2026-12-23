@@ -1830,7 +1830,7 @@
       <div class="btn-row"><button data-act="backdropUpload">${setd().backdrop ? 'Replace wall picture' : 'Upload wall picture'}</button>${setd().backdrop ? '<button data-act="backdropRemove" class="danger">Remove picture</button>' : ''}</div>
       ${setd().backdrop ? `<img class="logo-prev" src="${setd().backdrop.img}" alt="Video wall picture"/>` : ''}
       <div class="row"><label class="fld"><span class="lbl">Picture fit</span><select id="setFit">${[['fit', 'Fit (whole picture, centred)'], ['fill', 'Fill (crop to cover)'], ['stretch', 'Stretch to the wall'], ['tile', 'Tile']].map(([v, n]) => `<option value="${v}"${setd().fit === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
-      <p class="muted" style="font-size:12px;margin:0">With no picture the wall shows a colour test screen with the app's logo.</p>`, false)}
+`, false)}
       ${fold('stRig', 'Lighting rig', `
       <div class="check-grid">
         <label class="check"><input type="checkbox" id="rigUs" ${rig().us ? 'checked' : ''}/> Upstage truss</label>
