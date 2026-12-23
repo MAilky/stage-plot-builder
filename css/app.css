@@ -469,7 +469,7 @@ details.fold > summary:hover h3 { color: #141416; }
 .insp-units .unit-switch { transform: scale(.92); }
 
 /* Donate link (Mike, 23 Dec) */
-.appbar .donate-btn { color: #fff; text-decoration: none; border: 1px solid rgba(255,255,255,.55); border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 14px; white-space: nowrap; }
+.appbar .donate-btn { background: transparent; cursor: pointer; font-family: inherit; color: #fff; text-decoration: none; border: 1px solid rgba(255,255,255,.55); border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 14px; white-space: nowrap; }
 .appbar .donate-btn:hover { background: rgba(255,255,255,.12); border-color: #fff; }
 .appbar .donate-btn[hidden] { display: none; }
 @media (max-width: 700px) { .appbar .donate-btn { padding: 6px 10px; font-size: 12px; } }
@@ -481,3 +481,23 @@ details.fold > summary:hover h3 { color: #141416; }
 .rk-sum { font-size: 13px; margin: 10px 0 0; padding: 8px 10px; background: #f3f3f5; border-radius: 6px; }
 .rk-sum.bad { background: #fdecea; color: #8c1d18; }
 .rk-mounts { display: grid; gap: 4px; margin-top: 8px; }
+
+/* About pop-up: tip QR and anonymous feedback */
+.dlg-about { width: min(560px, 96vw); }
+.dlg-about h3 { margin: 0 0 4px; font-size: 15px; }
+.about-tip { display: flex; gap: 18px; align-items: center; margin: 14px 0 6px; padding: 14px; border: 1px solid var(--line, #ddd); border-radius: 10px; background: #fff; }
+.about-tip img { width: 180px; height: 180px; flex: none; }
+.about-tip p { margin: 0 0 10px; }
+.about-pay { display: inline-block; background: #111; color: #fff; text-decoration: none; border-radius: 999px; padding: 8px 16px; font-weight: 600; }
+.about-pay:hover { background: #333; }
+.about-pay[hidden] { display: none; }
+.about-by { margin-top: 12px !important; font-size: 12px; }
+.about-fb { margin-top: 16px; border-top: 1px solid var(--line, #ddd); padding-top: 14px; }
+.about-fb label { display: block; margin: 10px 0 0; font-size: 13px; font-weight: 600; }
+.about-fb select, .about-fb textarea, .about-fb input { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; font: inherit; font-weight: 400; }
+.about-fb textarea { resize: vertical; min-height: 90px; }
+.fb-note { min-height: 1.2em; margin: 10px 0 0; font-size: 13px; }
+.fb-note.ok { color: #1a7f37; }
+.fb-note.bad { color: #b42318; }
+@media (max-width: 520px) { .about-tip { flex-direction: column; text-align: center; } }
+.about-by a { color: inherit; }

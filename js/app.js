@@ -3479,6 +3479,44 @@
     });
   });
 
+
+  // About pop-up (Mike, 23 Dec): why the app is free, his PayPal QR for tips,
+  // and an anonymous bug / feature form. The form posts to a Wix form on his
+  // site as an anonymous visitor, so his email never appears in the page.
+  function setupAbout() {
+    const cfg = SP.config || {};
+    const donate = /^https:\/\//.test(cfg.donateUrl || '') ? cfg.donateUrl : '';
+    if (donate) $('aboutPaypal').href = donate; else $('aboutPaypal').hidden = true;
+    const open = () => { $('fbNote').textContent = ''; $('fbNote').className = 'fb-note'; $('dlgAbout').showModal(); };
+    $('btnDonate').onclick = open;
+    $('btnAbout').onclick = open;
+    $('fbForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const note = $('fbNote');
+      const msg = $('fbMsg').value.trim();
+      const email = $('fbEmail').value.trim();
+      const say = (t, cls) => { note.textContent = t; note.className = 'fb-note ' + (cls || ''); };
+      if (!msg) { say('Please write a message first.', 'bad'); $('fbMsg').focus(); return; }
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { say("That email doesn't look right. Fix it or leave it empty.", 'bad'); $('fbEmail').focus(); return; }
+      const fb = cfg.feedback || {};
+      if (!fb.clientId || !fb.formId) { say('Sending is not set up yet.', 'bad'); return; }
+      $('fbSend').disabled = true; say('Sending…');
+      try {
+        const tr = await fetch('https://www.wixapis.com/oauth2/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: fb.clientId, grantType: 'anonymous' }) });
+        const tok = (await tr.json()).access_token;
+        if (!tok) throw new Error('token');
+        const sub = { kind_ed63: $('fbKind').value, message_cd1c: (msg + '\n\n(Sent from Stage Plot Builder, ' + location.hostname + ')').slice(0, 4000) };
+        if (email) sub.email_2d3f = email;
+        const r = await fetch('https://www.wixapis.com/form-submission-service/v4/submissions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: tok }, body: JSON.stringify({ submission: { formId: fb.formId, submissions: sub } }) });
+        if (!r.ok) throw new Error('submit ' + r.status);
+        $('fbMsg').value = ''; $('fbEmail').value = '';
+        say('Thanks, your message has been sent.', 'ok');
+      } catch (err) {
+        say("Sorry, it didn't send. Check your internet connection and try again.", 'bad');
+      } finally { $('fbSend').disabled = false; }
+    };
+  }
+
   // Boot
   (function boot() {
     if (VIEW_ONLY) return bootViewOnly();
@@ -3522,8 +3560,7 @@
   // Boot
   (function boot() {
     // Donate button (Mike, 23 Dec): a plain link to his PayPal, shown only once the link is set
-    const donate = (SP.config && SP.config.donateUrl) || '';
-    if (/^https:\/\//.test(donate)) { $('btnDonate').href = donate; $('btnDonate').hidden = false; }
+    setupAbout();
     if (VIEW_ONLY) return bootViewOnly();
     // Mike (16 Dec): always open on an empty stage with a backdrop. The plot
     // from last time is kept aside and can be opened again from the File menu.

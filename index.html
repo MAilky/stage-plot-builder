@@ -25,7 +25,7 @@
         <button id="btnShare">Share a view-only link…</button>
       </div>
     </div>
-    <a id="btnDonate" class="donate-btn" target="_blank" rel="noopener" hidden title="Like it? Buy me a coffee via PayPal">♥ Donate</a>
+    <button id="btnDonate" class="donate-btn" title="About this app, tips and feedback">♥ Donate</button>
     <button id="btnExport" class="primary">Export</button>
   </header>
 
@@ -46,6 +46,7 @@
         </div>
       </div>
       <button id="btnHelp" class="rail-help" title="Mouse, trackpad and keyboard shortcuts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg><span>Help</span></button>
+      <button id="btnAbout" class="rail-help" title="About, tips and feedback"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg><span>About</span></button>
     </nav>
 
     <aside class="drawer" id="drawer">
@@ -123,6 +124,34 @@
     <p class="muted">Say who it is for and where it goes. It appears on the plan, and you can drag it like any other piece.</p>
     <div id="mixDlgBody"></div>
     <div class="dlg-actions"><button data-close>Cancel</button><button id="mixDlgOk" class="primary">OK</button></div>
+  </dialog>
+
+  <dialog id="dlgAbout" class="dlg dlg-about">
+    <h2>About Stage Plot Builder</h2>
+    <p>This program has taken a lot of time to detail and develop. It's made as a free tool for industry professionals. If you'd like to help with some of my time, or give me a tip, please scan the code below and send me a gift.</p>
+    <div class="about-tip">
+      <img src="assets/paypal-qr.png" alt="PayPal QR code for tips to Mike Platt" width="180" height="180" />
+      <div>
+        <p class="muted">Scan it with your phone's camera, or open PayPal here:</p>
+        <a id="aboutPaypal" class="about-pay" target="_blank" rel="noopener" href="#">♥ Send a tip with PayPal</a>
+        <p class="muted about-by">Mike Platt, <a href="https://www.mikeplattaudio.com" target="_blank" rel="noopener">Mike Platt Audio Limited</a></p>
+      </div>
+    </div>
+    <form id="fbForm" class="about-fb" novalidate>
+      <h3>Found a bug, or want a feature?</h3>
+      <p class="muted">Tell me here. You don't have to say who you are. Leave an email only if you'd like a reply.</p>
+      <label>What is it about?
+        <select id="fbKind"><option>Bug</option><option>Feature request</option><option>Other</option></select>
+      </label>
+      <label>Your message
+        <textarea id="fbMsg" rows="5" maxlength="4000" required placeholder="What happened, or what would you like the app to do?"></textarea>
+      </label>
+      <label>Email <span class="muted">(optional)</span>
+        <input id="fbEmail" type="email" autocomplete="email" placeholder="Only if you'd like a reply" />
+      </label>
+      <p id="fbNote" class="fb-note" role="status"></p>
+      <div class="dlg-actions"><button type="button" data-close>Close</button><button id="fbSend" type="submit" class="primary">Send</button></div>
+    </form>
   </dialog>
 
   <dialog id="dlgBuild" class="dlg dlg-build">
