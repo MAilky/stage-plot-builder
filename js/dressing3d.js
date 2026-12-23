@@ -78,16 +78,44 @@
     }
     return { mesh: new T.Mesh(new T.PlaneGeometry(pw, ph), new T.MeshStandardMaterial({ map: t, roughness: 0.95, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.25 })), ph };
   }
-  // Drape cloth: black keeps the striped look, star cloth has stars, metals are shiny
-  function dropMaterial(T, key, W) {
+  // Drape cloth. The folds are real: the drape is a mesh whose surface is pushed in and out
+  // in waves (curtain folds), and the cloth shading matches those folds.
+  const FOLDS = 9;
+  function clothTexture(T, hex) {
+    const key = 'cloth|' + hex;
+    if (texCache.has(key)) return texCache.get(key);
+    const c = document.createElement('canvas'); c.width = 512; c.height = 8;
+    const g = c.getContext('2d');
+    const base = [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
+    for (let x = 0; x < 512; x++) {
+      // light and shade across each fold, one fold per FOLDS step, so the shading lines up with the mesh
+      const k = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin((x / 512) * Math.PI * 2 * FOLDS + 0.35));
+      g.fillStyle = `rgb(${Math.round(base[0] * k + 6)},${Math.round(base[1] * k + 6)},${Math.round(base[2] * k + 6)})`;
+      g.fillRect(x, 0, 1, 8);
+    }
+    const t = new T.CanvasTexture(c);
+    if ('colorSpace' in t) t.colorSpace = T.SRGBColorSpace;
+    texCache.set(key, t);
+    return t;
+  }
+  // The drape mesh: W wide and Hh high, with FOLDS waves across it. The folds are deeper at
+  // the bottom, the way a hung curtain flares out.
+  function curtainGeometry(T, W, Hh) {
+    const g = new T.PlaneGeometry(W, Hh, FOLDS * 12, 16);
+    const pos = g.attributes.position;
+    const amp = Math.min(W, Hh) * 0.03;
+    for (let i = 0; i < pos.count; i++) {
+      const u = pos.getX(i) / W + 0.5, v = pos.getY(i) / Hh + 0.5;
+      const z = amp * (0.55 + 0.45 * v) * Math.sin(u * FOLDS * Math.PI * 2 + 0.35);
+      pos.setZ(i, z);
+    }
+    g.computeVertexNormals();
+    return g;
+  }
+  // Drape cloth: colour or metal over the fold texture, or stars
+  function dropMaterial(T, key) {
     const DM = { black: 0x0d0d10, white: 0xe8e6e1, grey: 0x6b6b70, blue: 0x101a3a, red: 0x5a0d12, gold: 0xc9a13b, silver: 0xc8c9cc, star: 0x070818 };
     const kind = { gold: 'metal', silver: 'metal', star: 'stars' }[key];
-    if (key === 'black') {
-      const t = drapeTexture(T).clone();
-      t.repeat.set((W || 384) / 96, 1);
-      t.needsUpdate = true;
-      return new T.MeshStandardMaterial({ map: t, roughness: 1, color: 0xffffff, side: T.DoubleSide });
-    }
     if (kind === 'stars') {
       if (!texCache.has('stars')) {
         const c = document.createElement('canvas'); c.width = 512; c.height = 256;
@@ -100,10 +128,10 @@
         if ('colorSpace' in t) t.colorSpace = T.SRGBColorSpace;
         texCache.set('stars', t);
       }
-      return new T.MeshStandardMaterial({ map: texCache.get('stars'), roughness: 1, side: T.DoubleSide });
+      return new T.MeshStandardMaterial({ map: texCache.get('stars'), roughness: 0.9, side: T.DoubleSide });
     }
-    if (kind === 'metal') return new T.MeshStandardMaterial({ color: DM[key], metalness: 0.85, roughness: 0.25, side: T.DoubleSide });
-    return new T.MeshStandardMaterial({ color: DM[key] || DM.black, roughness: 1, side: T.DoubleSide });
+    if (kind === 'metal') return new T.MeshStandardMaterial({ map: clothTexture(T, DM[key]), color: 0xffffff, metalness: 0.8, roughness: 0.3, side: T.DoubleSide });
+    return new T.MeshStandardMaterial({ map: clothTexture(T, DM[key] || DM.black), color: 0xffffff, roughness: 0.95, side: T.DoubleSide });
   }
   // Colour test card for a video wall with no picture: colour bars, and the app's logo
   function testCardTexture(T) {
@@ -134,7 +162,7 @@
     const st = state.stage;
     if (sd.drape) {
       const W = sd.drapeW || st.w + 24, Hh = sd.height || 192;
-      const drape = new T.Mesh(new T.PlaneGeometry(W, Hh), dropMaterial(T, sd.mat || 'black', W));
+      const drape = new T.Mesh(curtainGeometry(T, W, Hh), dropMaterial(T, sd.mat || 'black'));
       drape.position.set(st.w / 2, H + Hh / 2, -4);
       drape.receiveShadow = true;
       root.add(drape);
