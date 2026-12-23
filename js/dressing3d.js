@@ -199,7 +199,11 @@
       const cx = sd.wallX != null ? sd.wallX : st.w / 2;
       const bottom = SP.stage.deckAt(st, WALL_Z) + (sd.wallB != null ? sd.wallB : 24);
       const DEPTH = 6;
-      const body = new T.Mesh(new T.BoxGeometry(W, Hh, DEPTH), new T.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.9 }));
+      // front and sides are opaque; the rear face is see-through, so from behind you can see the stage
+      const solid = new T.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.9 });
+      const open = new T.MeshStandardMaterial({ color: 0x0b0b0c, transparent: true, opacity: 0, depthWrite: false });
+      // BoxGeometry face order: +x, -x, +y, -y, +z (front), -z (rear)
+      const body = new T.Mesh(new T.BoxGeometry(W, Hh, DEPTH), [solid, solid, solid, solid, solid, open]);
       body.position.set(cx, bottom + Hh / 2, WALL_Z - DEPTH / 2);
       body.castShadow = true;
       body.receiveShadow = true;
