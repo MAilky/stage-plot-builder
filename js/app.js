@@ -1517,40 +1517,47 @@
     const st = state.stage;
     const off = Math.max(0, b.gap || 0) * M_IN;
     const line = stageFrontLine(st).slice();
-    const seg = (p, q) => { const dx = q.x - p.x, dy = q.y - p.y, L = Math.hypot(dx, dy) || 1; return { x: dx / L, y: dy / L }; };
+    const unit = (p, q) => { const dx = q.x - p.x, dy = q.y - p.y, L = Math.hypot(dx, dy) || 1; return { x: dx / L, y: dy / L }; };
     // extend both ends in the direction the front already runs, away from the stage
     const ext0 = Math.max(0, b.extR || 0) * M_IN, ext1 = Math.max(0, b.extL || 0) * M_IN;
     const a = line[0], a2 = line[1], z = line[line.length - 1], z2 = line[line.length - 2];
-    const u0 = seg(a2, a), u1 = seg(z2, z);
+    const u0 = unit(a2, a), u1 = unit(z2, z);
     line.unshift({ x: a.x + u0.x * ext0, y: a.y + u0.y * ext0 });
     line.push({ x: z.x + u1.x * ext1, y: z.y + u1.y * ext1 });
-    // arc length along the line
+    // the barrier line: the front line pushed out to the set distance. Its normal is the
+    // average of the two segments either side of each point, so the curve stays smooth.
+    const nrm = (i) => {
+      const p0 = line[Math.max(0, i - 1)], p1 = line[Math.min(line.length - 1, i + 1)];
+      const t = unit(p0, p1);
+      let nx = -t.y, ny = t.x; if (ny < 0) { nx = -nx; ny = -ny; }
+      return { x: nx, y: ny };
+    };
+    const off2 = line.map((p, i) => { const nn = nrm(i); return { x: p.x + nn.x * off, y: p.y + nn.y * off }; });
+    // arc length along the barrier line
     const cum = [0];
-    for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y));
+    for (let i = 1; i < off2.length; i++) cum.push(cum[i - 1] + Math.hypot(off2[i].x - off2[i - 1].x, off2[i].y - off2[i - 1].y));
     const L = cum[cum.length - 1];
     const n = Math.max(1, Math.round(L / 39.37));
     const at = (sArc) => {
       let i = 1;
       while (i < cum.length - 1 && cum[i] < sArc) i++;
       const t = (sArc - cum[i - 1]) / (cum[i] - cum[i - 1] || 1);
-      return { x: line[i - 1].x + (line[i].x - line[i - 1].x) * t, y: line[i - 1].y + (line[i].y - line[i - 1].y) * t, dir: seg(line[i - 1], line[i]) };
+      return { x: off2[i - 1].x + (off2[i].x - off2[i - 1].x) * t, y: off2[i - 1].y + (off2[i].y - off2[i - 1].y) * t };
     };
-    // outward normal: toward the audience (+y), perpendicular to the front
-    const normalAt = (p) => { let nx = -p.dir.y, ny = p.dir.x; if (ny < 0) { nx = -nx; ny = -ny; } return { x: nx, y: ny }; };
-    const ptsOff = [];
-    for (let k = 0; k <= n; k++) {
-      const p = at((L * k) / n), nn = normalAt(p);
-      ptsOff.push({ x: p.x + nn.x * off, y: p.y + nn.y * off });
-    }
+    // n equal 1 m sections, each joint shared with its neighbour. No grid snapping, so the joints stay exact.
+    const pts = [];
+    for (let k = 0; k <= n; k++) pts.push(at((L * k) / n));
     const made = [];
     for (let k = 0; k < n; k++) {
-      const p = ptsOff[k], q = ptsOff[k + 1];
-      const cx = (p.x + q.x) / 2, cy = (p.y + q.y) / 2;
-      const mid = at((L * (k + 0.5)) / n), nn = normalAt(mid);
+      const p = pts[k], q = pts[k + 1];
       const len = Math.hypot(q.x - p.x, q.y - p.y);
       const rot = (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
+      // the section's stage-side face lies on the barrier line; its depth goes out toward the audience
+      let nx = -(q.y - p.y) / (len || 1), ny = (q.x - p.x) / (len || 1);
+      if (ny < 0) { nx = -nx; ny = -ny; }
       const depth = def.d;
-      const it = makeItem(def.id, snapV(cx + nn.x * depth / 2), snapV(cy + nn.y * depth / 2), { w: len, d: depth, h: def.h, rot: 0, aspect: false, label: def.name.replace(/\s*\(.*\)$/, ''), showLabel: false });
+      const cx = (p.x + q.x) / 2 + nx * depth / 2, cy = (p.y + q.y) / 2 + ny * depth / 2;
+      const it = makeItem(def.id, cx, cy, { w: len, d: depth, h: def.h, rot: 0, aspect: false, label: def.name.replace(/\s*\(.*\)$/, ''), showLabel: false });
       it.rot = rot;
       made.push(it.id);
     }
