@@ -2044,6 +2044,9 @@
     ['g-drawer', 'Power and other', 'Rack drawer (2U)', 'drawer', 0, false, 2],
     ['g-blank', 'Power and other', 'Blank or vent panel (1U)', 'blank', 0, false, 1],
   ];
+  // brand names come out of the rack gear names too (Mike, 23 Dec); the model numbers stay
+  const neutral = (x) => (SP.neutralName ? SP.neutralName(x) : x);
+  RACK_GEAR.forEach((g) => { g[1] = neutral(g[1]); g[2] = neutral(g[2]); });
   const gearById = (id) => RACK_GEAR.find((g) => g[0] === id);
   const AMP_MODELS = [
     ['db-d80', 'd&b D80 (4 channels, 2U)', 4, 2],
@@ -2057,6 +2060,7 @@
     ['ps-x4', 'Powersoft X4 (4 channels, 1U)', 4, 1],
     ['lg-plm20000q', 'Lab.gruppen PLM 20000Q (4 channels, 2U)', 4, 2],
   ];
+  AMP_MODELS.forEach((a) => { a[1] = neutral(a[1]); });
   const needAmpCh = () => state.mixes.reduce((s, m) => s + ampChannels(m), 0);
   const needIem = () => state.mixes.filter((m) => m.kind === 'iem').length;
   const RACK_ORDER = { combiner: 0, split: 0, iem: 1, spectera: 1, rx: 1, amp: 1, scan: 2, switch: 2, charger: 3, drawer: 4, blank: 5, power: 6 };
@@ -2140,7 +2144,7 @@
     const d = $('dlgBuild');
     const opt = (list, cur) => list.map(([v, n]) => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${n}</option>`).join('');
     const gearOpts = (cur) => {
-      const groups = [...new Set(RACK_GEAR.map((g) => g[1]))].filter((g) => (r.type === 'rf' ? !/in-ears|combiners/.test(g) : !/radio mic|distribution/.test(g)));
+      const groups = [...new Set(RACK_GEAR.map((g) => g[1]))].filter((g) => (r.type === 'rf' ? !/in-ears|combiners/i.test(g) : !/radio mic|distribution/i.test(g)));
       return groups.map((gr) => `<optgroup label="${esc(gr)}">${RACK_GEAR.filter((g) => g[1] === gr).map((g) => `<option value="${g[0]}"${g[0] === cur ? ' selected' : ''}>${esc(g[2])}</option>`).join('')}</optgroup>`).join('');
     };
     const draw = () => {

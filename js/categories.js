@@ -40,6 +40,17 @@
     [/^g-laptop$/, 'Video & Conference'],
     [/^g-(sampler|graphic-eq|compressor|noise-gates|cd-player)$/, 'Flight Cases & Racks'],
   ];
+  // Brand names are taken out of gear names and categories (Mike, 23 Dec). Model numbers
+  // stay. Only whole brand words are removed, and the spacing is tidied afterwards.
+  const BRAND_RE = /\b(L[-'’]?\s?Acoustics|d&b(?:\s*audiotechnik)?|D&B|DiGiCo|Sennheiser|Shure|Powersoft|Yamaha|Allen\s*(?:&|and)\s*Heath|Behringer|Mackie|QSC|Crown|JBL|Meyer\s*Sound|Martin\s*Audio|Pioneer|Denon|Audio-Technica|Neumann|AKG|Rode|Roland|Korg|Ernie\s*Ball|Electro-Voice|Genelec|Lexicon|TC\s*Electronic|Universal\s*Audio|Focusrite|PreSonus|Avid|Ableton|Line\s*6|Kemper|Hughes\s*&\s*Kettner|Fender|Gibson|Marshall|Ampeg|Vox|K&M|Nord|Hammond|Ibanez|Gretsch|Zildjian|Sabian|Paiste|Ludwig|Steinway|Kawai|Clavia|Elektron|Presonus|RCF|Nexo|dbx|Ashly|Hohner)\b\.?/gi;
+  SP.neutralName = (s) => String(s == null ? '' : s)
+    .replace(BRAND_RE, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+([),])/g, '$1')
+    .replace(/\(\s*/g, '(')
+    .replace(/^[\s\-–,]+|[\s\-–,]+$/g, '')
+    .replace(/\s+-\s+/g, ' ')
+    .replace(/^./, (c) => c.toUpperCase());
   const keep = [];
   // crowd barriers are placed from the Stage section (Mike, 23 Dec), so they are not listed here
   SP.library.forEach((it) => { if (/^barrier/.test(it.id)) it.noList = true; });
@@ -61,6 +72,7 @@
     if (!best[k] || rank(it.id) < rank(best[k].id)) best[k] = it;
   });
   const shown = keep.filter((it) => best[norm(it.name)] === it);
+  shown.forEach((it) => { it.name = SP.neutralName(it.name); it.cat = SP.neutralName(it.cat); });
   SP.library.length = 0;
   SP.library.push(...shown);
   SP.categories = [...new Set(shown.map((i) => i.cat))];
