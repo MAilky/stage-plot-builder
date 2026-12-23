@@ -1489,7 +1489,7 @@
   // pieces are placed once, at the middle of the front edge.
   const M_IN = 39.3701;
   const RUN_KINDS = new Set(['barrier', 'barrier-gate', 'barrier-snake-100', 'barrier-snake-50']);
-  const barrierOpts = () => state.barrier || (state.barrier = { type: 'barrier', follow: true, gap: 1.2, extR: 1, extL: 1 });
+  const barrierOpts = () => state.barrier || (state.barrier = { type: 'barrier', follow: true, gap: 1.2, extR: 0, extL: 0 });
   // The stage's front edge as a line running left to right (x rising), for the
   // shape the stage is drawn in. Straight shapes are one segment; the oval and
   // curved front are sampled so the barrier can follow the curve.
@@ -1615,8 +1615,9 @@
     const ext0 = Math.max(0, b.extR || 0) * M_IN, ext1 = Math.max(0, b.extL || 0) * M_IN;
     const a = line[0], a2 = line[1], z = line[line.length - 1], z2 = line[line.length - 2];
     const u0 = unit(a2, a), u1 = unit(z2, z);
-    line.unshift({ x: a.x + u0.x * ext0, y: a.y + u0.y * ext0 });
-    line.push({ x: z.x + u1.x * ext1, y: z.y + u1.y * ext1 });
+    // extensions only when asked for: a zero-length extension would repeat the end point
+    if (ext0 > 0) line.unshift({ x: a.x + u0.x * ext0, y: a.y + u0.y * ext0 });
+    if (ext1 > 0) line.push({ x: z.x + u1.x * ext1, y: z.y + u1.y * ext1 });
     const nrm = (i) => {
       const t = unit(line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)]);
       let nx = -t.y, ny = t.x; if (ny < 0) { nx = -nx; ny = -ny; }
@@ -1655,6 +1656,16 @@
     barrierWalk(items, state.barrierRuns[runId].S, state.barrierRuns[runId].H);
     return items.map((i) => i.id);
   }
+  // "+ Past stage right / left": one more straight 1 m section on that side of the last run.
+  // Stage right is the run's first end when it was built along the front edge.
+  function barrierExtend(side) {
+    const run = barrierLastRun();
+    if (!run) { barrierPlace(true); return; }
+    const it = side === 'right' ? barrierPrependPiece(run, 'barrier') : barrierAppendPiece(run, 'barrier');
+    sel = new Set([it.id]);
+    commit();
+    toast(`Added a straight section past stage ${side}.`);
+  }
   function barrierPlace(newRun) {
     const b = barrierOpts();
     const st = state.stage;
@@ -1690,11 +1701,8 @@
       <p class="muted" style="font-size:12px;margin-top:0">Straight runs go along the front edge of the stage. Corners and special pieces are placed once: set their angle on their card.</p>
       <div class="row one"><label class="fld"><span class="lbl">Barrier</span><select id="cbType">${opts}</select></label></div>
       <label class="check"><input type="checkbox" id="cbFollow" ${b.follow ? 'checked' : ''}/> Follow the front edge of the stage</label>
-      <div class="row three">
-        <label class="fld"><span class="lbl">Distance from front (m)</span><input type="number" id="cbGap" step="0.1" min="0" value="${b.gap}"/></label>
-        <label class="fld"><span class="lbl">Past stage right (m)</span><input type="number" id="cbR" step="0.1" min="0" value="${b.extR}"/></label>
-        <label class="fld"><span class="lbl">Past stage left (m)</span><input type="number" id="cbL" step="0.1" min="0" value="${b.extL}"/></label>
-      </div>
+      <div class="row one"><label class="fld"><span class="lbl">Distance from front (m)</span><input type="number" id="cbGap" step="0.1" min="0" value="${b.gap}"/></label></div>
+      <div class="btn-row"><button data-act="barrierExtR">+ Past stage right</button><button data-act="barrierExtL">+ Past stage left</button></div>
       <div class="btn-row"><button data-act="barrierAdd" class="primary">+ Add barrier</button> <button data-act="barrierNew">Start a new run</button></div>
       <p class="muted" style="font-size:12px">Add barrier links on to the end of the last run. Changing a Vario or corner angle keeps the rest of the run joined.</p>`, false);
   }
@@ -2567,6 +2575,8 @@
       case 'rackAdd': rackDialog(el.dataset.type, null); return;
       case 'barrierAdd': barrierPlace(false); return;
       case 'barrierNew': barrierPlace(true); return;
+      case 'barrierExtR': barrierExtend('right'); return;
+      case 'barrierExtL': barrierExtend('left'); return;
       case 'barrierLinkEnd': { const it = items[0]; if (it && it.run) { const n = barrierAppendPiece(it.run, barrierOpts().type); sel = new Set([n.id]); toast('Linked on at this end.'); } break; }
       case 'barrierLinkStart': { const it = items[0]; if (it && it.run) { const n = barrierPrependPiece(it.run, barrierOpts().type); sel = new Set([n.id]); toast('Linked on before this end.'); } break; }
       case 'rackEdit': { const it = items[0]; if (it && it.rack) rackDialog(it.rack.type || 'iem', it); return; }
