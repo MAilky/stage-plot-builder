@@ -61,8 +61,15 @@
 
   // A flat picture on a plane: fit, fill, stretch or tile
   function picturePlane(T, img, ar, fit, W, Hh) {
-    const base = imageTexture(T, img);
-    const t = base.clone();
+    return fitPlane(T, imageTexture(T, img), ar, fit, W, Hh);
+  }
+  // Puts a texture on the wall with the picture fit setting (Fit, Fill, Stretch or Tile).
+  // share: use the texture itself, so a later update (the test card's logo) shows on the wall.
+  function fitPlane(T, base, ar, fit, W, Hh, share = false) {
+    const t = share ? base : base.clone();
+    t.wrapS = t.wrapT = T.ClampToEdgeWrapping;
+    t.repeat.set(1, 1);
+    t.offset.set(0, 0);
     t.needsUpdate = true;
     let pw = W, ph = Hh;
     const pAr = W / Hh;
@@ -134,20 +141,21 @@
     return new T.MeshStandardMaterial({ map: clothTexture(T, DM[key] || DM.black), color: 0xffffff, roughness: 0.95, side: T.FrontSide });
   }
   // Colour test card for a video wall with no picture: colour bars, and the app's logo
+  // The test card: colour bars top to bottom and the app logo in the middle, at 16:9 (Mike, 23 Dec).
+  // It follows the picture fit setting like a picture does.
   function testCardTexture(T) {
     if (texCache.has('testcard')) return texCache.get('testcard');
     const c = document.createElement('canvas'); c.width = 1024; c.height = 576;
     const g = c.getContext('2d');
     const cols = ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000', '#c000c0', '#c00000', '#0000c0'];
-    cols.forEach((col, i) => { g.fillStyle = col; g.fillRect((i * c.width) / 7, 0, c.width / 7 + 1, c.height * 0.75); });
-    g.fillStyle = '#111'; g.fillRect(0, c.height * 0.75, c.width, c.height * 0.25);
+    cols.forEach((col, i) => { g.fillStyle = col; g.fillRect((i * c.width) / 7, 0, c.width / 7 + 1, c.height); });
     const t = new T.CanvasTexture(c);
     if ('colorSpace' in t) t.colorSpace = T.SRGBColorSpace;
     texCache.set('testcard', t);
     const logo = new Image();
     logo.onload = () => {
-      const lw = 320, lh = (320 * logo.naturalHeight) / logo.naturalWidth;
-      g.drawImage(logo, (c.width - lw) / 2, (c.height * 0.75 - lh) / 2, lw, lh);
+      const lw = c.width * 0.36, lh = (lw * logo.naturalHeight) / logo.naturalWidth;
+      g.drawImage(logo, (c.width - lw) / 2, (c.height - lh) / 2, lw, lh);
       t.needsUpdate = true;
     };
     logo.src = 'assets/logo-spb.png';
@@ -185,7 +193,7 @@
       if (sd.backdrop) {
         screen = picturePlane(T, sd.backdrop.img, sd.backdrop.ar || 16 / 9, sd.fit || 'fit', W, Hh).mesh;
       } else {
-        screen = new T.Mesh(new T.PlaneGeometry(W, Hh), new T.MeshStandardMaterial({ map: testCardTexture(T), roughness: 0.6, emissive: 0xffffff, emissiveMap: testCardTexture(T), emissiveIntensity: 0.35 }));
+        screen = fitPlane(T, testCardTexture(T), 16 / 9, sd.fit || 'fit', W, Hh, true).mesh;
       }
       // the wall stands 30 cm (about 12 in) downstage of its old spot, 2 in in front of the drape (Mike, 23 Dec)
       screen.position.set(sd.wallX != null ? sd.wallX : st.w / 2, H + (sd.wallB || 0) + Hh / 2, WALL_Z);
