@@ -1513,27 +1513,26 @@
   // Barrier sections along the front edge, a set distance off, plus the
   // extensions past each end. Each section runs from one point on the offset
   // line to the next, so neighbours share their ends exactly (no gaps).
+  // Follow-edge run: 1 m pieces joined end to end. Where the front line turns, the
+  // piece is a Vario (hinged, bend set from the turn), so the run follows the curve
+  // with no gaps. Every piece's ends sit exactly on the shared joints.
   function barrierRunPlace(def, b) {
     const st = state.stage;
-    const off = Math.max(0, b.gap || 0) * M_IN;
+    const off = Math.max(0, b.gap || 0) * M_IN + (def.d || 0) / 2; // centre line of the run
     const line = stageFrontLine(st).slice();
     const unit = (p, q) => { const dx = q.x - p.x, dy = q.y - p.y, L = Math.hypot(dx, dy) || 1; return { x: dx / L, y: dy / L }; };
-    // extend both ends in the direction the front already runs, away from the stage
     const ext0 = Math.max(0, b.extR || 0) * M_IN, ext1 = Math.max(0, b.extL || 0) * M_IN;
     const a = line[0], a2 = line[1], z = line[line.length - 1], z2 = line[line.length - 2];
     const u0 = unit(a2, a), u1 = unit(z2, z);
     line.unshift({ x: a.x + u0.x * ext0, y: a.y + u0.y * ext0 });
     line.push({ x: z.x + u1.x * ext1, y: z.y + u1.y * ext1 });
-    // the barrier line: the front line pushed out to the set distance. Its normal is the
-    // average of the two segments either side of each point, so the curve stays smooth.
+    // the run's centre line: the front line pushed out to the set distance (audience side)
     const nrm = (i) => {
-      const p0 = line[Math.max(0, i - 1)], p1 = line[Math.min(line.length - 1, i + 1)];
-      const t = unit(p0, p1);
+      const t = unit(line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)]);
       let nx = -t.y, ny = t.x; if (ny < 0) { nx = -nx; ny = -ny; }
       return { x: nx, y: ny };
     };
     const off2 = line.map((p, i) => { const nn = nrm(i); return { x: p.x + nn.x * off, y: p.y + nn.y * off }; });
-    // arc length along the barrier line
     const cum = [0];
     for (let i = 1; i < off2.length; i++) cum.push(cum[i - 1] + Math.hypot(off2[i].x - off2[i - 1].x, off2[i].y - off2[i - 1].y));
     const L = cum[cum.length - 1];
@@ -1544,22 +1543,39 @@
       const t = (sArc - cum[i - 1]) / (cum[i] - cum[i - 1] || 1);
       return { x: off2[i - 1].x + (off2[i].x - off2[i - 1].x) * t, y: off2[i - 1].y + (off2[i].y - off2[i - 1].y) * t };
     };
-    // n equal 1 m sections, each joint shared with its neighbour. No grid snapping, so the joints stay exact.
     const pts = [];
     for (let k = 0; k <= n; k++) pts.push(at((L * k) / n));
+    // chord angle of each 1 m piece, in degrees (plan convention, same as item rot)
+    const T = [];
+    for (let k = 0; k < n; k++) T.push((Math.atan2(pts[k + 1].y - pts[k].y, pts[k + 1].x - pts[k].x) * 180) / Math.PI);
+    const wrap = (a) => { let v = a % 360; if (v > 180) v -= 360; if (v <= -180) v += 360; return v; };
     const made = [];
     for (let k = 0; k < n; k++) {
       const p = pts[k], q = pts[k + 1];
-      const len = Math.hypot(q.x - p.x, q.y - p.y);
-      const rot = (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
-      // the section's stage-side face lies on the barrier line; its depth goes out toward the audience
-      let nx = -(q.y - p.y) / (len || 1), ny = (q.x - p.x) / (len || 1);
-      if (ny < 0) { nx = -nx; ny = -ny; }
-      const depth = def.d;
-      const cx = (p.x + q.x) / 2 + nx * depth / 2, cy = (p.y + q.y) / 2 + ny * depth / 2;
-      const it = makeItem(def.id, cx, cy, { w: len, d: depth, h: def.h, rot: 0, aspect: false, label: def.name.replace(/\s*\(.*\)$/, ''), showLabel: false });
-      it.rot = rot;
-      made.push(it.id);
+      const chord = Math.hypot(q.x - p.x, q.y - p.y);
+      const rot = T[k];
+      // the bend this piece needs: half the turn between its neighbours (a Vario absorbs it)
+      const prev = k > 0 ? T[k - 1] : T[k], next = k < n - 1 ? T[k + 1] : T[k];
+      let bend = Math.round((wrap(next - prev) / 2) / 5) * 5;
+      bend = Math.max(-60, Math.min(60, bend));
+      const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
+      // N: the model's own normal for this rotation (its +z); the Vario's hinge sits on its far side
+      const Nx = -Math.sin((rot * Math.PI) / 180), Ny = Math.cos((rot * Math.PI) / 180);
+      if (Math.abs(bend) < 3) {
+        const it = makeItem(def.id, mx, my, { w: chord, d: def.d, h: def.h, rot: 0, aspect: false, label: def.name.replace(/\s*\(.*\)$/, ''), showLabel: false });
+        it.rot = rot;
+        made.push(it.id);
+      } else {
+        // the Vario's own width is the arc length: its ends sit on the chord, so w = chord / cos(bend/2)
+        const br = (bend * Math.PI) / 180;
+        const w = chord / Math.cos(br / 2);
+        const k2 = (w / 2) * Math.sin(br / 2);
+        const hx = mx - k2 * Nx, hy = my - k2 * Ny;
+        const vdef = getDef('barrier-vario');
+        const it = makeItem('barrier-vario', hx, hy, { w, d: def.d, h: def.h, rot: 0, aspect: false, label: vdef.name.replace(/\s*\(.*\)$/, ''), showLabel: false, mo: { ...(vdef.mo || {}), kind: 'vario', bend } });
+        it.rot = rot;
+        made.push(it.id);
+      }
     }
     return made;
   }
