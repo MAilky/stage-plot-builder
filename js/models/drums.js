@@ -20,12 +20,34 @@
 
   /* ------------------------------------------------------- materials */
 
+  // Natural maple for a drum shell: fine straight grain running down the shell.
+  function mapleTex() {
+    return canvasTex('drumMaple', 1024, 256, (g, w, h) => {
+      g.fillStyle = '#d3a466';
+      g.fillRect(0, 0, w, h);
+      const r = rng(61);
+      for (let i = 0; i < 70; i++) {
+        g.fillStyle = r() < 0.5 ? 'rgba(255,224,170,0.14)' : 'rgba(150,98,44,0.12)';
+        g.fillRect(r() * w, 0, 6 + r() * 26, h);
+      }
+      for (let i = 0; i < 620; i++) {
+        const x = r() * w, lean = (r() - 0.5) * 7;
+        g.strokeStyle = `rgba(122,76,30,${0.08 + r() * 0.2})`;
+        g.lineWidth = 0.6 + r() * 0.9;
+        g.beginPath();
+        g.moveTo(x, 0);
+        g.quadraticCurveTo(x + lean * 0.2, h * 0.5, x + lean, h);
+        g.stroke();
+      }
+    });
+  }
+
   function finishMat(f) {
     return M('wrap|' + f, () => {
       const P = (o) => new T.MeshPhysicalMaterial({ clearcoat: 1, clearcoatRoughness: 0.06, side: T.DoubleSide, ...o });
       if (f === 'oyster') return P({ map: tex('oyster'), roughness: 0.28 });
       if (f === 'sparkle') return P({ map: tex('sparkleRed'), roughness: 0.3, metalness: 0.45 });
-      if (f === 'natural') return P({ map: tex('maple'), color: 0xffdcaa, roughness: 0.28 });
+      if (f === 'natural') return P({ map: mapleTex(), roughness: 0.3 });
       if (f === 'white') return P({ color: 0xf2efe6, roughness: 0.28 });
       if (f === 'blue') return P({ color: 0x1b3f8a, roughness: 0.26, metalness: 0.25 });
       if (f === 'silver') return P({ color: 0xc9c9cf, roughness: 0.26, metalness: 0.85 });
@@ -35,7 +57,6 @@
     });
   }
   const headMat = () => MAT.head();
-  const reso = (c) => std(c, 0.5, 0, { key: 'reso' + c, side: T.DoubleSide });
   const clampMat = () => std(0x161616, 0.42, 0.35, { key: 'drumClamp' });
   const feltMat = () => std(0x34322f, 0.96, 0, { key: 'drumFelt' });
 
@@ -75,14 +96,24 @@
       return new T.MeshStandardMaterial({ map: t, roughness: 0.72, metalness: 0 });
     });
   }
-  // Black front head of a kick with a thin printed ring.
-  function kickFrontMat() {
-    return M('kickFront', () => {
-      const t = canvasTex('kickFront', 512, 512, (g, w, h) => {
-        g.fillStyle = '#101011';
+  // Front head of a kick with a thin printed ring, black unless a colour is given.
+  function kickFrontMat(color = '#101011') {
+    return M('kickFront|' + color, () => {
+      const c = new T.Color(color);
+      const light = c.r + c.g + c.b > 1.2;
+      const t = canvasTex('kickFront' + color, 512, 512, (g, w, h) => {
+        g.fillStyle = color;
         g.fillRect(0, 0, w, h);
-        g.strokeStyle = 'rgba(200,200,205,0.55)';
-        g.lineWidth = 3;
+        if (light) {
+          // a coated head darkens a touch toward the hoop
+          const edge = g.createRadialGradient(w / 2, h / 2, w * 0.3, w / 2, h / 2, w * 0.5);
+          edge.addColorStop(0, 'rgba(90,80,62,0)');
+          edge.addColorStop(1, 'rgba(90,80,62,0.22)');
+          g.fillStyle = edge;
+          g.fillRect(0, 0, w, h);
+        }
+        g.strokeStyle = light ? 'rgba(80,72,58,0.6)' : 'rgba(200,200,205,0.55)';
+        g.lineWidth = light ? 4 : 3;
         g.beginPath();
         g.arc(w / 2, h / 2, w * 0.43, 0, PI * 2);
         g.stroke();
@@ -91,18 +122,24 @@
     });
   }
   // Cymbal bronze: lathed rings and hand hammering. The underside faces the dark
-  // floor, so it gets a little more glow of its own to stay bronze, not brown.
+  // floor, so it gets a little more glow of its own (through the same rings, so
+  // the lathing still shows) to stay bronze, not brown.
   function bronzeMat(under) {
     return M(under ? 'cymBronzeUnder' : 'cymBronze', () => {
       const rings = canvasTex('cymRings', 8, 1024, (g, w, h) => {
-        g.fillStyle = '#d6a446';
+        g.fillStyle = '#c99d4b';
         g.fillRect(0, 0, w, h);
         const r = rng(23);
-        for (let y = 0; y < h; y += 3) {
+        for (let y = 0; y < h; y += 4) {
           const v = r();
-          g.fillStyle = v > 0.55 ? `rgba(255,232,165,${(v - 0.55) * 0.9})` : `rgba(96,62,14,${(0.55 - v) * 0.5})`;
-          g.fillRect(0, y, w, 2);
+          g.fillStyle = v > 0.55 ? `rgba(255,238,185,${(v - 0.55) * 1.3})` : `rgba(74,46,8,${(0.55 - v) * 1})`;
+          g.fillRect(0, y, w, 2.4);
         }
+        // the broader bands a lathe leaves
+        [0.3, 0.47, 0.66, 0.84].forEach((v, i) => {
+          g.fillStyle = `rgba(84,54,10,${i % 2 ? 0.3 : 0.2})`;
+          g.fillRect(0, v * h, w, 22);
+        });
       });
       const dents = canvasTex('cymHammer', 512, 512, (g, w, h) => {
         g.fillStyle = '#808080';
@@ -115,7 +152,7 @@
           g.fill();
         }
       });
-      const m = new T.MeshStandardMaterial({ map: rings, bumpMap: dents, bumpScale: 0.3, roughness: under ? 0.42 : 0.3, metalness: under ? 0.5 : 0.66, emissive: under ? 0x8d6522 : 0x45290a, emissiveIntensity: under ? 1.05 : 0.7, side: T.DoubleSide });
+      const m = new T.MeshStandardMaterial({ map: rings, bumpMap: dents, bumpScale: 0.4, roughness: under ? 0.36 : 0.27, metalness: under ? 0.6 : 0.82, emissive: 0xffffff, emissiveMap: rings, emissiveIntensity: under ? 0.42 : 0.1, side: T.DoubleSide });
       m.userData.plan = () => M('cymBronzePlan', () => new T.MeshStandardMaterial({ map: rings, roughness: 0.45, metalness: 0.3, emissive: 0x6b4716, emissiveIntensity: 0.85, side: T.DoubleSide }));
       return m;
     });
@@ -168,16 +205,17 @@
     const n = opts.lugs || (dia <= 13 ? 6 : dia <= 16 ? 8 : 10);
     const twin = !opts.snare && depth > 12;
     const lugL = Math.min(2.4, depth * (twin ? 0.16 : 0.32));
-    const lugGeo = new T.CapsuleGeometry(0.34, lugL, 6, 16);
+    const lugGeo = new T.CapsuleGeometry(0.44, lugL, 6, 16);
     const rodTop = depth / 2 + (wood ? 0.05 : 0.35);
     for (let i = 0; i < n; i++) {
-      const a = ((i + 0.5) / n) * PI * 2;
+      // a kick's claws leave the bottom of the hoop free for the pedal
+      const a = wood ? PI * 1.5 + ((i + 0.5) / n) * PI * 2 : ((i + 0.5) / n) * PI * 2;
       const ca = Math.cos(a), sa = Math.sin(a);
-      const lr = r + 0.32;
+      const lr = r + 0.3;
       (twin ? [depth * 0.3, -depth * 0.3] : [0]).forEach((y) => {
         const l = add(g, lugGeo, chrome, ca * lr, y, sa * lr);
         l.rotation.y = -a;
-        l.scale.set(0.75, 1, 1);
+        l.scale.set(0.68, 1, 1.1);
       });
       const tops = twin ? [[depth * 0.3 + lugL / 2, 1], [-depth * 0.3 - lugL / 2, -1]] : [[lugL / 2, 1], [-lugL / 2, -1]];
       tops.forEach(([ly, s]) => {
@@ -185,9 +223,13 @@
         const rr = r + (wood ? 0.75 : 0.5);
         rod(g, [ca * rr, ly, sa * rr], [ca * rr, hy, sa * rr], 0.09, chrome, 8);
         if (wood) {
-          // claw on the hoop and a T-handle rod
-          const cl = add(g, new T.BoxGeometry(0.5, 1.0, 0.45), chrome, ca * (r + 0.85), s * (depth / 2 - 0.4), sa * (r + 0.85));
-          cl.rotation.y = -a;
+          // claw hooked over the hoop's edge, and a T-handle rod on the batter side
+          const claw = (cw, ch, cd, rad, y) => {
+            const c = add(g, new T.BoxGeometry(cw, ch, cd), chrome, ca * rad, y, sa * rad);
+            c.rotation.y = -a;
+          };
+          claw(0.5, 1.5, 0.95, r + 0.88, s * (depth / 2 - 0.25));
+          claw(0.9, 0.3, 1.15, r + 0.55, s * (depth / 2 + 0.55));
           if (s > 0) rod(g, [ca * rr - sa * 0.6, hy + 0.3, sa * rr + ca * 0.6], [ca * rr + sa * 0.6, hy + 0.3, sa * rr - ca * 0.6], 0.1, chrome, 8);
         } else {
           // rod head above the hoop ear
@@ -198,10 +240,15 @@
       });
     }
     if (opts.badge) {
-      // small plain plate between two lugs, on the audience side
+      // small plain oval badge between two lugs, on the audience side
       const a = (Math.round(n / 4) / n) * PI * 2;
-      const b = add(g, new T.BoxGeometry(1.7, 1, 0.12), MAT.brushed(), Math.cos(a) * (r + 0.05), 0, Math.sin(a) * (r + 0.05));
-      b.rotation.y = PI / 2 - a;
+      const at = new T.Group();
+      at.position.set(Math.cos(a) * (r + 0.06), 0, Math.sin(a) * (r + 0.06));
+      at.rotation.y = -a;
+      g.add(at);
+      const b = add(at, new T.CylinderGeometry(0.55, 0.55, 0.12, 24), chrome);
+      b.rotation.z = -PI / 2;
+      b.scale.set(0.8, 1, 1.35);
     }
     if (opts.snare) {
       // strainer with its throw-off lever, butt plate opposite
@@ -236,14 +283,14 @@
       const a = a0 + (i / 3) * PI * 2;
       const ca = Math.cos(a), sa = Math.sin(a);
       const fx = x + ca * spread, fz = z + sa * spread;
-      leg(rod(g, [fx, 0.6, fz], [x, hub, z], 0.36, mat, 8));
-      if (double) leg(rod(g, [fx + sa * 0.6, 0.6, fz - ca * 0.6], [x + sa * 0.3, hub - 0.9, z - ca * 0.3], 0.26, mat, 6));
-      leg(rod(g, [x + ca * spread * 0.55, hub * 0.45 + 0.25, z + sa * spread * 0.55], [x, hub * 0.2, z], 0.18, mat, 6));
+      leg(rod(g, [fx, 0.6, fz], [x, hub, z], 0.44, mat, 10));
+      if (double) leg(rod(g, [fx + sa * 0.75, 0.6, fz - ca * 0.75], [x + sa * 0.36, hub - 0.9, z - ca * 0.36], 0.3, mat, 8));
+      leg(rod(g, [x + ca * spread * 0.55, hub * 0.45 + 0.25, z + sa * spread * 0.55], [x, hub * 0.2, z], 0.22, mat, 6));
       leg(cyl(g, 0.45, 0.66, 1, MAT.rubber(), fx, 0, fz, 10));
     }
-    cyl(g, 0.48, 0.48, h, mat, x, 0, z, 12);
-    leg(cyl(g, 0.72, 0.72, 1.3, clampMat(), x, hub - 0.65, z, 12));
-    leg(cyl(g, 0.66, 0.66, 0.7, clampMat(), x, hub * 0.2 - 0.35, z, 12));
+    cyl(g, 0.56, 0.56, h, mat, x, 0, z, 16);
+    leg(cyl(g, 0.84, 0.84, 1.3, clampMat(), x, hub - 0.65, z, 16));
+    leg(cyl(g, 0.76, 0.76, 0.7, clampMat(), x, hub * 0.2 - 0.35, z, 16));
   }
 
   // Cymbal profile: edge at y = 0, bell on top.
@@ -299,19 +346,19 @@
     const joint = V(fx, Math.max(14, end.y - (straight ? 0.6 : 5.5)), fz);
     const low = joint.y * 0.56;
     tripod(g, fx, fz, low, opts.spread || 10, chrome, true, opts.a0);
-    rod(g, [fx, low, fz], joint.toArray(), 0.34, chrome, 10);
-    cyl(g, 0.68, 0.68, 1.2, clampMat(), fx, low - 0.9, fz, 12);
+    rod(g, [fx, low, fz], joint.toArray(), 0.42, chrome, 12);
+    cyl(g, 0.82, 0.82, 1.2, clampMat(), fx, low - 0.9, fz, 16);
     if (straight) {
-      rod(g, joint.toArray(), end.toArray(), 0.26, chrome, 8);
+      rod(g, joint.toArray(), end.toArray(), 0.32, chrome, 10);
       return;
     }
     // tilter joint, boom arm and its counterweight
     sphere(g, 0.8, clampMat(), joint.x, joint.y, joint.z, 12);
-    rod(g, joint.toArray(), end.toArray(), 0.3, chrome, 10);
+    rod(g, joint.toArray(), end.toArray(), 0.37, chrome, 12);
     const back = joint.clone().sub(end).normalize();
     const tail = joint.clone().addScaledVector(back, 4);
-    rod(g, joint.toArray(), tail.toArray(), 0.3, chrome, 10);
-    rod(g, tail.toArray(), tail.clone().addScaledVector(back, 1.8).toArray(), 0.62, clampMat(), 12);
+    rod(g, joint.toArray(), tail.toArray(), 0.37, chrome, 12);
+    rod(g, tail.toArray(), tail.clone().addScaledVector(back, 1.8).toArray(), 0.66, clampMat(), 12);
     sphere(g, 0.5, clampMat(), end.x, end.y, end.z, 10);
   }
 
@@ -461,11 +508,11 @@
       splash: { c: [0, 41, 36] },
     },
     2: {
-      kick: [{ x: -12.5, yaw: -5 }, { x: 11.5, yaw: 5 }],
+      kick: [{ x: -12.75, yaw: -5 }, { x: 11.75, yaw: 5 }],
       throne: [0, -1.2],
       snare: [-0.5, 14],
       hat: [26, 16],
-      rack: { 1: [[-0.5, 29]], 2: [[6.5, 27], [-8.5, 27]], 3: [[11.3, 26], [-1.5, 29], [-16, 26.8]] },
+      rack: { 1: [[-0.5, 29.5]], 2: [[6.5, 27], [-8.5, 27]], 3: [[11.3, 26], [-1.5, 29], [-16, 26.8]] },
       post: { 1: [{ x: -8, z: 36, t: [0] }], 2: [{ x: 13, z: 35, t: [0] }, { x: -15, z: 35.5, t: [1] }], 3: [{ x: 11, z: 35.5, t: [0, 1] }, { x: -15, z: 36, t: [2] }] },
       floor: { 1: [[-30, 8]], 2: [[-30, 8], [-36.5, -10]] },
       crash: [{ c: [21, 44, 32], f: [28, 40] }, { c: [-40, 45.5, 32], f: [-47, 40] }, { c: [37, 46, 17], f: [45, 24] }],
@@ -505,7 +552,7 @@
     const [kd, kl] = SZ.kick;
     const kcy = kd / 2 + 1.2;
     // front head: the band's logo picture (made by the app), a colour, or plain black
-    const front = o.logo ? std(0xffffff, 0.55, 0, { map: photoTex('skin:' + o.logo), key: 'skin' + o.logo, side: T.DoubleSide }) : o.reso ? reso(o.reso) : kickFrontMat();
+    const front = o.logo ? std(0xffffff, 0.55, 0, { map: photoTex('skin:' + o.logo), key: 'skin' + o.logo, side: T.DoubleSide }) : kickFrontMat(o.reso || undefined);
     L.kick.forEach((k, i) => {
       const seat = (p) => {
         const h = new T.Group();
@@ -810,36 +857,44 @@
 
   /* --------------------------------------------------- single pieces */
 
-  S.define('drum', {
-    build(g, o, w, h, d) {
-      const dia = Math.min(w, d) - 1;
-      const dep = o.depth || Math.min(dia, 14);
-      if (o.kind === 'snare') return snare(g, 0, 0, h, o.finish || 'black', { a0: PI / 2 });
-      if (o.kind === 'floor') return floorTom(g, 0, 0, dia - 1, Math.min(dia - 1, h - 6), h, o.finish || 'black', PI / 2);
-      const t = drum(dia, dep, o.finish || 'black', { batter: true, badge: true });
-      if (o.rack) {
-        // rack tom on a single tom stand: tripod, post, L-arm and mount, tilted toward the drummer (-z)
-        const top = h - dep / 2 - dia * 0.2;
-        tripod(g, 0, dia * 0.15, top - 2.5, Math.min(9, Math.max(w, d) / 2 - 0.5));
-        const arm = [0, top - 1.5, dia * 0.15];
-        rod(g, arm, [0, top, 0], 0.32, MAT.chrome(), 10);
-        cyl(g, 0.8, 0.8, 1.2, MAT.black(), 0, top - 2.2, dia * 0.15, 12);
-        t.rotation.x = -0.35;
-        t.position.set(0, top + dep * 0.2 + 1, 0);
-        boxB(t, 1.2, 1.8, 1.4, MAT.chrome(), 0, -dep / 2 + 1, dia / 2 + 0.3);
-        g.add(t);
-        return;
-      }
-      t.position.y = h - dep / 2;
+  // centre a single drum or cymbal on its footprint, so the plan picture doesn't cut its stand off
+  function centred(g, make) {
+    const p = new T.Group();
+    make(p);
+    p.updateMatrixWorld(true);
+    const c = new T.Box3().setFromObject(p).getCenter(new T.Vector3());
+    p.position.set(-c.x, 0, -c.z);
+    g.add(p);
+  }
+  function singleDrum(g, o, w, h, d) {
+    const dia = o.dia || Math.min(w, d) - 1;
+    const dep = o.depth || Math.min(dia, 14);
+    if (o.kind === 'snare') return snare(g, 0, 0, h, o.finish || 'black', { a0: PI / 2 });
+    if (o.kind === 'floor') return floorTom(g, 0, 0, dia, Math.min(dia, h - 6), h, o.finish || 'black', PI / 2);
+    const t = drum(dia, dep, o.finish || 'black', { batter: true, badge: true });
+    if (o.rack) {
+      // rack tom on a single tom stand: tripod, post, L-arm and mount, tilted toward the drummer (-z)
+      const top = h - dep / 2 - dia * 0.2;
+      tripod(g, 0, dia * 0.15, top - 2.5, clamp(dia * 0.6, 6.5, 8.5));
+      const arm = [0, top - 1.5, dia * 0.15];
+      rod(g, arm, [0, top, 0], 0.32, MAT.chrome(), 10);
+      cyl(g, 0.8, 0.8, 1.2, MAT.black(), 0, top - 2.2, dia * 0.15, 12);
+      t.rotation.x = -0.35;
+      t.position.set(0, top + dep * 0.2 + 1, 0);
+      boxB(t, 1.2, 1.8, 1.4, MAT.chrome(), 0, -dep / 2 + 1, dia / 2 + 0.3);
       g.add(t);
-      if (h - dep > 2) {
-        for (let i = 0; i < 3; i++) {
-          const a = (i / 3) * PI * 2 + 0.6;
-          rod(g, [Math.cos(a) * (dia / 2 + 0.9), h - 3, Math.sin(a) * (dia / 2 + 0.9)], [Math.cos(a) * (dia / 2 + 2.5), 0.3, Math.sin(a) * (dia / 2 + 2.5)], 0.3, MAT.chrome(), 8);
-        }
+      return;
+    }
+    t.position.y = h - dep / 2;
+    g.add(t);
+    if (h - dep > 2) {
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * PI * 2 + 0.6;
+        rod(g, [Math.cos(a) * (dia / 2 + 0.9), h - 3, Math.sin(a) * (dia / 2 + 0.9)], [Math.cos(a) * (dia / 2 + 2.5), 0.3, Math.sin(a) * (dia / 2 + 2.5)], 0.3, MAT.chrome(), 8);
       }
-    },
-  });
+    }
+  }
+  S.define('drum', { build: (g, o, w, h, d) => centred(g, (p) => singleDrum(p, o, w, h, d)) });
   S.define('kick', {
     build(g, o, w, h, d) {
       const dia = h - 1;
@@ -857,12 +912,15 @@
   });
   S.define('cymbal', {
     build(g, o, w, h, d) {
-      const R = Math.min(w, d) / 2;
-      if (o.hihat) return hihat(g, 0, 2, h - 2, { dir: [0, -1] });
-      cymbalStand(g, 0, 0, 0, h - 2, 0, R, { tilt: 0.15, china: o.china, face: [0, -30] });
+      // the cymbal stays its own size however much room the stand's legs take
+      const R = o.r || Math.min(w, d) / 2;
+      centred(g, (p) => {
+        if (o.hihat) return hihat(p, 0, 2, h - 2, { dir: [0, -1] });
+        cymbalStand(p, 0, 0, 0, h - 2, 0, R, { tilt: 0.15, china: o.china, face: [0, -30], spread: clamp(R + 1, 7, 10) });
+      });
     },
   });
-  S.define('throne', { build: (g, o, w, h) => throne(g, 0, 0, h) });
+  S.define('throne', { build: (g, o, w, h) => centred(g, (p) => throne(p, 0, 0, h)) });
 
   S.drumParts = { drum, tripod, cymbal, cymbalStand, finishMat, throne };
 })();

@@ -253,11 +253,12 @@
   use('Drum kit - double kick', 'drumkit', { toms: 3, finish: 'black', double: true });
   ['kick', 'Kick drum'].forEach((id) => use(id, 'kick'));
   ['snare', 'Snare'].forEach((id) => use(id, 'drum', { kind: 'snare' }));
-  ['tom-10', 'tom-12', 'Rack tom 1', 'Rack tom 2'].forEach((id) => use(id, 'drum', { depth: 8, rack: true }));
-  ['tom-14f', 'tom-16f', 'Floor tom'].forEach((id) => use(id, 'drum', {}));
+  // drum diameters and cymbal radii are set here, so they don't follow the floor space the stand takes
+  [['tom-10', 10], ['tom-12', 12], ['Rack tom 1', 10], ['Rack tom 2', 12]].forEach(([id, dia]) => use(id, 'drum', { depth: 8, rack: true, dia }));
+  [['tom-14f', 14], ['tom-16f', 16], ['Floor tom', 16]].forEach(([id, dia]) => use(id, 'drum', { kind: 'floor', dia }));
   ['hihat', 'Hi-hat'].forEach((id) => use(id, 'cymbal', { hihat: true }));
-  ['ride', 'crash', 'splash', 'Crash cymbal', 'Ride cymbal', 'Cymbal (on stand)'].forEach((id) => use(id, 'cymbal'));
-  use('china', 'cymbal', { china: true });
+  [['ride', 10.5], ['crash', 9], ['splash', 5], ['Crash cymbal', 9], ['Ride cymbal', 10], ['Cymbal (on stand)', 10]].forEach(([id, r]) => use(id, 'cymbal', { r }));
+  use('china', 'cymbal', { china: true, r: 9 });
   ['throne', 'Drum throne'].forEach((id) => use(id, 'throne'));
 
   use('congas-2', 'congas', { n: 2 });
