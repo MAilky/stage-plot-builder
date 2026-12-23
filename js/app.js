@@ -1810,7 +1810,7 @@
         <div class="row three">${worldNum('w', 'Width', w.w)}${worldNum('d', 'Depth', w.d)}${worldNum('h', 'Height', w.h)}</div>
         <div class="row">${worldNum('lx', 'Edge from stage right', w.x - w.w / 2)}${worldNum('fy', 'Front edge from stage front', state.stage.d - w.y - w.d / 2)}</div>
       </div>`).join('')}
-      <div class="btn-row"><button data-act="worldAdd" data-kind="monitor">+ Monitor world</button><button data-act="worldAdd" data-kind="lighting">+ Lighting world</button><button data-act="worldAdd" data-kind="foh">+ FOH</button><button data-act="worldAdd" data-kind="wing">+ Wing</button></div>`, worlds().length > 0)}
+      <div class="btn-row"><button data-act="worldAdd" data-kind="monitor">+ Monitor world</button><button data-act="worldAdd" data-kind="lighting">+ Lighting world</button><button data-act="worldAdd" data-kind="wingSR">+ SR wing</button><button data-act="worldAdd" data-kind="wingSL">+ SL wing</button><button data-act="worldAdd" data-kind="backwing">+ Upstage back wing</button><button data-act="worldAdd" data-kind="foh">+ FOH</button></div>`, worlds().length > 0)}
       ${fold('stBackdrop', 'Backdrop', `
       <label class="check"><input type="checkbox" id="setDrape" ${setd().drape ? 'checked' : ''}/> Black upstage drape</label>
       <div class="btn-row"><button data-act="backdropUpload">${setd().backdrop ? 'Replace backdrop picture' : 'Upload backdrop picture'}</button>${setd().backdrop ? '<button data-act="backdropRemove" class="danger">Remove</button>' : ''}</div>
@@ -2679,25 +2679,40 @@
 
   // Off-stage areas: monitor world, lighting world, wings. Each has a size and
   // a floor height, and sits beside (or below) the stage on the venue floor.
+  // Defaults (Mike, 23 Dec): every off-stage area starts at the stage's height and bumps
+  // up against the stage. Lighting world sits stage right, level with the front, 8 ft off
+  // stage and 12 ft upstage. The SR and SL wings come out 12 ft from the side, as long as the
+  // stage width. The upstage back wing is 12 ft deep and the stage width plus 8 ft.
   const WORLD_KINDS = {
     monitor: { label: 'Monitor world', w: 8 * 12, d: 12 * 12 },
-    lighting: { label: 'Lighting world', w: 10 * 12, d: 8 * 12 },
+    lighting: { label: 'Lighting world', w: 8 * 12, d: 12 * 12 },
     foh: { label: 'FOH', w: 16 * 12, d: 10 * 12 },
-    wing: { label: 'Wing', w: 16 * 12, d: 16 * 12 },
+    wingSR: { label: 'SR wing' },
+    wingSL: { label: 'SL wing' },
+    backwing: { label: 'Upstage back wing' },
+    wing: { label: 'Wing', w: 16 * 12, d: 16 * 12 }, // older plots
   };
   function worlds() {
     if (!state.worlds) state.worlds = [];
     return state.worlds;
   }
   function addWorld(kind) {
-    const k = WORLD_KINDS[kind];
     const st = state.stage;
+    const k = WORLD_KINDS[kind];
     const n = worlds().filter((w) => w.kind === kind).length;
-    const left = kind !== 'lighting';
-    const wd = { id: uid('w'), kind, label: k.label + (n ? ' ' + (n + 1) : ''), w: k.w, d: k.d, h: kind === 'foh' ? 0 : st.height || 0 };
+    const size = {
+      wingSR: { w: 12 * 12, d: st.w }, wingSL: { w: 12 * 12, d: st.w },
+      backwing: { w: st.w + 8 * 12, d: 12 * 12 },
+    }[kind] || { w: k.w, d: k.d };
+    const wd = { id: uid('w'), kind, label: k.label + (n ? ' ' + (n + 1) : ''), w: size.w, d: size.d, h: kind === 'foh' ? 0 : st.height || 0 };
+    const up = n * (size.d + 24); // extra ones stack upstage of the first
     if (kind === 'foh') Object.assign(wd, { x: st.w / 2, y: st.d + 60 * 12 });
-    else if (kind === 'monitor') Object.assign(wd, { x: st.w + k.w / 2 + n * (k.w + 24), y: st.d - k.d / 2 }); // downstage left (Mike, 23 Dec)
-    else Object.assign(wd, { x: left ? -k.w / 2 - 24 : st.w + k.w / 2 + 24, y: Math.min(st.d - k.d / 2, k.d / 2 + 24 + n * (k.d + 24)) });
+    else if (kind === 'monitor') Object.assign(wd, { x: st.w + size.w / 2 + n * (size.w + 24), y: st.d - size.d / 2 }); // downstage left (Mike, 23 Dec)
+    else if (kind === 'lighting') Object.assign(wd, { x: -size.w / 2, y: st.d - size.d / 2 - up }); // SR, front level with the stage
+    else if (kind === 'wingSR') Object.assign(wd, { x: -size.w / 2, y: st.d / 2 });
+    else if (kind === 'wingSL') Object.assign(wd, { x: st.w + size.w / 2, y: st.d / 2 });
+    else if (kind === 'backwing') Object.assign(wd, { x: st.w / 2, y: -size.d / 2 - up });
+    else Object.assign(wd, { x: -size.w / 2 - 24, y: Math.min(st.d - size.d / 2, size.d / 2 + 24 + n * (size.d + 24)) });
     worlds().push(wd);
     return wd;
   }
