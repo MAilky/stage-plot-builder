@@ -1,14 +1,14 @@
 /*
  * Avid live surfaces (see consoles.js). The S6L family is traced from Avid's
- * mechanical drawings and the SC48 from the views in its data sheet; the
- * Profile follows its published size. Original artwork, no logos.
+ * mechanical drawings, and the Profile and SC48 from the views in their data
+ * sheets. Original artwork, no logos.
  */
 (function () {
   const S = window.SP && window.SP.models;
   if (!S || !S.consoleKit) return;
   const T = window.THREE;
   const kit = S.consoleKit;
-  const { specs, keys, knobs, groups, channel, dca, columns, faderDeck } = kit;
+  const { specs, channel, dca } = kit;
   const { add, std, profileX } = S.util;
   const PI = Math.PI;
 
@@ -298,50 +298,249 @@
   specs['av-s6l32d'] = s6l('S6L-32D', 1302, 388, ['ch', 'ch', 'master', 'ch']);
   specs['av-s6l48d'] = s6l('S6L-48D', 1934, 388, ['ch', 'ch', 'ch', 'master', 'ch', 'ch']);
 
-  // VENUE Profile and SC48: the screen stands on its own arm behind the surface
-  const PROFILE = { body: '#232529', surface: '#292b31', plate: '#33363d', cheek: '#80858e', text: '#e6e8ec', dim: '#98a0ab', accent: '#f2a31c' };
-  const venueStrip = (k, b, master) => [
-    ['meter', 30, { w: 3.5 }],
-    ['knob', 28, (ch) => ({ r: 7.4, ring: ch.col, h: 13 })],
-    ['btn', 14, (ch, P) => ({ label: 'SEL', c: '#48b6ff', lit: P.r() < 0.07, h: 10 })],
-    ['btn', 14, (ch, P) => ({ label: 'SOLO', c: '#ffd23a', lit: P.r() < 0.06, h: 10 })],
-    ['btn', 14, (ch, P) => ({ label: 'MUTE', c: '#ff4a3d', lit: P.r() < 0.16, h: 10 })],
-    ['name', 13, {}],
-    ['fader', 0, { cap: master ? '#e8473c' : '#cbd0d8' }],
-  ];
-  function venue(model, W, D, H, counts, o = {}) {
-    const names = (b, from) => (b >= counts.length - (o.outs || 1) ? (i) => dca(i + (b === counts.length - 1 && o.outs > 1 ? 8 : 0)) : (i) => channel(from + i));
-    return {
-      W, D, H, skin: PROFILE,
-      rest: { d: 92, h: 60, col: '#17181b' },
-      cheek: { t: 34, lift: 10, metal: 0.5 },
-      deck: [[92, 70], [358, 116], [D * 0.68, 160], [D - 40, 196]],
-      layouts: [
-        faderDeck(counts, venueStrip, { pad: 12, gap: 18, plate: true, names, master: o.master }),
-        (P, sp) => {
-          P.surface(sp.skin.surface);
-          const { pitch, xs } = columns(P.w, counts, 12, 18);
-          xs.forEach(([x], b) => {
-            for (let i = 0; i < counts[b]; i++) {
-              const cx = x + pitch * (i + 0.5);
-              P.knob(cx, 24, pitch * 0.26, { ring: b ? sp.skin.accent : '#48b6ff' });
-              P.lcd(cx - pitch * 0.4, 46, pitch * 0.8, 15, { bg: '#20263a', fg: '#c9e2ff', name: b ? dca(i).name : channel(i + b * 8).name });
-              P.btn(cx, 78, pitch * 0.6, 11, { lit: P.r() < 0.06, c: '#3ee466' });
-            }
-          });
-        },
-        (P, sp) => {
-          P.surface(sp.skin.surface);
-          const w = Math.min(P.w - 180, 700);
-          groups(P, 12, 14, w, Math.min(150, P.l - 24), [['PREAMP', 1, 3], ['HPF/LPF', 1, 3], ['EQ', 4, 3, { ring: '#48b6ff' }], ['COMP', 2, 3, { ring: sp.skin.accent }], ['EXP/GATE', 1, 3, { ring: '#3ee466' }], ['AUX', 2, 3]], {});
-          keys(P, w + 26, 20, 4, 3, (P.w - w - 54) / 4 - 8, 20, 8, 10, { lit: (i) => (i === 2 ? sp.skin.accent : null) });
-          P.text(P.w - 12, P.l - 10, model, 17, sp.skin.text, 'right', 800);
-        },
-      ],
-      pods: [{ d: D - 48, h: H - 300, w: 390, ht: 298, tilt: 80, t: 24, post: 170, bezel: 16, screen: { style: 'avid', page: 'channels', n: 12 } }],
+  /* ------------------------------------------------------------- Profile */
+
+  // Traced from the top, side and back views in Avid's VENUE Profile data
+  // sheet. Positions below are pixels of its top view, 1.494 to the mm.
+  const PF = { body: '#2c2f36', surface: '#363b44', plate: '#4b525d', cheek: '#3b3f48', text: '#eef0f4', dim: '#b8bec8', accent: '#f2a31c' };
+  const PX = 1.494;
+
+  function profileDraw(P) {
+    const AMBER = '#f2a827', RED = '#c22e37', SIL = '#c6cad1', DARK = '#1b1d23', GREEN = '#58d86a';
+    const some = (p) => P.r() < p;
+    const oval = (x, y, col = SIL, on) => P.btn(x, y, 25, 16, { c: col, lit: !!on, round: true, dim: 0.06 });
+    const key = (x, y, col = SIL, on) => P.btn(x, y, 25, 15, { c: col, lit: !!on, dim: 0.14 });
+    const enc = (x, y, ring = '#c6ea3c', r = 13.5) => P.knob(x, y, r, { body: '#c3c7cf', top: '#31509d', ptr: '#ffffff', collar: '#0b0c0f', ring, h: r * 1.6 });
+    const box = (x, y, w, h, col = '#58606c') => {
+      P.rect(x, y, w, h, col, 7);
+      P.frame(x, y, w, h, 'rgba(232,236,244,0.42)', 1.4, 7);
     };
+    const metal = (y, h, top, foot) => {
+      const g = P.c.createLinearGradient(0, y, 0, y + h);
+      g.addColorStop(0, top);
+      g.addColorStop(1, foot);
+      P.c.fillStyle = g;
+      P.c.fillRect(46, y, 1671, h);
+      for (let yy = y + 2; yy < y + h - 1; yy += 5) P.rect(46, yy, 1671, 1, 'rgba(255,255,255,0.07)');
+    };
+    const head = (x, y, s) => P.text(x, y, s, 11, '#eef0f4', 'center', 700);
+    // the silver bar along the back, the control surface and its two halves
+    metal(29, 99, '#b4b8bf', '#969ba3');
+    P.rect(46, 128, 1671, 22, '#2a2d34');
+    P.rect(46, 150, 1671, 623, '#363b44');
+    P.rect(893, 150, 4, 623, '#1c1f24');
+    P.text(1696, 80, 'PROFILE', 30, '#2b2f37', 'right', 800);
+    // the ridge, the fader tray and the armrest
+    metal(773, 24, '#c2c6cc', '#777c85');
+    metal(797, 318, '#a3a8b0', '#90959e');
+    metal(1115, 95, '#c0c4ca', '#a2a7af');
+    P.rect(46, 1114, 1671, 3, 'rgba(30,32,38,0.5)');
+
+    // left half, top: status, direct out, input, dynamics, assignments
+    box(64, 160, 94, 62, '#2b2f37');
+    P.rect(90, 176, 42, 15, '#08090b', 2);
+    P.dot(94, 208, 5, AMBER);
+    P.dot(128, 208, 5, '#28492c');
+    box(68, 254, 74, 80);
+    enc(105, 293);
+    box(156, 184, 74, 178);
+    oval(175, 205, RED, 1);
+    oval(211, 205, DARK);
+    oval(193, 231);
+    P.dot(186, 231, 3, GREEN);
+    enc(193, 293);
+    oval(193, 346);
+    box(240, 188, 74, 174);
+    [258, 294].forEach((x, j) => [205, 231, 259, 286, 312].forEach((y, i) => oval(x, y, i < 3 ? DARK : SIL, i === 0 && !j)));
+    oval(276, 346);
+    box(326, 194, 282, 166);
+    [355, 428, 501, 574].forEach((x, i) => {
+      enc(x, 225, i < 2 ? '#c6ea3c' : '#f2a827');
+      enc(x, 293, i < 2 ? '#c6ea3c' : '#f2a827');
+    });
+    [355, 428, 501].forEach((x) => oval(x, 346));
+    box(628, 250, 114, 112);
+    oval(684, 205);
+    [649, 719].forEach((x) => [265, 292, 319, 345].forEach((y, i) => oval(x, y, SIL, i === 0 && x > 700)));
+    P.meter(765, 203, 13, 64, { segs: 12 });
+    P.meter(788, 203, 13, 64, { segs: 12 });
+    P.rect(828, 213, 38, 15, '#120603', 2);
+    P.text(847, 221, '-12', 12, '#ff6a2a', 'center', 700);
+    box(750, 276, 118, 84);
+    [292, 319, 345].forEach((y, i) => {
+      oval(765, y);
+      P.rect(789, y - 7, 40, 14, '#120603', 2);
+      P.text(809, y, ['Comp', 'Gate', 'Pan'][i], 11, '#ff6a2a', 'center', 700);
+      oval(853, y, i === 1 ? DARK : SIL, i === 1);
+    });
+
+    // right half, top: meters, monitoring, keys, the trackball well
+    box(930, 170, 190, 90, '#2b2f37');
+    [944, 967, 990, 1013, 1036, 1059, 1082, 1104].forEach((x) => P.meter(x - 6, 182, 12, 64, { segs: 14 }));
+    oval(1207, 211);
+    box(1272, 170, 76, 90, '#2b2f37');
+    [1286, 1309, 1332].forEach((x) => P.meter(x - 6, 182, 12, 64, { segs: 14 }));
+    [1417, 1467].forEach((x) => enc(x, 207, '#f2a827', 9));
+    P.dot(1631, 221, 20, '#0d0e11');
+    P.dot(1631, 221, 14, '#3b414b');
+    key(1513, 204, RED, 1);
+    oval(1557, 204);
+    [1513, 1557].forEach((x) => oval(x, 238));
+    [265, 292, 319, 346].forEach((y, i) => [1513, 1557].forEach((x) => key(x, y, i === 3 ? AMBER : SIL, i === 3 && some(0.4))));
+    enc(1442, 276, '#c6ea3c', 15);
+    [265, 292, 319].forEach((y) => oval(1607, y));
+    key(1607, 346);
+    key(1657, 346, RED);
+    enc(1657, 292, '#c6ea3c', 15);
+    [1417, 1467].forEach((x) => [319, 345].forEach((y) => oval(x, y)));
+    [1255, 1363].forEach((x) => {
+      oval(x, 289);
+      key(x, 321, x < 1300 ? SIL : AMBER);
+    });
+    P.rect(1288, 282, 42, 14, '#120603', 2);
+    P.text(1309, 289, 'Main', 11, '#ff6a2a', 'center', 700);
+    enc(1310, 325, '#f2a827', 9);
+
+    // the assignable channel section: EQ, then dynamics
+    box(928, 272, 270, 90);
+    [[958, 302], [1001, 331], [1043, 302], [1085, 331], [1128, 302], [1171, 331]].forEach(([x, y], i) => enc(x, y, ['#f2a827', '#c6ea3c', '#4fc3ff'][i >> 1]));
+    key(1309, 376);
+    box(920, 386, 336, 134);
+    [984, 1065, 1146, 1226].forEach((x) => [415, 491].forEach((y) => enc(x, y)));
+    [951, 1032, 1113, 1193].forEach((x) => enc(x, 452, '#f2a827'));
+    oval(1309, 432);
+    [460, 486, 514, 555].forEach((y, i) => [1290, 1327].forEach((x, j) => oval(x, y, SIL, i === 0 && !j)));
+    oval(1309, 585);
+    [620, 662, 696, 730].forEach((y, i) => key(1309, y, i === 3 ? RED : i === 2 ? AMBER : SIL));
+
+    // left edge: what the channel encoders do, and the display key
+    box(68, 408, 74, 234);
+    [427, 454, 481].forEach((y, i) => [88, 124].forEach((x, j) => oval(x, y, DARK, i === 0 && !j)));
+    [538, 565, 592, 619].forEach((y) => [88, 124].forEach((x) => oval(x, y)));
+    key(106, 662);
+    box(68, 690, 74, 66);
+    oval(106, 730);
+
+    head(111, 168, 'Status');
+    head(105, 263, 'Direct');
+    head(193, 191, 'Input');
+    head(1176, 286, 'EQ');
+    head(1105, 397, 'DYN');
+    head(105, 415, 'Encoder');
+    head(105, 700, 'Display');
+
+    // four banks of eight strips: 24 inputs, then 8 outputs
+    const banks = [176, 548, 948, 1380].map((x0, b) => [0, 41.7, 83.3, 125, 166.7, 208.3, 250, 291.7].map((dx) => x0 + dx));
+    banks.forEach((xs, b) => {
+      const who = (i) => (b === 3 ? dca(i) : channel(b * 8 + i));
+      xs.forEach((x, i) => {
+        if (b !== 2) {
+          P.rect(x - 13, 396, 26, 48, '#15171c', 3);
+          P.frame(x - 13, 396, 26, 48, 'rgba(232,236,244,0.3)', 1, 3);
+          for (let k = 0; k < 4; k++)
+            [-6, 6].forEach((dx) => P.dot(x + dx, 404 + k * 10.5, 2.6, k === 0 && dx < 0 ? '#ff453a' : some(0.12) ? GREEN : '#3a2b2b'));
+          P.rect(x - 12, 458, 24, 16, '#111318', 2);
+          [-7, 0, 7].forEach((dx) => P.rect(x + dx - 2, 462, 4, 8, some(0.2) ? GREEN : '#22331f'));
+          P.rect(x - 14, 476, 28, 45, '#15171c', 2);
+          P.meter(x - 5, 479, 10, 39, { segs: 9 });
+        }
+        enc(x, 573, b === 3 ? '#f2a827' : '#c6ea3c');
+        P.rect(x - 18, 648, 36, 98, '#2a2e36', 4);
+        key(x, 662, SIL, some(0.06));
+        key(x, 696, AMBER, some(0.08));
+        key(x, 730, RED, some(0.16));
+      });
+      P.rect(xs[0] - 26, 603, 344, 31, '#130604', 3);
+      P.frame(xs[0] - 26, 603, 344, 31, '#05060a', 3, 3);
+      xs.forEach((x, i) => P.text(x, 619, who(i).name, Math.min(13, 60 / Math.max(4, who(i).name.length)), '#ff6a2a', 'center', 700));
+    });
+
+    // the fader tray
+    [[89, [866, 898, 929, 958]], [130, [882, 914, 943, 974]], [509, [876, 905, 991, 1021]], [906, [868, 898, 928, 958, 989, 1018]]].forEach(([x, ys]) => ys.forEach((y, i) => oval(x, y, i === 0 && x === 89 ? AMBER : '#d8dbe0')));
+    const fader = (x, pos) => {
+      P.fader(x, 851, 171, { cap: '#eef0f3', line: '#23262c', cw: 20, cl: 38, ch: 20, pos, tick: 'rgba(22,24,30,0.6)' });
+      P.dot(x, 1033, 5, '#1a1c22');
+    };
+    banks.forEach((xs, b) => xs.forEach((x) => fader(x, b === 3 ? 0.62 + P.r() * 0.16 : 0.45 + P.r() * 0.4)));
+    fader(1309, 0.74);
   }
-  specs['av-profile'] = venue('PROFILE', 1150, 790, 540, [8, 8, 8, 8], { outs: 1, master: [3] });
+
+  // the back: two cooling vents, the mains inlets and the connector panel
+  function profileExtra(shell, { Z, lod, sp }) {
+    const cv = document.createElement('canvas');
+    cv.width = 1024;
+    cv.height = 80;
+    const c = cv.getContext('2d');
+    c.scale(1024 / 1120, 80 / 88);
+    const rect = (x, y, w, h, col) => {
+      c.fillStyle = col;
+      c.fillRect(x, y, w, h);
+    };
+    const dot = (x, y, r, col) => {
+      c.fillStyle = col;
+      c.beginPath();
+      c.arc(x, y, r, 0, 2 * PI);
+      c.fill();
+    };
+    rect(0, 0, 1120, 88, '#2a2d34');
+    [74, 1046].forEach((x) => {
+      dot(x, 44, 37, '#14151a');
+      for (let r = 8; r < 34; r += 7) {
+        c.strokeStyle = '#50555f';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.arc(x, 44, r, 0, 2 * PI);
+        c.stroke();
+      }
+    });
+    [18, 55].forEach((y) => {
+      rect(427, y + 4, 27, 12, '#08090b');
+      rect(473, y, 52, 24, '#0a0b0d');
+      [481, 497, 513].forEach((x, i) => rect(x, y + (i === 1 ? 12 : 6), 4, 8, '#8b9099'));
+    });
+    rect(563, 16, 340, 54, '#8d929b');
+    dot(598, 42, 19, '#14151a');
+    dot(598, 42, 12, '#b9bec6');
+    [640, 675].forEach((x) => rect(x, 46, 16, 7, '#14151a'));
+    dot(714, 42, 10, '#14151a');
+    [31, 50].forEach((y) => dot(747, y, 5, '#14151a'));
+    [772, 835].forEach((x) => rect(x, 46, 39, 9, '#14151a'));
+    const t = new T.CanvasTexture(cv);
+    t.colorSpace = T.SRGBColorSpace;
+    t.userData = { shared: false };
+    const face = add(shell, new T.PlaneGeometry(1120, 88), new T.MeshStandardMaterial({ map: t, roughness: 0.55, metalness: 0.35 }), 0, 45, Z(715) - 0.8);
+    face.rotation.y = PI;
+    // the two headphone sockets under the armrest, on the right
+    const hole = std('#08090b', 0.5, 0.5, { key: 'pfJack' });
+    const collar = std('#a9aeb7', 0.3, 0.85, { key: 'pfScrew' });
+    [1000, 1044].forEach((u) => {
+      [[collar, 8, 2], [hole, 5, 3]].forEach(([m, r, len]) => {
+        const s = add(shell, new T.CylinderGeometry(r, r, len, 16), m, u - sp.W / 2, 22, Z(15) + 0.6);
+        s.rotation.x = PI / 2 + 0.57;
+      });
+    });
+    // the screws in the end cheeks
+    const screw = std('#a9aeb7', 0.3, 0.85, { key: 'pfScrew' });
+    [-1, 1].forEach((sx) =>
+      [[773, 148], [20, 26], [285, 40]].forEach(([d, h]) => {
+        const s = add(shell, new T.CylinderGeometry(7, 7, 1.6, 16), screw, sx * (sp.W / 2 + 0.5), h, Z(d));
+        s.rotation.z = PI / 2;
+      })
+    );
+  }
+
+  specs['av-profile'] = {
+    W: 1150, D: 790, H: 540, skin: PF,
+    front: [[29, 0], [1, 44]],
+    deck: [[9, 61.6], [278, 61.6], [782, 167]],
+    rear: [[793, 150], [771, 102], [715, 90], [715, 0], [673, 0], [673, 13], [622, 13], [622, 0]],
+    rearH: 1,
+    cheek: { t: 15, col: PF.cheek, rough: 0.42, metal: 0.45, outline: [[29, 0], [1, 45], [9, 63], [278, 64], [783, 169.5], [794, 151], [771, 101], [291, 0]] },
+    plan: (P) => P.plan(-23 / PX, -29 / PX, 1 / PX, 1 / PX, profileDraw),
+    // the monitor it is run with stands on an arm behind the back bar
+    pods: [{ d: 742, h: 240, w: 390, ht: 298, tilt: 80, t: 24, post: 150, bezel: 16, screen: { style: 'avid', page: 'channels', n: 12 } }],
+    extra: profileExtra,
+  };
 
   /* ----------------------------------------------------------------- SC48 */
 
