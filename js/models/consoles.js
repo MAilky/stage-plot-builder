@@ -752,6 +752,44 @@
         txt(x + cw / 2, y0 + hh * 0.63, '+' + Math.round(r() * 12) + ' dB', Math.min(hh * 0.045, cw * 0.18), u.text);
         R(x + cw * 0.12, y0 + hh * 0.69, cw * 0.76, hh * 0.05, r() > 0.6 ? TINT.t : u.head);
       }
+    } else if (s.page === 'vi' || s.page === 'vimain') {
+      // Vistonics: graphs above, and under them the label tiles of the two knob rows
+      const n = s.n || 8, cw = W / n;
+      const tile = ['#2f8a4c', '#a8342c', '#2d62bd', '#a86428'][Math.floor((s.seed || 0) / 8) % 4];
+      for (let i = 0; i < n; i++) {
+        const x = cw * i, ch = channel(i + (s.seed || 0));
+        R(x + 0.8, y0, cw - 1.6, H * 0.56 - y0, u.panel);
+        if (s.page === 'vi') {
+          R(x + 0.8, y0, cw - 1.6, H * 0.055, ch.col);
+          txt(x + cw / 2, y0 + H * 0.028, ch.name, Math.min(H * 0.042, cw * 0.23), '#0b0b0d');
+          R(x + cw * 0.08, y0 + H * 0.072, cw * 0.84, H * 0.15, '#060b18');
+          curve(c, x + cw * 0.08, y0 + H * 0.072, cw * 0.84, H * 0.15, r, u.eq, false);
+          R(x + cw * 0.08, y0 + H * 0.238, cw * 0.56, H * 0.13, '#060b18');
+          c.strokeStyle = u.accent;
+          c.lineWidth = Math.max(0.6, H * 0.006);
+          c.beginPath();
+          c.moveTo(x + cw * 0.08, y0 + H * 0.368);
+          c.lineTo(x + cw * 0.4, y0 + H * (0.268 + r() * 0.03));
+          c.lineTo(x + cw * 0.64, y0 + H * (0.245 + r() * 0.02));
+          c.stroke();
+          meter(x + cw * 0.72, y0 + H * 0.238, cw * 0.16, H * 0.13, 0.2 + r() * 0.7);
+          R(x + cw * 0.08, y0 + H * 0.39, cw * 0.84, H * 0.035, u.head);
+          R(x + cw * 0.08, y0 + H * 0.39, cw * 0.84 * r(), H * 0.035, u.accent);
+        } else {
+          // the overview screen: three meters a channel over a list
+          for (let k = 0; k < 3; k++) meter(x + cw * (0.1 + k * 0.29), y0 + H * 0.04, cw * 0.19, H * 0.22, 0.15 + r() * 0.75);
+          R(x + cw * 0.08, y0 + H * 0.285, cw * 0.84, H * 0.035, ch.col);
+          if (i < 3) for (let k = 0; k < 4; k++) R(W * (0.04 + i * 0.32), y0 + H * (0.35 + k * 0.045), W * 0.28, H * 0.034, k === 1 && i === 0 ? u.accent : u.head);
+        }
+      }
+      for (let i = 0; i < n; i++) {
+        const x = cw * i;
+        R(x + 1, H * 0.578, cw - 2, H * 0.088, tile);
+        txt(x + cw / 2, H * 0.622, (s.page === 'vi' ? 'Aux ' : 'VCA ') + (i + 1), Math.min(H * 0.05, cw * 0.25), '#f4f6fa');
+        R(x + 1, H * 0.793, cw - 2, H * 0.08, shade(tile, -0.3));
+        txt(x + cw / 2, H * 0.834, Math.round(r() * 18 - 12) + ' dB', Math.min(H * 0.045, cw * 0.22), '#e6e9ef');
+      }
+      R(0, H * 0.978, W, H * 0.022, '#c9cdd4');
     } else if (s.page === 'mix') {
       // faders on screen
       const n = s.n || Math.max(8, Math.round(W / 28)), cw = W / n;
