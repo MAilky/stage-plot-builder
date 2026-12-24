@@ -1,94 +1,302 @@
 /*
- * Avid live surfaces (see consoles.js). The SC48 is traced from the top and
- * side views in Avid's data sheet; the S6L and Profile follow their published
- * sizes. Original artwork, no logos.
+ * Avid live surfaces (see consoles.js). The S6L family is traced from Avid's
+ * mechanical drawings and the SC48 from the views in its data sheet; the
+ * Profile follows its published size. Original artwork, no logos.
  */
 (function () {
   const S = window.SP && window.SP.models;
   if (!S || !S.consoleKit) return;
   const T = window.THREE;
   const kit = S.consoleKit;
-  const { specs, keys, knobs, groups, channel, dca, columns, faderDeck, RINGS } = kit;
-  const { add, std } = S.util;
+  const { specs, keys, knobs, groups, channel, dca, columns, faderDeck } = kit;
+  const { add, std, profileX } = S.util;
   const PI = Math.PI;
 
   /* ----------------------------------------------------------------- Avid */
 
-  const AVID = { body: '#141518', surface: '#17181c', plate: '#202228', cheek: '#101114', text: '#dfe1e7', dim: '#878d99', accent: '#9d6bff' };
-  const s6Strip = (k, b, master) => [
-    ['meter', 24, { w: 3.5 }],
-    ['lcd', 20, { k: 0.46, num: false }],
-    ['btn', 14, (ch, P) => ({ label: 'SEL', c: '#48b6ff', lit: P.r() < 0.07, h: 10 })],
-    ['btn', 14, (ch, P) => ({ label: 'MUTE', c: '#ff4a3d', lit: P.r() < 0.16, h: 10 })],
-    ['btn', 14, (ch, P) => ({ label: 'SOLO', c: '#ffd23a', lit: P.r() < 0.06, h: 10 })],
-    ['fader', 0, { cap: master ? '#e8473c' : '#b9bec7' }],
-  ];
-  // modules of eight faders; screens: which modules carry a touch screen
-  // flush: modules whose touch screen lies flat in the surface (the S6L-24C)
-  function s6l(model, W, H, modules, screens, flush = []) {
-    const counts = [...Array(modules).fill(8), 2];
-    const master = counts.length - 1;
-    const pods = [];
-    const t = 24;
-    const inner = W - 2 * t;
-    const cols = columns(inner, counts, 10, 14);
-    screens.forEach((m) => {
-      const [x, w] = cols.xs[m];
-      pods.push({ x: x + w / 2 - inner / 2, d: 565, h: 168, w: w + 4, ht: Math.min(236, H - 150), tilt: 58, t: 22, bezel: 13, screen: { style: 'avid', page: m % 2 ? 'eq' : 'channels', n: 8, seed: m * 8 }, col: '#0c0d10' });
+  /* ------------------------------------------------------------------ S6L */
+
+  // Traced from the front and side views in Avid's S6L mechanical drawings
+  // (mm) and checked against Avid's product picture. Modules are 315 wide with
+  // eight faders each. Drawn here, with no logos.
+  const S6L = { body: '#2b2d31', surface: '#33363c', plate: '#2b2d31', cheek: '#24262a', text: '#e6e8ec', dim: '#9aa0a8', accent: '#9d6bff' };
+  const PITCH = 35.4, MOD = 315;
+  const strips = (f) => {
+    for (let i = 0; i < 8; i++) f(33.2 + i * PITCH, i);
+  };
+  const OLED = { bg: '#070505', fg: '#ffb12e' };
+  const CAP = { cap: '#d2d5db', line: '#1d1f23' };
+  const NAMES_ENC = ['Gain', 'HPF', 'LPF', 'Thresh', 'Ratio', 'Freq', 'Q', 'Boost', 'Pan', 'Send', 'Aux 1', 'Aux 2'];
+  const ENC_RING = ['#3ee466', '#3ee466', '#3ee466', '#3ee466', '#3cc8ff', '#5b6dff', '#9a66ff', '#ffc52e'];
+  const SIDE_KNOBS = [38, 73.3, 108.6, 143.9, 179.2, 214.5, 249.8, 285.1];
+  const seams = (P) => [0, MOD - 0.9].forEach((x) => P.rect(x, 0, 0.9, P.l, '#111215'));
+
+  // the flat fader section: v = 0 at the back, the padded armrest at the front
+  function s6lFaders(P, m) {
+    P.surface('#3a4047');
+    strips((cx, i) => {
+      const ch = channel(m * 8 + i);
+      if (i) P.rect(cx - PITCH / 2 - 0.4, 6, 0.8, 244, 'rgba(0,0,0,0.32)');
+      P.btn(cx - 7.4, 17, 11, 6.4, { c: '#646a73', dim: 0 });
+      P.btn(cx + 7.4, 17, 11, 6.4, { c: '#646a73', dim: 0 });
+      P.lcd(cx - 15, 27, 30, 16, { ...OLED, name: ch.name });
+      P.btn(cx + 4, 55, 17, 8, { c: '#e2cd78', lit: P.r() < 0.3, dim: 0.3 });
+      P.btn(cx + 4, 68, 17, 8, { c: '#4a82ee', lit: P.r() < 0.55, dim: 0.3 });
+      P.btn(cx - 11, 62, 6.6, 6.6, { round: true, c: '#141519' });
+      P.btn(cx - 11, 75, 6.6, 6.6, { round: true, c: '#141519' });
+      P.meter(cx - 10.6, 103, 2.8, 104, { segs: 24 });
+      P.fader(cx + 4, 90, 130, { ...CAP, cl: 26, cw: 12.5, ch: 15 });
+      P.btn(cx + 3, 237, 14, 14, { c: ch.col, lit: true });
     });
+    [8, MOD - 8].forEach((x) => [8, 248].forEach((y) => P.screw(x, y, 3)));
+    // the armrest
+    P.rect(0, 256, MOD, P.l - 256, '#42454b');
+    P.rect(0, 256, MOD, 1.6, 'rgba(0,0,0,0.6)');
+    P.rect(0, 257.6, MOD, 1.2, 'rgba(255,255,255,0.14)');
+    seams(P);
+  }
+
+  // the sloping encoder section of a channel module: v = 0 at the back
+  function s6lKnobs(P, m) {
+    P.surface('#33363c');
+    P.plate(9, 18, 297, 152, '#4b5058', 6);
+    strips((cx, i) => {
+      const ring = ENC_RING[(i + m * 3) % 8];
+      for (let k = 0; k < 4; k++) {
+        const v = 42 + k * 33.5;
+        P.rect(cx - 16.6, v - 15, 33.6, 31, 'rgba(20,22,26,0.45)', 3);
+        P.lcd(cx - 15, v - 13, 19, 9.6, { ...OLED, name: NAMES_ENC[(i + k * 3 + m) % 12] });
+        P.btn(cx - 10, v + 2.6, 8.4, 5.4, { c: '#1a1c20' });
+        P.btn(cx - 10, v + 10.4, 8.4, 5.4, { c: '#1a1c20', lit: P.r() < 0.12 });
+        P.knob(cx + 7.6, v + 3, 6.3, { ring, h: 15, body: '#1b1c20', top: '#3a3e45' });
+      }
+      P.btn(cx, 176.5, 27, 7, { c: '#262930', label: channel(m * 8 + i).name });
+      P.knob(cx + 6, 191, 4.4, { h: 9, body: '#1b1c20' });
+    });
+    seams(P);
+  }
+
+  // the master module's sloping section
+  function s6lMaster(P, model) {
+    P.surface('#33363c');
+    for (let k = 0; k < 8; k++)
+      [24, 41].forEach((x, j) => {
+        const c = k === 6 && !j ? '#eef0f4' : k === 7 ? (j ? '#3ee466' : '#58a6ff') : k === 0 && j ? '#8f9bff' : null;
+        P.btn(x, 31 + k * 19.5, 13.5, 11.5, { c: c || '#24272d', lit: !!c });
+      });
+    // three assignable encoders with their displays
+    [[58, 14, 70, 48], [139, 14, 64, 48], [207, 6, 30, 56]].forEach(([x, y, w, h]) => P.plate(x, y, w, h, '#585d65', 4));
+    [[64, 104], [145, 180]].forEach(([x, kx]) => {
+      P.lcd(x, 20, 27, 12, { ...OLED, name: x < 100 ? 'Gain' : 'Pan' });
+      P.btn(x + 6, 44, 11, 7, { c: '#3ee466', dim: 0.35 });
+      P.btn(x + 22, 44, 11, 7, { c: '#ff5146', lit: x < 100 });
+      P.knob(kx + 2, 40, 9, { h: 20, body: '#1b1c20', top: '#3a3e45', ring: '#dfe2e8' });
+    });
+    P.btn(214, 46, 10, 8, { c: '#3ee466', lit: true });
+    P.btn(229, 46, 10, 8, { c: '#24272d' });
+    P.knob(222, 24, 8, { h: 24, body: '#1b1c20', top: '#3a3e45' });
+    // two small touch screens with soft keys either side
+    [[75, 66, 129], [160, 151, 214]].forEach(([x, left, right], s) => {
+      P.plate(x - 17, 69, 79, 82, '#585d65', 4);
+      P.rect(x - 1.6, 75.4, 48.2, 68.2, '#050607', 2);
+      P.rect(x, 77, 45, 65, '#0b1016');
+      for (let j = 0; j < 7; j++) {
+        P.rect(x + 2.5, 80 + j * 8.7, 19, 6, s ? '#1b2633' : j % 3 ? '#174a2c' : '#2f8a54', 1);
+        P.rect(x + 23.5, 80 + j * 8.7, 19, 6, s ? (j < 4 ? '#1b2633' : '#10161e') : j % 2 ? '#174a2c' : '#2f8a54', 1);
+        P.text(x + 12, 83 + j * 8.7, s ? ['Snapshot', 'Intro', 'Verse 1', 'Chorus', 'Bridge', 'Solo', 'Outro'][j] : channel(j).name, 3.6, '#dfe8f2');
+      }
+      for (let j = 0; j < 5; j++)
+        [left, right].forEach((bx, q) => P.btn(bx, 85 + j * 12.6, 9.6, 7.4, { c: j === (q ? 1 : 3) && !s ? '#ffb12e' : '#1d2026', lit: j === (q ? 1 : 3) && !s }));
+    });
+    [66, 87, 108, 129, 150, 171].forEach((x) => P.btn(x, 161, 17, 9.5, { c: '#8a919c', dim: 0.25 }));
+    P.btn(199, 161, 22, 9.5, { c: '#3ee466', lit: true });
+    // the two assignable master faders
+    [251, 286].forEach((x, i) => {
+      P.plate(x - 15, 14, 30, 154, '#474b52', 4);
+      P.lcd(x - 13, 19, 26, 10, { ...OLED, name: i ? 'Main R' : 'Main L' });
+      P.btn(x, 37, 14, 8, { c: '#ff5146', lit: true });
+      P.btn(x, 49, 14, 8, { c: '#e2cd78', dim: 0.35 });
+      P.meter(x - 10, 62, 2.6, 96, { segs: 24 });
+      P.fader(x + 3, 59, 104, { ...CAP, cl: 23, cw: 11, ch: 13 });
+    });
+    P.text(268, 177, model, 9.5, '#cfd3da', 'center', 800);
+    SIDE_KNOBS.forEach((x) => P.knob(x, 191, 4.4, { h: 9, body: '#1b1c20' }));
+    seams(P);
+  }
+
+  // the 24C's middle module: only the row of encoders under its raised screen
+  function s6lMid(P) {
+    P.surface('#33363c');
+    SIDE_KNOBS.forEach((x) => P.knob(x, 191, 4.4, { h: 9, body: '#1b1c20' }));
+    seams(P);
+  }
+
+  // one touch screen module of the upright section
+  function s6lScreen(P, m, page) {
+    P.surface('#2a2c31');
+    P.screen(27, 16, 261, 160, { style: 'avid', page, n: 8, seed: m * 8 + 1, bezel: 11, raise: 4, frame: '#111215' });
+    [9, MOD - 9].forEach((x) => [52, 128].forEach((y) => P.screw(x, y, 3.6)));
+    [70, 160, 245].forEach((x) => P.screw(x, P.l - 7, 3.2));
+    seams(P);
+  }
+
+  // the perforated side of the power supply box, front of the desk on the left
+  function s6lVents(flip) {
+    const cv = document.createElement('canvas');
+    cv.width = 400;
+    cv.height = 420;
+    const c = cv.getContext('2d');
+    c.scale(cv.width / 190, cv.height / 200);
+    if (flip) {
+      c.translate(190, 0);
+      c.scale(-1, 1);
+    }
+    c.fillStyle = '#222428';
+    c.fillRect(0, 0, 190, 200);
+    c.strokeStyle = '#030304';
+    c.lineCap = 'round';
+    c.lineWidth = 4.6;
+    [[10, 50], [118, 186]].forEach(([y0, y1]) => {
+      for (let x = 12; x < 170; x += 9.4) {
+        c.beginPath();
+        c.moveTo(x + 9, y0);
+        c.lineTo(x + (y0 > 100 ? 20 : -1), y1);
+        c.stroke();
+      }
+    });
+    // the blank name plate between the two banks of slots
+    c.fillStyle = '#2c2f34';
+    c.strokeStyle = 'rgba(255,255,255,0.16)';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.roundRect(8, 66, 174, 36, 7);
+    c.fill();
+    c.stroke();
+    const t = new T.CanvasTexture(cv);
+    t.colorSpace = T.SRGBColorSpace;
+    t.anisotropy = 4;
+    t.userData = { shared: true };
+    const m = new T.MeshStandardMaterial({ map: t, roughness: 0.55, metalness: 0.35 });
+    m.userData.shared = true;
+    S.shared.add(m);
+    return m;
+  }
+  let ventMats = null;
+
+  // headphone sockets and USB ports on the front of the chassis
+  function s6lJacks(shell, Z, x, y, kind) {
+    const metal = std('#aeb3bc', 0.3, 0.85, { key: 's6lJack' }), hole = std('#050506', 0.5, 0.3, { key: 's6lHole' });
+    const z = Z(63);
+    if (kind === 'usb') {
+      [-18, 18].forEach((dx) => add(shell, new T.BoxGeometry(17, 7, 2), metal, x + dx, y, z + 0.6));
+      return;
+    }
+    add(shell, new T.BoxGeometry(70, 22, 2), std('#1d1f23', 0.45, 0.4, { key: 's6lPanel' }), x, y, z + 0.4);
+    [-18, 6].forEach((dx, i) => {
+      const ring = add(shell, new T.CylinderGeometry(i ? 5 : 7, i ? 5 : 7, 5, 20), metal, x + dx, y, z + 2);
+      ring.rotation.x = PI / 2;
+      const core = add(shell, new T.CylinderGeometry(3, 3, 5.6, 16), hole, x + dx, y, z + 2);
+      core.rotation.x = PI / 2;
+    });
+  }
+
+  // modules: 'ch' eight channels, 'master', 'mid' (the 24C's screen module)
+  function s6l(model, W, H, mods) {
+    const tall = H > 300;
+    const inner = mods.length * MOD, t = (W - inner) / 2;
+    const top = tall ? [[560, 366], [579.5, 388], [633, 387], [620, 346], [592, 255], [591, 226]] : [[603, 226]];
+    const deck = tall ? [[9, 92], [318.7, 92], [509, 161.4], [578, 354]] : [[9, 92], [318.7, 92], [509, 161.4], [548, 150], [576, 225.5]];
+    const rear = [...top, [786.5, 212], [781, 26], [750, 26]];
+    const front = [[63, 26], [63, 52], [15.5, 57], [2.3, 76], [0.2, 85], [3, 90]];
+    // the end cheeks stand a little proud of the modules (and of the screens,
+    // which lean back, so theirs come forward as well as up)
+    const outline = [...front, ...deck.map(([d, h], i) => (tall && i > 1 ? [d - 9, h + 4] : [d, h + 4])), ...rear];
+    const pages = ['eq', 'channels', 'eq', 'channels', 'eq', 'channels'];
     return {
-      W, D: 787, H, skin: AVID,
-      rest: { d: 108, h: 58, col: '#0d0e10' },
-      cheek: { t, lift: 12, trim: '#474b53' },
-      deck: [[108, 68], [400, 126], [545, 162], screens.length ? [700, 182] : [760, H - 6]],
-      layouts: [
-        faderDeck(counts, s6Strip, { pad: 10, gap: 14, master: [master], names: (b, from) => (b === master ? (i) => ({ name: i ? 'Main R' : 'Main L', col: '#e44438', num: i + 1 }) : (i) => channel(from + i)), plate: true, strip: 'rgba(157,107,255,0.55)' }),
-        (P, sp) => {
-          // encoders with small displays over each module
-          P.surface(sp.skin.surface);
-          const { pitch, xs } = columns(P.w, counts, 10, 14);
-          xs.forEach(([x], b) => {
-            for (let i = 0; i < counts[b]; i++) {
-              const cx = x + pitch * (i + 0.5);
-              P.lcd(cx - pitch * 0.42, 10, pitch * 0.84, 18, { bg: '#1b2030', fg: '#9fd8ff', name: ['Gain', 'HPF', 'Thresh', 'Freq', 'Q', 'Pan', 'Send', 'Ratio'][i % 8] });
-              P.knob(cx, 52, pitch * 0.25, { ring: RINGS[(b + 1) % 6] });
-              if (P.l > 130) P.knob(cx, 92, pitch * 0.22, { ring: RINGS[(b + 3) % 6] });
-              P.btn(cx, P.l - 16, pitch * 0.66, 10, { lit: P.r() < 0.08, c: '#48b6ff' });
-            }
+      W, D: 787, H, skin: S6L,
+      front, deck, rear,
+      cheek: { t, outline, col: S6L.cheek, rough: 0.42, metal: 0.45 },
+      rearD: 786.5,
+      rearH: 200,
+      extra(shell, { Z, lod }) {
+        const side = (pts) => pts.map(([d, h]) => [Z(d), h]);
+        const bar = (pts, width, mat, x = 0) => {
+          const b = profileX(shell, side(pts), width, mat, 0);
+          b.position.x = x;
+        };
+        // the chassis the surface stands on is narrower than the cheeks
+        bar([[63, 0], [750, 0], [750, 26.5], [63, 26.5]], W - 102, std('#141518', 0.55, 0.35, { key: 's6lBase' }));
+        // the padded armrest, the full width of the desk
+        bar([[62, 92.3], [8, 92.3], [1.5, 91], [-1.4, 85.4], [0.8, 75.4], [14.6, 55.6], [62, 50.6]], W - 1, std('#45484e', 0.38, 0.4, { key: 's6lRest' }));
+        if (tall) bar([[558.6, 366.4], [579.3, 389.2], [634, 388], [631, 380], [582, 380], [566, 364]], W - 0.6, std('#2a2c31', 0.55, 0.25, { key: 's6lHood' }));
+
+        mods.forEach((kind, m) => {
+          const x = -inner / 2 + MOD * m + MOD / 2;
+          const lay = (seg, z1, y1, z2, y2, key, draw) =>
+            kit.deck(shell, { x, width: MOD, z1: Z(z1), y1, z2: Z(z2), y2, wmm: MOD, lmm: Math.hypot(z2 - z1, y2 - y1), key: 'av-s6l-' + key, lod, layout: draw });
+          lay(0, 9, 92, 318.7, 92, 'faders' + m, (P) => s6lFaders(P, m));
+          if (kind === 'master') lay(1, 318.7, 92, 509, 161.4, 'master-' + model, (P) => s6lMaster(P, model));
+          else if (kind === 'mid') lay(1, 318.7, 92, 509, 161.4, 'mid', s6lMid);
+          else lay(1, 318.7, 92, 509, 161.4, 'knobs' + m, (P) => s6lKnobs(P, m));
+          if (tall) {
+            const page = kind === 'master' ? 'meters' : pages[m];
+            lay(2, 509, 161.4, 578, 354, 'screen-' + page + m, (P) => s6lScreen(P, m, page));
+          }
+          if (kind === 'mid') {
+            // the screen stands up over this module's encoders
+            bar([[360, 100], [360, 108.4], [510, 209.4], [532, 209.4], [552, 150], [500, 140]], 286, std('#24262a', 0.4, 0.45, { key: 's6lMid' }), x);
+            lay(1, 360, 109.6, 510, 210.6, 'midscreen', (P) => {
+              P.surface('#24262a');
+              P.screen((P.w - 261) / 2, (P.l - 160) / 2, 261, 160, { style: 'avid', page: 'channels', n: 8, seed: 9, bezel: 10, raise: 4, frame: '#111215' });
+            });
+          }
+        });
+        if (!tall) {
+          // the model name on the sloping face at the back
+          kit.deck(shell, {
+            width: inner, z1: Z(548), y1: 150, z2: Z(576), y2: 225.5, wmm: inner, lmm: Math.hypot(28, 75.5), key: 'av-s6l-plate-' + model, lod,
+            layout: (P) => {
+              P.surface('#2a2c31');
+              P.text(P.w - 40, P.l * 0.56, model, 19, '#d8dbe1', 'right', 800);
+              [24, P.w - 24].forEach((sx) => P.screw(sx, 12, 4));
+            },
           });
-        },
-        (P, sp) => {
-          P.surface(sp.skin.plate);
-          const { pitch, xs } = columns(P.w, counts, 10, 14);
-          if (!screens.length) {
-            // no screens: meters, channel displays and a second row of encoders
-            xs.forEach(([x, w], b) => {
-              if (flush.includes(b)) return P.screen(x + 12, 20, w - 24, Math.min(170, P.l - 44), { style: 'avid', page: 'channels', n: 8, seed: b * 8, bezel: 11, raise: 9 });
-              P.plate(x, 10, w, 76, '#101216', 6);
-              for (let i = 0; i < counts[b]; i++) {
-                const cx = x + pitch * (i + 0.5);
-                P.meter(cx - 3, 18, 6, 60, { segs: 14 });
-                P.lcd(cx - pitch * 0.42, 94, pitch * 0.84, 16, { bg: '#1b2030', fg: '#9fd8ff', name: String(i + 1) });
-                if (P.l > 150) P.knob(cx, 132, pitch * 0.24, { ring: RINGS[(b + 4) % 6] });
-              }
-            });
-          } else
-            xs.forEach(([x, w], b) => {
-              if (screens.includes(b) || b === master) return;
-              keys(P, x + 6, 14, 4, 2, w / 4 - 12, 20, 10, 12, { lit: (i) => (i === 1 ? '#9d6bff' : null) });
-              knobs(P, x + w / 8, 96, 4, 1, w / 4, 0, 11, { ring: '#ffffff' });
-            });
-          P.text(P.w - 10, P.l - 10, model, 15, sp.skin.text, 'right', 800);
-        },
-      ],
-      pods,
+        }
+
+        // end plates, the vented power supply box and their screws
+        const plate = std('#3a3e45', 0.42, 0.4, { key: 's6lPlate' }), box = std('#2a2d32', 0.55, 0.3, { key: 's6lBox' });
+        const screwMat = std('#9a9ea6', 0.3, 0.85, { key: 's6lScrew' });
+        if (!ventMats) ventMats = [s6lVents(false), s6lVents(true)];
+        const zBox = (592 + 782) / 2;
+        [-1, 1].forEach((sx) => {
+          const x = sx * (W / 2 + 0.7);
+          bar([[1, 88], [8, 93], [290, 93], [316, 67], [333, 26], [310, 26], [292, 60], [66, 59], [16, 63], [1.4, 78]], 2.4, plate, x);
+          bar([[320.6, 92], [508.7, 162.4], [542.5, 133], [536, 124], [366, 68], [333, 57], [321, 70]], 2.4, plate, x);
+          if (tall) bar([[511.5, 165], [579.6, 387], [632, 386], [632, 379], [551.5, 132], [541, 132], [511.5, 158]], 2.4, plate, x);
+          bar([[tall ? 593 : 576, 225.5], [786.5, 212], [781, 22], [592, 22], [555, 111], [561, 132]], 3, box, sx * (W / 2 + 1));
+          const vent = add(shell, new T.PlaneGeometry(182, 190), ventMats[sx > 0 ? 0 : 1], sx * (W / 2 + 2.7), 119, Z(zBox));
+          vent.rotation.y = (sx * PI) / 2;
+          const screws = [[23, 76], [55.5, 76], [279, 76], [312, 45], [360, 82], [488, 129], [602, 101.5], [770, 101.5], [625, 37], [692, 37], [762, 37], [626, 200], [762, 196]];
+          if (tall) screws.push([517, 170], [592, 372]);
+          screws.forEach(([d, h]) => {
+            const s = add(shell, new T.CylinderGeometry(4.6, 4.6, 1.6, 14), screwMat, sx * (W / 2 + (d > 590 ? 3.4 : 2.2)), h, Z(d));
+            s.rotation.z = PI / 2;
+          });
+        });
+
+        // headphone sockets at the front, USB beside the right hand one
+        const jx = W / 2 - 96;
+        if (mods.length > 2) s6lJacks(shell, Z, -jx, 15, 'jack');
+        s6lJacks(shell, Z, jx, 15, 'jack');
+        s6lJacks(shell, Z, jx - 108, 14, 'usb');
+      },
     };
   }
-  specs['av-s6l16c'] = s6l('S6L-16C', 674, 205, 2, []);
-  specs['av-s6l24c'] = s6l('S6L-24C', 989, 205, 3, [], [1]);
-  specs['av-s6l24d'] = s6l('S6L-24D', 986, 388, 3, [0, 1, 2]);
-  specs['av-s6l32d'] = s6l('S6L-32D', 1302, 388, 4, [0, 1, 2, 3]);
-  specs['av-s6l48d'] = s6l('S6L-48D', 1934, 388, 6, [0, 1, 2, 3, 4, 5]);
+  specs['av-s6l16c'] = s6l('S6L-16C', 674, 226, ['ch', 'master']);
+  specs['av-s6l24c'] = s6l('S6L-24C', 989, 231, ['ch', 'mid', 'master']);
+  specs['av-s6l24d'] = s6l('S6L-24D', 986, 388, ['ch', 'master', 'ch']);
+  specs['av-s6l32d'] = s6l('S6L-32D', 1302, 388, ['ch', 'ch', 'master', 'ch']);
+  specs['av-s6l48d'] = s6l('S6L-48D', 1934, 388, ['ch', 'ch', 'ch', 'master', 'ch', 'ch']);
 
   // VENUE Profile and SC48: the screen stands on its own arm behind the surface
   const PROFILE = { body: '#232529', surface: '#292b31', plate: '#33363d', cheek: '#80858e', text: '#e6e8ec', dim: '#98a0ab', accent: '#f2a31c' };
