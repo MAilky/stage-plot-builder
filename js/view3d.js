@@ -83,7 +83,7 @@
         <button data-cam="back">From the back</button>
         <button data-cam="save" class="primary">Save image</button>
       </div>
-      <div class="v3-help">Drag to orbit · right-drag or Shift+drag to slide · scroll or pinch to zoom. Edit equipment in the Plan view.</div>`
+      <div class="v3-help">Drag to orbit · right-drag, Shift+drag or two fingers to slide · scroll or pinch to zoom. Edit equipment in the Plan view.</div>`
     );
     scene = new T.Scene();
     if (SP.models) scene.environment = SP.models.environment(renderer);
@@ -121,6 +121,9 @@
     cam.tz = st.d / 2;
     cam.ty = (st.height ?? 36) + 20;
     cam.r = Math.max(st.w, st.d) * 1.2 + 100;
+    // a phone held upright sees much less across than up: stand further back
+    const a = host.clientWidth / host.clientHeight;
+    if (a > 0 && a < 1) cam.r *= Math.min(2.4, 1.1 / a);
   }
   function preset(name) {
     frame();
@@ -141,41 +144,84 @@
     camera.lookAt(cam.tx, cam.ty, cam.tz);
   }
 
+  // slide the point the camera looks at along the ground, by a drag of dx, dy pixels
+  function slide(dx, dy) {
+    const k = cam.r / 700;
+    const cx = Math.cos(cam.theta), sx = Math.sin(cam.theta);
+    cam.tx -= (dx * cx - 0) * k;
+    cam.tz -= (-dx * sx) * k;
+    // move along the ground in the direction the camera looks
+    cam.tx -= dy * sx * k * -1;
+    cam.tz -= dy * cx * k * -1;
+  }
+  const zoomBy = (factor) => (cam.r = Math.max(40, Math.min(20000, cam.r * factor)));
+
   function bindControls() {
     const el = renderer.domElement;
     let drag = null;
+    // touch screens: one finger turns the view, two pinch to zoom and slide it
+    const touches = new Map();
+    let pinch = null;
+    const twoFingers = () => {
+      const [a, b] = [...touches.values()];
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+    };
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('pointerdown', (e) => {
       el.setPointerCapture(e.pointerId);
+      if (e.pointerType === 'touch') {
+        // the first finger of a new gesture: forget any whose lift was missed
+        if (e.isPrimary) {
+          touches.clear();
+          pinch = null;
+        }
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (touches.size >= 2) {
+          drag = null;
+          pinch = twoFingers();
+          return;
+        }
+      }
       drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.button === 1 || e.shiftKey };
     });
     el.addEventListener('pointermove', (e) => {
+      if (touches.has(e.pointerId)) {
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pinch) {
+          if (touches.size < 2) return;
+          const now = twoFingers();
+          zoomBy(pinch.d / now.d);
+          slide(now.x - pinch.x, now.y - pinch.y);
+          pinch = now;
+          render();
+          return;
+        }
+      }
       if (!drag) return;
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       drag.x = e.clientX;
       drag.y = e.clientY;
-      if (drag.pan) {
-        const k = cam.r / 700;
-        const cx = Math.cos(cam.theta), sx = Math.sin(cam.theta);
-        cam.tx -= (dx * cx - 0) * k;
-        cam.tz -= (-dx * sx) * k;
-        // move along the ground in the direction the camera looks
-        cam.tx -= dy * sx * k * -1;
-        cam.tz -= dy * cx * k * -1;
-      } else {
+      if (drag.pan) slide(dx, dy);
+      else {
         cam.theta -= dx * 0.006;
         cam.phi = Math.max(0.02, Math.min(1.52, cam.phi - dy * 0.006));
       }
       render();
     });
-    const end = () => (drag = null);
+    // after a pinch the finger left behind does nothing until both have lifted
+    const end = (e) => {
+      touches.delete(e.pointerId);
+      if (!touches.size) pinch = null;
+      else if (pinch && touches.size >= 2) pinch = twoFingers();
+      drag = null;
+    };
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', end);
     el.addEventListener(
       'wheel',
       (e) => {
         e.preventDefault();
-        cam.r = Math.max(40, Math.min(20000, cam.r * Math.exp(e.deltaY * 0.0012)));
+        zoomBy(Math.exp(e.deltaY * 0.0012));
         render();
       },
       { passive: false }
