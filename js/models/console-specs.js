@@ -92,99 +92,14 @@
     P.text(x, y, text, size, col || '#c8cdd6', 'left', 700);
   }
 
-  /* -------------------------------------------- DiGiCo desks, drawn ones */
+  /* ----------------------------------------------- DiGiCo meter bridge */
 
-  // the SD / S / Quantum surfaces we have no photo of
-  const digicoStrip = (accent, master) => [
-    ['lcd', 30, { k: 0.45 }],
-    ['meter', 30, { w: 4.5 }],
-    ['btn', 17, (ch, P) => ({ label: 'SOLO', c: '#ffd83a', lit: P.r() < 0.1 })],
-    ['btn', 17, (ch, P) => ({ label: 'MUTE', c: '#ff4a3d', lit: P.r() < 0.18 })],
-    ['fader', 0, { cap: master ? '#e0392f' : '#c9ced6', line: master ? '#ffd8d4' : '#f7f7f7' }],
-    ['num', 12, { col: '#b8c0cc' }],
-  ];
+  // the meter screens standing under the hood of the biggest DiGiCo (desks.js)
   kit.digico = {
-    // the three meter screens of the biggest desk's bridge
     bridge(P) {
       P.surface('#0e0f12');
       const gap = 44, w = (P.w - gap * 4) / 3;
       for (let i = 0; i < 3; i++) P.screen(gap + i * (w + gap), 9, w, P.l - 18, { style: 'digico', page: 'bridge', n: 22, seed: i * 22, bezel: 6 });
-    },
-    faders(P, o) {
-      P.surface('#191c22');
-      const main = o.banks.filter((n) => n > 1);
-      const masters = o.banks.length - main.length;
-      const counts = masters ? [...main, 1] : main;
-      const { pitch, xs } = columns(P.w, counts, 16, main.length > 2 ? 34 : 30);
-      let from = 0;
-      xs.forEach(([x], b) => {
-        const master = masters && b === counts.length - 1;
-        bank(P, x, 10, P.l - 6, counts[b], pitch, digicoStrip(o.accent, master), master ? () => ({ name: 'Master', col: '#e44438', num: 1 }) : (i) => channel(from + i), { plate: master ? '#2b2224' : '#242832', rule: 'rgba(255,255,255,0.1)' });
-        // the light grey outline round each bank
-        P.frame(x - 2.5, 6, counts[b] * pitch + 5, P.l - 10, 'rgba(225,232,245,0.45)', 1.1, 6);
-        from += counts[b];
-      });
-      xs.slice(1).forEach(([x], i) => {
-        const gap = main.length > 2 ? 34 : 30;
-        keys(P, x - gap + 6, P.l * 0.32, 1, 5, gap - 12, 13, 0, 8, { lit: (q) => (q === i ? o.accent : null) });
-      });
-      P.rect(0, P.l - 2.6, P.w, 1.8, kit.alpha(o.accent, 0.8));
-    },
-    screens(P, o) {
-      const l = P.l, w = P.w, n = o.screens;
-      P.surface('#16181e');
-      const sideW = n === 1 ? Math.min(330, w * 0.4) : n === 2 ? Math.min(230, w * 0.24) : Math.min(170, w * 0.13);
-      const cell = (w - sideW - 16) / n;
-      const sw = Math.min(330, cell - 24);
-      const sh = Math.max(90, Math.min(sw * 0.72, l - 78));
-      const top = Math.max(14, (l - sh - 46) / 2);
-      // one screen on a wide desk: it sits toward the middle, with controls to its left
-      const spare = n === 1 ? cell - sw - 30 : 0;
-      if (spare > 190) {
-        const gw = Math.min(330, spare - 20);
-        groups(P, 14, 14, gw, Math.min(178, l - 40), [['INPUT', 1, 3, { ring: '#ff5a4d' }], ['FILTERS', 1, 3, { ring: '#3cc8ff' }], ['DYNAMICS', 2, 3, { ring: '#ffb02e' }]], {});
-        if (l > 250) {
-          keys(P, 18, l - 58, Math.max(2, Math.floor(gw / 40)), 2, 30, 15, 9, 9, { lit: (i) => (i === 1 ? o.accent : null) });
-          P.text(18, l - 70, 'SNAPSHOTS', 8, '#c9cfd8', 'left', 700);
-        }
-      }
-      for (let s = 0; s < n; s++) {
-        const x = spare > 190 ? cell - sw - 10 : 8 + cell * s + (cell - sw) / 2;
-        P.plate(x - 12, top - 11, sw + 24, sh + 52, '#1f222a', 7);
-        P.screen(x, top, sw, sh, { style: 'digico', page: s === 0 ? 'channels' : s === 1 ? 'eq' : 'meters', seed: s * 12, n: 12 });
-        for (let i = 0; i < 12; i++) P.knob(x + (sw / 12) * (i + 0.5), top + sh + 26, Math.min(9, (sw / 12) * 0.34), { ring: RINGS[i % 6], h: 13 });
-      }
-      const sx = w - sideW;
-      P.line(sx, 10, sx, l - 10, 'rgba(255,255,255,0.12)', 1);
-      if (sideW > 210) {
-        // channel strip knobs, macro keys and the snapshot wheel
-        legend(P, sx + 12, 14, 'CHANNEL STRIP', '#dfe3ea', 9);
-        const rows = Math.max(3, Math.min(4, Math.floor((l - 30) / 58)));
-        ['HF', 'HMF', 'LMF', 'LF'].slice(0, rows).forEach((t, i) => {
-          const y = 34 + i * ((l - 44) / rows);
-          P.text(sx + 18, y - 6, t, 8, '#c9cfd8');
-          P.knob(sx + 34, y + 10, 10, { ring: RINGS[i], collar: RINGS[i] });
-          P.knob(sx + 72, y + 22, 10, { ring: RINGS[i] });
-        });
-        const pads = ['#ff5fd0', '#ff5fd0', '#ffd83a', '#3cc8ff', '#3cc8ff', '#3cc8ff', '#3ee466', '#3ee466', '#ff9d2e', '#ff4a3a'];
-        const px = sx + 102, pw = (sideW - 112 - 16) / 5;
-        legend(P, px, 14, 'MACROS', '#dfe3ea', 9);
-        keys(P, px, 22, 5, 2, pw, 20, 4, 8, { lit: (i) => pads[i] });
-        keys(P, px, 80, 5, 1, pw, 14, 4, 0, { c: '#4a4d55' });
-        if (l > 200) {
-          wheel(P, px + 46, Math.min(l - 72, 150), 15);
-          P.knob(px + 120, l - 70, 11, { ring: '#ffffff' });
-          P.text(px + 120, l - 48, 'PHONES', 7, '#c9cfd8');
-          jacks(P, px + 8, l - 22, { usb: o.accent });
-        }
-      } else {
-        const px = sx + 14, pw = sideW - 26;
-        legend(P, px, 14, 'SOLO', '#dfe3ea', 8);
-        keys(P, px, 22, 2, 2, pw / 2 - 3, 16, 6, 7, { lit: (i) => (i === 1 ? o.accent : null) });
-        P.knob(px + pw / 2, 90, Math.min(15, pw * 0.2), { ring: o.accent });
-        keys(P, px, 118, 2, Math.max(1, Math.min(4, Math.floor((l - 170) / 24))), pw / 2 - 3, 15, 6, 8, { c: '#44474f' });
-        jacks(P, px + 8, l - 24, { usb: o.accent });
-      }
     },
   };
 

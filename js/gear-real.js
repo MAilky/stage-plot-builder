@@ -129,12 +129,12 @@
   R('sd12', 'DiGiCo SD12 (on FOH table)', 'deskphoto', mm(1124), mm(795), 30 + mm(389), { desk: 'sd12', table: 30 }, { art: 'mixer', o: { ch: 26 }, range: 'SD and S series' });
   R('q5', 'DiGiCo Quantum 5 (on FOH table)', 'deskphoto', mm(1465), mm(838), 30 + mm(458), { desk: 'q5', table: 30 }, { art: 'mixer', o: { ch: 37 }, range: 'Quantum series' });
   R('s31', 'DiGiCo S31 (on table)', 'deskphoto', mm(1023), mm(586), 30 + mm(295), { desk: 's31', table: 30 }, { art: 'mixer', o: { ch: 31 }, range: 'SD and S series' });
-  R('s21', 'DiGiCo S21 (on table)', 'deskphoto', mm(763), mm(586), 30 + mm(295), { desk: 's21', table: 30 }, { art: 'mixer', o: { ch: 21 }, range: 'SD and S series' });
-  R('sd5', 'DiGiCo SD5 (on FOH table)', 'deskphoto', mm(1465), mm(838), 30 + mm(458), { desk: 'sd5', table: 30 }, { art: 'mixer', o: { ch: 37 }, range: 'SD and S series' });
-  R('sd10', 'DiGiCo SD10 (on FOH table)', 'deskphoto', mm(1398), mm(818), 30 + mm(285), { desk: 'sd10', table: 30 }, { art: 'mixer', o: { ch: 37 }, range: 'SD and S series' });
-  R('sd8', 'DiGiCo SD8 (on FOH table)', 'deskphoto', mm(1347), mm(811), 30 + mm(252), { desk: 'sd8', table: 30 }, { art: 'mixer', o: { ch: 37 }, range: 'SD and S series' });
-  R('sd9', 'DiGiCo SD9 (on FOH table)', 'deskphoto', mm(878), mm(785), 30 + mm(262), { desk: 'sd9', table: 30 }, { art: 'mixer', o: { ch: 25 }, range: 'SD and S series' });
-  R('sd11', 'DiGiCo SD11 (on table)', 'deskphoto', mm(496.8), mm(638.7), 30 + mm(253), { desk: 'sd11', table: 30 }, { art: 'mixer', o: { ch: 13 }, range: 'SD and S series' });
+  R('s21', 'DiGiCo S21 (on table)', 'console', mm(763), mm(586), 30 + mm(295), { desk: 'dg-s21', table: 30 }, { art: 'mixer', o: { ch: 21 }, range: 'SD and S series' });
+  R('sd5', 'DiGiCo SD5 (on FOH table)', 'console', mm(1465), mm(838), 30 + mm(458), { desk: 'dg-sd5', table: 30 }, { art: 'mixer', o: { ch: 37 }, range: 'SD and S series' });
+  R('sd10', 'DiGiCo SD10 (on FOH table)', 'console', mm(1398), mm(818), 30 + mm(285), { desk: 'dg-sd10', table: 30 }, { art: 'mixer', o: { ch: 37 }, range: 'SD and S series' });
+  R('sd8', 'DiGiCo SD8 (on FOH table)', 'console', mm(1347), mm(813), 30 + mm(254), { desk: 'dg-sd8', table: 30 }, { art: 'mixer', o: { ch: 37 }, range: 'SD and S series' });
+  R('sd9', 'DiGiCo SD9 (on FOH table)', 'console', mm(878), mm(785), 30 + mm(262), { desk: 'dg-sd9', table: 30 }, { art: 'mixer', o: { ch: 25 }, range: 'SD and S series' });
+  R('sd11', 'DiGiCo SD11 (on table)', 'console', mm(496.8), mm(638.7), 30 + mm(253), { desk: 'dg-sd11', table: 30 }, { art: 'mixer', o: { ch: 13 }, range: 'SD and S series' });
   // These four wear photos of the real desks (Mike's own), see js/models/desks.js
   R('q338', 'DiGiCo Quantum 338 (on FOH table)', 'deskphoto', mm(1595), mm(805), 30 + mm(482), { desk: 'q338', table: 30 }, { art: 'mixer', o: { ch: 38 }, range: 'Quantum series' });
   R('sd7', 'DiGiCo SD7 Quantum (on FOH table)', 'deskphoto', mm(1496), mm(875), 30 + mm(503), { desk: 'sd7', table: 30 }, { art: 'mixer', o: { ch: 52 }, range: 'Quantum series' });
@@ -145,7 +145,7 @@
   R('q338t', 'DiGiCo Quantum 338T theatre (on FOH table)', 'deskphoto', mm(1595), mm(805), 30 + mm(482), { desk: 'q338', table: 30 }, { art: 'mixer', o: { ch: 38 }, range: 'Quantum series' });
   R('q225', 'DiGiCo Quantum 225 (on FOH table)', 'deskphoto', mm(1124), mm(801), 30 + mm(436), { desk: 'q225', table: 30 }, { art: 'mixer', o: { ch: 25 }, range: 'Quantum series' });
   R('q225t', 'DiGiCo Quantum 225T theatre (on FOH table)', 'deskphoto', mm(1124), mm(801), 30 + mm(436), { desk: 'q225', table: 30 }, { art: 'mixer', o: { ch: 25 }, range: 'Quantum series' });
-  R('q225ds', 'DiGiCo Quantum 225DS (on FOH table)', 'deskphoto', mm(1124), mm(801), 30 + mm(436), { desk: 'q225ds', table: 30 }, { art: 'mixer', o: { ch: 25 }, range: 'Quantum series' });
+  R('q225ds', 'DiGiCo Quantum 225DS (on FOH table)', 'console', mm(1124), mm(801), 30 + mm(436), { desk: 'dg-q225ds', table: 30 }, { art: 'mixer', o: { ch: 25 }, range: 'Quantum series' });
   R('q112', 'DiGiCo Quantum 112 (on table)', 'deskphoto', mm(440), mm(575), 30 + mm(324), { desk: 'q112', table: 30 }, { art: 'mixer', o: { ch: 12 }, range: 'Quantum series' });
   R('q7', 'DiGiCo Quantum 7 (on FOH table)', 'deskphoto', mm(1496), mm(875), 30 + mm(503), { desk: 'sd7', table: 30 }, { art: 'mixer', o: { ch: 52 }, range: 'Quantum series' });
 

@@ -27,26 +27,18 @@
     q338: { W: 1595, D: 805, H: 482, cheek: 26, shape: 'q338', body: 0x1c1f25, cheekCol: 0x181a20, cheekMetal: 0.3, tex: 'q338' },
     sd7: { W: 1496, D: 875, H: 503, cheek: 42, shape: 'sd7', body: 0x222327, cheekCol: 0x202125, cheekMetal: 0.25, tex: 'sd7' },
     s5000: { W: 1115.4, D: 728.5, H: 413, cheek: 26, front: 78, wrist: 110, low: [430, 8], up: [330, 55], backUp: 8, body: 0x1c1c1f, cheekCol: 0x2a2a2d, tex: 's5000' },
-    // DiGiCo Quantum range without a photo of Mike's: drawn worksurfaces (original
-    // artwork, no logos) on the measured side shapes. Sizes from DiGiCo's data
-    // sheets.
+    // DiGiCo Quantum range, on the measured side shapes. Sizes from DiGiCo's
+    // data sheets. (The SD range and the Quantum 225DS are drawn: console-digico.js.)
     q852: { W: 1767, D: 1075, H: 607, cheek: 30, shape: 'q852', body: 0x1c1f25, cheekCol: 0x181a20, tex: 'q852', led: '#3dff6a' },
     q638: { W: 1555, D: 957, H: 535, cheek: 28, shape: 'q638', body: 0x1c1f25, cheekCol: 0x181a20, tex: 'q638' },
     q326: { W: 1124, D: 805, H: 482, cheek: 26, shape: 'q326', body: 0x1c1f25, cheekCol: 0x181a20, tex: 'q326' },
     q225: { W: 1124, D: 801, H: 436, cheek: 26, shape: 'q225', body: 0x1c1f25, cheekCol: 0x181a20, tex: 'q225', led: '#3aa0ff' },
-    q225ds: { W: 1124, D: 801, H: 436, cheek: 26, shape: 'q225', body: 0x1c1f25, cheekCol: 0x181a20, paint: { banks: [12, 12, 1], screens: 2, accent: '#ff3f6e' } },
     q112: { W: 440, D: 575, H: 324, cheek: 18, shape: 'q112', body: 0x1c1e23, cheekCol: 0x181a1f, tex: 'q112', led: '#f5d33a' },
     // DiGiCo SD range (sizes from DiGiCo's pages; no side views published, so the
     // profiles follow their angle shots)
     sd12: { W: 1124, D: 795, H: 389, cheek: 24, shape: 'q338', body: 0x1c1e22, cheekCol: 0x2a2d32, cheekMetal: 0.45, hoodCol: 0x8e9298, tex: 'sd12' },
     q5: { W: 1465, D: 838, H: 458, cheek: 34, shape: 'sd5', body: 0x16171a, cheekCol: 0x2b2e33, cheekMetal: 0.5, hoodCol: 0x8e9298, tex: 'q5' },
     s31: { W: 1023, D: 586, H: 295, cheek: 24, shape: 'srail', body: 0x17181c, cheekCol: 0x1d1f23, cheekMetal: 0.4, hoodCol: 0xa9adb3, tex: 's31' },
-    s21: { W: 763, D: 586, H: 295, cheek: 24, shape: 'srail', body: 0x17181c, cheekCol: 0x1d1f23, cheekMetal: 0.4, hoodCol: 0xa9adb3, paint: { banks: [10, 10, 1], screens: 2, accent: '#3aa0ff' } },
-    sd5: { W: 1465, D: 838, H: 458, cheek: 34, shape: 'sd5', body: 0x16171a, cheekCol: 0x15161a, hoodCol: 0x8e9298, paint: { banks: [12, 12, 12, 1], screens: 3, accent: '#3aa0ff' } },
-    sd10: { W: 1398, D: 818, H: 285, cheek: 30, shape: 'flat', body: 0x17181c, cheekCol: 0x1d1f23, cheekMetal: 0.4, paint: { banks: [12, 12, 12, 1], screens: 1, accent: '#3aa0ff' } },
-    sd8: { W: 1347, D: 811, H: 252, cheek: 30, shape: 'flat', body: 0x1a1b1f, cheekCol: 0x9fa3a8, cheekMetal: 0.7, paint: { banks: [12, 12, 12, 1], screens: 1, accent: '#3aa0ff' } },
-    sd9: { W: 878, D: 785, H: 262, cheek: 30, shape: 'flat', body: 0x17181c, cheekCol: 0x9c1d1f, cheekMetal: 0.35, paint: { banks: [24, 1], screens: 1, accent: '#ff4a3a' } },
-    sd11: { W: 496.8, D: 638.7, H: 253, cheek: 22, shape: 'flat', body: 0x17181c, cheekCol: 0x1d1f23, cheekMetal: 0.4, paint: { banks: [12, 1], screens: 1, accent: '#f5c33a' } },
     c1500: { W: 485, D: 665, H: 325, cheek: 20, front: 62, wrist: 120, low: [330, 10], up: [250, 55], backUp: 6, body: 0x1c1c1f, cheekCol: 0x2a2a2d, tex: 'c1500' },
   };
 
@@ -121,24 +113,14 @@
    * breaks for the photo panels; led: [f, v] of a lit strip along the hood.
    */
   const SHAPES = {
-    // low flat desks (SD8, SD9, SD10, SD11): rounded front lip, gently rising
-    // fader deck, screen bay raised at the back
-    flat: {
-      cheek: [[0, 0.3], [0.015, 0.45], [0.05, 0.52], [0.5, 0.62], [0.56, 0.7], [0.94, 0.97], [0.97, 1.0], [1, 0.96], [1, 0.05], [0.97, 0], [0.06, 0], [0.01, 0.12]],
-      body: [[0.06, 0], [0.01, 0.12], [0, 0.29], [0.015, 0.44], 'A', 'B', 'C', [1, 0.95], [1, 0.03]],
-      A: [0.05, 0.5], B: [0.52, 0.6], C: [0.95, 0.94],
-    },
-    // S21 / S31: low desk with a silver rail across the back
+    // S31: low desk with a silver rail across the back
     srail: {
       cheek: [[0, 0.3], [0.015, 0.45], [0.05, 0.52], [0.5, 0.6], [0.56, 0.68], [0.86, 0.9], [0.88, 1.0], [1, 1.0], [1, 0.05], [0.97, 0], [0.06, 0], [0.01, 0.12]],
       body: [[0.06, 0], [0.01, 0.12], [0, 0.29], [0.015, 0.44], 'A', 'B', 'C', [0.87, 0.95], [1, 0.95], [1, 0.03]],
       hood: [[0.86, 0.9], [0.88, 1.0], [1.006, 1.0], [1.006, 0.86], [0.92, 0.86]],
       A: [0.05, 0.5], B: [0.5, 0.6], C: [0.86, 0.88],
     },
-    // SD5: the SD7-style body (nose, sweeping cheeks, rear arm, silver hood)
-    q5: { W: 1465, D: 838, H: 458, cheek: 34, shape: 'sd5', body: 0x16171a, cheekCol: 0x2b2e33, cheekMetal: 0.5, hoodCol: 0x8e9298, tex: 'q5' },
-    s31: { W: 1023, D: 586, H: 295, cheek: 24, shape: 'srail', body: 0x17181c, cheekCol: 0x1d1f23, cheekMetal: 0.4, hoodCol: 0xa9adb3, tex: 's31' },
-    s21: { W: 763, D: 586, H: 295, cheek: 24, shape: 'srail', body: 0x17181c, cheekCol: 0x1d1f23, cheekMetal: 0.4, hoodCol: 0xa9adb3, paint: { banks: [10, 10, 1], screens: 2, accent: '#3aa0ff' } },
+    // Quantum 5: the SD7-style body (nose, sweeping cheeks, rear arm, silver hood)
     sd5: {
       cheek: [[0.27, 0], [0.235, 0.21], [0.1, 0.235], [0.03, 0.26], [0, 0.31], [0.01, 0.38], [0.04, 0.405], [0.3, 0.42], [0.5, 0.48], [0.6, 0.54], [0.75, 0.64], [0.82, 0.71], [0.86, 0.82], [0.88, 0.91], [0.9, 0.97], [0.93, 0.995], [0.97, 0.99], [0.99, 0.95], [0.98, 0.85], [0.955, 0.6], [0.935, 0.35], [0.93, 0]],
       body: [[0.27, 0], [0.235, 0.21], [0.1, 0.235], [0.03, 0.26], [0, 0.31], [0.012, 0.36], [0.035, 0.38], 'A', 'B', 'C', [0.86, 0.935], [0.93, 0.915], [0.93, 0]],
@@ -236,7 +218,7 @@
     if (sh.led) {
       // a thin lit line along the hood's front edge, end to end
       const [lz, ly] = q(sh.led);
-      const ac = new T.Color(sp.led || (sp.paint ? sp.paint.accent : '#2bb8f0'));
+      const ac = new T.Color(sp.led || '#2bb8f0');
       const led = add(shell, new T.CylinderGeometry(0.22, 0.22, w - 1, 8), std(ac.getHex(), 0.3, 0, { emissive: ac.getHex(), emissiveIntensity: 1.6, key: 'led' + ac.getHex() }), 0, ly + 0.1, lz + 0.05);
       led.rotation.z = PI / 2;
     }
@@ -251,20 +233,7 @@
       });
     }
     backPanel(shell, inner, D, H, Math.max(...sh.body.filter((p) => typeof p !== 'string').map((p) => p[0])), Z, Y);
-    const P = sp.paint;
     const kit = S.consoleKit;
-    if (P && kit && kit.digico) {
-      // no photo of this desk: an original drawn surface with real knobs, caps and screens
-      const wmm = sp.W - sp.cheek * 2;
-      const run = (a, b) => Math.hypot((b[0] - a[0]) * D, (b[1] - a[1]) * H);
-      const lay = (a, b, key, layout) => {
-        const [z1, y1] = q(a), [z2, y2] = q(b);
-        kit.deck(shell, { width: inner, z1, y1, z2, y2, wmm, lmm: run(a, b), unit: Z(1), key: o.desk + key, lod: o.lod, layout: (C) => layout(C, P) });
-      };
-      lay(sh.A, sh.B, '#faders', kit.digico.faders);
-      lay(sh.B, sh.C, '#screens', kit.digico.screens);
-      return;
-    }
     panel(shell, sp.tex + '-faders', inner, ...q(sh.A), ...q(sh.B));
     panel(shell, sp.tex + '-screens', inner, ...q(sh.B), ...q(sh.C));
     if (sh.M) panel(shell, sp.tex + '-meters', inner, ...q(sh.C), ...q(sh.M));
