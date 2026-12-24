@@ -408,6 +408,9 @@
     sans: { font: '800 {s}px "Arial Rounded MT Bold","Helvetica Rounded","Arial Black","DejaVu Sans",sans-serif', fill: '#ffffff', stroke: null },
     block: { font: '700 {s}px Georgia,"Times New Roman","DejaVu Serif",serif', fill: '#efe6cf', stroke: 'rgba(0,0,0,0.5)' },
     gold: { font: '700 {s}px Georgia,"Times New Roman","DejaVu Serif",serif', fill: 'gold', stroke: 'rgba(30,18,0,0.85)' },
+    // headstock lettering: dark script on bare maple, pale script on black
+    ink: { font: '{s}px SPSender,"Segoe Script",cursive', fill: '#14100e', stroke: null },
+    pearl: { font: '{s}px SPBampeg,"Segoe Script",cursive', fill: '#efe9d8', stroke: null },
   };
   // load the embedded badge fonts; once in, repaint any badges drawn with a fallback font
   const badgeRedraws = [];

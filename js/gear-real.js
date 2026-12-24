@@ -58,15 +58,15 @@
   C('Guitars');
   R('lespaul', 'Gibson Les Paul Standard (cherry sunburst)', 'guitar', 13, 39.25, 42, { type: 'lespaul' }, { art: 'guitar' });
   R('lespaul-gold', 'Gibson Les Paul (honey burst)', 'guitar', 13, 39.25, 42, { type: 'lespaul', finish: 'honey' }, { art: 'guitar' });
-  R('strat', 'Fender Stratocaster (3-tone sunburst)', 'guitar', 12.75, 39, 42, { type: 'strat' }, { art: 'guitar' });
-  R('strat-white', 'Fender Stratocaster (Olympic white)', 'guitar', 12.75, 39, 42, { type: 'strat', finish: 'white', guard: 'tort', board: 'rosewood' }, { art: 'guitar' });
-  R('strat-black', 'Fender Stratocaster (black)', 'guitar', 12.75, 39, 42, { type: 'strat', finish: 'black', guard: 'white' }, { art: 'guitar' });
-  R('tele', 'Fender Telecaster (butterscotch blonde)', 'guitar', 12.75, 38.25, 42, { type: 'tele' }, { art: 'guitar' });
+  R('strat', 'Fender Stratocaster (3-tone sunburst)', 'guitar', 13.25, 39, 42, { type: 'strat' }, { art: 'guitar' });
+  R('strat-white', 'Fender Stratocaster (Olympic white)', 'guitar', 13.25, 39, 42, { type: 'strat', finish: 'white', guard: 'tort', board: 'rosewood' }, { art: 'guitar' });
+  R('strat-black', 'Fender Stratocaster (black)', 'guitar', 13.25, 39, 42, { type: 'strat', finish: 'black', guard: 'white' }, { art: 'guitar' });
+  R('tele', 'Fender Telecaster (butterscotch blonde)', 'guitar', 13, 38.25, 42, { type: 'tele' }, { art: 'guitar' });
   R('j45', 'Gibson J-45 acoustic (sunburst)', 'guitar', 16, 40.5, 44, { type: 'acoustic' }, { art: 'acoustic', ...IN(['Acoustic Gtr', 'DI', '']) });
 
   C('Bass');
   R('pbass', 'Fender Precision Bass (3-tone sunburst)', 'guitar', 13.3, 46.25, 46, { type: 'pbass' }, { art: 'bass', ...IN(['Bass DI', 'DI', '']) });
-  R('jbass', 'Fender Jazz Bass (black)', 'guitar', 13.3, 46.25, 46, { type: 'jbass' }, { art: 'bass', ...IN(['Bass DI', 'DI', '']) });
+  R('jbass', 'Fender Jazz Bass (black)', 'guitar', 14.7, 46.25, 46, { type: 'jbass' }, { art: 'bass', ...IN(['Bass DI', 'DI', '']) });
   R('svt810', 'Ampeg SVT-810E 8×10 cab', 'cab810', 26, 16, 48, {}, { art: 'cab', o: { label: '8×10' }, ...IN(['Bass Amp', 'Dynamic', 'Short boom']) });
   R('svtcl', 'Ampeg SVT-CL head', 'bass-head', 24.5, 11.5, 10.5, {}, { art: 'head', ...IN(['Bass DI', 'DI', '']) });
   R('svt-rig', 'Ampeg SVT-CL on SVT-810E', 'bassrig', 26, 16, 58.5, {}, { art: 'cab', o: { label: 'SVT' }, ...IN(['Bass DI', 'DI', ''], ['Bass Amp', 'Dynamic', 'Short boom']) });
@@ -213,11 +213,12 @@
   use('gtr-electric-2', 'guitar', { type: 'lespaul' });
   use('Electric guitar', 'guitar', { type: 'lespaul' });
   use('Guitar synth', 'guitar', { type: 'strat', finish: 'black' });
-  ['gtr-acoustic', 'Acoustic guitar'].forEach((id) => use(id, 'guitar', { type: 'acoustic' }));
+  ['gtr-acoustic', 'Acoustic guitar'].forEach((id) => use(id, 'guitar', { type: 'dread' }));
   ['gtr-12', 'Twelve-string guitar'].forEach((id) => use(id, 'guitar', { type: 'twelve' }));
+  use('g-twelve-string-guitar', 'guitar', { type: 'twelve' }, { w: 16.5 });
   use('gtr-classical', 'guitar', { type: 'classical' });
   use('bass', 'guitar', { type: 'pbass' });
-  use('bass-5', 'guitar', { type: 'jbass' });
+  use('bass-5', 'guitar', { type: 'jbass' }, { w: 15 });
   use('Electric bass', 'guitar', { type: 'pbass' });
 
   use('combo-112', 'combo-blackface', { knobs: 9, spk: '112' });
@@ -432,12 +433,13 @@
   ['viola', 'g-viola'].forEach((id) => use(id, 'fiddle', { kind: 'viola' }));
   ['cello', 'g-cello'].forEach((id) => use(id, 'fiddle', { kind: 'cello' }));
   ['upright-bass', 'g-upright-double-bass'].forEach((id) => use(id, 'fiddle', { kind: 'bass' }));
-  ['mandolin', 'g-mandolin'].forEach((id) => use(id, 'plucked', { kind: 'mandolin' }));
-  ['ukulele', 'g-ukulele'].forEach((id) => use(id, 'plucked', { kind: 'ukulele' }));
-  ['banjo', 'g-banjo'].forEach((id) => use(id, 'plucked', { kind: 'banjo' }));
-  ['charango', 'cuatro', 'tiple', 'balalaika', 'saz', 'lute', 'citole', 'guitarron', 'tumbi', 'sitar'].forEach((k) => use('g-' + k, 'plucked', { kind: k }));
-  use('g-resonator-guitar', 'plucked', { kind: 'resonator' });
-  use('bass-acoustic', 'plucked', { kind: 'abass' });
+  ['mandolin', 'g-mandolin'].forEach((id) => use(id, 'guitar', { type: 'mandolin' }));
+  ['ukulele', 'g-ukulele'].forEach((id) => use(id, 'guitar', { type: 'ukulele' }));
+  ['banjo', 'g-banjo'].forEach((id) => use(id, 'guitar', { type: 'banjo' }));
+  ['charango', 'cuatro', 'tiple', 'balalaika', 'saz', 'lute', 'citole', 'tumbi', 'sitar'].forEach((k) => use('g-' + k, 'plucked', { kind: k }));
+  use('g-guitarron', 'guitar', { type: 'guitarron' });
+  use('g-resonator-guitar', 'guitar', { type: 'reso' }, { w: 14.5 });
+  use('bass-acoustic', 'guitar', { type: 'abass' });
   use('g-lap-steel', 'lapsteel');
   use('g-pedal-steel', 'pedalsteel');
   ['g-cimbalom', 'g-dulcimer-on-table-stand'].forEach((id) => use(id, 'cimbalom'));

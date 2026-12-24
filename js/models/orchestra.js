@@ -170,6 +170,9 @@
     abass: { shape: 'eight', W: 17, B: 20.5, L: 45, t: 4.6, c: 0xa96a2c, heads: 4 },
   };
   function plucked(kind) {
+    // the common ones are built in full in guitars.js
+    const gp = S.guitarParts, real = gp && gp.SPEC[kind];
+    if (real) return { g: gp.guitar({ ...real }), sp: { L: real.L, B: real.BL, t: real.t, W: real.W } };
     const sp = PLUCK[kind] || PLUCK.mandolin;
     const g = new T.Group();
     const mat = M('pluck|' + kind, () => new T.MeshPhysicalMaterial({ color: sp.c, map: tex('maple'), roughness: 0.3, clearcoat: 1 }));
@@ -834,62 +837,17 @@
   // Cimbalom / hammered dulcimer: trapezoid box on legs, strings across
   // Lap steel: flat solid body played lying on the lap or a stand; no frets, painted
   // position markers, one pickup, 6 strings. Real ~ 30" x 8", body ~1.4" thick. Lies flat (+z = head).
-  S.define('lapsteel', {
-    build(g, o, w, h, d) {
-      const L = Math.min(d, 33), W = Math.min(w, 8.5);
-      const body = std(o.color || 0xe9e2cf, 0.35, 0, { key: 'lapsteelBody' });
-      const dark = std(0x111111, 0.4, 0, { key: 'lapsteelDark' });
-      const t = 1.4;
-      const sh = new T.Shape();
-      const bw = W / 2, nw = W * 0.3;
-      // body at -z (wide, rounded tail), long narrow neck towards +z
-      sh.moveTo(-bw, -L / 2 + 2);
-      sh.quadraticCurveTo(-bw, -L / 2, -bw + 2, -L / 2);
-      sh.lineTo(bw - 2, -L / 2);
-      sh.quadraticCurveTo(bw, -L / 2, bw, -L / 2 + 2);
-      sh.lineTo(bw, -L * 0.1);
-      sh.quadraticCurveTo(bw, L * 0.02, nw, L * 0.08);
-      sh.lineTo(nw, L / 2 - 6);
-      sh.lineTo(bw * 0.85, L / 2 - 4.5);
-      sh.lineTo(bw * 0.85, L / 2);
-      sh.lineTo(-bw * 0.85, L / 2);
-      sh.lineTo(-bw * 0.85, L / 2 - 4.5);
-      sh.lineTo(-nw, L / 2 - 6);
-      sh.lineTo(-nw, L * 0.08);
-      sh.quadraticCurveTo(-bw, L * 0.02, -bw, -L * 0.1);
-      sh.lineTo(-bw, -L / 2 + 2);
-      const geo = new T.ExtrudeGeometry(sh, { depth: t, bevelEnabled: true, bevelSize: 0.2, bevelThickness: 0.2, bevelSegments: 2, curveSegments: 16 });
-      geo.rotateX(PI / 2);
-      add(g, geo, body, 0, t + 0.2, 0);
-      // fretboard: black plate with painted lines and dots
-      const fb = M('lapFb', () => new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, map: canvasTex('lapFb', 64, 512, (c, cw, ch) => {
-        c.fillStyle = '#141414'; c.fillRect(0, 0, cw, ch);
-        c.fillStyle = '#e9e2cf';
-        let y = 0;
-        for (let i = 0; i < 24; i++) { y = ch * (1 - Math.pow(2, -i / 12)) * 1.3; if (y > ch) break; c.fillRect(0, ch - y - 1, cw, 2); if ([3, 5, 7, 9, 12, 15, 17, 19, 21].includes(i)) { c.beginPath(); c.arc(cw / 2, ch - y + 10, 4, 0, 7); c.fill(); } }
-      }) }));
-      const fbm = add(g, new T.PlaneGeometry(nw * 2 - 0.3, L * 0.42), fb, 0, t + 0.42, L * 0.08 + L * 0.21);
-      fbm.rotation.x = -PI / 2;
-      fbm.rotation.z = PI;
-      // pickup, bridge, knobs, head tuners, strings
-      box(g, W * 0.6, 0.35, 1.2, dark, 0, t + 0.55, -L * 0.22);
-      box(g, W * 0.5, 0.5, 0.9, MAT.chrome(), 0, t + 0.6, -L * 0.36);
-      [[-bw * 0.6, -L * 0.42], [bw * 0.6, -L * 0.42]].forEach(([x, z]) => cyl(g, 0.55, 0.55, 0.6, dark, x, t + 0.4, z, 16));
-      for (let i = 0; i < 6; i++) {
-        const sx = (i - 2.5) * 0.36;
-        box(g, 0.04, 0.04, L * 0.78, std(0xcfcfcf, 0.3, 1, { key: 'str' }), sx, t + 0.75, L * 0.02);
-        cyl(g, 0.35, 0.35, 0.6, MAT.chrome(), (i < 3 ? -1 : 1) * (bw * 0.85 + 0.4), t - 0.2, L / 2 - 1 - (i % 3) * 1.3, 8).rotation.z = PI / 2;
-      }
-      if (h > 6) [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => rod(g, [sx * W * 0.3, 0, sz * L * 0.3], [sx * W * 0.3, t + 0.2, sz * L * 0.3], 0.3, MAT.satin()));
-    },
-  });
 
   // Pedal steel (single or double 10): lacquered body on four legs at ~26", strings along x,
   // changer at the right end, keyhead at the left, pedal bar with pedals hanging to the floor
   // and knee levers under the body. Player sits behind it (-z).
   S.define('pedalsteel', {
-    build(g, o, w, h, d) {
+    build(root, o, w, h, d) {
       const L = Math.min(w, 40), Dd = Math.min(d, 20) * 0.6;
+      // body set towards the front so the pedals behind it stay inside the footprint
+      const g = new T.Group();
+      g.position.z = Math.max(0, Dd * 0.35 + 9.2 - d / 2);
+      root.add(g);
       const lac = M('psLac', () => new T.MeshPhysicalMaterial({ color: o.color || 0x3a0d10, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.1 }));
       const alu = MAT.brushed ? MAT.brushed() : MAT.chrome();
       const top = h - 3.2;

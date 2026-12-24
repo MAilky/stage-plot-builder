@@ -34,40 +34,54 @@
     },
   });
 
-  // A-frame rack with padded slots, guitars optional
+  // Multi-guitar rack: two side frames, foam-sleeved rails the bodies sit on and
+  // a padded top rail with a pair of fingers round each neck. Guitars optional.
   S.define('guitarrack', {
     build(g, o, w, h, d) {
       const n = o.n || 5;
-      const m = MAT.satin();
-      const foam = std(0x111111, 0.95, 0, { key: 'foam' });
-      // base bar with foam cradle slots, back rail with neck slots
-      boxB(g, w, 3, 7, m, 0, 1, d / 2 - 4);
-      boxB(g, w - 1, 1.6, 6, foam, 0, 4, d / 2 - 4);
-      const backY = Math.min(h, 28);
-      boxB(g, w, 1.6, 2, m, 0, backY - 1.6, -d / 2 + 2);
-      boxB(g, w - 1, 1.2, 2.2, foam, 0, backY, -d / 2 + 2);
-      [-1, 1].forEach((sx) => {
-        const x = sx * (w / 2 - 0.6);
-        rod(g, [x, 1, d / 2 - 1], [x, backY, -d / 2 + 2], 0.55, m);
-        rod(g, [x, 1, -d / 2 + 1], [x, backY, -d / 2 + 2], 0.55, m);
-        rod(g, [x, 1, d / 2 - 1], [x, 1, -d / 2 + 1], 0.55, m);
+      const m = MAT.satin(), foam = std(0x131313, 0.95, 0, { key: 'foam' }), foot = MAT.rubber();
+      const H = Math.min(h, 30) - 0.8, zf = d / 2 - 1.2, zb = -d / 2 + 1.6;
+      const X = w / 2 - 0.8, slot = (X * 2 - 0.8) / n;
+      const rail = (y, z, r, mat) => rod(g, [-X, y, z], [X, y, z], r, mat);
+      [-X, X].forEach((x) => {
+        rod(g, [x, 0.8, zf], [x, 0.8, zb - 0.6], 0.55, m);
+        rod(g, [x, 0.8, zf - 1.0], [x, 5.4, zf - 2.0], 0.55, m);
+        rod(g, [x, 0.8, zb + 3.2], [x, H, zb], 0.55, m);
+        rod(g, [x, 0.8, zb - 0.6], [x, H * 0.55, zb + 1.3], 0.45, m);
+        sphere(g, 0.75, foot, x, 0.8, zf);
+        sphere(g, 0.75, foot, x, 0.8, zb - 0.6);
+        sphere(g, 0.6, foot, x, H, zb);
       });
+      rail(5.4, zf - 2.0, 0.45, m);
+      rail(3.6, -0.6, 0.45, m);
+      rail(H, zb, 0.5, m);
+      rail(H * 0.55, zb + 1.3, 0.35, m);
       for (let i = 0; i < n; i++) {
-        const x = -w / 2 + (w / n) * (i + 0.5);
-        boxB(g, 0.5, 2.2, 6.2, m, x + w / n / 2, 4, d / 2 - 4);
-        if (o.guitars) {
-          const sub = new T.Group();
-          sub.position.set(x, 0, 0);
-          sub.rotation.y = PI / 2;
-          g.add(sub);
-          const gt = S.guitarParts.SPEC[['strat', 'lespaul', 'tele', 'pbass', 'acoustic'][i % 5]];
-          const gr = new T.Group();
-          S.guitarParts.build(gr, { type: ['strat', 'lespaul', 'tele', 'pbass', 'acoustic'][i % 5] }, gt.W, h, gt.L, 'plan');
-          gr.rotation.x = -PI / 2 + 0.35; // stood up, leaning back on the rail
-          gr.position.set(0, 4, d / 2 - 4);
-          g.add(gr);
-          gr.position.x = x;
+        const x = -X + 0.4 + slot * (i + 0.5), half = slot * 0.36;
+        rod(g, [x - half, 5.4, zf - 2.0], [x + half, 5.4, zf - 2.0], 0.85, foam);
+        rod(g, [x - half, 3.6, -0.6], [x + half, 3.6, -0.6], 0.8, foam);
+        [-1.15, 1.15].forEach((dx) => {
+          rod(g, [x + dx, H, zb], [x + dx, H + 0.35, zb + 2.3], 0.42, foam);
+          sphere(g, 0.44, foam, x + dx, H + 0.35, zb + 2.3);
+        });
+        if (o.guitars && S.guitarParts) {
+          // turned side-on, the neck resting between its two fingers
+          const type = ['strat', 'lespaul', 'tele', 'pbass', 'dread'][i % 5];
+          const sp = S.guitarParts.SPEC[type];
+          const inst = S.guitarParts.guitar({ ...sp });
+          inst.rotation.y = PI / 2;
+          const lean = new T.Group();
+          lean.add(inst);
+          lean.rotation.x = -Math.atan((1 - zb - 1.4) / (H - 5));
+          lean.position.set(x - sp.t / 2, 5.0, 1);
+          lean.scale.setScalar(Math.min(1, (H + 14) / sp.L));
+          g.add(lean);
         }
+      }
+      for (let i = 0; i <= n; i++) {
+        const x = -X + 0.4 + slot * i;
+        rod(g, [x, 5.4, zf - 2.0], [x, 7.6, zf - 1.6], 0.45, foam);
+        sphere(g, 0.47, foam, x, 7.6, zf - 1.6);
       }
     },
   });
