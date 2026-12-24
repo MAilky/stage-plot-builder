@@ -738,7 +738,10 @@
       renderer.setSize(px * ss, px * ss, false);
       // models with a light version (the drawn consoles) use it for the tiles
       const lod = REG[def.model].lod;
-      const g = make(def, lod ? { ...def, mo: { ...def.mo, lod: 'thumb' } } : def, '3d');
+      // a desk's tile shows the desk itself: no table, seen from over the operator
+      const desk = def.model === 'console' || def.model === 'deskphoto';
+      const it = desk ? { ...def, h: Math.max(1, def.h - ((def.mo && def.mo.table) || 0)), mo: { ...def.mo, table: 0, mount: 'none' } } : def;
+      const g = make(def, lod ? { ...it, mo: { ...it.mo, lod: 'thumb' } } : it, '3d');
       scene.add(g);
       const box = new T.Box3().setFromObject(g);
       const sph = box.getBoundingSphere(new T.Sphere());
@@ -758,10 +761,26 @@
       pr.key.intensity = 0;
       catcher.position.set(sph.center.x, Math.max(0.01, box.min.y + 0.01), sph.center.z);
       const cam = new T.OrthographicCamera(-sph.radius, sph.radius, sph.radius, -sph.radius, 0.1, sph.radius * 20);
-      const dir = new T.Vector3(0.5, 0.55, REG[def.model].faceBack ? -1 : 1).normalize();
+      const dir = desk ? new T.Vector3(0.22, 0.9, 0.62).normalize() : new T.Vector3(0.5, 0.55, REG[def.model].faceBack ? -1 : 1).normalize();
       cam.position.copy(sph.center).addScaledVector(dir, sph.radius * 6);
       cam.lookAt(sph.center);
       cam.zoom = 1.08;
+      if (desk) {
+        // wide, low things: fill the tile with what the camera actually sees
+        cam.updateMatrixWorld(true);
+        const seen = new T.Box2(), p = new T.Vector3();
+        for (let i = 0; i < 8; i++) {
+          p.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(cam.matrixWorldInverse);
+          seen.expandByPoint(new T.Vector2(p.x, p.y));
+        }
+        const half = Math.max(seen.max.x - seen.min.x, seen.max.y - seen.min.y) * 0.5, c = seen.getCenter(new T.Vector2());
+        cam.left = c.x - half;
+        cam.right = c.x + half;
+        cam.top = c.y + half;
+        cam.bottom = c.y - half;
+        cam.zoom = 1.02;
+        catcher.material.opacity = 0.22;
+      }
       cam.updateProjectionMatrix();
       renderer.setClearColor(0x000000, 0);
       renderer.render(scene, cam);

@@ -56,7 +56,8 @@
     canvas.height = Math.max(8, Math.round(lmm * ppm));
     const c = canvas.getContext('2d');
     c.scale(canvas.width / wmm, canvas.height / lmm);
-    const P = { w: wmm, l: lmm, c, canvas, r: rng(seed), knobs: [], caps: [], screens: [], slabs: [] };
+    const P = { w: wmm, l: lmm, c, canvas, r: rng(seed), knobs: [], caps: [], screens: [], slabs: [], k: 1 };
+    let depth = 0; // how many P.plan frames we are inside
 
     P.rect = (x, y, w, h, col, rad) => {
       c.fillStyle = col;
@@ -93,7 +94,7 @@
       c.stroke();
     };
     P.text = (x, y, s, size, col, align = 'center', weight = 600) => {
-      if (size * ppm < 2.6) return; // too small to read at this detail level
+      if (size * P.k * ppm < 2.6) return; // too small to read at this detail level
       c.fillStyle = col;
       c.font = `${weight} ${size}px ${FONT}`;
       c.textAlign = align;
@@ -221,6 +222,29 @@
     P.slab = (x, y, w, h, t, col) => {
       P.rect(x + 2, y + 4, w, h, 'rgba(0,0,0,0.5)', 3);
       P.slabs.push({ x, y, w, h, t, col });
+    };
+    // Draw in another frame: (u, v) lands at (tx + u * sx, ty + v * sy). Desks
+    // traced from above use this, so one drawing covers every slope. 3D parts
+    // that fall outside this deck are left for the deck they belong to.
+    P.plan = (tx, ty, sx, sy, draw) => {
+      const from = [P.knobs.length, P.caps.length, P.screens.length, P.slabs.length];
+      c.save();
+      c.translate(tx, ty);
+      c.scale(sx, sy);
+      const was = P.k;
+      P.k = was * sx;
+      depth++;
+      draw(P);
+      depth--;
+      P.k = was;
+      c.restore();
+      const X = (x) => tx + x * sx, Y = (y) => ty + y * sy;
+      // frames can be nested: only the outermost knows where the deck ends
+      const keep = (list, i, map, mid) => list.splice(i, list.length - i, ...list.slice(i).map(map).filter((p) => depth || (mid(p) >= 0 && mid(p) < lmm)));
+      keep(P.knobs, from[0], (k) => ({ ...k, x: X(k.x), y: Y(k.y), r: k.r * sx, h: k.h * sx, z: k.z * sx }), (p) => p.y);
+      keep(P.caps, from[1], (k) => ({ ...k, x: X(k.x), y: Y(k.y), w: k.w * sx, l: k.l * sy, h: k.h * sx }), (p) => p.y);
+      keep(P.screens, from[2], (k) => ({ ...k, x: X(k.x), y: Y(k.y), w: k.w * sx, h: k.h * sy, b: k.b * sx, raise: k.raise * sx }), (p) => p.y + p.h / 2);
+      keep(P.slabs, from[3], (k) => ({ ...k, x: X(k.x), y: Y(k.y), w: k.w * sx, h: k.h * sy, t: k.t * sx }), (p) => p.y + p.h / 2);
     };
     P.ppm = ppm;
     return P;
@@ -404,6 +428,260 @@
       for (let i = 0; i < n; i++) {
         meter(cw * i + cw * 0.2, H * 0.07, cw * 0.6, H * 0.72, 0.25 + r() * 0.65);
         R(cw * i + 1, H * 0.84, cw - 2, H * 0.11, channel(i + (s.seed || 0)).col);
+      }
+      return;
+    }
+    if (s.page === 'ahproc') {
+      // A&H processing view: blue EQ plot with coloured bands, four band boxes below
+      R(0, 0, W, H, '#c9cfd8');
+      R(0, 0, W, H * 0.085, '#3b414c');
+      for (let i = 0; i < 9; i++) R(W * 0.06 + i * W * 0.092, H * 0.016, W * 0.082, H * 0.055, i === 3 ? '#3cc8ff' : '#59606c');
+      R(0, H * 0.085, W * 0.11, H * 0.72, '#aab4c4');
+      R(W * 0.015, H * 0.12, W * 0.08, H * 0.09, '#37d64a');
+      R(W * 0.015, H * 0.26, W * 0.08, H * 0.12, '#f3f4f6');
+      R(W * 0.015, H * 0.44, W * 0.08, H * 0.1, '#37d64a');
+      R(W * 0.015, H * 0.6, W * 0.08, H * 0.12, '#1d2430');
+      meter(W * 0.93, H * 0.12, W * 0.04, H * 0.62, 0.3 + r() * 0.4);
+      const gx = W * 0.125, gy = H * 0.11, gw = W * 0.79, gh = H * 0.47;
+      const g = c.createLinearGradient(0, gy, 0, gy + gh);
+      g.addColorStop(0, '#1f5fd0');
+      g.addColorStop(1, '#63b4f4');
+      R(gx, gy, gw, gh, g);
+      c.fillStyle = 'rgba(255,255,255,0.22)';
+      for (let i = 1; i < 10; i++) c.fillRect(gx + (gw * i) / 10, gy, 0.5, gh);
+      for (let i = 1; i < 5; i++) c.fillRect(gx, gy + (gh * i) / 5, gw, 0.5);
+      [['#8b5cf6', 0.16], ['#5fe0ff', 0.45], ['#3b6ef0', 0.68], ['#e4573d', 0.86]].forEach(([col, x]) => {
+        c.fillStyle = alpha(col, 0.85);
+        c.beginPath();
+        c.ellipse(gx + gw * x, gy + gh, gw * 0.13, gh * (0.18 + r() * 0.12), 0, PI, 2 * PI);
+        c.fill();
+      });
+      c.strokeStyle = '#ffffff';
+      c.lineWidth = Math.max(1, H * 0.008);
+      c.beginPath();
+      const notch = 0.55 + r() * 0.2;
+      for (let i = 0; i <= 50; i++) {
+        const x = i / 50, y = 0.42 + 0.33 * Math.exp(-(((x - notch) / 0.05) ** 2)) - 0.12 * Math.exp(-(((x - 0.25) / 0.12) ** 2));
+        const px = gx + gw * x, py = gy + gh * y;
+        if (i) c.lineTo(px, py);
+        else c.moveTo(px, py);
+      }
+      c.stroke();
+      R(gx, gy + gh + 2, gw, H * 0.2, '#e8ebf0');
+      for (let i = 0; i < 4; i++) {
+        const x = gx + (gw / 4) * i + 3;
+        R(x, gy + gh + 5, gw / 4 - 6, H * 0.18, '#f7f8fa');
+        for (let k = 0; k < 3; k++) R(x + 3 + k * (gw / 12 - 2), gy + gh + H * 0.13, gw / 12 - 6, H * 0.05, k === 1 ? '#3cc8ff' : '#9aa6b8');
+      }
+      ['#8b5cf6', '#37c6e8', '#3b6ef0', '#e83e9a'].forEach((col, i) => {
+        const x = (W / 4) * i;
+        R(x + 1, H * 0.81, W / 4 - 2, H * 0.18, '#151a24');
+        R(x + 1, H * 0.81, W / 4 - 2, H * 0.045, col);
+        arc(x + W / 16 + 4, H * 0.93, Math.min(W / 30, H * 0.05), '#ff6a7a', 0.3 + r() * 0.5);
+        arc(x + W / 8 + W / 16, H * 0.93, Math.min(W / 30, H * 0.05), '#d6f25a', 0.3 + r() * 0.5);
+      });
+      return;
+    }
+    if (s.page === 'ahmeters') {
+      // the second screen: the whole input list metering
+      R(0, 0, W, H, '#c3cbd8');
+      R(0, 0, W, H * 0.085, '#3b414c');
+      for (let i = 0; i < 8; i++) R(W * 0.04 + i * W * 0.11, H * 0.016, W * 0.1, H * 0.055, i === 1 ? '#3cc8ff' : '#59606c');
+      R(W * 0.02, H * 0.11, W * 0.84, H * 0.62, '#2a5fae');
+      for (let row = 0; row < 2; row++)
+        for (let i = 0; i < 32; i++) meter(W * 0.035 + (W * 0.81 * i) / 32, H * (0.14 + row * 0.3), (W * 0.81) / 46, H * 0.25, 0.15 + r() * 0.75);
+      for (let i = 0; i < 6; i++) R(W * 0.88, H * (0.12 + i * 0.1), W * 0.1, H * 0.075, ['#59606c', '#3cc8ff', '#59606c', '#d6478a', '#59606c', '#8b5cf6'][i]);
+      R(0, H * 0.76, W, H * 0.24, '#11161f');
+      for (let i = 0; i < 40; i++) meter((W / 40) * i + 1.5, H * 0.785, W / 40 - 3, H * 0.19, 0.3 + r() * 0.65);
+      return;
+    }
+    if (s.page === 'x32home' || s.page === 'rta') {
+      // the X32 family home page (pale blue processing blocks) or its spectrogram
+      const rta = s.page === 'rta';
+      R(0, 0, W, H, rta ? '#1c2a4a' : '#9ac2ea');
+      R(0, 0, W, H * 0.17, '#111a30');
+      R(W * 0.02, H * 0.025, H * 0.12, H * 0.12, '#2f6fd0');
+      R(W * 0.02 + H * 0.13, H * 0.02, H * 0.025, H * 0.13, '#e8e236');
+      txt(W * 0.17, H * 0.055, '01  My Scene', H * 0.075, '#ffa21f', 'left');
+      for (let i = 0; i < 3; i++) R(W * (0.43 + i * 0.13), H * 0.035, W * 0.11, H * 0.045, '#3a63b8');
+      txt(W * 0.94, H * 0.07, rta ? '10:09' : '12:19', H * 0.085, '#ffa21f');
+      for (let i = 0; i < 6; i++) R(W * (0.02 + i * 0.1), H * 0.115, W * 0.095, H * 0.055, i === 0 ? '#9ac2ea' : '#2b3c63');
+      if (rta) {
+        const gx = W * 0.025, gy = H * 0.2, gw = W * 0.95, gh = H * 0.45;
+        R(gx, gy, gw, gh, '#141a5c');
+        const cols = ['#24329a', '#1f7fb4', '#2fc06a', '#d8e23a', '#ffb02e'];
+        for (let i = 0; i < 90; i++) {
+          const x = gx + (gw * i) / 90, peak = Math.exp(-(((i - 20) / 12) ** 2)) + 0.75 * Math.exp(-(((i - 46) / 9) ** 2)) + 0.35 * Math.exp(-(((i - 70) / 14) ** 2));
+          for (let k = 0; k < 14; k++) {
+            const v = peak * (0.55 + r() * 0.65);
+            if (v > 0.12) R(x, gy + (gh * k) / 14, gw / 90 + 0.3, gh / 14 + 0.3, alpha(cols[Math.min(4, Math.floor(v * 4.6))], Math.min(1, 0.25 + v)));
+          }
+        }
+        ['20', '100', '1k', '10k', '20k'].forEach((t, i) => txt(gx + gw * (0.02 + i * 0.24), gy + gh + H * 0.035, t, H * 0.045, '#cfd8ee'));
+        R(0, H * 0.72, W, H * 0.28, '#b9c2d4');
+        for (let i = 0; i < 6; i++) {
+          const x = W * (0.012 + i * 0.165);
+          R(x, H * 0.75, W * 0.15, H * 0.22, '#e9edf4');
+          arc(x + W * 0.035, H * 0.84, Math.min(W * 0.022, H * 0.05), '#2b3c63', 0.2 + r() * 0.7);
+          R(x + W * 0.07, H * 0.81, W * 0.065, H * 0.04, '#7b879e');
+          R(x + W * 0.008, H * 0.915, W * 0.134, H * 0.04, '#ffd23a');
+        }
+      } else {
+        const blocks = [[0.02, 0.1], [0.13, 0.14], [0.28, 0.07], [0.36, 0.2], [0.57, 0.16], [0.74, 0.08]];
+        blocks.forEach(([x, w], i) => {
+          R(W * x, H * 0.2, W * w, H * 0.45, '#c4dcf4');
+          R(W * x, H * 0.2, W * w, H * 0.065, '#5c8fd0');
+          txt(W * (x + w / 2), H * 0.235, ['In', 'Gate', 'Ins', 'EQ', 'Dynamics', 'Out'][i], H * 0.05, '#0d1426');
+          if (i === 1 || i === 3 || i === 4) {
+            R(W * (x + 0.008), H * 0.28, W * (w - 0.016), H * 0.22, '#10172a');
+            if (i === 3) curve(c, W * (x + 0.008), H * 0.29, W * (w - 0.016), H * 0.2, r, '#ffc52e', true);
+            else {
+              c.strokeStyle = '#ff5a36';
+              c.lineWidth = Math.max(0.8, H * 0.012);
+              c.beginPath();
+              c.moveTo(W * (x + 0.012), H * 0.49);
+              c.quadraticCurveTo(W * (x + w * 0.45), H * 0.47, W * (x + w * 0.62), H * 0.33);
+              c.lineTo(W * (x + w - 0.012), H * 0.3);
+              c.stroke();
+            }
+            R(W * (x + 0.015), H * 0.52, W * (w - 0.03), H * 0.045, '#ffd23a');
+            arc(W * (x + w / 2), H * 0.61, H * 0.028, '#10172a', 0.3 + r() * 0.5);
+          } else
+            for (let k = 0; k < 4; k++) R(W * (x + 0.01), H * (0.29 + k * 0.085), W * (w - 0.02), H * 0.055, k === 0 && i === 0 ? '#ff9b1f' : '#f2f5fa');
+        });
+        R(W * 0.83, H * 0.2, W * 0.155, H * 0.45, '#10172a');
+        for (let i = 0; i < 12; i++) R(W * 0.845, H * (0.215 + i * 0.035), W * (0.04 + r() * 0.08), H * 0.02, '#ffc52e');
+        R(W * 0.02, H * 0.67, W * 0.96, H * 0.07, '#dbe8f7');
+        txt(W * 0.075, H * 0.707, 'SAFE  DCA', H * 0.045, '#0d1426');
+        for (let i = 0; i < 14; i++) R(W * (0.17 + i * 0.05 + (i > 7 ? 0.11 : 0)), H * 0.682, W * 0.034, H * 0.046, i === 2 ? '#ffd23a' : '#41557c');
+        for (let i = 0; i < 6; i++) {
+          const x = W * (0.012 + i * 0.165);
+          R(x, H * 0.77, W * 0.15, H * 0.21, '#c4dcf4');
+          arc(x + W * 0.032, H * 0.85, Math.min(W * 0.02, H * 0.05), '#10172a', 0.2 + r() * 0.7);
+          R(x + W * 0.064, H * 0.815, W * 0.072, H * 0.045, '#ffffff');
+          R(x, H * 0.925, W * 0.15, H * 0.055, i % 2 ? '#ffd23a' : '#22335a');
+        }
+      }
+      return;
+    }
+    if (s.page === 'lv1') {
+      // the LV1 mixer page, inside the black glass of the screen
+      R(0, 0, W, H, '#040507');
+      const ax = W * 0.035, ay = H * 0.02, aw = W * 0.93, ah = H * 0.935;
+      const X = (f) => ax + aw * f, Y = (f) => ay + ah * f;
+      const box = (x, y, w, h, col) => R(X(x), Y(y), aw * w, ah * h, col);
+      const word = (x, y, t, size, col) => txt(X(x), Y(y), t, ah * size, col);
+      box(0, 0, 1, 1, '#15171b');
+      box(0.004, 0.008, 0.11, 0.05, '#a8dcee');
+      word(0.059, 0.035, 'Matrix 7', 0.032, '#0c1a22');
+      box(0.122, 0.008, 0.086, 0.05, '#e7eaee');
+      word(0.165, 0.035, 'PRESET', 0.03, '#15171b');
+      box(0.215, 0.008, 0.036, 0.055, '#23c3e8');
+      [0.256, 0.292, 0.328].forEach((x) => box(x, 0.012, 0.032, 0.046, '#2b2f36'));
+      ['MIXER1', 'MIXER2', 'CHANNEL', 'SHOW', 'PATCH', 'SETUP'].forEach((t, i) => {
+        box(0.368 + i * 0.064, 0.008, 0.06, 0.052, i ? '#2e323a' : '#23c3e8');
+        word(0.398 + i * 0.064, 0.035, t, 0.026, i ? '#cfd3da' : '#06181f');
+      });
+      box(0.76, 0.008, 0.16, 0.05, '#101216');
+      word(0.962, 0.034, 'LV1', 0.052, '#ffffff');
+      const cols = ['#d4238d', '#d4238d', '#d4238d', '#74e32d', '#74e32d', '#74e32d', '#74e32d', '#1fb4c4', '#1fb4c4', '#1fb4c4', '#1fb4c4', '#ff8a1e', '#ff8a1e', '#e8bf77', '#1fb4c4', '#1fb4c4'];
+      const x0 = 0.036, cw = 0.0508;
+      for (let i = 0; i < 7; i++) box(0.004, 0.075 + i * 0.052, 0.027, 0.045, '#2a2e35');
+      for (let i = 0; i < 16; i++) box(0.004, 0.45 + i * 0.033, 0.027, 0.027, '#24272d');
+      for (let i = 0; i < 16; i++) {
+        const x = x0 + i * cw, cx = x + cw / 2;
+        box(x + 0.001, 0.072, cw - 0.002, 0.052, cols[i]);
+        word(cx, 0.099, channel(i).name, 0.022, '#0b0b0d');
+        box(x + 0.001, 0.13, cw - 0.002, 0.3, '#1d2026');
+        if (i % 7 === 3 || i === 14) box(x + 0.006, 0.137, cw - 0.012, 0.026, '#e5383d');
+        word(cx, 0.183, 'PREAMP', 0.018, '#9aa1ad');
+        arc(X(cx), Y(0.232), ah * 0.028, '#23c3e8', 0.2 + r() * 0.7);
+        word(cx, 0.292, 'TRIM', 0.018, '#9aa1ad');
+        arc(X(cx), Y(0.345), ah * 0.028, '#23c3e8', 0.45 + r() * 0.2);
+        word(cx, 0.405, '0.0', 0.022, '#d7dbe2');
+        box(x + 0.001, 0.437, cw - 0.002, 0.038, cols[i]);
+        word(cx, 0.457, 'Ch ' + (i + 49), 0.019, '#0b0b0d');
+        arc(X(cx), Y(0.515), ah * 0.022, '#9aa1ad', 0.5);
+        const muted = i === 9 || i === 11;
+        box(x + 0.006, 0.546, cw - 0.012, 0.032, muted ? '#e5383d' : '#2e323a');
+        word(cx, 0.563, 'MUTE', 0.018, muted ? '#ffffff' : '#c9ced6');
+        word(cx, 0.6, (r() * -14).toFixed(1), 0.022, '#34cdf2');
+        box(x + cw * 0.34, 0.622, 0.0016, 0.285, '#050608');
+        const lv = 0.2 + r() * 0.62;
+        box(x + cw * 0.64, 0.625 + 0.28 * (1 - lv), cw * 0.13, 0.28 * lv, '#35dd4e');
+        const cap = 0.64 + r() * 0.2;
+        box(x + cw * 0.2, cap, cw * 0.3, 0.044, '#c6cbd3');
+        box(x + cw * 0.2, cap + 0.021, cw * 0.3, 0.0035, '#22262d');
+        box(x + 0.002, 0.916, cw - 0.004, 0.072, cols[i]);
+        word(cx, 0.938, String(i + 49), 0.02, '#0b0b0d');
+        box(x + 0.012, 0.956, cw - 0.024, 0.024, '#101216');
+      }
+      // the master strip on its pale ground
+      box(0.852, 0.13, 0.062, 0.858, '#2a2e35');
+      box(0.854, 0.437, 0.058, 0.551, '#7e838d');
+      word(0.883, 0.47, 'MASTER', 0.022, '#101114');
+      box(0.862, 0.546, 0.042, 0.032, '#22252b');
+      word(0.883, 0.563, 'MUTE', 0.018, '#c9ced6');
+      box(0.872, 0.62, 0.002, 0.33, '#101216');
+      box(0.892, 0.69, 0.011, 0.26, '#35dd4e');
+      box(0.86, 0.78, 0.024, 0.045, '#e3e6eb');
+      // modes and mute groups, then the layer keys with their little meters
+      ['INPUT', 'RACK', 'DYN/EQ', 'EFX 1-8', 'MON 1-8', 'MON 9-16', 'ROUTE'].forEach((t, i) => {
+        box(0.918, 0.102 + i * 0.045, 0.046, 0.037, i ? '#2a2e35' : '#23c3e8');
+        word(0.941, 0.122 + i * 0.045, t, 0.016, i ? '#cfd3da' : '#06181f');
+      });
+      word(0.941, 0.085, 'MODES', 0.017, '#9aa1ad');
+      for (let i = 0; i < 8; i++) box(0.968 + (i % 2) * 0.016, 0.102 + Math.floor(i / 2) * 0.052, 0.014, 0.038, i === 0 || i === 5 ? '#e5383d' : '#2a2e35');
+      ['CUSTOM', 'SPILL', 'CH 1-16', 'CH 17-32', 'CH 33-48', 'CH 49-64', 'GRP/FX', 'MONITOR', 'MASTERS', 'LINK/DCA', 'ALL'].forEach((t, i) => {
+        const y = 0.43 + i * 0.0515;
+        box(0.922, y, 0.074, 0.046, i === 5 ? '#23c3e8' : '#262a31');
+        word(0.959, y + 0.014, t, 0.017, i === 5 ? '#06181f' : '#cfd3da');
+        if (i > 1 && i < 10) for (let k = 0; k < 9; k++) box(0.932 + k * 0.006, y + 0.04 - (0.004 + r() * 0.014), 0.004, 0.004 + r() * 0.01, '#35dd4e');
+      });
+      return;
+    }
+    if (s.page === 'wing') {
+      // Wing home: name bar in the channel colour, processing list and EQ
+      R(0, 0, W, H, '#17181c');
+      R(W * 0.02, H * 0.02, W * 0.58, H * 0.085, '#f316e8');
+      txt(W * 0.05, H * 0.063, '1', H * 0.065, '#ffffff', 'left');
+      txt(W * 0.2, H * 0.063, 'KICK IN', H * 0.065, '#ffffff', 'left');
+      for (let i = 0; i < 3; i++) R(W * (0.62 + i * 0.06), H * 0.025, W * 0.05, H * 0.075, '#3a3d44');
+      txt(W * 0.91, H * 0.063, '12:13', H * 0.06, '#eef0f4');
+      ['HOME', 'OVERVIEW', 'ICON', 'NAME', 'TAGS'].forEach((t, i) => {
+        R(W * (0.02 + i * 0.19), H * 0.12, W * 0.18, H * 0.065, i === 1 ? '#ffd23a' : '#33363d');
+        txt(W * (0.11 + i * 0.19), H * 0.153, t, H * 0.04, i === 1 ? '#101114' : '#d9dde4');
+      });
+      ['#4a4d55', '#ffd23a', '#ff9b1f', '#4a4d55', '#ffd23a', '#e62ee0', '#e62ee0'].forEach((col, i) => R(W * 0.02, H * (0.2 + i * 0.11), W * 0.08, H * 0.095, col));
+      ['#ff9b1f', '#3fd0ff', '#ff9b1f', '#e62ee0', '#e62ee0'].forEach((col, i) => R(W * 0.11, H * (0.2 + i * 0.12), W * 0.055, H * 0.09, col));
+      R(W * 0.18, H * 0.2, W * 0.46, H * 0.36, '#2b2e35');
+      txt(W * 0.41, H * 0.235, 'INPUT', H * 0.045, '#d9dde4');
+      for (let i = 0; i < 2; i++) {
+        arc(W * (0.36 + i * 0.15), H * 0.32, H * 0.045, '#d9dde4', 0.4 + r() * 0.3);
+        txt(W * (0.45 + i * 0.15), H * 0.32, '0.0', H * 0.04, '#ffffff');
+      }
+      R(W * 0.21, H * 0.3, W * 0.1, H * 0.2, '#3d5a7a');
+      R(W * 0.34, H * 0.4, W * 0.12, H * 0.055, '#0e0f12');
+      R(W * 0.49, H * 0.4, W * 0.12, H * 0.055, '#f5f6f8');
+      R(W * 0.65, H * 0.2, W * 0.14, H * 0.36, '#2b2e35');
+      ['#3fd0ff', '#4a4d55', '#4a4d55'].forEach((col, i) => R(W * 0.67, H * (0.27 + i * 0.09), W * 0.1, H * 0.065, col));
+      R(W * 0.8, H * 0.2, W * 0.18, H * 0.68, '#2b2e35');
+      meter(W * 0.83, H * 0.3, W * 0.03, H * 0.52, 0.45 + r() * 0.3);
+      R(W * 0.91, H * 0.27, W * 0.012, H * 0.55, '#0a0b0d');
+      R(W * 0.91, H * 0.45, W * 0.012, H * 0.37, '#3fd0ff');
+      R(W * 0.885, H * 0.43, W * 0.062, H * 0.035, '#eef0f4');
+      const gx = W * 0.18, gy = H * 0.58, gw = W * 0.46, gh = H * 0.3;
+      R(gx, gy, gw, gh, '#1d2a35');
+      for (let i = 0; i < 46; i++) {
+        const v = 0.15 + r() * 0.35 + 0.3 * Math.exp(-(((i - 12) / 6) ** 2));
+        R(gx + (gw * i) / 46, gy + gh * (1 - v), gw / 60, gh * v, '#3f9bd8');
+      }
+      curve(c, gx, gy, gw, gh, r, '#ffd23a', true);
+      R(W * 0.65, H * 0.58, W * 0.14, H * 0.3, '#2b2e35');
+      arc(W * 0.72, H * 0.72, H * 0.075, '#e6ff3a', 0.55);
+      for (let i = 0; i < 4; i++) {
+        txt(W * (0.22 + i * 0.2), H * 0.915, ['GAIN', 'TRIM', 'LC FREQ', 'PAN'][i], H * 0.04, '#cfd4dd');
+        R(W * (0.17 + i * 0.2), H * 0.955, W * 0.13, H * 0.014, i === 1 ? '#e6ff3a' : '#6a7080');
       }
       return;
     }
@@ -747,6 +1025,54 @@
     }
   }
 
+  // A raised part standing on the desk over some of its width (a screen tower,
+  // a meter bridge). h.x0..h.x1 are mm from the desk's left edge, h.top is its
+  // own [depth, height] profile, and h.plan draws it as seen from above.
+  function hump(shell, sp, h, key, lod) {
+    const D = sp.D;
+    const Z = (d) => D / 2 - d;
+    const w = h.x1 - h.x0, cx = (h.x0 + h.x1) / 2 - sp.W / 2;
+    const top = h.top;
+    const col = h.col || sp.skin.body;
+    // h.close: the rest of the outline when the part does not reach the desk
+    // (a screen standing open), else it drops straight to the floor
+    const prof = (h.close ? [...top, ...h.close] : [[top[0][0], 0], ...top, [top[top.length - 1][0], 0]]).map(([d, y]) => [Z(d), y]);
+    const body = profileX(shell, prof, w, std(col, h.rough != null ? h.rough : 0.45, h.metal != null ? h.metal : 0.3, { key: 'hump' + col + (h.metal != null ? h.metal : '') }), 0);
+    body.position.x = cx;
+    for (let i = 0; i < top.length - 1; i++) {
+      const [d0, y0] = top[i], [d1, y1] = top[i + 1];
+      if (d1 - d0 < 6) continue; // too steep a face to carry controls
+      const len = Math.hypot(d1 - d0, y1 - y0), s = len / (d1 - d0);
+      const edge = h.edge != null ? h.edge : 3;
+      deck(shell, {
+        width: w - 2 * edge, x: cx, z1: Z(d0), y1: y0, z2: Z(d1), y2: y1, wmm: w - 2 * edge, lmm: len, key: key + '#' + i, lod,
+        layout: (P) => {
+          P.surface((h.cols && h.cols[i]) || h.surface || sp.skin.surface);
+          if (h.face) h.face(P, sp, i); // drawn in the face's own millimetres
+          else if (h.plan) P.plan(-h.x0 - edge, (d1 - D) * s, 1, s, (Q) => h.plan(Q, sp, i));
+        },
+      });
+    }
+  }
+
+  // A block drawn from its outline seen from above ([u, d] in mm, or
+  // [u, d, cu, cd] for a curve through the control point cu, cd), standing
+  // between heights y0 and y1 with softened edges: curved armrests and the like
+  function block(shell, sp, b) {
+    const sh = new T.Shape(), X = (u) => u - sp.W / 2, Y = (d) => -(sp.D / 2 - d);
+    b.pts.forEach(([u, d, cu, cd], i) => {
+      if (!i) sh.moveTo(X(u), Y(d));
+      else if (cu != null) sh.quadraticCurveTo(X(cu), Y(cd), X(u), Y(d));
+      else sh.lineTo(X(u), Y(d));
+    });
+    sh.closePath();
+    const r = Math.min(b.bevel != null ? b.bevel : 12, (b.y1 - b.y0) * 0.45);
+    const g = new T.ExtrudeGeometry(sh, { depth: b.y1 - b.y0 - 2 * r, bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelOffset: -r, bevelSegments: 3, curveSegments: 16 });
+    g.translate(0, 0, b.y0 + r);
+    g.rotateX(-PI / 2);
+    add(shell, g, std(b.col || '#111215', b.rough != null ? b.rough : 0.5, b.metal != null ? b.metal : 0.25, { key: 'block' + (b.col || '') + (b.rough || '') + (b.metal || '') }), 0, 0, 0);
+  }
+
   function assemble(shell, sp, key, lod) {
     const D = sp.D;
     const Z = (d) => D / 2 - d;
@@ -792,21 +1118,33 @@
       // bright strip along the top of each cheek
       const strip3 = [...top.map(([d, h]) => [d, h + 1]), ...top.slice().reverse().map(([d, h]) => [d, h - 6])];
       [-1, 1].forEach((sx) => {
-        const c = profileX(shell, pts(strip3), Math.max(6, t * 0.45), std(cheek.trim, 0.24, 0.85, { key: 'trim' + cheek.trim }), 0);
-        c.position.x = sx * (sp.W / 2 - t * 0.5);
+        // trimW: a thin bright line near the outer edge instead of a broad strip
+        const c = profileX(shell, pts(strip3), cheek.trimW || Math.max(6, t * 0.45), std(cheek.trim, 0.24, 0.85, { key: 'trim' + cheek.trim }), 0);
+        c.position.x = sx * (cheek.trimW ? sp.W / 2 - cheek.trimW / 2 - Math.min(9, t * 0.2) : sp.W / 2 - t * 0.5);
       });
     }
 
     // the decks
     for (let i = 0; i < path.length - 1; i++) {
-      const lay = sp.layouts[i];
-      if (!lay) continue;
       const [d0, h0] = path[i], [d1, h1] = path[i + 1];
-      deck(shell, { width: inner, z1: Z(d0), y1: h0, z2: Z(d1), y2: h1, wmm: inner, lmm: Math.hypot(d1 - d0, h1 - h0), key: key + '#' + i, lod, layout: (P) => lay(P, sp) });
+      const len = Math.hypot(d1 - d0, h1 - h0);
+      let lay = sp.layouts && sp.layouts[i] ? (P) => sp.layouts[i](P, sp) : null;
+      // a traced desk draws itself as seen from above: u from the left edge, v from the back
+      if (sp.plan) lay = (P) => {
+        P.surface((sp.cols && sp.cols[i]) || k.surface);
+        const s = len / (d1 - d0);
+        P.plan(-t, (d1 - D) * s, 1, s, (Q) => sp.plan(Q, sp, i));
+      };
+      if (!lay) continue;
+      deck(shell, { width: inner, z1: Z(d0), y1: h0, z2: Z(d1), y2: h1, wmm: inner, lmm: len, key: key + '#' + i, lod, layout: lay });
     }
     (sp.pods || []).forEach((p) => pod(shell, D, p, lod));
+    (sp.humps || []).forEach((h, i) => hump(shell, sp, h, key + 'h' + i, lod));
+    (sp.blocks || []).forEach((b) => block(shell, sp, b));
+    (sp.glows || []).forEach((g) => add(shell, new T.BoxGeometry(g.u1 - g.u0, g.t || 5, g.w || 7), partMat('glow' + g.col, { color: g.col, emissive: new T.Color(g.col), emissiveIntensity: 0.9, roughness: 0.4 }), (g.u0 + g.u1) / 2 - sp.W / 2, g.h, D / 2 - g.d));
     if (sp.extra) sp.extra(shell, { Z, inner, lod, sp });
-    rearPanel(shell, inner, -D / 2, sp.rearH || rear[0][1]);
+    // rearD: where the flat back face is, when a screen panel overhangs it
+    rearPanel(shell, inner, sp.rearD != null ? Z(sp.rearD) : -D / 2, sp.rearH || rear[0][1]);
   }
 
   const specs = {};

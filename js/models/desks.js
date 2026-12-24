@@ -29,10 +29,9 @@
     s5000: { W: 1115.4, D: 728.5, H: 413, cheek: 26, front: 78, wrist: 110, low: [430, 8], up: [330, 55], backUp: 8, body: 0x1c1c1f, cheekCol: 0x2a2a2d, tex: 's5000' },
     // DiGiCo Quantum range without a photo of Mike's: drawn worksurfaces (original
     // artwork, no logos) on the measured side shapes. Sizes from DiGiCo's data
-    // sheets; Quantum 638 has no published size yet, so it is estimated from
-    // the Quantum 338 (same fader and screen count) and its side view.
+    // sheets.
     q852: { W: 1767, D: 1075, H: 607, cheek: 30, shape: 'q852', body: 0x1c1f25, cheekCol: 0x181a20, tex: 'q852', led: '#3dff6a' },
-    q638: { W: 1595, D: 865, H: 482, cheek: 28, shape: 'q638', body: 0x1c1f25, cheekCol: 0x181a20, tex: 'q638' },
+    q638: { W: 1555, D: 957, H: 535, cheek: 28, shape: 'q638', body: 0x1c1f25, cheekCol: 0x181a20, tex: 'q638' },
     q326: { W: 1124, D: 805, H: 482, cheek: 26, shape: 'q326', body: 0x1c1f25, cheekCol: 0x181a20, tex: 'q326' },
     q225: { W: 1124, D: 801, H: 436, cheek: 26, shape: 'q225', body: 0x1c1f25, cheekCol: 0x181a20, tex: 'q225', led: '#3aa0ff' },
     q225ds: { W: 1124, D: 801, H: 436, cheek: 26, shape: 'q225', body: 0x1c1f25, cheekCol: 0x181a20, paint: { banks: [12, 12, 1], screens: 2, accent: '#ff3f6e' } },
@@ -47,7 +46,7 @@
     sd10: { W: 1398, D: 818, H: 285, cheek: 30, shape: 'flat', body: 0x17181c, cheekCol: 0x1d1f23, cheekMetal: 0.4, paint: { banks: [12, 12, 12, 1], screens: 1, accent: '#3aa0ff' } },
     sd8: { W: 1347, D: 811, H: 252, cheek: 30, shape: 'flat', body: 0x1a1b1f, cheekCol: 0x9fa3a8, cheekMetal: 0.7, paint: { banks: [12, 12, 12, 1], screens: 1, accent: '#3aa0ff' } },
     sd9: { W: 878, D: 785, H: 262, cheek: 30, shape: 'flat', body: 0x17181c, cheekCol: 0x9c1d1f, cheekMetal: 0.35, paint: { banks: [24, 1], screens: 1, accent: '#ff4a3a' } },
-    sd11: { W: 483, D: 577, H: 232, cheek: 22, shape: 'flat', body: 0x17181c, cheekCol: 0x1d1f23, cheekMetal: 0.4, paint: { banks: [12, 1], screens: 1, accent: '#f5c33a' } },
+    sd11: { W: 496.8, D: 638.7, H: 253, cheek: 22, shape: 'flat', body: 0x17181c, cheekCol: 0x1d1f23, cheekMetal: 0.4, paint: { banks: [12, 1], screens: 1, accent: '#f5c33a' } },
     c1500: { W: 485, D: 665, H: 325, cheek: 20, front: 62, wrist: 120, low: [330, 10], up: [250, 55], backUp: 6, body: 0x1c1c1f, cheekCol: 0x2a2a2d, tex: 'c1500' },
   };
 
@@ -300,7 +299,7 @@
     }
     if (mount !== 'table') return 0;
     const th = o.table || 30;
-    boxB(g, w + 6, 1.4, d + 4, std(0x161616, 0.7, 0, { key: 'tableTop' }), 0, th - 1.4, 0);
+    boxB(g, w + 6, 1.4, d + 4, std(0x73767c, 0.72, 0, { key: 'tableTop' }), 0, th - 1.4, 0);
     [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => cyl(g, 0.9, 0.9, th - 1.4, MAT.satin(), sx * (w / 2), 0, sz * (d / 2 - 1), 10)));
     boxB(g, w, 1.2, 1, MAT.satin(), 0, 6, -d / 2 + 1);
     return th;
