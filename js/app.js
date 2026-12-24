@@ -1165,7 +1165,9 @@
         const sorder = (SP.subOrder && SP.subOrder[libCat]) || [];
         const sidx = (g) => { const i = sorder.indexOf(g); return i < 0 ? 999 : i; };
         const groups = [...new Set(list.map((d) => d.sub || 'Other'))].sort((a, b) => sidx(a) - sidx(b));
-        html = groups.map((g) => `<details class="lib-group" open><summary>${esc(g)}</summary>${list.filter((d) => (d.sub || 'Other') === g).map(row).join('')}</details>`).join('');
+        // the desk list is long, so only its first range starts open
+        const folded = libCat === 'Mixing Desks';
+        html = groups.map((g, i) => `<details class="lib-group"${folded && i ? '' : ' open'}><summary>${esc(g)}</summary>${list.filter((d) => (d.sub || 'Other') === g).map(row).join('')}</details>`).join('');
       } else html = list.map(row).join('');
     }
     $('libList').innerHTML = html || '<p class="empty" style="padding:12px">No equipment matches that search.</p>';
@@ -1411,7 +1413,7 @@
       <label class="check"><input type="checkbox" id="pFlip" ${it.flip ? 'checked' : ''}/> Mirror (left/right)</label>
       ${def.kitSetup || (def.model === 'drumkit' && it.mo && it.mo.fixed) ? kitSetupPanel(it) : ''}
       ${def.model === 'drumkit' ? kitLookPanel(it, def) : ''}
-      ${def.model === 'deskphoto' ? deskMountPanel(it, def) : ''}
+      ${isDesk(def) ? deskMountPanel(it, def) : ''}
       ${def.bend ? barrierBendPanel(it, def) : ''}
       ${barrierLinkPanel(it)}
       ${it.rack ? rackPanel(it) : ''}
@@ -1514,6 +1516,8 @@
 
   // Mixing desks: on a table, or on a single or double 12U flight case (Mike, 16 Dec)
   const DESK_MOUNTS = [['table', 'On a table'], ['rack1', 'On a single 12U flight case'], ['rack2', 'On a double 12U flight case'], ['none', 'On its own (no stand)']];
+  // the photo desks and the drawn consoles: both can sit on a table or a rack case
+  const isDesk = (def) => def.model === 'deskphoto' || def.model === 'console';
   function deskMountOf(it, def) {
     const o = { ...(def.mo || {}), ...(it.mo || {}) };
     return o.mount || (o.table ? 'table' : 'none');
@@ -2417,12 +2421,19 @@
   // Monitor desk pop-up: which desk and what it sits on. It goes in the middle
   // of monitor world at 270°, its back to the stage (Mike, 23 Dec).
   const MON_DESK_MOUNTS = [['table', 'On a table'], ['amprack', 'On top of the amp rack'], ['rack1', 'On a single 12U flight case'], ['rack2', 'On a double 12U flight case'], ['none', 'On its own']];
+  // the desk list in drop-down ranges, in library order
+  function deskOptions(desks) {
+    const order = (SP.subOrder && SP.subOrder['Mixing Desks']) || [];
+    const at = (g) => { const i = order.indexOf(g); return i < 0 ? 999 : i; };
+    const groups = [...new Set(desks.map((x) => x.sub || 'Other'))].sort((a, b) => at(a) - at(b));
+    return groups.map((g) => `<optgroup label="${esc(g)}">${desks.filter((x) => (x.sub || 'Other') === g).map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</optgroup>`).join('');
+  }
   function deskDialog() {
     const d = $('dlgBuild');
     const desks = SP.library.filter((x) => x.cat === 'Mixing Desks').sort((a, b) => (a.id === 'mon-desk' ? -1 : b.id === 'mon-desk' ? 1 : 0));
     $('buildTitle').textContent = 'Add the monitor desk';
     $('buildIntro').textContent = 'Pick the desk and what it sits on. It goes in the middle of monitor world, facing the stage.';
-    $('buildBody').innerHTML = `<div class="row one"><label class="fld"><span class="lbl">Desk</span><select id="mdDesk">${desks.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></label></div>
+    $('buildBody').innerHTML = `<div class="row one"><label class="fld"><span class="lbl">Desk</span><select id="mdDesk">${deskOptions(desks)}</select></label></div>
       <div class="rk-mounts">${MON_DESK_MOUNTS.map(([v, n], i) => `<label class="check"><input type="radio" name="mdMount" value="${v}" ${i === 0 ? 'checked' : ''}/> ${n}</label>`).join('')}</div>`;
     $('buildBody').onchange = null;
     $('buildBody').onclick = null;
@@ -2434,7 +2445,7 @@
       const amp = state.items.find((i) => i.rack && i.rack.type === 'amp' && inWorld(i, mw));
       const it = makeItem(ref, snapV(mw.x), snapV(mw.y), { label: getDef(ref).name.replace(/\s*\(.*\)$/, '') });
       it.rot = 270;
-      if (getDef(ref).model === 'deskphoto') setDeskMount(it, mount === 'amprack' ? 'none' : mount);
+      if (isDesk(getDef(ref))) setDeskMount(it, mount === 'amprack' ? 'none' : mount);
       if (mount === 'amprack') {
         if (amp) { it.x = amp.x; it.y = amp.y; it.autoStack = true; }
         else toast('There is no amp rack in monitor world yet, so the desk is on the floor. Add an amp rack and drag the desk onto it.');

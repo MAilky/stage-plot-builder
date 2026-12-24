@@ -47,6 +47,8 @@
   Object.keys(SUBS).forEach((c) => { SP.subOrder[c] = [...new Set(SUBS[c].map(([, n]) => n))]; });
   // Staging & Risers: risers first, then thrusts and catwalks, stairs, then backdrops and panels (Mike, 23 Dec)
   SP.subOrder['Staging & Risers'] = ['Decks & risers', 'Thrusts & catwalks', 'Steps & stairs', 'Backdrops & panels', 'Other'];
+  // Mixing desks are grouped by range (set on each item), in the order Mike listed them (24 Dec)
+  SP.subOrder['Mixing Desks'] = ['Generic desks', 'Quantum series', 'SD and S series', 'dLive', 'SQ', 'Qu', 'Rivage PM', 'DM', 'CL and QL', 'TF', 'M7CL, LS9 and PM5D', 'Vi series', 'PRO series', 'HD96 and Heritage', 'S6L', 'Profile and SC48', 'X32 and M32', 'WING', 'LV1', 'Digital consoles'];
   const rules = [
     // stage boxes get their own category, first in the list
     // stage boxes and the patch bay are set up in Audio I/O (Mike, 23 Dec), so they are not listed here
@@ -74,7 +76,7 @@
   ];
   // Brand names are taken out of gear names and categories (Mike, 23 Dec). Model numbers
   // stay. Only whole brand words are removed, and the spacing is tidied afterwards.
-  const BRAND_RE = /\b(L[-'’]?\s?Acoustics|d&b(?:\s*audiotechnik)?|D&B|DiGiCo|Sennheiser|Shure|Powersoft|Yamaha|Allen\s*(?:&|and)\s*Heath|Behringer|Mackie|QSC|Crown|JBL|Meyer\s*Sound|Martin\s*Audio|Pioneer|Denon|Audio-Technica|Neumann|AKG|Rode|Roland|Korg|Ernie\s*Ball|Electro-Voice|Genelec|Lexicon|TC\s*Electronic|Universal\s*Audio|Focusrite|PreSonus|Avid|Ableton|Line\s*6|Kemper|Hughes\s*&\s*Kettner|Fender|Gibson|Marshall|Ampeg|Vox|K&M|Nord|Hammond|Ibanez|Gretsch|Zildjian|Sabian|Paiste|Ludwig|Steinway|Kawai|Clavia|Elektron|Presonus|RCF|Nexo|dbx|Ashly|Hohner)\b\.?/gi;
+  const BRAND_RE = /\b(L[-'’]?\s?Acoustics|d&b(?:\s*audiotechnik)?|D&B|DiGiCo|Sennheiser|Shure|Powersoft|Yamaha|Allen\s*(?:&|and)\s*Heath|Behringer|Mackie|QSC|Crown|JBL|Meyer\s*Sound|Martin\s*Audio|Pioneer|Denon|Audio-Technica|Neumann|AKG|Rode|Roland|Korg|Ernie\s*Ball|Electro-Voice|Genelec|Lexicon|TC\s*Electronic|Universal\s*Audio|Focusrite|PreSonus|Avid|Soundcraft|Midas|Waves|Ableton|Line\s*6|Kemper|Hughes\s*&\s*Kettner|Fender|Gibson|Marshall|Ampeg|Vox|K&M|Nord|Hammond|Ibanez|Gretsch|Zildjian|Sabian|Paiste|Ludwig|Steinway|Kawai|Clavia|Elektron|Presonus|RCF|Nexo|dbx|Ashly|Hohner)\b\.?/gi;
   SP.neutralName = (s) => String(s == null ? '' : s)
     .replace(BRAND_RE, '')
     .replace(/\s{2,}/g, ' ')
@@ -82,7 +84,7 @@
     .replace(/\(\s*/g, '(')
     .replace(/^[\s\-–,]+|[\s\-–,]+$/g, '')
     .replace(/\s+-\s+/g, ' ')
-    .replace(/^./, (c) => c.toUpperCase());
+    .replace(/^[a-z](?![A-Z])/, (c) => c.toUpperCase()); // "dLive" keeps its small d
   const keep = [];
   // crowd barriers are placed from the Stage section (Mike, 23 Dec), so they are not listed here
   SP.library.forEach((it) => { if (/^barrier/.test(it.id)) it.noList = true; });
@@ -94,7 +96,8 @@
     if (it.cat === 'Instrument Amplifiers') it.cat = 'Amplifiers';
     if (it.cat === 'Flight Cases & Racks') it.cat = 'Racks & Cases';
     const sr = SUBS[it.cat];
-    if (sr) {
+    if (it.range) it.sub = it.range;
+    else if (sr) {
       const hit = sr.find(([re]) => re.test(it.id));
       it.sub = hit ? hit[1] : 'Other';
     }

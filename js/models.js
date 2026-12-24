@@ -736,7 +736,9 @@
       scene.environment = environment(renderer);
       const ss = px <= 512 ? 2 : 1; // render at twice the size and scale down for smooth edges
       renderer.setSize(px * ss, px * ss, false);
-      const g = make(def, def, '3d');
+      // models with a light version (the drawn consoles) use it for the tiles
+      const lod = REG[def.model].lod;
+      const g = make(def, lod ? { ...def, mo: { ...def.mo, lod: 'thumb' } } : def, '3d');
       scene.add(g);
       const box = new T.Box3().setFromObject(g);
       const sph = box.getBoundingSphere(new T.Sphere());
@@ -764,6 +766,8 @@
       renderer.setClearColor(0x000000, 0);
       renderer.render(scene, cam);
       scene.remove(g);
+      // the tile is drawn, so its textures can leave the graphics card
+      if (lod) g.traverse((m) => m.material && m.material.map && m.material.map.dispose());
       sun.target.position.set(0, 0, 0);
       sun.position.set(-0.35, 1, 0.45).multiplyScalar(400);
       catcher.position.set(0, 0.01, 0);
