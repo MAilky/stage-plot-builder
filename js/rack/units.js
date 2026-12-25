@@ -167,6 +167,8 @@
   const meter = (F, x, y, n, step, o = {}) => F.ladder(x, y, n, step, { size: step * 0.62, ...o });
   const slots = (F, pts) => pts.forEach(([x, y]) => F.rect(x - 13, y - 7, 26, 14, 'rgba(0,0,0,0.78)', { r: 7 }));
   const label = (F, str, x, y, col = FAINT, size = 6.5) => F.text(str, x, y, size, col);
+  // black screw heads in the face of the panel
+  const screwsAt = (F, pts, col = '#2b2b2e') => pts.forEach(([x, y]) => { F.circle(x, y, 7, col, { stroke: 'rgba(255,255,255,0.18)', sw: 1 }); F.line(x - 4, y - 4, x + 4, y + 4, 'rgba(0,0,0,0.7)', 1.8); });
 
   add('newton-channel', 'Preamps & channel strips', 'Newton Channel', 1, (F) => {
     F.panel('#3c3f43', { finish: 'satin' });
@@ -1274,20 +1276,24 @@
   /* ---------------------------------------------- more dynamics and gates */
 
   add('dbx-160a', 'Compressors & gates', '160A compressor/limiter', 1, (F) => {
-    F.panel('#17181b', { finish: 'satin' });
-    F.ears([[15, 18], [15, 95], [1185, 18], [1185, 95]]);
-    F.circle(62, 80, 4, '#3a3c42'); F.circle(1118, 15, 6, '#0b0b0d'); F.circle(1118, 83, 6, '#0b0b0d');
-    F.text('160A', 118, 62, 20, WHITE, { bold: true }); label(F, 'COMP/LIMITER', 118, 84, FAINT, 5);
-    [165, 285, 455, 652, 1035].forEach((x) => F.line(x, 18, x, 92, '#3f8fd0', 2.6));
-    [[200, '#ff3b30', 'PEAKSTOP'], [253, '#ffb31f', 'SIDECHAIN']].forEach(([x, c, t], i) => { F.led(x, 34, c, 6); label(F, t, x, 50, FAINT, 4.6); F.button(x + 4, 75, 17, 17, '#0c0c0e'); });
-    [[335, 'THRESHOLD', '#d8262c', -110], [500, 'COMPRESSION', '#4aa8e8', -130], [598, 'OUTPUT GAIN', '#1fa35a', -150]].forEach(([x, t, c, a]) => { dots(F, x, 68, 37, 'rgba(235,238,240,0.6)'); F.circle(x, 70, 30, '#0d0e10'); F.knob(x, 70, 24, c === '#d8262c' ? 'red' : c === '#4aa8e8' ? 'sky' : 'green', { a, style: 'flat', scale: false }); label(F, t, x, 103, WHITE, 5); });
-    [['BELOW', 402, '#2fe05a'], ['OVER EASY', 421, '#ffc022'], ['ABOVE', 440, '#ff3b30']].forEach(([t, x, c], i) => { F.led(x, 35, c, 4.5); }); label(F, 'OVER EASY', 421, 20, FAINT, 4.6); F.button(422, 76, 14, 14, '#0c0c0e');
-    F.button(555, 98, 14, 12, '#0c0c0e'); F.button(678, 76, 17, 17, '#0c0c0e'); label(F, 'METER', 678, 94, FAINT, 4.6);
-    label(F, 'INPUT', 693, 40, WHITE, 4.6); label(F, 'OUTPUT', 693, 62, WHITE, 4.6); F.led(690, 26, '#ff3b30', 4);
-    for (let i = 0; i < 16; i++) { F.led(728 + i * 16, 39, i < 10 ? '#ffc022' : '#ff3b30', 4.8); }
-    for (let i = 0; i < 12; i++) { F.led(742 + i * 12.6, 62, '#ff4a6a', 4.8); }
-    label(F, 'GAIN REDUCTION', 950, 62, FAINT, 4.6); label(F, 'LEVEL dB', 985, 40, FAINT, 4.6);
-    F.text('COMPRESSOR / LIMITER', 857, 86, 7, WHITE, { spacing: 5, max: 260 });
+    const ink = '#f4f5f6';
+    F.panel('#7c7f84', { finish: 'brushed' });
+    F.ears([[18, 18], [18, 92], [1182, 18], [1182, 92]]);
+    screwsAt(F, [[62, 20], [62, 92], [1138, 20], [1138, 92]], '#17181a');
+    F.text('160A', 76, 71, 17, ink, { bold: false, spacing: 3 });
+    [110, 186, 323, 497, 697, 1112].forEach((x) => F.line(x, 13, x, 97, '#2f86d6', 2.2));
+    [[228, 'BYPASS', '#ff3b30'], [283, 'LINK', '#ffc022']].forEach(([x, t, c]) => { F.led(x, 36, c, 5); label(F, t, x, 58, ink, 4.6); F.circle(x, 81, 8, '#101113', { stroke: '#c9ccd0', sw: 2 }); });
+    const cap = (x, kind, a) => { F.circle(x, 64, 23, '#0d0e10'); F.knob(x, 64, 18, kind, { a, style: 'flat', scale: false }); };
+    nums(F, 378, 64, 33, ['-40', '-30', '-20', '-10', '0', '+10', '+20'], -135, 135, 4.6, ink); cap(378, 'red', -40); label(F, 'THRESHOLD', 378, 100, ink, 4.6);
+    F.led(442, 36, '#2fe05a', 4.6); F.led(461, 36, '#ffd23a', 4.6); F.led(480, 36, '#ff3b30', 4.6); label(F, 'BELOW', 440, 47, ink, 3.6); label(F, 'ABOVE', 482, 47, ink, 3.6); label(F, 'OverEasy', 461, 59, ink, 4.4); F.circle(461, 81, 8, '#101113', { stroke: '#c9ccd0', sw: 2 });
+    nums(F, 544, 62, 32, ['1:1', '2:1', '3:1', '4:1', '6:1', '10:1', '\u221e:1', '-2:1', '-1:1'], -135, 135, 4.4, ink); cap(544, 'sky', -20); label(F, 'COMPRESSION', 544, 92, ink, 4.6); label(F, 'RATIO', 544, 101, ink, 4.6);
+    nums(F, 650, 62, 32, ['-20', '-10', '0', '+10', '+20'], -135, 135, 4.6, ink); cap(650, 'green', 0); label(F, 'OUTPUT', 650, 92, ink, 4.6); label(F, 'GAIN', 650, 101, ink, 4.6);
+    F.led(718, 36, '#ff3b30', 4); F.led(718, 55, '#ff3b30', 4); label(F, 'INPUT', 741, 36, ink, 4.2); label(F, 'OUTPUT', 741, 55, ink, 4.2); F.circle(718, 81, 8, '#101113', { stroke: '#c9ccd0', sw: 2 }); label(F, 'DISPLAY', 723, 99, ink, 4.2);
+    for (let i = 0; i < 21; i++) F.led(770 + i * 11.6, 46, i < 12 ? '#ffd23a' : '#ff3b30', 3.8);
+    ['-40', '-30', '-20', '-16', '-12', '-10', '-8', '-6', '-5', '-4', '-3', '-2', '-1', '0', '1', '2', '4', '6', '8', '10', '20'].forEach((t, i) => label(F, t, 770 + i * 11.6, 55.5, ink, 3));
+    for (let i = 0; i < 12; i++) F.led(770 + i * 11.6, 66, '#ff3b30', 3.8);
+    label(F, 'LEVEL', 1040, 46, ink, 4.2); label(F, 'GAIN REDUCTION', 955, 66, ink, 4.2);
+    F.text('COMPRESSOR / LIMITER', 880, 88, 6.4, ink, { spacing: 4, max: 280 });
   }, { find: 'dbx 160a 160 a compressor limiter vca' });
 
   const dbxDual = (F, o) => {
@@ -1560,6 +1566,507 @@
     [['MENU', 990, 34], ['EXIT', 990, 72], ['SCAN', 1045, 53]].forEach(([t, x, y]) => { F.button(x, y, 34, 18, '#2a2c31'); label(F, t, x, y + 18, FAINT, 4.4); });
     F.circle(1120, 55, 18, '#0b0b0d', { stroke: '#4a4d52', sw: 2 }); F.led(1120, 55, '#2fe05a', 4.6);
   }, { find: 'shure axt600 axient spectrum manager rf scan' });
+
+  /* ------------------------------------------- more from the shop shelves */
+
+  // a moving-coil meter window in a square black surround
+  const boxMeter = (F, x, y, w, h, o = {}) => { F.rect(x - 8, y - 8, w + 16, h + 16, '#0c0c0e', { r: 8, stroke: 'rgba(255,255,255,0.14)', sw: 1.2 }); F.vu(x, y, w, h, { bezel: 0, ...o }); };
+  // a round dial meter, cream over black
+  const dial = (F, cx, cy, r, face, ink, needle = -0.5) => {
+    F.circle(cx, cy, r + 6, '#101012', { stroke: '#9da1a6', sw: 2.4 });
+    F.circle(cx, cy, r, face);
+    for (let i = 0; i <= 12; i++) { const t = -1.05 + i * 0.175; F.line(cx + Math.sin(t) * r * 0.66, cy + r * 0.18 - Math.cos(t) * r * 0.66, cx + Math.sin(t) * r * 0.8, cy + r * 0.18 - Math.cos(t) * r * 0.8, i > 8 ? '#c0261c' : ink, 1.4); }
+    F.line(cx, cy + r * 0.3, cx + Math.sin(needle) * r * 0.82, cy + r * 0.3 - Math.cos(needle) * r * 0.82, '#141414', 2);
+    F.circle(cx, cy + r * 0.3, r * 0.1, '#141414');
+  };
+  const black = (F, x, y, r, a, o = {}) => F.knob(x, y, r, 'black', { a, style: 'skirt', scale: false, ...o });
+  const ticks = (F, x, y, r, a, o = {}) => F.knob(x, y, r, 'black', { a, style: 'skirt', scaleCol: o.col || WHITE, steps: o.steps || 11, scaleR: o.scaleR || 1.18 });
+  const sq = (F, x, y, col, lit, w = 16, h = 16) => F.button(x, y, w, h, col, { lit });
+
+  add('lm44', 'System processors', 'LM 44 processor', 1, (F) => lakeLM(F, 'LM 44', 4), { find: 'lake lab gruppen lm44 lm 44 controller processor loudspeaker system dsp' });
+  add('lm26', 'System processors', 'LM 26 processor', 1, (F) => lakeLM(F, 'LM 26', 2), { find: 'lake lab gruppen lm26 lm 26 controller processor loudspeaker system dsp' });
+  function lakeLM(F, model, ins) {
+    F.panel('#141416', { finish: 'matte' });
+    F.ears([[20, 16], [20, 94], [1178, 17], [1178, 95]]);
+    [59, 1093].forEach((x) => F.rect(x, 4, 63, 102, '#202125', { r: 16, stroke: '#383a40', sw: 2 }));
+    F.rect(140, 17, 43, 44, '#1b7fd6', { r: 3 });
+    F.button(162, 80, 40, 16, '#141416'); F.circle(162, 80, 5, null, { stroke: '#35e06a', sw: 1.8 }); F.line(162, 73, 162, 80, '#35e06a', 1.8);
+    F.text(model, 213, 70, 10, WHITE, { bold: true }); label(F, 'DIGITAL AUDIO SYSTEM PROCESSOR', 240, 85, FAINT, 3.6);
+    [['METER', 29], ['MENU', 54], ['EXIT', 79]].forEach(([t, y]) => { F.button(442, y, 44, 15, '#26272b'); label(F, t, 442, y, '#d9dee6', 4.2); F.button(495, y, 44, 15, '#26272b'); F.button(702, y, 44, 15, '#26272b'); });
+    F.rect(487, 25, 8, 8, '#f4f6f8');
+    label(F, 'MULTI DR LOUDSPEAKER MANAGEMENT', 597, 21, FAINT, 3.4);
+    F.lcd(541, 30, 112, 66, { bg: '#cfe6f6', fg: '#1b3a63', lines: ['LM ' + ins + '-IN  ▮▮▮▮', 'A  B  C  D', '-3 -6 -3 -9', '┃▏┃▏┃▏┃▏┃', 'FRAME  OK'], size: 9 });
+    F.circle(753, 54, 24, '#26272b'); F.circle(753, 54, 19, '#111113', { stroke: '#c9ccd0', sw: 3 });
+    const xs = [800, 825, 849, 874, 898, 924, 948, 973];
+    xs.forEach((x, i) => {
+      [32, 42, 51, 59, 67].forEach((y, j) => { const on = j >= 2 + (i % 3 === 1 ? 1 : 0); F.led(x, y, j === 0 ? '#ff3b30' : j === 1 ? '#ffc022' : '#2fe05a', 3.2); if (!on) F.circle(x, y, 3.2, '#10251a'); });
+      F.button(x, 81, 15, 15, i < ins ? '#3a3b40' : i < 7 ? '#eef0f3' : '#e3302a', { lit: i >= ins });
+    });
+    F.line(886, 24, 886, 72, '#5a6070', 1.4);
+    ['CLIP/TRIP', '-2 dB', '-6 dB', '-12 dB', 'SIGNAL'].forEach((t, j) => label(F, t, 1010, 32 + j * 8.8, FAINT, 3.4)); label(F, 'MUTE', 1008, 81, FAINT, 4.2);
+  }
+
+  add('dbx-160sl', 'Compressors & gates', '160SL compressor/limiter', 2, (F) => {
+    F.panel('#1d4f96', { finish: 'brushed' });
+    F.ears([[20, 26], [20, 196], [1180, 26], [1180, 196]]);
+    screwsAt(F, [[57, 24], [57, 196], [602, 21], [602, 196], [1143, 24], [1143, 196]], '#101a30');
+    const knob = (x, y, r, a) => { F.circle(x, y, r + 7, '#163a70', { stroke: 'rgba(220,232,255,0.5)', sw: 1.2 }); F.knob(x, y, r, 'silver', { a, style: 'metal', scale: false }); };
+    const jewel = (x, y, c) => { F.circle(x, y, 9, '#0d1730', { stroke: '#c9d3e8', sw: 2 }); F.led(x, y, c, 4.5); };
+    const push = (x, y) => F.circle(x, y, 10, '#15171c', { stroke: '#aab4c8', sw: 2.4 });
+    [0, 530].forEach((dx, i) => {
+      jewel(122 + dx, 29, '#2fe05a'); jewel(155 + dx, 22, '#ffd23a'); jewel(188 + dx, 29, '#ff3b30');
+      knob(151 + dx, 76, 33, -35 - i * 20); label(F, 'THRESHOLD', 151 + dx, 121, WHITE, 5.4); label(F, 'OVEREASY', 105 + dx, 116, WHITE, 4.6); push(105 + dx, 94);
+      knob(251 + dx, 72, 43, 140); label(F, 'COMPRESSION', 251 + dx, 126, WHITE, 5.4);
+      ['1:1', '1.5:1', '2:1', '3:1', '4:1', '5:1', '6:1', '15:1', '1:1'].forEach((t, k) => { const th = (-135 + k * 33.75) * Math.PI / 180; F.text(t, 251 + dx + Math.sin(th) * 56, 72 - Math.cos(th) * 56, 4.4, WHITE); });
+      knob(346 + dx, 76, 33, 10); label(F, 'OUTPUT GAIN', 346 + dx, 121, WHITE, 5.4); jewel(395 + dx, 29, '#ff3b30'); label(F, 'PEAK', 395 + dx, 15, WHITE, 4.6);
+      jewel(111 + dx, 141, '#ff3b30'); push(111 + dx, 184); label(F, 'SIDECHAIN', 111 + dx, 207, WHITE, 4.4);
+      knob(155 + dx, 168, 22, -60); label(F, 'ATTACK', 156 + dx, 207, WHITE, 4.6); label(F, 'dB / mSec', 156 + dx, 198, WHITE, 3.6);
+      jewel(201 + dx, 141, '#ffd23a'); push(204 + dx, 184); label(F, 'AUTO', 204 + dx, 207, WHITE, 4.4);
+      knob(251 + dx, 168, 22, -20); label(F, 'RELEASE', 252 + dx, 207, WHITE, 4.6); label(F, 'dB / Sec', 251 + dx, 198, WHITE, 3.6);
+      jewel(297 + dx, 141, '#d9dee6'); push(297 + dx, 184); label(F, 'PeakStopPlus', 297 + dx, 207, WHITE, 4.2);
+      knob(346 + dx, 168, 22, 45); label(F, 'STOP LEVEL', 346 + dx, 207, WHITE, 4.6);
+      jewel(392 + dx, 141, '#ff3b30'); push(392 + dx, 184); label(F, 'BYPASS', 392 + dx, 207, WHITE, 4.4);
+      F.rect(412 + dx, 18, 158, 190, '#2560ab', { r: 6, stroke: 'rgba(220,232,255,0.55)', sw: 1.4 });
+      F.rect(428 + dx, 28, 126, 74, '#0d1730', { r: 6 }); F.vu(431 + dx, 31, 120, 68, { face: 'white', bezel: 0, label: 'DECIBELS', foot: 'rgba(0,0,0,0)', needle: -0.3 + i * 0.25 });
+      label(F, 'METER SELECTION', 491 + dx, 116, WHITE, 5);
+      [['INPUT', 453, '#2fe05a'], ['OUTPUT', 490, '#ffd23a'], ['G.R.', 527, '#ff3b30']].forEach(([t, x, c]) => { label(F, t, x + dx, 132, WHITE, 4.4); jewel(x + dx, 154, c); push(x + dx, 184); });
+    });
+    F.rect(580, 10, 44, 200, '#173f7c', { r: 8, stroke: 'rgba(220,232,255,0.45)', sw: 1.4 });
+    jewel(600, 53, '#3aa0ff'); label(F, 'POWER', 600, 74, WHITE, 4.6);
+    jewel(600, 113, '#ffd23a'); label(F, 'STEREO', 600, 134, WHITE, 4.2); label(F, 'COUPLE', 600, 143, WHITE, 4.2); push(600, 165);
+    F.text('160SL', 1163, 102, 15, WHITE, { bold: true, italic: true, max: 62 }); label(F, 'COMPRESSOR', 1163, 120, WHITE, 4.6); label(F, 'LIMITER', 1163, 130, WHITE, 4.6);
+  }, { find: 'dbx 160sl 160 sl blue series compressor limiter stereo' });
+
+  add('provla3', 'Compressors & gates', 'Pro VLA III compressor', 2, (F) => {
+    F.panel('#141416', { finish: 'brushed' });
+    F.ears([[22, 17], [22, 205], [1180, 17], [1180, 205]]);
+    screwsAt(F, [[63, 15], [63, 207], [1133, 15], [1133, 207]]);
+    label(F, 'POWER', 93, 28, WHITE, 6); F.rocker(95, 74, 30, 56, '#17171a');
+    F.text('PRO VLA III', 73, 126, 11, WHITE, { bold: true, max: 128 }); label(F, 'TUBE/OPTO COMPRESSOR', 73, 139, FAINT, 4.4);
+    const two = (x, y, r, t, lo, hi, a) => { label(F, t, x, y - 44, WHITE, 6); F.knob(x, y, r, 'black', { a, style: 'skirt', scaleCol: WHITE, steps: 3, scaleR: 1.3 }); label(F, lo, x - 22, y + 31, FAINT, 4.6); label(F, hi, x + 22, y + 31, FAINT, 4.6); };
+    [0, 716].forEach((dx, i) => {
+      two(160 + dx, 72, 24, 'THRESHOLD', '-30', '+20', -40 + i * 15); two(242 + dx, 72, 24, 'RATIO', '1.25:1', '20:1', -20);
+      two(158 + dx, 171, 17, 'ATTACK', '0.25', '50', -70); two(238 + dx, 171, 17, 'RELEASE', '0.15', '3.0', -30);
+      F.rect(304 + dx, 8, 40, 15, WHITE, { r: 3 }); label(F, i ? 'BALANCE' : 'MASTER', 324 + dx, 16, '#141416', 4.4); label(F, 'OUTPUT', 324 + dx, 29, WHITE, 6);
+      F.knob(322 + dx, 72, 24, 'black', { a: i ? 0 : -25, style: 'skirt', scaleCol: WHITE, steps: 3, scaleR: 1.3 });
+      label(F, 'VOICE', 297 + dx, 164, WHITE, 4.6); F.button(298 + dx, 191, 22, 12, '#ff8a1e', { lit: true }); label(F, 'TUBE', 297 + dx, 176, FAINT, 4); label(F, 'SOLID STATE', 297 + dx, 207, FAINT, 4);
+      label(F, 'COMP', 340 + dx, 164, WHITE, 4.6); F.button(340 + dx, 191, 22, 12, '#26272a'); label(F, 'BYPASS', 340 + dx, 176, FAINT, 4); label(F, 'ACTIVE', 340 + dx, 207, FAINT, 4);
+    });
+    [[376, 'ONE'], [650, 'TWO']].forEach(([x, t], i) => {
+      F.vu(x, 30, 178, 78, { face: 'cream', bezel: 4, needle: -0.45 + i * 0.3 });
+      label(F, 'CHANNEL ' + t, x + 88, 130, WHITE, 6); label(F, 'METER TRIM', x + 88, 141, FAINT, 4); F.circle(x + 88, 156, 7, '#0a0a0b', { stroke: '#6d7075', sw: 1.4 });
+      for (let k = 0; k < 11; k++) F.led(x + 10 + k * 15.6, 188, k === 10 ? '#ffc022' : '#ff3b30', k > 3 ? 4.4 : 3.4);
+      label(F, 'GAIN REDUCTION (dB)', x + 88, 207, FAINT, 4.4);
+    });
+    F.rect(573, 24, 55, 98, '#0b0b0d', { r: 4, stroke: '#4a4d52', sw: 1.4 });
+    for (let k = 0; k < 8; k++) { const c = k === 0 ? '#ff3b30' : k < 2 ? '#ffc022' : '#2fe05a'; F.led(590, 34 + k * 11.4, c, 4); F.led(611, 34 + k * 11.4, c, 4); }
+    label(F, 'INPUT LEVEL', 600, 131, FAINT, 4.4);
+    F.rect(580, 151, 42, 14, WHITE, { r: 3 }); label(F, 'STEREO', 601, 158, '#141416', 4.6); label(F, 'LINK', 601, 173, WHITE, 5.4); F.button(601, 190, 24, 12, '#ff8a1e'); label(F, 'DUAL', 601, 206, WHITE, 5.4);
+  }, { find: 'art pro vla iii pro vla 3 tube opto compressor' });
+
+  add('scl2', 'Compressors & gates', 'SCL2 compressor/gate', 1, (F) => {
+    const y = (v) => v * 0.953;
+    F.panel('#161618', { finish: 'brushed' });
+    F.ears([[18, y(26)], [18, y(95)], [1182, y(26)], [1182, y(95)]]);
+    F.text('SCL2', 45, y(52), 13, WHITE, { bold: true }); ['STEREO COMPRESSOR', 'LIMITER / GATE', 'EXPANDER'].forEach((t, i) => label(F, t, 48, y(66 + i * 8.6), FAINT, 3.6));
+    [0, 480].forEach((dx, i) => {
+      label(F, 'CHANNEL ' + (i + 1), 168 + dx, y(13), WHITE, 6);
+      F.rect(214 + dx, y(24), 122, y(18), '#050506', { r: 2 }); meter(F, 220 + dx, y(33), 12, 10, { size: 7, cols: ['#ff3b30'], lit: 12 - 5 });
+      F.rect(341 + dx, y(24), 88, y(18), '#050506', { r: 2 }); meter(F, 347 + dx, y(33), 9, 9.6, { size: 7, cols: ['#2fe05a', '#2fe05a', '#2fe05a', '#2fe05a', '#2fe05a', '#2fe05a', '#ffc022', '#ffc022', '#ff3b30'], lit: 6 });
+      label(F, 'COMPRESSOR ATTENUATION', 275 + dx, y(15), FAINT, 3.6); label(F, 'OUTPUT LEVEL', 385 + dx, y(15), FAINT, 3.6); label(F, 'GATE THRESHOLD', 462 + dx, y(15), FAINT, 3.4);
+      [[157, 'THRESHOLD', -30], [231, 'RATIO', 20], [305, 'ATTACK', -55], [373, 'RELEASE', 15], [443, 'OUTPUT', -10], [518, 'EXPANDER/GATE', -80]].forEach(([x, t, a]) => { ticks(F, x + dx, y(76), 14.5, a, { steps: 9, scaleR: 1.25 }); label(F, t, x + dx, y(51), WHITE, 4.6); });
+      [[121, 'BYPASS', '#ff8a1e'], [194, 'KNEE', '#ff8a1e'], [339, 'AUTO', '#ff3b30'], [480, 'EXPANDER', '#ff8a1e']].forEach(([x, t, c]) => { F.button(x + dx, y(72), 19, 13, c, { lit: true }); label(F, t, x + dx, y(52), FAINT, 3.6); });
+    });
+    F.button(557, y(72), 18, 13, '#c0261c'); label(F, 'LINK', 557, y(52), FAINT, 4); label(F, 'DUAL', 557, y(92), FAINT, 4);
+    label(F, 'ON', 1104, y(20), WHITE, 5); F.rocker(1105, y(58), 24, 46, '#c0261c'); label(F, 'POWER', 1103, y(92), WHITE, 5);
+  }, { find: 'art scl2 stereo compressor limiter expander gate' });
+
+  add('b369', 'Compressors & gates', '369-KT limiter/compressor', 2, (F) => {
+    F.panel('#1d4a70', { finish: 'satin' });
+    F.ears([[20, 18], [20, 202], [1180, 18], [1180, 202]]);
+    screwsAt(F, [[93, 47], [93, 175], [1107, 47], [1107, 175]], '#101418');
+    ['369-KT', 'DISCRETE PRECISION', 'STEREO LIMITER', 'COMPRESSOR'].forEach((t, i) => label(F, t, 55, 93 + i * 11, WHITE, 4.6));
+    const box = (x, y, w, h) => F.rect(x, y, w, h, null, { r: 4, stroke: 'rgba(235,240,245,0.75)', sw: 1.3 });
+    const cap = (x, y, a) => { F.circle(x, y, 19, '#0e1013'); F.knob(x, y, 16, 'sky', { a, style: 'skirt', scale: false }); };
+    const tog = (x, y, up = true) => F.toggle(x, y, { up });
+    [0, 106].forEach((dy, i) => {
+      box(110, 6 + dy, 203, 99); box(318, 6 + dy, 348, 99);
+      ['THRESHOLD', 'RECOVERY', 'LIMIT', 'ATTACK'].forEach((t, k) => label(F, t, [137, 207, 255, 291][k], 20 + dy, WHITE, 5));
+      cap(135, 61 + dy, -40 + i * 10); nums(F, 135, 61 + dy, 29, ['4', '6', '8', '10', '12', '14', '15'], -135, 135, 4.2); cap(205, 61 + dy, 20); nums(F, 205, 61 + dy, 29, ['100', '200', '800', 'a2'], -90, 90, 4.2);
+      tog(255, 62 + dy); tog(290, 62 + dy, false); label(F, 'LIMIT ' + (i + 1), 208, 98 + dy, WHITE, 6);
+      ['THRESHOLD', 'RECOVERY', 'GAIN', 'RATIO', 'COMP', 'ATTACK'].forEach((t, k) => label(F, t, [349, 421, 493, 563, 609, 645][k], 20 + dy, WHITE, 5));
+      cap(349, 61 + dy, -10); nums(F, 349, 61 + dy, 29, ['20', '16', '12', '8', '4', '8', '10'], -135, 135, 4.2); cap(421, 61 + dy, 30); nums(F, 421, 61 + dy, 29, ['100', '400', '800', '1500', 'a2'], -100, 100, 4.2); cap(493, 61 + dy, -30); nums(F, 493, 61 + dy, 29, ['0', '4', '8', '12', '16', '20'], -135, 135, 4.2); cap(564, 61 + dy, 0); nums(F, 564, 61 + dy, 29, ['1.5:1', '2:1', '3:1', '4:1', '6:1'], -90, 90, 4.2);
+      tog(608, 62 + dy); tog(645, 62 + dy, false); label(F, 'COMPRESS ' + (i + 1), 492, 98 + dy, WHITE, 6);
+    });
+    box(672, 6, 93, 99); box(672, 112, 93, 101);
+    tog(690, 58); tog(733, 58); label(F, 'IN', 690, 32, WHITE, 5); label(F, 'BYPASS', 690, 88, WHITE, 4.6); label(F, 'MONO', 733, 32, WHITE, 4.6); label(F, 'STEREO', 733, 88, WHITE, 4.6); F.led(709, 69, '#2fe05a', 4); F.led(757, 52, '#2fe05a', 4);
+    label(F, 'CONTROL', 734, 126, WHITE, 5.4); tog(690, 166); tog(733, 166); label(F, 'INTERNAL', 733, 144, WHITE, 4.2); label(F, 'EXTERNAL', 733, 193, WHITE, 4.2); label(F, 'IN', 690, 144, WHITE, 5); label(F, 'BYPASS', 690, 193, WHITE, 4.6); F.led(709, 175, '#2fe05a', 4);
+    [[781, 37, 'GAIN REDUCTION 1', 840, 20, -0.62], [908, 86, 'GAIN REDUCTION 2', 966, 69, -0.45]].forEach(([x, y, t, tx, ty, n]) => { label(F, t, tx, ty, WHITE, 5.4); boxMeter(F, x + 4, y + 4, 112, 90, { face: 'black', label: 'dB', needle: n }); });
+    F.lamp(1056, 56, 17, '#ffa21a');
+    F.rect(1048, 101, 80, 18, '#14171b', { r: 3 });
+    F.circle(1055, 164, 21, '#c9ccd0', { stroke: '#4a4d52', sw: 2 }); F.toggle(1055, 164, {}); label(F, 'POWER', 1055, 196, WHITE, 5.4);
+  }, { find: 'behringer 369-kt 369 kt limiter compressor neve clone' });
+
+  add('mdx4600', 'Compressors & gates', 'MDX4600 quad compressor', 1, (F) => {
+    const y = (v) => v * 0.944;
+    F.panel('#d3d5d8', { finish: 'brushed' });
+    F.ears([[18, y(18)], [18, y(98)], [1182, y(18)], [1182, y(98)]]);
+    ['MULTICOM', 'PRO-XL'].forEach((t, i) => F.text(t, 30, y(42 + i * 13), 7, '#17181a', { bold: true, max: 52 })); label(F, 'MDX4600', 30, y(72), '#17181a', 4.6);
+    F.rect(57, y(5), 1022, y(108), '#17181b', { r: 3 });
+    [0, 252, 504, 753].forEach((dx, i) => {
+      F.rect(63 + dx, y(10), 246, y(98), null, { r: 3, stroke: 'rgba(210,214,220,0.5)', sw: 1.1 });
+      for (let k = 0; k < 11; k++) F.led(78 + dx + k * 9, y(20), '#ff3b30', 3);
+      for (let k = 0; k < 9; k++) F.led(196 + dx + k * 10, y(20), k < 6 ? '#2fe05a' : k < 8 ? '#ffc022' : '#ff3b30', 3);
+      [['EXPANDER/GATE', 100], ['COMPRESSOR/LIMITER', 195], ['PEAK LIMITER', 285]].forEach(([t, x]) => label(F, t, x + dx, y(34), WHITE, 3.6));
+      [82, 115, 145, 173, 201, 232, 287].forEach((x, k) => black(F, x + dx, y(72), 13, ((k * 67 + i * 31) % 200) - 100));
+      [[121, 50, '#ff9a22'], [150, 50, '#2fe05a'], [198, 50, '#2fe05a'], [233, 50, '#ff9a22'], [262, 50, '#2fe05a'], [121, 95, '#2fe05a'], [145, 95, '#ff9a22'], [225, 95, '#2fe05a'], [258, 95, '#2fe05a']].forEach(([x, v, c], k) => { F.button(x + dx, y(v), 17, 9, c, { lit: (k + i) % 3 !== 0 }); });
+    });
+    label(F, 'ON', 1100, y(18), '#17181a', 4.6); F.rect(1086, y(34), 40, y(44), '#141416', { r: 4, stroke: '#5a5d63', sw: 1.4 }); label(F, 'POWER', 1106, y(92), '#17181a', 4.6);
+  }, { find: 'behringer mdx4600 multicom pro xl quad compressor gate' });
+
+  add('zener', 'Compressors & gates', 'TG12413 Zener limiter', 3, (F) => {
+    const y = (v) => (v - 263) * 331 / 297;
+    const ink = '#e8c23a';
+    F.panel('#2d4458', { finish: 'satin' });
+    F.ears([[20, y(279)], [20, y(548)], [1180, y(279)], [1180, y(548)]]);
+    screwsAt(F, [[62, y(300)], [62, y(548)], [1135, y(300)], [1135, y(548)]], '#111418');
+    const stick = (x, yy, col, a, r = 31) => { F.circle(x, yy, r + 8, '#1c2a38'); F.knob(x, yy, r, col, { a, style: 'chicken', scale: false }); };
+    const scale = (x, yy, list, r = 46) => nums(F, x, yy, r, list, -135, 135, 5.4, ink);
+    [0, 533].forEach((dx, i) => {
+      F.rect(140 + dx, y(285), 380, y(553) - y(285), null, { r: 6, stroke: 'rgba(232,194,58,0.45)', sw: 1.4 });
+      label(F, 'INPUT GAIN', 192 + dx, y(307), ink, 4.6); F.toggle(192 + dx, y(340), {}); label(F, 'HIGH', 192 + dx, y(320), ink, 4); label(F, 'LOW', 192 + dx, y(361), ink, 4);
+      label(F, 'THD', 474 + dx, y(318), ink, 4); F.toggle(474 + dx, y(340), {}); label(F, 'LIMIT', 474 + dx, y(361), ink, 4);
+      F.rect(262 + dx, y(295), 143, y(420) - y(295), '#0b0c0e', { r: 8 }); dial(F, 333 + dx, y(358), 55, '#1b1d20', '#e8e6df', -0.75 + i * 0.2); label(F, 'Gain Reduction', 312 + dx, y(352), '#e8e6df', 4.4);
+      stick(200 + dx, y(418), 'red', -40 - i * 25); scale(200 + dx, y(418), ['1', '3', '5', '7', '9', '11']); label(F, 'INPUT', 196 + dx, y(453), ink, 4.6);
+      stick(482 + dx, y(418), 'blue', 30); scale(482 + dx, y(418), ['1', '3', '5', '7', '9', '11']); label(F, 'ATTACK', 478 + dx, y(453), ink, 4.6);
+      stick(196 + dx, y(510), 'red', -10, 33); scale(196 + dx, y(510), ['-10', '-6', '0', '6', '10'], 48);
+      stick(297 + dx, y(515), 'blue', -55); label(F, 'COMP 1   COMP 2   LIMIT', 297 + dx, y(470), ink, 3.8);
+      stick(388 + dx, y(515), 'blue', 70); nums(F, 388 + dx, y(515), 46, ['OUT', '30', '50', '90', '150', '300'], -100, 100, 4.4, ink); label(F, 'SIDE CHAIN', 388 + dx, y(545), ink, 4);
+      stick(478 + dx, y(510), 'blue', -20); scale(478 + dx, y(510), ['1', '2', '3', '4', '5', '6']); label(F, 'RELEASE', 478 + dx, y(545), ink, 4);
+    });
+    F.text('ZENER', 598, y(355), 10, ink, { bold: true, font: 'serif' }); F.text('LIMITER', 598, y(371), 10, ink, { bold: true, font: 'serif' });
+    [575, 625].forEach((x) => { F.rect(x - 19, y(424) - 19, 38, 38, '#d8dadd', { r: 3 }); F.button(x, y(424), 30, 30, '#4a7cff', { lit: true }); });
+    stick(598, y(510), 'blue', 0); label(F, 'LINK', 598, y(461), ink, 4.4); label(F, 'STEREO   MONO', 598, y(472), ink, 3.8);
+    F.text('TG 12413', 1130, y(406), 8.5, ink, { bold: true, font: 'serif' });
+  }, { find: 'chandler limited emi tg12413 zener limiter compressor abbey road' });
+
+  add('d1976', 'Reverb & effects', '1976 saturation & width', 1, (F) => {
+    F.panel('#131316', { finish: 'matte' });
+    F.ears([[18, 14], [18, 98], [1182, 14], [1182, 98]]);
+    screwsAt(F, [[92, 14], [92, 98], [1108, 14], [1108, 98]]);
+    ['STEREO 3 BAND', 'SATURATION', 'AND WIDTH', 'PROCESSOR'].forEach((t, i) => label(F, t, 47, 41 + i * 10.5, WHITE, 4));
+    const box = (x, w, t) => { F.rect(x, 9, w, 96, null, { r: 5, stroke: 'rgba(235,238,240,0.6)', sw: 1.2 }); if (t) { F.rect(x + w / 2 - 34, 4, 68, 11, '#131316'); label(F, t, x + w / 2, 9, WHITE, 5); } };
+    const k = (x, a, t) => { ticks(F, x, 58, 15, a, { steps: 7, scaleR: 1.24 }); label(F, t, x, 101, WHITE, 4.2); };
+    const big = (x, t, a) => { F.knob(x, 68, 17, 'white', { a, style: 'skirt', scale: false }); F.circle(x, 68, 20, null, { stroke: '#e8c23a', sw: 1.4 }); label(F, t, x, 12, WHITE, 5); label(F, 'X-OVER', x, 22, WHITE, 5); label(F, 'FREQ.', x, 101, WHITE, 4.2); };
+    box(101, 64); F.led(108, 18, '#2fe05a', 3.6); F.led(129, 18, '#ffc022', 3.6); F.led(150, 18, '#ff3b30', 3.6); k(128, -40, 'INPUT');
+    [[171, 214, 'LOW BAND', [200, 253, 310], 345], [443, 222, 'MID BAND', [468, 522, 578], 617], [716, 226, 'HIGH BAND', [745, 798, 855], 890]].forEach(([x, w, t, xs, bx], i) => {
+      box(x, w, t); k(xs[0], -30 + i * 20, 'SATURATE'); k(xs[1], 10 - i * 15, 'WIDTH'); k(xs[2], -20 + i * 10, 'LEVEL');
+      [[bx, 'BYPASS'], [bx + 25, 'MUTE']].forEach(([px, tt]) => { F.button(px, 75, 16, 16, '#eef0f3'); label(F, tt, px, 61, WHITE, 3.8); F.led(px, 92, '#ff3b30', 3.4); });
+    });
+    big(414, 'LOW', 30); big(690, 'HIGH', -20);
+    box(946, 165, 'OUTPUT'); for (let i = 0; i < 9; i++) { F.led(986 + i * 12, 27, i < 6 ? '#2fe05a' : i < 8 ? '#ffc022' : '#ff3b30', 3.4); F.led(986 + i * 12, 39, i < 6 ? '#2fe05a' : i < 8 ? '#ffc022' : '#ff3b30', 3.4); }
+    k(974, 0, 'LEVEL'); [[1028, 'MONO'], [1076, 'BYPASS']].forEach(([x, t]) => { F.button(x, 75, 16, 16, '#eef0f3'); label(F, t, x, 61, WHITE, 3.8); F.led(x, 92, '#ff3b30', 3.4); });
+    F.text('1976', 1145, 62, 17, WHITE, { bold: true, italic: true });
+  }, { find: 'drawmer 1976 stereo 3 band saturation width processor' });
+
+  add('xpressor', 'Compressors & gates', 'xpressor compressor', 1, (F) => {
+    F.panel('#232326', { finish: 'matte' });
+    F.ears([[18, 20], [18, 90], [1182, 20], [1182, 90]]);
+    screwsAt(F, [[96, 14], [96, 96], [430, 14], [430, 96], [770, 14], [770, 96], [1102, 14], [1102, 96]], '#8d9196');
+    const white = (x, a, t, lo, hi) => { F.circle(x, 58, 32, null, { stroke: 'rgba(235,238,240,0.5)', sw: 1 }); F.knob(x, 58, 27, 'white', { a, style: 'skirt', scale: false }); label(F, t, x - 12, 16, WHITE, 5); label(F, lo, x - 30, 90, FAINT, 3.8); label(F, hi, x + 30, 90, FAINT, 3.8); };
+    [[150, -60, 'Thresh', '22', '-42'], [228, -30, 'Attack', '0.01', '120'], [305, -10, 'Release', '3', '1k3'], [388, 20, 'Ratio', '1.2', '-0.6'], [835, -45, 'SCF', '21', '1k0'], [905, 0, 'GRL', '24', '2'], [970, 25, 'Gain', '0', '21'], [1046, 90, 'Mix', 'Dry', 'Wet']].forEach(([x, a, t, lo, hi]) => white(x, a, t, lo, hi));
+    [['Hit', 'Itt', 462], ['Warm', 'Mode', 491], ['Log', 'Rel', 519], ['Auto', 'Fast', 548]].forEach(([a, b, x]) => { label(F, a, x, 38, WHITE, 3.8); F.circle(x, 57, 9, '#0c0c0e', { stroke: '#5a5d63', sw: 1.4 }); F.led(x + 14, 57, '#ffb31f', 3.2); label(F, b, x, 76, FAINT, 3.8); });
+    F.circle(597, 56, 36, '#c9ccd0', { stroke: '#f2f3f5', sw: 2 }); F.circle(597, 56, 27, '#eef1f2'); F.led(597, 56, '#cfeaff', 9);
+    label(F, 'xpressor', 597, 12, WHITE, 6); label(F, '·neo', 597, 100, WHITE, 6);
+    label(F, 'GRL', 636, 40, FAINT, 4); for (let i = 0; i < 12; i++) F.led(642 + i * 8.6, 57, i > 8 ? '#ff9a22' : '#ff3b30', i > 8 ? 3.8 : 2.8);
+  }, { find: 'elysia xpressor neo stereo compressor' });
+
+  add('alpha', 'Compressors & gates', 'alpha compressor', 3, (F) => {
+    const Y = F.H / 331;
+    const y = (v) => v * Y;
+    F.panel('#b9bdc2', { finish: 'brushed' });
+    F.ears([[20, y(92)], [20, y(240)], [1180, y(92)], [1180, y(240)]]);
+    F.rect(45, y(40), 1110, y(258), '#1a2742', { r: 8, stroke: '#0d1322', sw: 2 });
+    const knob = (x, v, r, a) => { F.circle(x, v, r + 9, '#101a30', { stroke: 'rgba(220,228,245,0.55)', sw: 1.2 }); F.knob(x, v, r, 'silver', { a, style: 'metal', scale: false }); F.circle(x, v, r * 0.5, '#2b4fa8'); F.line(x, v, x + Math.sin((a * Math.PI) / 180) * r * 0.48, v - Math.cos((a * Math.PI) / 180) * r * 0.48, '#eef2ff', 2); };
+    const sb = (x, v) => F.circle(x, v, 11, '#c9ccd0', { stroke: '#41454d', sw: 2.4 });
+    [0, 650].forEach((dx, i) => {
+      [['Thresh', 'Attack', 'Release', 'Ratio'], ['EQ Gain', 'EQ Freq', 'SC Gain', 'SC Freq']].forEach((row, j) => row.forEach((t, k) => {
+        const x = 101 + dx + k * 101, v = j ? y(172) : y(98);
+        label(F, t, x - 22, v - y(j ? 34 : 42), WHITE, 4.6); knob(x, v, j ? 20 : 27, ((k * 71 + j * 37 + i * 23) % 220) - 110); if (k < 4) sb(x + 50, v + y(8));
+      }));
+      [['Mix', 140], ['Gain', 243], ['Soft Clip', 344]].forEach(([t, x], k) => { label(F, t, x + dx, y(218), WHITE, 4.6); knob(x + dx, y(256), 24, -40 + k * 40); sb(x + 50 + dx, y(262)); });
+      F.circle(90 + dx, y(262), 11, '#f4f6f8', { stroke: '#41454d', sw: 2.4 });
+    });
+    F.circle(600, y(150), 86, '#101a30', { stroke: 'rgba(220,228,245,0.35)', sw: 1.4 });
+    for (let i = 0; i < 40; i++) { const t = (-150 + i * 7.7) * Math.PI / 180; F.led(600 + Math.sin(t) * 75, y(150) - Math.cos(t) * 75, i > 27 ? '#ff5a4a' : '#59636f', 2); }
+    F.circle(600, y(150), 62, '#c9ccd0', { stroke: '#eef0f2', sw: 3 }); F.circle(600, y(148), 45, '#eef3f4'); F.led(600, y(146), '#d9f1ff', 16);
+    label(F, 'alpha compressor', 600, y(58), WHITE, 6); label(F, 'Gain Reduction', 600, y(245), FAINT, 4.4);
+    [526, 576, 626].forEach((x) => sb(x, y(280)));
+  }, { find: 'elysia alpha compressor mastering' });
+
+  add('omnipressor', 'Compressors & gates', 'Omnipressor', 2, (F) => {
+    F.panel('#131315', { finish: 'matte' });
+    F.ears([[18, 20], [18, 202], [1182, 20], [1182, 202]]);
+    screwsAt(F, [[66, 52], [66, 182], [1134, 52], [1134, 182]]);
+    const k = (x, yy, r, a) => black(F, x, yy, r, a);
+    const tog = (x, t) => { F.led(x, 154, '#ff3b30', 7); F.toggle(x, 180, {}); label(F, t, x, 202, WHITE, 5); };
+    [[123, 119, 'THRESHOLD', ['-25', '-15', '-5', '+5', '+15']], [256, 252, 'ATTACK TIME', ['.1ms', '', '10ms', '', '100ms']], [390, 388, 'RELEASE TIME', ['1ms', '', '100ms', '', '1s']]].forEach(([tx, x, t, ns], i) => { label(F, t, tx, 33, WHITE, 6); nums(F, x, 95, 38, ns, -135, 135, 4.8); k(x, 95, 24, -40 + i * 30); });
+    tog(124, 'LINE'); tog(257, 'BASS CUT'); tog(392, 'SIDECHAIN');
+    [[192, 'INPUT', '-60', '+12'], [325, 'MIX', '0', '100']].forEach(([x, t, lo, hi]) => { label(F, t, x, 143, WHITE, 5); k(x, 178, 17, 20); label(F, lo, x - 24, 199, FAINT, 4.4); label(F, hi, x + 24, 199, FAINT, 4.4); });
+    F.led(477, 39, '#2fe05a', 6); label(F, 'ATTEN', 472, 55, WHITE, 6);
+    ['INPUT', 'GAIN', 'OUTPUT'].forEach((t, i) => { label(F, t, 456, 128 + i * 14, WHITE, 4.4); F.led(478, 128 + i * 14, i === 1 ? '#2fe05a' : '#1f5a30', 3.4); }); F.toggle(477, 180, {}); label(F, 'METER', 477, 202, WHITE, 5);
+    F.rect(497, 44, 194, 152, '#0b0b0c', { r: 4, stroke: '#3a3c40', sw: 1.4 });
+    F.text('OMNIPRESSOR', 594, 58, 8, '#d9c9a0', { bold: false, font: 'serif' });
+    F.vu(505, 68, 178, 62, { face: 'black', label: 'DECIBELS', bezel: 1, foot: 'rgba(0,0,0,0)', needle: -0.2 });
+    F.rect(505, 134, 178, 56, '#19191b', { r: 3 }); screwsAt(F, [[592, 168]]);
+    F.led(712, 39, '#8c1f1f', 6); label(F, 'GAIN', 712, 55, WHITE, 6);
+    label(F, 'FUNCTION', 792, 33, WHITE, 6); F.knob(792, 118, 46, 'black', { a: 0, style: 'skirt', scaleCol: WHITE, steps: 15, scaleR: 1.14 }); label(F, 'EXP', 728, 112, WHITE, 5.4); label(F, 'COMP', 857, 112, WHITE, 5.4);
+    [[938, 'ATTEN LIMIT', ['-30', '-20', '-10', '0']], [1077, 'GAIN LIMIT', ['+30', '+20', '+10', '0']]].forEach(([x, t, ns], i) => { label(F, t, x, 33, WHITE, 6); nums(F, x, 96, 38, ns, -135, 135, 4.8); k(x, 96, 23, i ? 60 : -20); });
+    tog(937, 'LINK'); label(F, 'OUTPUT', 1007, 143, WHITE, 5); k(1007, 178, 17, -10); label(F, '-12', 985, 199, FAINT, 4.4); label(F, '+12', 1030, 199, FAINT, 4.4);
+    F.rocker(1076, 168, 22, 40, '#17171a'); label(F, 'POWER', 1074, 202, WHITE, 5);
+  }, { find: 'eventide omnipressor 2830 au compressor expander' });
+
+  add('comp2a', 'Compressors & gates', 'Comp-2A leveller', 2, (F) => {
+    const y = (v) => v * 442 / 496;
+    const ink = '#c98a52';
+    F.panel('#141416', { finish: 'brushed' });
+    F.ears([], { bare: true, line: false });
+    screwsAt(F, [[46, y(85)], [46, y(412)], [1162, y(85)], [1162, y(412)]]);
+    const big = (x, v, a) => { nums(F, x, v, 108, ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'], -135, 135, 15); F.circle(x, v, 66, null, { stroke: 'rgba(255,255,255,0.16)', sw: 3 }); F.knob(x, v, 62, 'black', { a, style: 'chicken', scale: false }); };
+    F.text('GAIN', 190, y(62), 19, WHITE, { bold: true }); big(166, y(207), -55);
+    F.text('PEAK', 1015, y(34), 19, WHITE, { bold: true }); F.text('REDUCTION', 1015, y(58), 19, WHITE, { bold: true }); big(998, y(207), -20);
+    F.rect(374, y(20), 450, y(230), '#0c0c0d', { r: 6 }); F.vu(392, y(40), 414, y(192), { face: 'amber', bezel: 4, foot: 'rgba(0,0,0,0)', needle: -0.62 });
+    F.text('COMP-2A', 604, y(277), 24, ink, { bold: true }); F.text('AUDIO LEVELAR', 604, y(318), 13, ink, { bold: true });
+    F.knob(222, y(383), 30, 'silver', { a: -40, style: 'metal' }); F.text('FLAT', 180, y(456), 10, WHITE); F.text('HF', 270, y(456), 10, WHITE);
+    F.text('MONO', 330, y(345), 10, WHITE); screwsAt(F, [[328, y(380)], [892, y(378)]], '#8d9196');
+    [[392, 'ON', 'STEREO LINK'], [531, 'LIMIT', 'COMPRESS'], [671, 'IN', 'BYPASS'], [1017, 'ON', 'OFF']].forEach(([x, t, b]) => { F.text(t, x, y(350), 11, WHITE); F.toggle(x, y(418), {}); F.text(b, x, y(457), 10, WHITE); });
+    F.toggle(810, y(420), {}); ['GR', '+4', '+10'].forEach((t, i) => F.text(t, 845, y(390 + i * 24), 10, WHITE)); F.text('METER', 810, y(457), 10, WHITE); F.text('ZERO', 892, y(457), 10, WHITE);
+  }, { half: true, ref: 2400, find: 'golden age project comp-2a comp 2a la2a opto leveling amplifier' });
+
+  add('comp54', 'Compressors & gates', 'Comp-54 compressor', 2, (F) => {
+    const y = (v) => v * 221 / 244;
+    F.panel('#8c2227', { finish: 'satin' });
+    F.ears([[20, y(38)], [20, y(208)], [1180, y(38)], [1180, y(208)]]);
+    screwsAt(F, [[25, y(38)], [25, y(208)], [1172, y(38)], [1172, y(208)]], '#141416');
+    const k = (x, v, a, r = 38) => { F.circle(x, v, r + 5, '#4a1014'); F.knob(x, v, r, 'black', { a, style: 'flat', scale: false }); };
+    [['THRESHOLD', 108], ['RATIO', 236], ['ATTACK (mS)', 396], ['RECOVERY (mS)', 540], ['SC HP (Hz)', 686]].forEach(([t, x]) => F.text(t, x, y(32), 11, WHITE, { bold: true, max: 140 }));
+    F.text('MAKEUP', 1108, y(32), 11, WHITE, { bold: true }); F.text('GAIN', 1108, y(52), 11, WHITE, { bold: true });
+    k(85, y(130), -135); nums(F, 85, y(130), 62, ['-20', '-10', '-4', '0', '+4', '+10'], -135, 135, 8);
+    k(231, y(130), -60); nums(F, 231, y(130), 62, ['1.5:1', '2:1', '3:1', '4:1', '6:1'], -90, 90, 7.5);
+    k(382, y(130), 10); nums(F, 382, y(130), 62, ['0.5', '1', '2', '3', '6', '12', '25', '50'], -100, 100, 7.5);
+    k(530, y(130), -90); nums(F, 530, y(130), 62, ['25', '50', '100', '400', '800', '1.5S', 'A1', 'A2'], -100, 100, 7.5);
+    k(680, y(126), 0, 35); nums(F, 680, y(126), 58, ['OFF', '50', '100', '7K'], -45, 90, 7.5);
+    k(1124, y(120), -30, 40); nums(F, 1124, y(120), 64, ['', '', '', '', '', '', ''], -135, 135, 7);
+    [[307, 'POWER', 297], [456, 'LINK', 420], [601, 'OUT', 562], [743, 'METER', null], [1033, 'BYPASS', 1072]].forEach(([x, t, lx]) => { F.circle(x, y(172), 19, '#0e0f11', { stroke: '#3a3c40', sw: 2 }); F.text(t, t === 'BYPASS' ? 1036 : x, y(216), 11, WHITE, { bold: true }); if (lx) F.led(lx, y(194), '#ff3b30', 6); });
+    F.text('COMP-54', 130, y(196), 12, '#5a0f12', { bold: true }); F.text('VINTAGE STYLE COMPRESSOR', 140, y(218), 7.5, WHITE, { bold: true, max: 232 });
+    F.text('COMP', 740, y(120), 8, WHITE); F.text('Output', 742, y(139), 8, WHITE); F.button(776, y(120), 11, 11, '#141416'); F.button(776, y(139), 11, 11, '#141416');
+    F.circle(885, y(118), 100, '#c9ccd0'); F.circle(885, y(118), 92, '#141416'); const c = F.p.c, kk = F.k; c.save(); c.beginPath(); c.arc(885 * kk, y(118) * kk, 86 * kk, 0, Math.PI * 2); c.clip(); F.rect(785, y(16), 200, 108, '#efd68e');
+    ['20', '10', '7', '5', '3', '0', '3'].forEach((t, i) => { const th = -1.0 + i * 0.33; F.text(t, 885 + Math.sin(th) * 72, y(128) - Math.cos(th) * 66, 7, i > 4 ? '#c0261c' : '#222'); }); F.text('VU', 885, y(46), 9, '#222'); F.text('GR  4  8  12  16  20', 885, y(98), 6.4, '#1c4f86'); F.line(885, y(160), 830, y(70), '#c0261c', 2.4); c.restore();
+  }, { find: 'golden age project comp-54 mkiii comp 54 diode bridge compressor' });
+
+  add('herchild', 'Compressors & gates', 'Model 660 limiter', 3, (F) => {
+    const y = (v) => v * 331 / 334;
+    F.panel('#121214', { finish: 'matte' });
+    F.ears([[20, y(55)], [20, y(278)], [1180, y(55)], [1180, y(278)]]);
+    screwsAt(F, [[76, y(43)], [77, y(293)], [475, y(23)], [475, y(308)], [730, y(23)], [730, y(308)], [1123, y(45)], [1123, y(293)]], '#3a3c40');
+    F.rect(97, y(32), 188, y(200), '#35373b', { r: 10, stroke: '#55585d', sw: 1.6 });
+    F.vu(116, y(58), 150, y(104), { face: 'amber', bezel: 3, round: 30, foot: 'rgba(0,0,0,0)', needle: 0.1 }); screwsAt(F, [[190, y(195)]], '#1b1c1f');
+    F.lamp(143, y(272), 19, '#e2302a'); F.circle(236, y(272), 21, '#c9ccd0'); F.toggle(236, y(272), {}); F.text('POWER', 190, y(309), 9, WHITE);
+    const cap = (x, v, r, a) => { F.circle(x, v, r + 7, '#1d1d20'); F.knob(x, v, r, 'black', { a, style: 'flat', scale: false }); F.circle(x, v, r * 0.55, '#26262a', { stroke: '#4a4a50', sw: 1.4 }); F.circle(x + Math.sin((a * Math.PI) / 180) * r * 0.74, v - Math.cos((a * Math.PI) / 180) * r * 0.74, 5, '#f4f4f2'); };
+    const ptr = (x, v, r, a) => { F.circle(x, v, r + 6, '#19191c'); F.knob(x, v, r, 'black', { a, style: 'chicken', scale: false }); };
+    F.text('METERING', 390, y(53), 9, WHITE); ptr(388, y(170), 40, 0); F.text('BAL', 353, y(103), 8, WHITE); F.text('ZERO', 390, y(92), 8, WHITE); F.text('BAL', 428, y(103), 8, WHITE); screwsAt(F, [[343, y(237)], [438, y(237)]], '#8d9196'); F.text('ZERO', 343, y(258), 8, WHITE); F.text('BAL', 438, y(258), 8, WHITE);
+    F.text('INPUT GAIN', 540, y(53), 9, WHITE); cap(540, y(168), 56, -135); nums(F, 540, y(168), 78, ['20', '18', '16', '14', '12', '10', '8', '6', '4', '2', '0'], -140, 140, 8);
+    F.text('AC THRESHOLD', 715, y(53), 9, WHITE); cap(715, y(168), 56, -135); nums(F, 715, y(168), 78, ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'], -140, 140, 8);
+    F.text('DC THRESHOLD', 895, y(53), 9, WHITE); ptr(898, y(128), 30, -60); [[855, 90], [932, 90], [855, 158], [932, 158]].forEach(([x, v]) => { F.rect(x - 9, y(v) - 8, 18, 16, null, { r: 2, stroke: WHITE, sw: 1.2 }); F.line(x - 6, y(v) + 4, x - 1, y(v) - 3, WHITE, 1.2); F.line(x - 1, y(v) - 3, x + 6, y(v) - 4, WHITE, 1.2); });
+    F.text('TIME CONST', 1075, y(53), 9, WHITE); ptr(1072, y(125), 26, -45); nums(F, 1072, y(125), 47, ['1', '2', '3', '4', '5', '6'], -75, 75, 8);
+    ptr(978, y(212), 28, 120); nums(F, 978, y(212), 50, ['350', '200', '100', '50', 'OFF'], 240, 110, 7.5); F.text('SC FILTER', 985, y(283), 9, WHITE);
+    F.text('MODEL 660', 770, y(283), 11, '#f2f2ee', { bold: true });
+  }, { find: 'heritage audio herchild 660 fairchild 660 limiter tube' });
+
+  add('successor', 'Compressors & gates', 'Successor bus compressor', 1, (F) => {
+    const y = (v) => (v - 133) * 110.5 / 105;
+    F.panel('#1b1c1f', { finish: 'satin' });
+    F.ears([[20, y(148)], [20, y(222)], [1180, y(146)], [1180, y(220)]]);
+    screwsAt(F, [[62, y(148)], [62, y(224)], [1140, y(146)], [1140, y(222)]], '#8d9196');
+    F.rect(116, y(146), 112, y(214) - y(146), '#0a0b0d', { r: 4 }); F.vu(122, y(151), 100, y(208) - y(151), { face: 'blue', label: 'dB', bezel: 1, foot: 'rgba(0,0,0,0)', needle: -0.3 });
+    F.button(279, y(198), 24, 16, '#eef0f3'); label(F, 'DYNAMICS', 279, y(165), WHITE, 4.6); label(F, 'IN', 279, y(176), WHITE, 4.6);
+    const col = (x, t, u, kind, style, a) => { label(F, t, x, y(143), WHITE, 5); if (u) label(F, u, x, y(152), FAINT, 4); F.circle(x, y(204), 31, '#111214'); F.knob(x, y(204), 24, kind, { a, style, scale: style !== 'chicken', scaleCol: WHITE, steps: 9 }); };
+    col(352, 'THRESHOLD', '(dBu)', 'grey', 'ring', -20);
+    col(456, 'RATIO', '', 'grey', 'chicken', -40); nums(F, 456, y(204), 36, ['1.5', '2', '3', '4', '6', 'LIM'], -100, 100, 4.4);
+    col(556, 'ATTACK', '(mS)', 'grey', 'chicken', 10); nums(F, 556, y(204), 36, ['.1', '.5', '2', '5', '10', '30'], -100, 100, 4.4);
+    col(651, 'RELEASE', '(mS)', 'grey', 'chicken', 30); nums(F, 651, y(204), 36, ['25', '50', '100', '400', 'A1', 'A2'], -100, 100, 4.4);
+    col(756, 'SC FILTER', '', 'blue', 'chicken', -30); nums(F, 756, y(204), 36, ['OFF', '80', '160', '800', '5K'], -90, 90, 4.4);
+    col(857, 'GAIN MAKEUP', '(dB)', 'maroon', 'chicken', -10); nums(F, 857, y(204), 36, ['0', '2', '4', '6', '8', '10'], -100, 100, 4.4);
+    label(F, 'ON', 924, y(150), WHITE, 4.6); F.button(922, y(170), 24, 16, '#eef0f3'); F.button(922, y(197), 24, 16, '#eef0f3'); label(F, 'SIDECHAIN', 924, y(218), WHITE, 4.2);
+    col(992, 'BLEND', '50%', 'grey', 'ring', 40); label(F, 'DRY', 962, y(231), WHITE, 4.4); label(F, 'WET', 1022, y(231), WHITE, 4.4);
+    F.button(1063, y(196), 24, 17, '#e3302a'); label(F, 'POWER', 1063, y(218), WHITE, 4.4); F.led(1092, y(200), '#ff3b30', 4);
+    F.text('SUCCESSOR', 1123, y(174), 9, WHITE, { bold: true, max: 90 }); label(F, 'STEREO BUS', 1138, y(190), WHITE, 4); label(F, 'COMPRESSOR', 1138, y(199), WHITE, 4);
+  }, { find: 'heritage audio successor stereo bus compressor diode bridge' });
+
+  add('lin76', 'Compressors & gates', 'LIN76 limiting amp', 2, (F) => {
+    F.panel('#26303c', { finish: 'satin' });
+    F.rect(783, 0, 230, F.H, '#e9ebec');
+    F.ears([[20, 16], [20, 206], [1180, 16], [1180, 206]]);
+    screwsAt(F, [[80, 48], [80, 175], [1120, 48], [1120, 175]], '#11151b');
+    const big = (x, a, t) => { nums(F, x, 108, 66, ['48', '36', '30', '24', '18', '12', '6'], -120, 120, 5.6); label(F, '∞', x - 20, 169, WHITE, 6); label(F, '0', x + 20, 169, WHITE, 6); F.circle(x, 108, 52, '#111418'); F.knob(x, 108, 46, 'silver', { a, style: 'metal', scale: false }); label(F, t, x, 189, WHITE, 7); };
+    big(167, -20, 'INPUT'); big(398, 30, 'OUTPUT');
+    const small = (yy, a) => { nums(F, 597, yy, 44, ['1', '3', '5', '7'], -135, 135, 5.6); F.circle(597, yy, 33, '#111418'); F.knob(597, yy, 27, 'silver', { a, style: 'metal', scale: false }); };
+    label(F, 'ATTACK', 597, 14, WHITE, 6.4); small(65, 20); small(155, -30); label(F, 'RELEASE', 597, 210, WHITE, 6.4);
+    label(F, 'RATIO', 745, 20, WHITE, 6); ['20', '12', '8', '4'].forEach((t, i) => { const v = 53 + i * 38; F.button(745, v, 20, 33, '#eef0f2'); label(F, t, 720, v, WHITE, 5.4); });
+    label(F, 'METER', 1045, 20, WHITE, 6); ['GR', '+4', 'Bypass', 'Power'].forEach((t, i) => { const v = 53 + i * 38; F.button(1045, v, 20, 33, '#eef0f2'); label(F, t, 1077, v, WHITE, 5.4); });
+    boxMeter(F, 806, 52, 184, 82, { face: 'cream', needle: -0.62 });
+    F.text('LIN76', 884, 166, 17, '#1b2430', { bold: true }); label(F, 'MKII', 945, 160, '#1b2430', 6); label(F, 'Vintage Limiting Amplifier', 898, 192, '#1b2430', 4.8);
+  }, { find: 'lindell audio lin76 mkii 1176 fet limiting amplifier' });
+
+  add('wa1b', 'Compressors & gates', 'WA-1B opto compressor', 2, (F) => {
+    F.panel('#1a5ab8', { finish: 'satin' });
+    F.ears([[22, 18], [22, 202], [1178, 18], [1178, 202]]);
+    screwsAt(F, [[82, 48], [82, 172], [1118, 48], [1118, 172]], '#101418');
+    F.text('WA-1B', 76, 99, 11, WHITE, { bold: true }); label(F, 'TUBE OPTO COMPRESSOR', 76, 113, WHITE, 4.6);
+    const big = (x, v, a) => F.knob(x, v, 32, 'black', { a, style: 'skirt', scale: false });
+    big(260, 55, -30); nums(F, 260, 55, 46, ['off', '-10', '0', '+10', '+20', '+30'], -135, 135, 5.6); label(F, 'GAIN', 262, 100, WHITE, 5.4);
+    big(435, 55, -60); label(F, '2:1', 410, 93, WHITE, 5.4); label(F, '10:1', 463, 93, WHITE, 5.4); label(F, 'RATIO', 436, 100, WHITE, 5.4);
+    big(610, 55, 20); nums(F, 610, 55, 46, ['off', '0', '-10', '-20', '-30', '-40'], -135, 135, 5.6); label(F, 'THRESHOLD', 610, 100, WHITE, 5.4);
+    const head2 = (x, v, a) => F.knob(x, v, 22, 'black', { a, style: 'chicken', scale: false });
+    label(F, 'compression', 750, 10, WHITE, 5); label(F, 'input', 714, 19, WHITE, 5); label(F, 'output', 783, 19, WHITE, 5); head2(750, 58, 0); label(F, 'METER', 750, 100, WHITE, 5.4);
+    boxMeter(F, 850, 20, 190, 86, { face: 'orange', needle: 0.5 });
+    F.toggle(158, 178, {}); label(F, 'ON', 158, 143, WHITE, 5.4); label(F, 'BYPASS', 158, 197, WHITE, 5.4);
+    [[262, 'ATTACK', -20], [436, 'RELEASE', 25]].forEach(([x, t, a]) => { big(x, 165, a); label(F, 'fast', x - 32, 196, WHITE, 5); label(F, 'slow', x + 32, 196, WHITE, 5); label(F, t, x, 210, WHITE, 5.4); });
+    label(F, 'fixed', 574, 128, WHITE, 4.6); label(F, 'fixed/man.', 610, 118, WHITE, 4.6); label(F, 'manual', 646, 128, WHITE, 4.6); head2(610, 171, -10); label(F, 'attack/release', 610, 210, WHITE, 5);
+    label(F, 'off', 718, 128, WHITE, 4.6); label(F, '1', 750, 118, WHITE, 5); label(F, '2', 780, 128, WHITE, 5); head2(750, 171, 0); label(F, 'sidechain bus', 750, 210, WHITE, 5);
+    F.circle(886, 187, 14, '#101113', { stroke: '#3a3c40', sw: 2 }); label(F, 'Meter Cal', 886, 210, WHITE, 4.6);
+    F.lamp(1013, 187, 16, '#ff9a22'); F.circle(1073, 180, 20, '#c9ccd0'); F.toggle(1073, 180, {}); label(F, 'ON', 1073, 143, WHITE, 5.4); label(F, 'OFF', 1073, 210, WHITE, 5.4);
+  }, { find: 'warm audio wa-1b wa1b opto tube compressor cl1b' });
+
+  add('cl2a', 'Compressors & gates', 'CL 2A dual compressor', 2, (F) => {
+    const y = (v) => (v - 170) * 221 / 196;
+    F.panel('#1f3f7c', { finish: 'satin' });
+    F.ears([[20, y(188)], [20, y(350)], [1180, y(186)], [1180, y(348)]]);
+    screwsAt(F, [[97, y(208)], [97, y(330)], [1100, y(206)], [1100, y(330)]], '#9da1a6');
+    F.text('CL 2A', 50, y(263), 12, WHITE, { bold: true }); label(F, 'DUAL COMPRESSOR', 54, y(280), WHITE, 4.6);
+    const k = (x, v, a) => F.knob(x, y(v), 31, 'black', { a, style: 'skirt', scaleCol: WHITE, steps: 11, scaleR: 1.14 });
+    [0, 450].forEach((dx, i) => {
+      k(167 + dx, 222, -20); label(F, 'RATIO', 170 + dx, y(258), WHITE, 4.6);
+      k(252 + dx, 222, 30); label(F, 'THRESHOLD', 252 + dx, y(258), WHITE, 4.6);
+      k(337 + dx, 222, -10); label(F, 'OUTPUT GAIN dB', 340 + dx, y(258), WHITE, 4.4);
+      boxMeter(F, 421 + dx, y(198), 96, y(246) - y(198), { face: 'cream', needle: -0.3 - i * 0.2 });
+      k(172 + dx, 326, -60); label(F, 'ATTACK', 172 + dx, y(362), WHITE, 4.6); k(253 + dx, 326, 40); label(F, 'RELEASE', 253 + dx, y(362), WHITE, 4.6);
+      [[320, 'fixed'], [367, 'link'], [410, 'out'], [473, 'meter']].forEach(([x, t]) => { label(F, t, x + dx, y(309), WHITE, 4.2); F.toggle(x + dx, y(334), {}); });
+    });
+    F.lamp(1043, y(222), 20, '#e2302a');
+    F.circle(1032, y(318), 30, '#14213f'); F.knob(1032, y(318), 24, 'black', { a: 40, style: 'chicken', scale: false }); label(F, 'OFF  ON', 1045, y(283), WHITE, 4.6);
+  }, { find: 'tube-tech tube tech lydkraft cl2a cl 2a dual opto compressor' });
+
+  add('creme', 'Compressors & gates', 'Creme bus compressor & EQ', 2, (F) => {
+    const y = (v) => (v - 202) * 221 / 198;
+    F.panel('#15352e', { finish: 'satin' });
+    F.ears([[22, y(214)], [22, y(390)], [1178, y(214)], [1178, y(390)]]);
+    screwsAt(F, [[80, y(232)], [80, y(376)], [1120, y(232)], [1120, y(376)]], '#141416');
+    const tog = (x, v, a, b) => { F.toggle(x, y(v), {}); if (a) label(F, a, x, y(v - 23), WHITE, 4.2); if (b) label(F, b, x, y(v + 23), WHITE, 4.2); };
+    tog(128, 262, 'IN', 'BYPASS'); tog(134, 347, 'FULL', '60HZ'); label(F, '120HZ', 108, y(347), WHITE, 4.2); tog(184, 347, 'EQ>COMP', 'COMP>EQ'); label(F, 'SC LOWCUT', 134, y(386), WHITE, 4.4);
+    const k = (x, v, a, list, t) => { nums(F, x, y(v), 50, list, -100, 100, 5.6); F.circle(x, y(v), 37, '#0e1513'); F.knob(x, y(v), 33, 'black', { a, style: 'flat', scale: false }); if (t) label(F, t, x, y(v + 40), WHITE, 4.4); };
+    [[222, ['0', '1', '2', '3', '4', '5'], 'LOW BOOST', -30], [355, ['20', '30', '60', '100', '140', '200'], 'LOW FREQ', 10], [493, ['10', '12', '16', '18', '20', '24'], 'HIGH FREQ', 45], [630, ['0', '1', '2', '3', '4', '5'], 'HIGH BOOST', -50], [770, ['0', '2', '4', '6', '8', '0'], 'OUTPUT', 0]].forEach(([x, l, t, a]) => k(x, 265, a, l, t));
+    [[300, ['10', '8', '6', '4', '2', '0'], 'THRESHOLD', -60], [426, ['0.1', '0.3', '1', '3', '10', '30'], 'ATTACK', -20], [560, ['0.1', '0.3', '0.8', '1.2', 'AUTO', 'CREAM'], 'RELEASE', 30], [695, ['1.5', '2', '4', '10'], 'RATIO', 20]].forEach(([x, l, t, a]) => k(x, 345, a, l, t));
+    boxMeter(F, 866, y(232), 102, y(292) - y(232), { face: 'white', label: 'COMPRESSION', needle: -0.55 });
+    F.lamp(1033, y(283), 13, '#ffa21a'); F.circle(1032, y(352), 20, '#c9ccd0'); F.toggle(1032, y(352), {}); label(F, 'ON', 1032, y(318), WHITE, 5); label(F, 'POWER', 1032, y(386), WHITE, 5);
+    F.text('CREME', 915, y(379), 10, WHITE, { bold: true, spacing: 1 });
+  }, { find: 'tegeler audio manufaktur creme bus compressor mastering eq' });
+
+  add('ad2044', 'Compressors & gates', 'AD2044 opto compressor', 2, (F) => {
+    F.panel('#cfd1d4', { finish: 'brushed' });
+    F.ears([[22, 18], [22, 202], [1178, 18], [1178, 202]]);
+    const ink = '#2c3036';
+    F.text('AD2044', 600, 24, 11, ink, { bold: true }); label(F, 'PURE CLASS A OPTO-COMPRESSOR', 600, 40, ink, 4.6);
+    const k = (x, v, a, t, list) => { nums(F, x, v, 44, list, -135, 135, 5, ink); F.circle(x, v, 31, '#9da1a6'); F.knob(x, v, 27, 'black', { a, style: 'ring', scale: false }); label(F, t, x, v + 48, ink, 4.8); };
+    const tog = (x, t, up) => { label(F, t, x, 142, ink, 4.4); F.toggle(x, 176, { up }); label(F, 'SLOW', x, 207, ink, 3.6); };
+    [0, 700].forEach((dx, i) => {
+      label(F, i ? 'CHANNEL TWO' : 'CHANNEL ONE', 80 + dx + 130, 14, ink, 5);
+      k(100 + dx, 82, -30, 'THRESHOLD', ['0', '4', '8', '12', '16', '20', '24']); k(215 + dx, 82, 15, 'COMPRESSION', ['1', '3', '5', '7', '9', '10']); k(330 + dx, 82, -5, 'OUTPUT', ['-10', '-5', '0', '+5', '+10']);
+      tog(90 + dx, 'ATTACK', true); tog(140 + dx, 'SIDE CHAIN', false); tog(190 + dx, 'RELEASE', true); tog(240 + dx, 'METER', false); tog(290 + dx, 'DC', true);
+      F.rect(375 + dx, 130, 62, 70, '#17181b', { r: 4 }); label(F, 'GR', 406 + dx, 142, WHITE, 4.6); for (let j = 0; j < 6; j++) F.led(406 + dx, 154 + j * 8, j < 3 ? '#ffc022' : '#ff3b30', 3);
+    });
+    boxMeter(F, 452, 58, 138, 92, { face: 'cream', needle: -0.5 }); boxMeter(F, 610, 58, 138, 92, { face: 'cream', needle: -0.3 });
+    F.button(600, 182, 22, 14, '#eef0f2'); label(F, 'STEREO LINK', 600, 203, ink, 4.6);
+    F.led(565, 182, '#ff3b30', 5); F.led(635, 182, '#2fe05a', 5);
+  }, { find: 'avalon ad2044 ad 2044 opto compressor pure class a' });
+
+  add('ngbus', 'Compressors & gates', 'ngBusComp stereo compressor', 3, (F) => wes(F, false), { find: 'wesaudio wes audio ng bus comp ngbuscomp vca bus compressor' });
+  add('ngtube', 'Compressors & gates', 'ngTubeComp stereo compressor', 3, (F) => wes(F, true), { find: 'wesaudio wes audio ng tube comp ngtubecomp variable mu tube compressor' });
+  function wes(F, tube) {
+    F.panel('#151619', { finish: 'matte' });
+    F.ears([[20, 98], [20, 236], [1180, 98], [1180, 236]]);
+    const Y = F.H / 338;
+    const y = (v) => v * Y;
+    [[60, 440], [705, 440]].forEach(([x, w]) => F.rect(x, y(10), w, y(318), '#1c1d21', { r: 14, stroke: '#34363d', sw: 1.6 }));
+    F.rect(510, y(10), 182, y(318), '#1c1d21', { r: 14, stroke: '#34363d', sw: 1.6 });
+    const ring = tube ? '#f4f6fa' : null;
+    const enc = (x, v, r, col) => {
+      for (let i = 0; i < 19; i++) { const t = (-140 + i * 15.5) * Math.PI / 180; F.circle(x + Math.sin(t) * (r + 8), v - Math.cos(t) * (r + 8), 2.1, col || (ring || (i < 11 ? '#eef2ff' : '#59606d'))); }
+      F.knob(x, v, r, 'black', { a: -40 + ((x * 7) % 90), style: 'flat', scale: false }); F.circle(x, v, r * 0.68, '#111215', { stroke: '#3a3d45', sw: 1.4 });
+    };
+    [0, 660].forEach((dx, i) => {
+      label(F, i ? 'RIGHT/SIDE' : 'LEFT/MID', 270 + dx, y(24), WHITE, 5.4);
+      F.rect(212 + dx, y(33), 118, y(100), '#0a0a0c', { r: 6 }); F.vu(218 + dx, y(40), 106, y(62), { face: tube ? 'white' : 'blue', label: 'dB', bezel: 1, foot: 'rgba(0,0,0,0)', needle: -0.45 + i * 0.3 });
+      for (let j = 0; j < 9; j++) { F.led(196 + dx, y(45 + j * 10), j < 3 ? '#ff5a4a' : '#59636f', 2.6); F.led(345 + dx, y(45 + j * 10), '#7be03a', 2.6); }
+      enc(112 + dx, y(76), 39); label(F, 'THRESHOLD', 112 + dx, y(112), WHITE, 4.6); enc(425 + dx, y(76), 39); label(F, 'MIX', 425 + dx, y(112), WHITE, 4.6);
+      enc(112 + dx, y(172), 32); label(F, 'ATTACK', 112 + dx, y(208), WHITE, 4.6); enc(425 + dx, y(172), 32); label(F, 'RELEASE', 425 + dx, y(208), WHITE, 4.6);
+      if (tube) { enc(267 + dx, y(186), 35); label(F, 'INPUT', 267 + dx, y(226), WHITE, 4.6); F.button(188 + dx, y(196), 24, 22, '#0c0c0e'); F.button(350 + dx, y(196), 24, 22, '#0c0c0e'); label(F, 'LIMIT', 188 + dx, y(216), WHITE, 3.8); label(F, 'FEED FWD', 350 + dx, y(216), WHITE, 3.8); }
+      else { F.button(232 + dx, y(166), 24, 18, '#0c0c0e'); F.button(312 + dx, y(166), 24, 18, '#0c0c0e'); label(F, 'RATIO', 272 + dx, y(138), WHITE, 5); ['1.5', '2', '4', '10', 'INF'].forEach((t, j) => { F.led(244 + dx + j * 14, y(150), j === 1 ? '#7be03a' : '#2c3138', 2.4); label(F, t, 244 + dx + j * 14, y(139) + 5, FAINT, 3.4); }); F.button(272 + dx, y(205), 24, 18, '#0c0c0e'); }
+      const bottom = tube ? [[112, 'SATURATION'], [219, 'OUTPUT'], [325, 'IRON PAD - dB'], [425, 'S.C. FILTER']] : [[112, 'MAKE-UP'], [222, 'MAKE-UP FIX'], [325, 'IRON PAD - dB'], [425, 'SIDECHAIN']];
+      bottom.forEach(([x, t], k) => { enc(x + dx, y(268), 31, !tube && (k === 1 || k === 2) ? '#ff4a3a' : null); label(F, t, x + dx, y(312), WHITE, 4.2); });
+    });
+    label(F, 'PARAMETER LINK', 600, y(30), WHITE, 5); F.button(600, y(60), 28, 28, '#d8f23a', { lit: true });
+    [['DUAL', 552], ['STEREO', 600], ['M/S', 646]].forEach(([t, x], i) => { label(F, t, x, y(88), WHITE, 4.6); F.button(x, y(110), 27, 27, i === 0 ? '#d8f23a' : '#f1f2ee', { lit: i === 0 }); });
+    [['BYPASS', 540], ['BYPASS', 660]].forEach(([t, x]) => { F.button(x, y(160), 27, 24, '#f1f2ee'); label(F, t, x, y(183), WHITE, 4.6); });
+    F.lcd(578, y(148), 44, y(22), { bg: '#0b0d10', fg: '#46d67c', lines: ['▮▮▮▮▮'], size: 6 });
+    ['A', 'B', 'C'].forEach((t, i) => { const x = 552 + i * 47; label(F, t, x, y(193), WHITE, 5); F.button(x, y(215), 27, 27, i === 0 ? '#d8f23a' : '#f1f2ee', { lit: i === 0 }); });
+    label(F, tube ? 'ngTubeComp' : 'ngBusComp', 600, y(248), WHITE, 6);
+    F.circle(600, y(276), 19, '#0c0d10', { stroke: '#e9eefc', sw: 3.4 }); label(F, 'POWER', 640, y(276), WHITE, 4.4);
+  }
+
+  add('spl2230', 'Compressors & gates', 'DeEsser 2230', 1, (F) => {
+    const y = (v) => v * 110.5 / 113;
+    F.panel('#141418', { finish: 'matte' });
+    F.ears([[18, y(20)], [18, y(92)], [1182, y(20)], [1182, y(92)]]);
+    screwsAt(F, [[42, y(18)], [42, y(96)], [1128, y(18)], [1128, y(96)]], '#8d9196');
+    [0, 508].forEach((dx, i) => {
+      label(F, 'S-REDUCTION', 120 + dx, y(13), WHITE, 4.6); nums(F, 120 + dx, y(57), 36, ['0', '2', '4', '6', '8', '10', '12', '14'], -135, 135, 4.4);
+      F.knob(120 + dx, y(57), 23, 'black', { a: -30, style: 'skirt', scale: false });
+      F.text(String(i + 1), 315 + dx, y(20), 12, WHITE, { bold: true });
+      [['AUTO', 208, '#2a6cff', !i], ['FEMALE', 262, '#2a6cff', true], ['ON', 315, '#ffb31f', true]].forEach(([t, x, c, on]) => { label(F, t, x + dx, y(48), WHITE, 4.6); F.rect(x + dx - 16, y(58), 32, y(30), '#0b0b0d', { r: 4 }); F.button(x + dx, y(73), 17, 17, on ? c : '#2a2b30', { lit: on }); });
+      F.rect(370 + dx, y(24), 58, y(21), '#dfe4ea', { r: 2 }); for (let j = 0; j < 12; j++) F.line(374 + dx + j * 4.6, y(27), 374 + dx + j * 4.6, y(42), '#8a919c', 1.4);
+      label(F, '-20 -16 -10 -6 -2 dB', 400 + dx, y(55), FAINT, 3.4); label(F, 'S-REDUCTION', 398 + dx, y(82), WHITE, 4.6);
+      F.line(459 + dx * 1.0, y(8), 459 + dx * 1.0, y(104), 'rgba(235,238,240,0.35)', 1.2);
+    });
+    F.text('DeEsser', 517, y(62), 13, WHITE, { bold: false, max: 90 }); label(F, 'mk2', 548, y(96), WHITE, 5);
+    label(F, 'AUTO DYNAMIC', 1024, y(47), WHITE, 5); label(F, 'S-CANCELLATION', 1024, y(61), WHITE, 5);
+    F.led(1090, y(19), '#ff3b30', 4); label(F, 'PWR', 1106, y(19), WHITE, 4); F.rect(1088, y(34), 58, y(42), '#26272c', { r: 8 }); label(F, 'Model 2230', 1117, y(94), WHITE, 4);
+  }, { find: 'spl 2230 de-esser deesser mk2 sibilance' });
+
+  add('ta1vp', 'Preamps & channel strips', 'TA-1VP vocal processor', 1, (F) => {
+    const y = (v) => (v - 123) * 110.5 / 103;
+    const ink = '#1b1d20';
+    F.panel('#c6c9cd', { finish: 'brushed' });
+    F.ears([[22, y(138)], [22, y(214)], [1178, y(137)], [1178, y(213)]]);
+    F.text('TA-1VP', 278, y(140), 9, ink, { bold: true });
+    label(F, 'STANDBY / ON', 130, y(148), ink, 4.6); F.rocker(130, y(175), 58, 26, '#17181a');
+    F.lcd(199, y(150), 210, y(198) - y(150), { bg: '#b8d94a', fg: '#1d2a0c', lines: ['In analog trim:+29dB', '▮▮▮▮▮▮▮▮▮▮▮▮▮▮▯▯▯'], size: 11 });
+    F.circle(465, y(180), 26, '#17181a'); F.knob(465, y(180), 22, 'black', { a: 20, style: 'flat', scale: false });
+    label(F, 'INPUT', 501, y(134), ink, 4.2); ['#2fe05a', '#2fe05a', '#2fe05a', '#ffb31f', '#ff3b30'].forEach((c, i) => F.rect(522 + i * 13, y(132), 11, 6, c));
+    const group = (x, w, t, keys) => {
+      F.rect(x, y(143), w, y(214) - y(143), '#141518', { r: 3 });
+      keys.forEach(([col, row, txt, on]) => { const bx = x + w * (col ? 0.73 : 0.27), by = y(156 + row * 20); F.button(bx, by, Math.min(24, w * 0.42), 17, on ? '#ff8a1e' : '#eef0f2', { lit: !!on }); label(F, txt, bx, by, ink, 3.2); });
+      label(F, t, x + w / 2, y(223), ink, 4);
+    };
+    group(523, 60, 'MASTER', [[0, 0, 'SAVE'], [1, 0, 'SETUP', 1], [0, 1, '◀'], [1, 1, '▶'], [0, 2, 'PAGE'], [1, 2, 'PRESET']]);
+    group(618, 62, 'MIC MODELER', [[1, 0, 'ON', 1], [0, 1, 'SRC'], [1, 1, 'MODEL'], [0, 2, 'TUNE'], [1, 2, 'LOW CUT']]);
+    group(704, 52, 'PITCH', [[1, 0, 'ON', 1], [1, 1, 'SCALE'], [1, 2, 'SPEED']]);
+    group(776, 64, 'COMPRESSOR/GATE', [[0, 0, 'COMP'], [1, 0, 'ON', 1], [0, 1, 'ATK'], [1, 1, 'REL'], [0, 2, 'KNEE'], [1, 2, 'GATE']]);
+    group(857, 64, 'DE-ESSER', [[1, 0, 'ON', 1], [0, 1, 'DE-ESS'], [1, 1, 'HI-PASS'], [0, 2, 'ATK'], [1, 2, 'REL']]);
+    group(938, 66, 'EQ / OUTPUT', [[0, 0, 'ON', 1], [1, 0, 'ON', 1], [0, 1, 'BAND1'], [1, 1, 'DBL'], [0, 2, 'BAND2'], [1, 2, 'GAIN']]);
+    label(F, '+48V', 1024, y(148), ink, 4.2); F.led(1024, y(162), '#8c1f1f', 4.6); label(F, '-20dB', 1023, y(182), ink, 4.2); F.button(1022, y(197), 15, 15, '#9da1a8');
+    F.xlr(1071, y(172), 30); label(F, 'MIC IN', 1071, y(213), ink, 4.4);
+  }, { find: 'tascam ta-1vp ta1vp antares auto-tune vocal processor pitch correction' });
 
   /* ----------------------------------------------------- power & rack parts */
 
