@@ -1150,7 +1150,7 @@
     const B = P.body(bodyKey(r.sex, r.build), k, r.inst === 'vocal' || r.inst === 'choir', r.look.face);
     const astride = ['cello', 'drums', 'sticks', 'harp', 'bassoon'].includes(r.inst);
     const look = r.stance === 'stand' ? r.look : { ...r.look, seated: true, astride };
-    const c = { g: inner, k, B, look, sex: r.sex, build: r.build, inst: r.inst, stance: r.stance, move: r.move, type: r.type, chairCol: o.chairCol, noRig: r.noRig, kbTop: o.kbTop, atStand: o.atStand, sax: o.sax, brass: o.brass };
+    const c = { g: inner, k, B, look, sex: r.sex, build: r.build, inst: r.inst, stance: r.stance, move: r.move, type: r.type, chairCol: o.chairCol, noRig: r.noRig, kbTop: o.kbTop, atStand: o.atStand || o.noMic, sax: o.sax, brass: o.brass };
     c.spec = base(c);
     // chairs and wheelchairs for poses that don't bring their own seat
     const ownSeat = ['cello', 'keys', 'drums', 'sticks', 'hurdy', 'dulcimer', 'harp', 'pianist'].includes(r.inst);

@@ -103,7 +103,7 @@
     conductor: true, order: 'standard', brass: 'behind',
     players: true, chairs: true, stands: true, lamps: false, labels: true, colours: true,
     risers: true, ht: { ww: 12, br1: 12, br2: 24, perc: 24, choir: 8 },
-    mics: 'close', boxSize: 12, split: 'none', splitTo: ['Front of house', 'Monitors'], local: false, hotspot: true,
+    withMics: true, mics: 'close', boxSize: 12, split: 'none', splitTo: ['Front of house', 'Monitors'], local: false, hotspot: true,
   };
 
   // the config a preset gives, ready to edit
@@ -1066,7 +1066,8 @@
     out.forEach((m, i) => (m.i = i));
     out.sort((a, b) => ORDER.indexOf(a.sec) - ORDER.indexOf(b.sec) || a.i - b.i);
     out.forEach((m) => delete m.i);
-    return out;
+    // "With microphones" unticked: only the DI lines are left to patch
+    return (cfg.opt || {}).withMics === false ? out.filter((m) => m.di) : out;
   }
 
   // lines that come from the FOH desk itself for a film show

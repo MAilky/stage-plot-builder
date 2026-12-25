@@ -130,6 +130,8 @@
         if (o.players) {
           const look = O.lookFor(sec, e.n, e.pose);
           const mo = { ...look, inst: e.pose, stance: e.stance, orch: true };
+          // no microphones: a soloist holds none
+          if (o.withMics === false || o.mics === 'none') mo.noMic = true;
           if (o.colours && e.stance === 'sit') mo.chairCol = O.SEC[sec][2];
           if (sec === 'cnt' || sec === 'flug') mo.brass = 'cornet';
           // a sax section: two altos, two tenors and a baritone (four: one tenor)

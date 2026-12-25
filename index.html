@@ -192,7 +192,10 @@
   <dialog id="dlgNew" class="dlg">
     <h2>Start a new plot</h2>
     <p class="muted">Your current plot is replaced. Save it first if you want to keep it.</p>
-    <label class="check tpl-people"><input type="checkbox" id="tplPeople" checked /> With performers / models</label>
+    <div class="tpl-opts">
+      <label class="check tpl-people"><input type="checkbox" id="tplPeople" checked /> With performers / models</label>
+      <label class="check tpl-people"><input type="checkbox" id="tplMics" checked /> With microphones</label>
+    </div>
     <div id="tplList" class="tpl-list"></div>
     <div class="dlg-actions"><button data-close>Cancel</button></div>
   </dialog>

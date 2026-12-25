@@ -223,7 +223,8 @@ table.list tr.hl td { background: var(--accent-soft); }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin-top: 12px; }
 .form-grid label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
 .form-grid label.check { display: flex; color: var(--ink); }
-.tpl-people { font-weight: 600; margin-top: 10px; width: max-content; cursor: pointer; }
+.tpl-opts { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: 10px; }
+.tpl-people { font-weight: 600; width: max-content; cursor: pointer; }
 .tpl-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
 @media (max-width: 620px) { .tpl-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .tpl { border: 1px solid var(--line); border-radius: 10px; padding: 8px; cursor: pointer; background: #fff; text-align: left; display: grid; gap: 4px; }

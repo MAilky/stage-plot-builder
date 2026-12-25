@@ -4209,12 +4209,14 @@
   $('btnFit').onclick = fitView;
 
   // New / templates
-  // "With performers / models": one choice for templates and orchestras, remembered
-  const PEOPLE_KEY = 'spb.people';
-  SP.peoplePref = {
-    get() { try { return localStorage.getItem(PEOPLE_KEY) !== '0'; } catch (e) { return true; } },
-    set(on) { try { localStorage.setItem(PEOPLE_KEY, on ? '1' : '0'); } catch (e) { /* private browsing */ } },
-  };
+  // "With performers / models" and "With microphones": one choice each for
+  // templates and orchestras, remembered
+  const tickPref = (key) => ({
+    get() { try { return localStorage.getItem(key) !== '0'; } catch (e) { return true; } },
+    set(on) { try { localStorage.setItem(key, on ? '1' : '0'); } catch (e) { /* private browsing */ } },
+  });
+  SP.peoplePref = tickPref('spb.people');
+  SP.micsPref = tickPref('spb.mics');
 
   // a player for a kit, keyboard or congas a template has placed: they play the
   // one that is there instead of bringing their own. `at` is in the item's own frame.
@@ -4225,7 +4227,7 @@
     });
   }
 
-  function buildTemplate(t, people = SP.peoplePref.get()) {
+  function buildTemplate(t, people = SP.peoplePref.get(), mics = SP.micsPref.get()) {
     const fresh = defaultState();
     fresh.settings = { ...fresh.settings, units: state.settings.units };
     fresh.info = { ...state.info, notes: '', date: today() };
@@ -4234,7 +4236,12 @@
     state.stage.d = t.stage.d * 12;
     const add = (ref, x, y, extra = {}) => {
       if (!people && isPerson({ ref })) return null;
+      const def = getDef(ref);
+      if (!mics && def.cat === 'Mics & Stands') return null;
       const over = { ...extra };
+      // without microphones a singer holds none and a lectern has none
+      if (!mics && isPerson({ ref })) over.mo = { ...(def.mo || {}), ...over.mo, noMic: true };
+      if (!mics && def.model === 'lectern') over.mo = { ...(def.mo || {}), ...over.mo, mic: false };
       if (over.w) over.w *= 12;
       if (over.d) over.d *= 12;
       const it = makeItem(ref, x * 12, y * 12, over);
@@ -4279,6 +4286,8 @@
     add.drape = (o) => Object.assign(setd(), { drape: true }, o);
     add.rig = (o) => Object.assign(rig(), o);
     t.build(add);
+    // without microphones only the line (DI) channels are patched
+    if (!mics) state.channels = state.channels.filter((c) => !c.mic || c.mic === 'DI');
     sel.clear();
   }
   function renderTemplates() {
@@ -4300,13 +4309,16 @@
   }
   $('btnNew').onclick = () => {
     $('tplPeople').checked = SP.peoplePref.get();
+    $('tplMics').checked = SP.micsPref.get();
     previewTemplates();
     $('dlgNew').showModal();
   };
-  $('tplPeople').addEventListener('change', (e) => {
-    SP.peoplePref.set(e.target.checked);
-    previewTemplates();
-  });
+  [['tplPeople', SP.peoplePref], ['tplMics', SP.micsPref]].forEach(([id, pref]) =>
+    $(id).addEventListener('change', (e) => {
+      pref.set(e.target.checked);
+      previewTemplates();
+    })
+  );
   $('tplList').addEventListener('click', (e) => {
     const b = e.target.closest('[data-tpl]');
     if (!b) return;
