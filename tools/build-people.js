@@ -18,7 +18,7 @@ if (!SRC) {
   process.exit(1);
 }
 const OUT = path.join(__dirname, '..', 'js', 'models', 'people-data.js');
-const TARGET_VERTS = 8000; // body vertices kept after thinning
+const TARGET_VERTS = 9850; // body vertices kept after thinning (the whole head is kept)
 const INCH = 3.93701; // the mesh is in decimetres
 const STEP = 0.003; // inches per stored unit (16-bit)
 
@@ -351,6 +351,8 @@ const keep = new Float64Array(BASE.length).fill(1);
     if (bone === 'head' && (near(p, eyes[0], 0.42) || near(p, eyes[1], 0.42) || near(p, [mouth[0], mouth[1] + 0.35, p[2]], 0.45))) keep[v] = 40;
     if (lips.has(v)) keep[v] = 60;
     if (ears.has(v)) keep[v] = 6;
+    // the head is never thinned: faces need every vertex, the body is what gets thinned
+    if (bone === 'head') keep[v] = 1e9;
     if (/^(hand|thumb|index|middle|ring|pinky)/.test(bone)) keep[v] = 5;
     if (joints.some((j) => near(p, j, 0.55))) keep[v] = Math.max(keep[v], 2.5);
   }

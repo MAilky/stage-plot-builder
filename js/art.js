@@ -639,10 +639,18 @@
   A.laptop = (w, h, sw) => rect(0, 0, w, h * 0.45, st(sw), 0.5) + rect(0, h * 0.45, w, h * 0.55, st(sw), 0.5) + rect(w * 0.06, h * 0.52, w * 0.88, h * 0.26, ln(sw * 0.3)) + rect(w * 0.36, h * 0.82, w * 0.28, h * 0.12, ln(sw * 0.3));
   A.tablet = (w, h, sw) => rect(0, 0, w, h, st(sw), Math.min(w, h) * 0.1) + rect(w * 0.08, h * 0.08, w * 0.84, h * 0.84, ln(sw * 0.4), 0.3);
   A.stagebox = (w, h, sw, o) => {
-    let s = rect(0, 0, w, h, st(sw), 1);
-    const cols = o.cols || 8, rows = o.rows || 2;
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) s += circ(w * 0.08 + ((w * 0.84) * (c + 0.5)) / cols, h * 0.2 + ((h * 0.6) * (r + 0.5)) / rows, Math.min((w * 0.84) / cols, (h * 0.6) / rows) * 0.32, st(sw * 0.4));
-    if (o.label) s += fitText(w / 2, h * 0.1, o.label, w * 0.5, h * 0.18);
+    // a stage box from above: side cheeks, XLR inputs and returns, the gland at one end
+    const n = o.ch || (o.cols || 8) * (o.rows || 2);
+    const { cols, rows, ret } = SP.stageBox ? SP.stageBox(n) : { cols: 4, rows: 4, ret: 0 };
+    let s = rect(0, 0, w, h, st(sw), 0.5) + line(0, h * 0.07, w, h * 0.07, ln(sw * 0.5)) + line(0, h * 0.93, w, h * 0.93, ln(sw * 0.5));
+    s += rect(-w * 0.07, h * 0.42, w * 0.07, h * 0.16, st(sw * 0.6, INK));
+    const lab = w * 0.14, all = cols + ret, cx = (w - lab - w * 0.02) / all, cz = (h * 0.84) / rows;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < all; c++) {
+      if (c < cols && r * cols + c >= n) continue;
+      const x = lab + cx * (c + 0.5), y = h * 0.08 + cz * (r + 0.5), R = Math.min(cx, cz) * 0.36;
+      s += circ(x, y, R, st(sw * 0.4));
+      if (c >= cols) s += circ(x, y, R * 0.45, st(sw * 0.3, INK));
+    }
     return s;
   };
   A.screen = (w, h, sw, o) => {

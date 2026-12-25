@@ -347,7 +347,7 @@
   function shade(o) {
     o.traverse((m) => {
       if (m.isMesh) {
-        m.castShadow = true;
+        m.castShadow = !m.geometry.userData.noShadow;
         m.receiveShadow = true;
       }
     });

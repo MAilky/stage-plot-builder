@@ -461,6 +461,13 @@
   use('stagebox-16', 'stagebox', { ch: 16 });
   use('stagebox-32', 'stagebox', { ch: 32 });
   use('g-stage-box-8-12-16-24-channel', 'stagebox', { ch: 12 });
+  use('stagebox-12', 'stagebox', { ch: 12 });
+  use('stagebox-24', 'stagebox', { ch: 24 });
+  use('stagebox-48', 'stagebox', { ch: 48 });
+  // saved plots with a stage box at its old, bigger size take the real one
+  [['stagebox-8', [10, 6, 4]], ['stagebox-16', [20, 10, 8]], ['stagebox-32', [24, 14, 10]], ['g-stage-box-8-12-16-24-channel', [12, 8, 6]]].forEach(([id, was]) => {
+    if (byId[id]) byId[id].was = was;
+  });
   use('cable-ramp', 'cableramp');
   use('cable', 'cablerun');
   // monitors, mics, stands

@@ -475,41 +475,97 @@
     },
   });
 
+  // Passive XLR stage boxes by channel count: inputs as columns along the box by
+  // rows across it, then the columns of XLR returns beside the cable end.
+  const SB_LAYOUT = { 8: [4, 2, 0], 12: [3, 4, 1], 16: [4, 4, 1], 24: [6, 4, 1], 32: [8, 4, 2], 48: [8, 6, 0] };
+  SP.stageBox = (n) => {
+    const [cols, rows, ret] = SB_LAYOUT[[8, 12, 16, 24, 32, 48].find((k) => k >= n) || 48];
+    return { cols, rows, ret };
+  };
+
+  // a black shell between two raised side cheeks, XLRs on top, the multicore
+  // leaving one end through its gland
   S.define('stagebox', {
+    frame: 'model', // the multicore tail reaches past the footprint: draw it whole
     build(g, o, w, h, d) {
       const n = o.ch || 16;
-      const steel = std(0x202124, 0.45, 0.5, { key: 'sbSteel' });
-      boxB(g, w, h, d, steel, 0, 0, 0);
-      // face with an XLR grid (painted) on the +z side
-      const cols = Math.min(8, n), rows = Math.ceil(n / cols);
-      paintedFace(g, w - 1, h - 1, 'sbface|' + n + '|' + w.toFixed(0), 30, (c, cw, ch, px) => {
-        c.fillStyle = '#1b1c1e';
+      const { cols, rows, ret } = SP.stageBox(n);
+      const stripe = o.stripe && o.stripe.toLowerCase() !== '#1a1a1c' ? o.stripe : '';
+      const tint = stripe ? std(new T.Color(stripe).getHex(), 0.45, 0.35, { key: 'sbCheek|' + stripe }) : std(0x2a2b2e, 0.45, 0.5, { key: 'sbCheek' });
+      const steel = std(0x1b1c1e, 0.5, 0.45, { key: 'sbSteel' });
+      const top = h;
+      // shell on four rubber feet
+      rbox(g, w - 0.1, h - 0.25, d - 0.5, 0.2, steel, 0, 0.25 + (h - 0.25) / 2, 0);
+      [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => cyl(g, 0.28, 0.32, 0.25, MAT.rubber(), sx * (w / 2 - 0.6), 0, sz * (d / 2 - 0.55), 16)));
+      // side cheeks stand proud of the sockets
+      [-1, 1].forEach((sz) => rbox(g, w, h + 0.3, 0.3, 0.12, tint, 0, 0.1 + (h + 0.3) / 2, sz * (d / 2 - 0.15)));
+
+      const pw = w - 0.3, pd = d - 0.62;
+      const lab = Math.max(0.9, Math.min(2, pw * 0.14)); // label strip at the cable end
+      const gridX = pw - lab - 0.15, all = cols + ret;
+      const cx = gridX / all, cz = pd / rows;
+      const r = Math.min(0.5, cx * 0.37, cz * 0.37);
+      const sockets = [];
+      for (let row = 0; row < rows; row++) for (let c = 0; c < all; c++) {
+        const i = c < cols ? row * cols + c : (c - cols) * rows + row;
+        if (c < cols && i >= n) continue;
+        sockets.push({ x: -pw / 2 + lab + cx * (c + 0.5), z: -pd / 2 + cz * (row + 0.5) + cz * 0.07, ret: c >= cols, label: c < cols ? String(i + 1) : 'ABCDEFGHIJKL'[i] });
+      }
+      paintedPlate(g, pw, pd, 'sbtop|' + n + '|' + w.toFixed(1) + '|' + d.toFixed(1) + '|' + stripe, 70, (c, cw, ch, px) => {
+        c.fillStyle = '#202124';
         c.fillRect(0, 0, cw, ch);
-        const cx = cw / cols, cy = (ch * 0.86) / (rows + 0.3);
-        for (let i = 0; i < n; i++) {
-          const x = cx * ((i % cols) + 0.5), y = ch * 0.1 + cy * (Math.floor(i / cols) + 0.6);
-          c.fillStyle = '#0b0b0b';
+        const X = (v) => (v + pw / 2) * px, Z = (v) => (v + pd / 2) * px;
+        c.fillStyle = stripe || '#2e3034';
+        c.fillRect(0, 0, lab * px * 0.86, ch);
+        // ways / returns, printed up the label strip
+        c.save();
+        c.translate(lab * px * 0.43, ch / 2);
+        c.rotate(-PI / 2);
+        const light = stripe && new T.Color(stripe).getHSL({}).l > 0.6;
+        c.fillStyle = light ? '#111' : '#f1f1f1';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.font = `bold ${Math.round(Math.min(lab * 0.42, pd * 0.16) * px)}px sans-serif`;
+        c.fillText(n + (ret ? ' / ' + ret * rows : ' CH'), 0, 0);
+        c.restore();
+        const disc = (x, z, rad, col) => { c.fillStyle = col; c.beginPath(); c.arc(x, z, rad, 0, PI * 2); c.fill(); };
+        sockets.forEach((s) => {
+          const x = X(s.x), z = Z(s.z), R = r * px;
+          // D-type flange with its two screws
+          c.fillStyle = s.ret ? '#8d9096' : '#b4b7bc';
           c.beginPath();
-          c.arc(x, y, Math.min(cx, cy) * 0.34, 0, PI * 2);
+          if (c.roundRect) c.roundRect(x - R * 1.14, z - R * 1.2, R * 2.28, R * 2.4, R * 0.5); else c.rect(x - R * 1.14, z - R * 1.2, R * 2.28, R * 2.4);
           c.fill();
-          c.fillStyle = '#9a9ea4';
-          c.beginPath();
-          c.arc(x, y, Math.min(cx, cy) * 0.26, 0, PI * 2);
-          c.fill();
-          c.fillStyle = '#e8e8e8';
-          c.font = `${Math.round(cy * 0.2)}px sans-serif`;
+          disc(x - R * 0.88, z - R * 0.96, R * 0.13, '#3c3e42');
+          disc(x + R * 0.88, z + R * 0.96, R * 0.13, '#3c3e42');
+          disc(x, z, R, s.ret ? '#d6d8db' : '#17181a');
+          disc(x, z, R * 0.78, '#0a0a0b');
+          const pins = [[-0.36, -0.14], [0.36, -0.14], [0, 0.38]];
+          // inputs are female (three holes and a latch), returns male (three pins)
+          pins.forEach(([a, b]) => disc(x + a * R, z + b * R, R * 0.14, s.ret ? '#d9bd72' : '#55585d'));
+          if (!s.ret) { c.fillStyle = '#dfe1e4'; c.fillRect(x - R * 0.3, z - R * 1.16, R * 0.6, R * 0.34); }
+          c.fillStyle = '#f2f2f2';
+          c.font = `bold ${Math.round(Math.min(0.34, cz - r * 2.4 + 0.1) * px)}px sans-serif`;
           c.textAlign = 'center';
-          c.fillText(String(i + 1), x, y - Math.min(cx, cy) * 0.42);
-        }
-      }, 0, h / 2, d / 2 + 0.03, { rough: 0.5, metal: 0.3 });
-      // handles and corners
-      [-1, 1].forEach((sx) => {
-        rod(g, [sx * (w / 2 + 0.6), h * 0.3, -d * 0.25], [sx * (w / 2 + 0.6), h * 0.7, -d * 0.25], 0.3, MAT.chrome());
-        rod(g, [sx * (w / 2 + 0.6), h * 0.3, d * 0.25], [sx * (w / 2 + 0.6), h * 0.7, d * 0.25], 0.3, MAT.chrome());
+          c.textBaseline = 'alphabetic';
+          c.fillText(s.label, x, z - R * 1.28);
+        });
+      }, 0, top + 0.012, 0, { rough: 0.45, metal: 0.25 });
+      // the sockets stand a little out of the lid
+      const insert = std(0x101012, 0.55, 0.1, { key: 'sbInsert' });
+      sockets.forEach((s) => {
+        const m = add(g, new T.TorusGeometry(r * 0.9, s.ret ? 0.075 : 0.055, 8, 24), s.ret ? MAT.chrome() : insert, s.x, top + (s.ret ? 0.09 : 0.05), s.z);
+        m.rotation.x = PI / 2;
       });
-      cyl(g, 1, 1, 2, std(0x111111, 0.6), 0, h / 2, -d / 2 - 1).rotation.x = PI / 2; // multicore tail
-      // the box colour from Audio I/O, as a tape band on top
-      if (o.stripe) boxB(g, w - 1.5, 0.2, 2.2, std(new T.Color(o.stripe).getHex(), 0.6, 0, { key: 'sbTape|' + o.stripe }), 0, h, d / 4);
+
+      // gland nut, strain relief and the multicore out of the cable end
+      const gy = 0.25 + (h - 0.25) * 0.45;
+      const gr = Math.min(0.75, (h - 0.25) * 0.36);
+      cyl(g, gr, gr, 0.6, MAT.black(), -w / 2 - 0.28, gy - 0.3, 0, 6).rotation.z = PI / 2;
+      cyl(g, gr * 0.78, gr * 0.52, 1.3, MAT.rubber(), -w / 2 - 1.2, gy - 0.65, 0, 20).rotation.z = -PI / 2;
+      const cr = Math.min(0.34, gr * 0.5);
+      const tail = new T.CatmullRomCurve3([new T.Vector3(-w / 2 - 1.6, gy, 0), new T.Vector3(-w / 2 - 3.2, cr + 0.25, 0.2), new T.Vector3(-w / 2 - 4.6, cr, 0.9), new T.Vector3(-w / 2 - 5.6, cr, 2.2)]);
+      add(g, new T.TubeGeometry(tail, 28, cr, 10, false), std(0x101010, 0.7, 0, { key: 'sbCore' }));
     },
   });
 

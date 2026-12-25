@@ -3484,13 +3484,10 @@
     return d.art === 'stagebox' || /stage ?box|stagerack|sub-?snake|\bdl\d{2,}|sd-?rack|mini-?rack/i.test(d.name || '');
   };
   const BOX_SIZES = [8, 12, 16, 24, 32, 48];
-  const BOX_W = 20, BOX_D = 14;
-  function lightColour(hex) {
-    const m = /^#([0-9a-f]{6})$/i.exec(hex || '');
-    if (!m) return false;
-    const n = parseInt(m[1], 16);
-    return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 160;
-  }
+  // the library box drawn for a box of this many channels
+  const boxRef = (ch) => 'stagebox-' + (BOX_SIZES.find((n) => n >= ch) || 48);
+  // the room each box takes on the plot, with its name under it
+  const BOX_W = 24, BOX_D = 14;
   // "Drums", "Bass", "Keys Riser USL", "Off SR", "DSC" -> a point on the plot.
   // The audience is at the bottom of the plot, so stage right is on the left.
   function posPoint(text) {
@@ -4096,11 +4093,20 @@
       const b = r.box;
       const over = r.used > r.cap;
       s += `<g${interactive ? ` class="sbox" data-sbox="${b.id}" style="cursor:move"` : ''} transform="translate(${f(b.x)} ${f(b.y)})">`;
-      const fill = b.colour || '#1a1a1c';
-      const ink = lightColour(fill) ? '#111' : '#fff';
-      s += `<rect x="${-BOX_W / 2}" y="${-BOX_D / 2}" width="${BOX_W}" height="${BOX_D}" rx="1.5" fill="${fill}" stroke="${over ? '#b3261e' : '#111'}" stroke-width="${f(over ? 1.6 : Math.max(hair, 0.5))}"/>`;
-      s += `<text y="-1.6" font-family="Helvetica, Arial, sans-serif" font-size="5.2" font-weight="bold" text-anchor="middle" dominant-baseline="central" fill="${ink}">${esc(b.name)}</text>`;
-      s += `<text y="3.8" font-family="Helvetica, Arial, sans-serif" font-size="3.6" text-anchor="middle" dominant-baseline="central" fill="${ink}" opacity="0.8">${r.used}/${r.cap}</text></g>`;
+      // the box itself, life size, with its sockets
+      const def = getDef(boxRef(b.ch));
+      const pic = itemArt({ ref: def.id, w: def.w, d: def.d, h: def.h, o: { ...(def.o || {}), ch: b.ch }, mo: { ch: b.ch, stripe: b.colour || '' } });
+      // a finger can still pick up a box this small
+      if (interactive) {
+        const hw = Math.max(def.w / 2 + 1, 14 * hair), hd = Math.max(def.d / 2 + 1, 14 * hair);
+        s += `<rect x="${f(-hw)}" y="${f(-hd)}" width="${f(hw * 2)}" height="${f(hd * 2)}" fill="none" pointer-events="all"/>`;
+      }
+      s += `<g transform="translate(${f(-def.w / 2)} ${f(-def.d / 2)})">${pic}</g>`;
+      // name and sockets used, on a tag under it in the box colour
+      const count = `${r.used}/${r.cap}`;
+      const tw = b.name.length * 3.2 + count.length * 2.2 + 8, ty = def.d / 2 + 1.4;
+      s += `<rect class="sbtag" x="${f(-tw / 2)}" y="${f(ty)}" width="${f(tw)}" height="7.6" rx="1.8" fill="#fff" stroke="${over ? '#b3261e' : b.colour || '#1a1a1c'}" stroke-width="${over ? 1.6 : 1.1}"/>`;
+      s += `<text y="${f(ty + 3.9)}" font-family="Helvetica, Arial, sans-serif" font-size="5" font-weight="bold" text-anchor="middle" dominant-baseline="central" fill="#111">${esc(b.name)}<tspan dx="2" font-size="3.8" font-weight="normal" fill="${over ? '#b3261e' : '#555'}">${count}</tspan></text></g>`;
     });
     return s;
   }
@@ -4711,13 +4717,15 @@
     cablePlan: () => inUnits('engineer', cablePlan),
     floorHeightAt,
     engOn: () => !!(state.eng && state.eng.show),
+    // how many people are on the plot, for how finely each is drawn
+    crowd: () => state.items.reduce((n, i) => n + (isPerson(i) ? 1 : 0), 0),
     // Audio I/O stage boxes, as items the 3D view can stand on the deck
     boxItems: () => {
       const e = state.eng;
       if (!e || !e.show || !e.boxes) return [];
       const drawn = state.items.filter((i) => getDef(i.ref).art === 'stagebox');
       return e.boxes.filter((b) => !drawn.some((i) => Math.hypot(i.x - b.x, i.y - b.y) < 18)).map((b) => {
-        const ref = b.ch > 16 ? 'stagebox-32' : b.ch > 8 ? 'stagebox-16' : 'stagebox-8';
+        const ref = boxRef(b.ch);
         const def = getDef(ref);
         return { id: 'eb-' + b.id, ref, x: b.x, y: b.y, w: def.w, d: def.d, h: def.h, rot: 0, elev: 0, o: { ...(def.o || {}) }, mo: { ch: b.ch, stripe: b.colour || '' } };
       });

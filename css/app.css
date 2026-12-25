@@ -303,7 +303,7 @@ table.ch-list td.act { grid-column: 4; grid-row: 2; justify-self: end; width: au
 .unit-switch button.on { background: var(--accent); color: #fff; }
 .eng-settings { margin-top: 14px; border-top: 1px solid var(--line, #e3e3e6); padding-top: 8px; }
 .eng-settings summary { cursor: pointer; font-weight: 600; font-size: 13px; margin-bottom: 6px; }
-#canvas .sbox:hover rect { stroke: var(--accent, #111113); stroke-width: 1.5; }
+#canvas .sbox:hover .sbtag { stroke-width: 2; }
 .ch-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: middle; border: 1px solid rgba(0,0,0,.25); }
 .sb-colour { width: 22px; height: 22px; padding: 0; border: 1px solid var(--line, #d6d6db); border-radius: 4px; margin-right: 4px; vertical-align: middle; background: none; }
 /* stage box colour: a big swatch filling its cell, with a border (Mike, 23 Dec) */

@@ -17,7 +17,7 @@
 
   /* ------------------------------------------------------------- choices */
 
-  const SEXES = [['m', 'Man'], ['f', 'Woman'], ['n', 'Non-binary']];
+  const SEXES = [['m', 'Man'], ['f', 'Woman'], ['n', 'Non-binary'], ['x', 'Plain figure']];
   const BUILDS = [['avg', 'Average'], ['slim', 'Slim'], ['ath', 'Athletic'], ['big', 'Larger'], ['old', 'Older']];
   const SKINS = ['#f3d3bd', '#e6b795', '#c99069', '#a56c47', '#7c4d31', '#53301e'];
   // ready-made faces for the performer window: features, skin, hair and eyes
@@ -79,9 +79,9 @@
     viola: 'Viola', flute: 'Flute', oboe: 'Oboe', clarinet: 'Clarinet', bassoon: 'Bassoon', horn: 'French horn', tuba: 'Tuba', euph: 'Euphonium', baritone: 'Baritone', thorn: 'Tenor horn',
     harp: 'Harp', mallets: 'Percussion', pianist: 'Piano', choir: 'Choir',
   };
-  const sexName = (s) => (s === 'f' ? 'Woman' : s === 'n' ? 'Person' : 'Man');
+  const sexName = (s) => (s === 'f' ? 'Woman' : s === 'n' || s === 'x' ? 'Person' : 'Man');
   const refFor = (c) => {
-    if (c.inst === 'none') return c.sex === 'f' ? 'g-woman-1-4' : c.sex === 'n' ? 'g-generic-person-marker' : 'g-man-1-3';
+    if (c.inst === 'none') return c.sex === 'f' ? 'g-woman-1-4' : c.sex === 'n' || c.sex === 'x' ? 'g-generic-person-marker' : 'g-man-1-3';
     if (c.inst === 'acoustic' && c.stance !== 'stand') return 'g-acoustic-guitarist-seated-male-female';
     if (c.inst === 'keys' && c.stance === 'sit') return 'g-keyboardist-seated-male-2-female';
     return REFS[c.inst];
@@ -144,6 +144,8 @@
     m: { skin: SKINS[1], hair: 'short', hairCol: '#3b2a1c', top: 'tee', topCol: '#22242a', bottom: 'jeans', botCol: '#2a3a58', shoes: 'trainers' },
     f: { skin: SKINS[1], hair: 'long', hairCol: '#3b2a1c', top: 'blouse', topCol: '#22242a', bottom: 'jeans', botCol: '#22304a', shoes: 'boots' },
     n: { skin: SKINS[2], hair: 'curly', hairCol: '#2a1b12', top: 'long', topCol: '#1d5358', bottom: 'cargo', botCol: '#17171a', shoes: 'trainers' },
+    // the plain figure: no face, hair or sex, all one colour; only its shape is clothes
+    x: { plain: true, skin: SKINS[1], hair: 'bald', hairCol: '#3b2a1c', top: 'long', topCol: '#aaa7a1', bottom: 'trousers', botCol: '#aaa7a1', shoes: 'smart', shoeCol: '#aaa7a1' },
   };
   const LOOK_KEYS = ['face', 'skin', 'hair', 'hairCol', 'beard', 'stubble', 'glasses', 'earrings', 'hat', 'hatCol', 'headphones', 'top', 'topCol', 'bottom', 'botCol', 'shoes', 'shoeCol', 'underCol', 'tie', 'tieCol', 'lanyard', 'eyes'];
 
@@ -167,10 +169,13 @@
     const allowed = stancesFor(inst);
     if (!allowed.includes(stance)) stance = allowed[0];
     const sex = o.sex || (o.f ? 'f' : 'm');
-    const build = o.build || 'avg';
-    const look = { ...BASE_LOOK[sex] };
-    for (const key of LOOK_KEYS) if (o[key] !== undefined) look[key] = o[key];
-    if (o.shirt != null && o.topCol === undefined) look.topCol = '#' + o.shirt.toString(16).padStart(6, '0');
+    const build = sex === 'x' ? 'avg' : o.build || 'avg';
+    const look = { ...(BASE_LOOK[sex] || BASE_LOOK.m) };
+    // (a plain figure takes none of the chosen looks)
+    if (!look.plain) {
+      for (const key of LOOK_KEYS) if (o[key] !== undefined) look[key] = o[key];
+      if (o.shirt != null && o.topCol === undefined) look.topCol = '#' + o.shirt.toString(16).padStart(6, '0');
+    }
     // a face to go with the skin, unless one was picked
     if (!look.face) look.face = faceFor(look.skin);
     if (look.beard === 'stubble') {
@@ -183,7 +188,7 @@
     return { inst, stance, move, sex, build, type, look, noRig: !!o.noRig };
   }
 
-  const bodyKey = (sex, build) => (sex === 'f' && build === 'big' ? 'f-plus' : sex + '-' + build);
+  const bodyKey = (sex, build) => (sex === 'x' ? 'n-avg' : sex === 'f' && build === 'big' ? 'f-plus' : sex + '-' + build);
 
   /* -------------------------------------------------------------- helpers */
 
@@ -681,7 +686,7 @@
     g.add(seat);
     c.g = seat;
     c.k = s;
-    c.B = P.body(bodyKey(c.sex, c.build), s, false, c.look.face);
+    c.B = P.body(bodyKey(c.sex, c.build), s, false, c.look.plain ? '' : c.look.face, c.look.plain);
     const at = (x, y, z) => V(x * s, y * s, z * s);
     const footY = c.B.head[I.foot_l].y;
     c.spec = {
@@ -1141,9 +1146,11 @@
     const k = h > 0 ? h / nominalH(r.inst, r.stance) : 1;
     const inner = new T.Group();
     g.add(inner);
-    const B = P.body(bodyKey(r.sex, r.build), k, r.inst === 'vocal' || r.inst === 'choir', r.look.face);
+    const plain = r.look.plain;
+    const B = P.body(bodyKey(r.sex, r.build), k, !plain && (r.inst === 'vocal' || r.inst === 'choir'), plain ? '' : r.look.face, plain);
     const astride = ['cello', 'drums', 'sticks', 'harp', 'bassoon'].includes(r.inst);
     const look = r.stance === 'stand' ? r.look : { ...r.look, seated: true, astride };
+    if (o.detail) look.detail = o.detail;
     const c = { g: inner, k, B, look, sex: r.sex, build: r.build, inst: r.inst, stance: r.stance, move: r.move, type: r.type, chairCol: o.chairCol, noRig: r.noRig, kbTop: o.kbTop, atStand: o.atStand || o.noMic, sax: o.sax, brass: o.brass };
     c.spec = base(c);
     // chairs and wheelchairs for poses that don't bring their own seat

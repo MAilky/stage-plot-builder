@@ -521,6 +521,11 @@
     const mdl = REG[def.model];
     if (!mdl) return null;
     const o = { ...(def.mo || {}), ...(it.mo || {}) };
+    // a crowd of players (an orchestra, a choir) is drawn with lighter hair
+    if (def.model === 'person' && window.SP.app && SP.app.crowd) {
+      const n = SP.app.crowd();
+      if (n > 10) o.detail = n > 30 ? 0.25 : 0.5;
+    }
     const w = it.w, d = it.d, h = Math.max(it.h || def.h || 1, 0.5);
     // a performer's shape depends only on height and options, so one build serves every view and footprint
     const key = def.model === 'person' ? 'person|' + h.toFixed(2) + '|' + JSON.stringify(o) : def.model + '|' + pose + '|' + [w, h, d].map((v) => v.toFixed(2)).join(',') + '|' + JSON.stringify(o);
@@ -531,7 +536,7 @@
       p.traverse((m) => {
         if (m.isMesh) {
           m.userData.shared = true;
-          m.castShadow = true;
+          m.castShadow = !m.geometry.userData.noShadow;
           m.receiveShadow = true;
         }
       });

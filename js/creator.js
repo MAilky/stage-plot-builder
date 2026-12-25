@@ -54,7 +54,10 @@
   // one complete choice: every key present, so nothing leaks through from the
   // library item the performer is filed under
   function full(o = {}) {
-    const r = SP.performers.resolve(o), L = r.look;
+    const r = SP.performers.resolve(o);
+    // a plain figure has no look of its own: keep an everyday one under it,
+    // ready if it is changed back to a person
+    const L = r.look.plain ? { ...SP.performers.LOOKS[1][2], hair: 'short', ...OUTFITS[0][2](false) } : r.look;
     return {
       inst: r.inst, stance: r.stance, move: r.move, sex: r.sex, build: r.build, height: o.height || 'm', type: r.type || '',
       face: L.face, skin: L.skin, hair: L.hair || 'short', hairCol: L.hairCol, beard: L.stubble ? 'stubble' : L.beard || '', stubble: false,
@@ -125,7 +128,7 @@
     SP.models.registry.person.build(g, { ...c }, s.w, s.h, s.d, '3d');
     g.traverse((m) => {
       if (m.isMesh) {
-        m.castShadow = true;
+        m.castShadow = !m.geometry.userData.noShadow;
         m.receiveShadow = true;
       }
     });
@@ -217,7 +220,7 @@
 
   function takePortraits() {
     clearTimeout(waiting);
-    if (!dlg || !dlg.open || !view) return;
+    if (!dlg || !dlg.open || !view || state.sex === 'x') return;
     const sex = state.sex;
     const next = SP.performers.LOOKS.find((l) => !portraits.has(sex + '|' + l[0]));
     if (!next) return;
@@ -298,6 +301,13 @@
     if (state.sex !== 'f') extras.unshift(['beard', 'Beard', !!state.beard]);
     const outfit = outfitOf(state);
     const showMore = more || MORE.some(([id]) => id === state.inst);
+    // a plain figure has nothing to choose but what it does
+    if (state.sex === 'x')
+      return (
+        sec('Who', tiles('sex', F.SEXES)) +
+        sec('Playing', tiles('inst', showMore ? PLAYS.concat(MORE) : PLAYS) + (showMore ? '' : '<button type="button" class="pc-more" data-pc="more">More instruments</button>')) +
+        sec('Position', tiles('stance', stances))
+      );
     return (
       sec('Who', tiles('sex', F.SEXES) + tiles('build', BUILDS)) +
       sec('Look', looks()) +
@@ -340,6 +350,11 @@
       touched.add('style');
     } else if (k === 'sex') {
       if (v === state.sex) return;
+      // the plain figure leaves the look alone, for coming back to
+      if (v === 'x') {
+        state.sex = v;
+        return;
+      }
       const style = styleOf(state.hair), outfit = outfitOf(state);
       state.sex = v;
       state.hair = touched.has('style') ? hairFor(style, v, state.face) : usualHair(v, lookOf(state), state.face);
@@ -474,7 +489,7 @@
     done = opts.onDone;
     state = start ? full(start) : last ? { ...last } : fresh();
     // someone already made keeps their hair and clothes unless changed here
-    touched = new Set(start ? ['style', 'outfit', 'topCol'] : lastTouched);
+    touched = new Set(start && state.sex !== 'x' ? ['style', 'outfit', 'topCol'] : lastTouched);
     focus = 'body';
     more = false;
     az = 0.4;

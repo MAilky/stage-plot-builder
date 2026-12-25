@@ -274,7 +274,7 @@
   C('Power, DI & Stageboxes');
   K('Power drop 120V (2 / 4 outlet)', 'power', 4, 4, 3, { outlets: 4, label: '120V' });
   K('Power drop 230V (2 / 4 outlet)', 'power', 4, 4, 3, { outlets: 4, label: '230V' });
-  K('Stage box 8 / 12 / 16 / 24 channel', 'stagebox', 12, 8, 6, { cols: 6, rows: 2, label: 'STAGE BOX' });
+  K('Stage box 8 / 12 / 16 / 24 channel', 'stagebox', 11, 7, 3, { ch: 12 });
 
   C('Cases & Furniture');
   K('Music stand with lamp', 'musicstandlamp', 20, 18, 44);
