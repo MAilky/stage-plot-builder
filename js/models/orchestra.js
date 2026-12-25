@@ -390,18 +390,9 @@
         const s = sphere(g, 1, std(0xb8784a, 0.6, 0, { key: 'clay' }), 0, h / 2 + 0.3, 0, 20);
         s.scale.set(w / 2, h / 2 + 0.3, d / 2);
       } else if (kind === 'triangle') {
-        const m = MAT.chrome();
-        const s = Math.min(w, 8);
-        rod(g, [-s / 2, 30, 0], [s / 2, 30, 0], 0.2, m);
-        rod(g, [-s / 2, 30, 0], [0, 30 + s * 0.85, 0], 0.2, m);
-        rod(g, [s / 2, 30, 0], [0.4, 30 + s * 0.75, 0], 0.2, m);
-        S.percParts && S.percParts.percStand(g, 0, 0, 38);
+        S.percParts.triangle(g, w, h);
       } else if (kind === 'maracas') {
-        [-1, 1].forEach((sx) => {
-          const b = sphere(g, 1.6, std(0xc23a1a, 0.5), sx * w * 0.22, 1.6, -d * 0.15, 16);
-          b.scale.z = 1.2;
-          rod(g, [sx * w * 0.22, 1, 0], [sx * w * 0.25, 0.8, d / 2], 0.35, std(0x7a4a22, 0.5));
-        });
+        S.percParts.maracas(g, w, h, d);
       } else if (kind === 'washboard') {
         // wooden frame round a corrugated metal sheet, leaning on a stand
         const fr = std(0xa77a4a, 0.5, 0, { key: 'wbWood' });
@@ -417,10 +408,7 @@
         const top = h - 2.4, bot = h * 0.18 + 1.4;
         for (let y = bot + 0.3; y < top; y += 0.6) rod(pan, [-w / 2 + 1.4, y, 0], [w / 2 - 1.4, y, 0], 0.22, met, 12);
       } else if (kind === 'cowbell') {
-        const p = S.percParts;
-        if (p) p.percStand(g, 0, 0, h - 4);
-        const b = lathe(g, [[1.2, 0], [2.4, 5], [0, 5]], std(0x1a1a1a, 0.4, 0.6), 0, h - 6, 0, 4);
-        b.rotation.y = PI / 4;
+        S.percParts.cowbell(g, w, h);
       } else if (kind === 'guira') {
         // Dominican güira: a punched steel cylinder with a handle along it, and its wire-tined scraper
         const R = Math.min(w, h) * 0.38, L = d * 0.72;

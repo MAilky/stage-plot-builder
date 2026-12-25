@@ -581,6 +581,19 @@
   ['chimes', 'g-tubular-bells-chimes'].forEach((id) => use(id, 'chimes'));
   ['gong', 'g-gong'].forEach((id) => use(id, 'gong'));
   use('g-concert-bass-drum', 'concertbd');
+  // the orchestral pieces take their real footprints (js/models/orchperc.js);
+  // plots saved with the old ones are refitted on load
+  [
+    ['g-concert-bass-drum', 30, 46, 48], ['chimes', 40, 28, 76], ['g-tubular-bells-chimes', 40, 28, 76],
+    ['gong', 44, 22, 58], ['g-gong', 44, 22, 58], ['glock', 34, 18, 34], ['g-glockenspiel', 34, 18, 34],
+    ['congas-2', 32, 18, 40], ['g-conga-double', 32, 18, 40], ['rl-congas', 32, 18, 40],
+    ['congas-3', 46, 20, 40], ['rl-congas3', 46, 20, 40], ['g-conga-single', 16, 16, 40],
+  ].forEach(([id, w, d, h]) => {
+    const def = byId[id] || byId[slug(id)];
+    if (!def) return;
+    def.was = [def.w, def.d, def.h];
+    Object.assign(def, { w, d, h });
+  });
   use('g-conga-single', 'conga1');
   use('g-tenor-pan', 'steelpan');
   use('g-guitar-pan', 'steelpan', { n: 2 });

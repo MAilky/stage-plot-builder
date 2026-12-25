@@ -430,15 +430,15 @@
 
   // instrument: [ref, width, depth, side] side orders them from stage right to left
   const PERC = [
-    ['bd', 'g-concert-bass-drum', 40, 24, 2, 'Bass Drum'],
+    ['bd', 'g-concert-bass-drum', 34, 48, 2, 'Bass Drum'],
     ['snare', 'g-snare', 20, 20, 1, 'Snare'],
-    ['glock', 'glock', 34, 14, -3, 'Glock'],
+    ['glock', 'glock', 36, 20, -3, 'Glock'],
     ['xylo', 'xylophone', 62, 30, -2, 'Xylo'],
     ['cym', 'g-cymbal-on-stand', 24, 22, 1.2, 'Cymbals'],
-    ['chimes', 'chimes', 62, 26, -1, 'Tubular bells'],
+    ['chimes', 'chimes', 42, 30, -1, 'Tubular bells'],
     ['marimba', 'rl-marimba', 102, 40, -1.5, 'Marimba'],
     ['vibes', 'rl-vibes', 56, 30, -2.5, 'Vibes'],
-    ['gong', 'gong', 42, 16, 3, 'Tam-tam'],
+    ['gong', 'gong', 46, 24, 3, 'Tam-tam'],
     ['table', 'perc-table', 48, 24, 0, 'Perc table'],
   ];
 
@@ -496,7 +496,8 @@
       P.player(s.sec, pu, pv, rot, { grp, level: 'perc' });
       return;
     }
-    const front = off(u, v, rot, 8), behind = off(u, v, rot, -(s.d / 2 + (s.kind === 'timp' ? -2 : 8)));
+    // the bass drum is played side-on: its player stands by the head on their right
+    const front = off(u, v, rot, 8), behind = s.kind === 'bd' ? off(u, v, rot, -20, -15) : off(u, v, rot, -(s.d / 2 + (s.kind === 'timp' ? -2 : 8)));
     P.thing(s.sec, s.ref, front[0], front[1], rot, s.w, s.d, { grp, level: 'perc', mo: s.mo, station: s.kind, name: s.name, no: s.no });
     P.player(s.sec, behind[0], behind[1], rot, { grp, level: 'perc', station: s.kind, name: s.name, n: s.no });
   }

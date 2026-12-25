@@ -720,15 +720,17 @@
   POSES.perc = (c) => {
     const { k, g } = c;
     const cz = c.spec.hips.z + (c.stance === 'wheels' ? 17 : 11) * k;
+    // the drum heads: on basket stands for a standing player, lower from a wheelchair
+    const top = c.stance === 'wheels' ? 31 : 39.5;
     if (S.registry.congas && !c.noRig) {
       const drums = new T.Group();
       drums.position.z = cz;
       drums.scale.setScalar(k);
       g.add(drums);
-      S.registry.congas.build(drums, { n: 2 }, 26, 30, 14);
+      S.registry.congas.build(drums, { n: 2 }, 30, top, 18);
     }
-    c.spec.armL = { palm: V(6 * k, 31 * k, cz - 2 * k), dir: V(-0.15, -0.12, 1), nrm: V(0, -1, -0.12), pole: V(0.9, -0.5, -0.4), grip: 'flat' };
-    c.spec.armR = { palm: V(-6.4 * k, 36 * k, cz - 3 * k), dir: V(0.1, 0.35, 1), nrm: V(0.1, -1, 0.35), pole: V(-1, -0.6, -0.3), grip: 'flat' };
+    c.spec.armL = { palm: V(6 * k, (top + 1) * k, cz - 2 * k), dir: V(-0.15, -0.12, 1), nrm: V(0, -1, -0.12), pole: V(0.9, -0.5, -0.4), grip: 'flat' };
+    c.spec.armR = { palm: V(-6.4 * k, (top + 5.5) * k, cz - 3 * k), dir: V(0.1, 0.35, 1), nrm: V(0.1, -1, 0.35), pole: V(-1, -0.6, -0.3), grip: 'flat' };
     c.spec.lean = 0.13;
     c.spec.nod = 0.18;
     figure(c);
