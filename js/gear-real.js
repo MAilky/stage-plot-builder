@@ -263,6 +263,20 @@
   });
   SP.categories = [...new Set(lib.map((i) => i.cat))];
 
+  // what the orchestra builder places (js/orch-place.js): never listed
+  [
+    { id: 'orch-player', name: 'Orchestra player', art: 'person', model: 'person', mo: {}, w: 30, d: 32, h: 52, noLabel: true },
+    { id: 'orch-mic', name: 'Microphone on stand', art: 'mic', model: 'micstand', mo: {}, w: 22, d: 40, h: 62 },
+    { id: 'orch-podium', name: 'Conductor’s podium', art: 'riser', model: 'podium', mo: { rail: true }, w: 30, d: 28, h: 8 },
+    // players made in the "Create performer" window, each with the line they bring
+    ...[
+      ['viola', 'Violist', 'Viola', 'Condenser'], ['flute', 'Flautist', 'Flute', 'Condenser'], ['oboe', 'Oboist', 'Oboe', 'Condenser'], ['clarinet', 'Clarinettist', 'Clarinet', 'Condenser'],
+      ['bassoon', 'Bassoonist', 'Bassoon', 'Condenser'], ['horn', 'French horn player', 'French horn', 'Condenser'], ['tuba', 'Tuba player', 'Tuba', 'Dynamic'], ['euph', 'Euphonium player', 'Euphonium', 'Dynamic'],
+      ['baritone', 'Baritone player', 'Baritone', 'Dynamic'], ['thorn', 'Tenor horn player', 'Tenor horn', 'Dynamic'], ['harp', 'Harpist', 'Harp', 'Condenser'], ['mallets', 'Percussionist with mallets'],
+      ['pianist', 'Pianist on a bench'], ['choir', 'Choir singer'],
+    ].map(([inst, name, line, mic]) => ({ id: 'orch-p-' + inst, name, art: 'person', model: 'person', mo: { inst }, w: 30, d: 32, h: 52, inputs: line ? [[line, mic, 'Short boom']] : [] })),
+  ].forEach((d) => (SP.libraryById[d.id] = { cat: '', noList: true, real: true, ...d }));
+
   /* -------- give the generic items a model too ---------------------- */
 
   const byId = SP.libraryById;

@@ -168,6 +168,19 @@
     <div class="dlg-actions"><button data-close>Cancel</button><button id="buildOk" class="primary">OK</button></div>
   </dialog>
 
+  <dialog id="dlgOrch" class="dlg dlg-orch">
+    <div class="oc-head"><h2 id="ocTitle">Add an orchestra or ensemble</h2><button type="button" class="icon-btn" data-oc="close" aria-label="Close">×</button></div>
+    <div class="oc-main">
+      <div class="oc-view"><div id="ocPreview"></div><p id="ocSum" class="oc-sum"></p></div>
+      <div class="oc-form" id="ocForm"></div>
+    </div>
+    <div class="oc-foot">
+      <button type="button" data-oc="close">Cancel</button>
+      <button type="button" data-oc="risers" title="Only the riser decks for this line-up">Just the risers</button>
+      <button type="button" class="primary" data-oc="ok" id="ocOk">Add to stage</button>
+    </div>
+  </dialog>
+
   <dialog id="dlgShare" class="dlg">
     <h2>Share a view-only link</h2>
     <p class="muted">Anyone with this link can look at the plot in Plan and 3D, and turn the lights and labels on or off. They can't change anything, and nothing is uploaded: the plot travels inside the link.</p>
@@ -373,6 +386,10 @@
   <script src="js/plotimage.js"></script>
   <script src="js/importwizard.js"></script>
   <script src="js/stagegeom.js"></script>
+  <script src="js/orch-plan.js"></script>
+  <script src="js/xlsx-write.js"></script>
+  <script src="js/orch-ui.js"></script>
+  <script src="js/orch-place.js"></script>
   <script src="js/creator.js"></script>
   <script src="js/app.js"></script>
   <script src="js/export.js"></script>

@@ -522,7 +522,8 @@
     if (!mdl) return null;
     const o = { ...(def.mo || {}), ...(it.mo || {}) };
     const w = it.w, d = it.d, h = Math.max(it.h || def.h || 1, 0.5);
-    const key = def.model + '|' + pose + '|' + [w, h, d].map((v) => v.toFixed(2)).join(',') + '|' + JSON.stringify(o);
+    // a performer's shape depends only on height and options, so one build serves every view and footprint
+    const key = def.model === 'person' ? 'person|' + h.toFixed(2) + '|' + JSON.stringify(o) : def.model + '|' + pose + '|' + [w, h, d].map((v) => v.toFixed(2)).join(',') + '|' + JSON.stringify(o);
     let p = protoCache.get(key);
     if (!p) {
       p = new T.Group();
@@ -538,6 +539,17 @@
       if (protoCache.size > 300) protoCache.delete(protoCache.keys().next().value);
     }
     return p.clone();
+  }
+
+  // How big a model really comes out, and where its own spot is (a player's
+  // seat or feet, a mic stand's base): userData.anchor = [x, z] from the middle
+  function measure(def, it, pose = 'plan') {
+    const g = make(def, it, pose);
+    if (!g) return null;
+    g.updateMatrixWorld(true);
+    const bb = new T.Box3().setFromObject(g);
+    const a = g.userData.anchor || [0, 0];
+    return { w: bb.max.x - bb.min.x, h: bb.max.y - bb.min.y, d: bb.max.z - bb.min.z, anchor: { x: a[0], z: a[1] } };
   }
 
   /* ---------------------------------------------------- environment */
@@ -842,5 +854,5 @@
   }
   lazyThumbs();
 
-  SP.models = { define, make, planImage, thumbImage, environment, photosReady, has: (n) => !!REG[n], util: U, shared, registry: REG };
+  SP.models = { define, make, measure, planImage, thumbImage, environment, photosReady, has: (n) => !!REG[n], util: U, shared, registry: REG };
 })();

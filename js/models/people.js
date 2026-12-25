@@ -43,6 +43,8 @@
     ['none', 'No instrument'], ['vocal', 'Singer with mic'], ['electric', 'Electric guitar'], ['acoustic', 'Acoustic guitar'], ['bass', 'Bass guitar'], ['upright', 'Double bass'], ['keys', 'Keyboard'],
     ['drums', 'Drum kit'], ['sticks', 'Drummer, no kit'], ['perc', 'Congas'], ['violin', 'Violin'], ['cello', 'Cello'], ['trumpet', 'Trumpet'], ['trombone', 'Trombone'], ['sax', 'Saxophone'],
     ['mandolin', 'Mandolin'], ['banjo', 'Banjo'], ['reso', 'Resonator guitar'], ['accordion', 'Accordion'], ['pipes', 'Bagpipes'], ['hurdy', 'Hurdy-gurdy'], ['dulcimer', 'Dulcimer'], ['conductor', 'Conductor'], ['dj', 'DJ'],
+    ['viola', 'Viola'], ['flute', 'Flute'], ['oboe', 'Oboe'], ['clarinet', 'Clarinet'], ['bassoon', 'Bassoon'], ['horn', 'French horn'], ['tuba', 'Tuba'], ['euph', 'Euphonium'], ['baritone', 'Baritone horn'], ['thorn', 'Tenor horn'],
+    ['harp', 'Harp'], ['mallets', 'Percussionist'], ['pianist', 'Pianist'], ['choir', 'Choir singer'],
   ];
   const STANCES = [['stand', 'Standing'], ['sit', 'Seated'], ['wheels', 'Wheelchair']];
   const MOVES = [['relaxed', 'Relaxed'], ['hips', 'Hands on hips'], ['folded', 'Arms folded'], ['behind', 'Hands behind back'], ['wave', 'Waving'], ['dance', 'Dancing']];
@@ -52,6 +54,7 @@
   const STANCES_FOR = {
     upright: ['stand'], drums: ['sit'], sticks: ['sit'], perc: ['stand', 'wheels'], cello: ['sit', 'wheels'], pipes: ['stand', 'wheels'],
     hurdy: ['sit', 'wheels'], dulcimer: ['sit', 'wheels'], conductor: ['stand', 'wheels'], dj: ['stand', 'wheels'],
+    harp: ['sit'], mallets: ['stand', 'wheels'], pianist: ['sit', 'wheels'], choir: ['stand', 'sit', 'wheels'],
   };
   const stancesFor = (inst) => STANCES_FOR[inst] || WHEELS;
   const movesFor = (inst, stance) => {
@@ -66,11 +69,15 @@
     drums: 'g-drummer-2-styles', sticks: 'p-drums', perc: 'g-percussionist-female-male-2', violin: 'g-violinist', cello: 'g-cellist', trumpet: 'g-trumpet-player',
     trombone: 'g-trombonist', sax: 'g-saxophonist-soprano-tenor-baritone', mandolin: 'g-mandolin-player', banjo: 'g-banjo-player', reso: 'g-resonator-guitar-player',
     accordion: 'g-accordionist', pipes: 'g-piper', hurdy: 'g-hurdy-gurdy-player', dulcimer: 'g-dulcimer-player', conductor: 'g-conductor-with-podium', dj: 'p-dj',
+    viola: 'orch-p-viola', flute: 'orch-p-flute', oboe: 'orch-p-oboe', clarinet: 'orch-p-clarinet', bassoon: 'orch-p-bassoon', horn: 'orch-p-horn', tuba: 'orch-p-tuba', euph: 'orch-p-euph', baritone: 'orch-p-baritone', thorn: 'orch-p-thorn',
+    harp: 'orch-p-harp', mallets: 'orch-p-mallets', pianist: 'orch-p-pianist', choir: 'orch-p-choir',
   };
   const LABELS = {
     none: '', vocal: 'Vocals', electric: 'Guitar', acoustic: 'Acoustic guitar', bass: 'Bass', upright: 'Double bass', keys: 'Keys', drums: 'Drums', sticks: 'Drummer',
     perc: 'Percussion', violin: 'Violin', cello: 'Cello', trumpet: 'Trumpet', trombone: 'Trombone', sax: 'Sax', mandolin: 'Mandolin', banjo: 'Banjo', reso: 'Resonator',
     accordion: 'Accordion', pipes: 'Piper', hurdy: 'Hurdy-gurdy', dulcimer: 'Dulcimer', conductor: 'Conductor', dj: 'DJ',
+    viola: 'Viola', flute: 'Flute', oboe: 'Oboe', clarinet: 'Clarinet', bassoon: 'Bassoon', horn: 'French horn', tuba: 'Tuba', euph: 'Euphonium', baritone: 'Baritone', thorn: 'Tenor horn',
+    harp: 'Harp', mallets: 'Percussion', pianist: 'Piano', choir: 'Choir',
   };
   const sexName = (s) => (s === 'f' ? 'Woman' : s === 'n' ? 'Person' : 'Man');
   const refFor = (c) => {
@@ -107,6 +114,20 @@
     dulcimer: { sit: [38, 40], wheels: [38, 42] },
     conductor: { stand: [34, 34], wheels: [28, 36] },
     dj: { stand: [26, 24], wheels: [28, 36] },
+    viola: { stand: [34, 34], sit: [34, 36], wheels: [34, 40] },
+    flute: { stand: [32, 24], sit: [32, 32], wheels: [34, 36] },
+    oboe: { stand: [26, 28], sit: [26, 34], wheels: [28, 38] },
+    clarinet: { stand: [26, 28], sit: [26, 34], wheels: [28, 38] },
+    bassoon: { stand: [32, 26], sit: [32, 34], wheels: [34, 38] },
+    horn: { stand: [30, 28], sit: [30, 34], wheels: [32, 38] },
+    tuba: { stand: [32, 30], sit: [32, 36], wheels: [34, 40] },
+    euph: { stand: [28, 28], sit: [28, 34], wheels: [30, 38] },
+    baritone: { stand: [28, 26], sit: [28, 34], wheels: [30, 38] },
+    thorn: { stand: [28, 26], sit: [28, 34], wheels: [30, 38] },
+    harp: { sit: [30, 48] },
+    mallets: { stand: [28, 28], wheels: [30, 40] },
+    pianist: { sit: [28, 32], wheels: [30, 38] },
+    choir: { stand: [24, 20], sit: [24, 30], wheels: [28, 36] },
   };
   const nominalH = (inst, stance) => (inst === 'conductor' && stance === 'stand' ? 76 : inst === 'upright' ? 72 : inst === 'drums' ? 54 : stance === 'sit' ? 52 : stance === 'wheels' ? 56 : 68);
   const size = (c) => {
@@ -293,13 +314,13 @@
     back.rotation.x = -0.07;
   }
 
-  function chair(g, k, z) {
+  function chair(g, k, z, colour) {
     if (!S.registry.chair) return;
     const c = new T.Group();
     c.position.z = z;
     c.scale.setScalar(k);
     g.add(c);
-    S.registry.chair.build(c, {}, 18, 32, 20);
+    S.registry.chair.build(c, colour ? { color: parseInt(String(colour).slice(1), 16) } : {}, 18, 32, 20);
   }
 
   // handheld dynamic mic, head at the origin, handle running along -y
@@ -552,20 +573,21 @@
     figure(c);
   };
 
-  POSES.violin = (c) => {
+  // violin and viola tucked under the chin (s: the viola is that much bigger)
+  function violinPose(c, kind, s) {
     const { k, B, g } = c;
     const op = S.orchParts;
     if (c.stance !== 'stand') lap(c);
     if (!op) return figure(c);
-    const f = op.fiddle('violin');
+    const f = op.fiddle(kind);
     const jaw = moved(c, V(2.0 * k, B.chin - 0.8 * k, B.neck.z + 1.5 * k));
     const n = V(0.76, -0.03, 0.65).normalize();
     const up = V(-0.28, 1, 0.12).addScaledVector(n, -V(-0.28, 1, 0.12).dot(n)).normalize();
     const side = n.clone().cross(up).normalize();
     const q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(side, n, up));
     const held = hold(g, f.g, V(0, 1.2, 0.6), jaw, q, k);
-    c.spec.armL = { palm: held.at(-0.85, 17.4, -0.5), dir: held.dir(0.15, 0.25, 1), nrm: held.dir(1, 0, 0.45), pole: V(0.3, -1, 0.1), grip: 'fret' };
-    const contact = held.at(0.1, 7.6, 2.3);
+    c.spec.armL = { palm: held.at(-0.85 * s, 17.4 * s, -0.5), dir: held.dir(0.15, 0.25, 1), nrm: held.dir(1, 0, 0.45), pole: V(0.3, -1, 0.1), grip: 'fret' };
+    const contact = held.at(0.1, 7.6 * s, 2.3 * s);
     const across = held.dir(1, 0.05, 0.06);
     const frog = contact.clone().addScaledVector(across, 13.5 * k);
     const tip = contact.clone().addScaledVector(across, -14 * k);
@@ -575,12 +597,13 @@
     c.spec.nod = 0.22;
     figure(c);
     bow(g, frog, tip, k);
-  };
+  }
+  POSES.violin = (c) => violinPose(c, 'violin', 1);
 
   POSES.cello = (c) => {
     const { k, g } = c;
     const op = S.orchParts;
-    if (c.stance === 'sit') chair(g, k, -3 * k);
+    if (c.stance === 'sit') chair(g, k, -3 * k, c.chairCol);
     if (!op) {
       lap(c);
       return figure(c);
@@ -829,7 +852,7 @@
 
   POSES.hurdy = (c) => {
     const { k, g } = c;
-    if (c.stance === 'sit') chair(g, k, -3 * k);
+    if (c.stance === 'sit') chair(g, k, -3 * k, c.chairCol);
     const h = c.spec.hips;
     const lapY = h.y + 3.1 * k;
     const hg = new T.Group();
@@ -844,7 +867,7 @@
 
   POSES.dulcimer = (c) => {
     const { k, g } = c;
-    if (c.stance === 'sit') chair(g, k, -3 * k);
+    if (c.stance === 'sit') chair(g, k, -3 * k, c.chairCol);
     const cz = c.spec.hips.z + (c.stance === 'wheels' ? 19 : 17) * k;
     if (S.registry.cimbalom) {
       const d = new T.Group();
@@ -902,6 +925,203 @@
     figure(c);
   };
 
+  /* ------------------------------------------------- the orchestra */
+
+  // the turn that takes a model's direction m1 onto t1, with its m2 as near t2 as it can
+  function aim(m1, m2, t1, t2) {
+    const frame = (a, b) => {
+      const x = a.clone().normalize(), z = x.clone().cross(b).normalize();
+      return new T.Matrix4().makeBasis(x, z.clone().cross(x), z);
+    };
+    return new T.Quaternion().setFromRotationMatrix(frame(t1, t2).multiply(frame(m1, m2).transpose()));
+  }
+  const UPY = () => V(0, 1, 0), FRONT = () => V(0, 0, 1);
+
+  // flute, oboe and clarinet: the mouth end at the lips, a hand each side of the keys
+  function windPose(c, kind) {
+    const { k, g } = c;
+    const op = S.orchParts;
+    if (c.stance !== 'stand') lap(c);
+    if (!op) return figure(c);
+    const flute = kind === 'flute';
+    const L = flute ? 26.5 : kind === 'oboe' ? 25 : 26;
+    const inst = op.windBody(kind, L, flute ? 0.45 : kind === 'oboe' ? 0.55 : 0.6);
+    const mouth = flute ? L - 4.4 : L - 0.4;
+    if (flute) cyl(inst, 0.75, 0.75, 0.3, std(0xd8dadc, 0.15, 1, { key: 'silverPlate' }), 0, mouth, 0.45, 20).rotation.x = PI / 2;
+    const rot = flute
+      ? aim(UPY(), FRONT(), V(1, 0.1, -0.24), V(0, 0.75, 0.66))
+      : aim(UPY(), FRONT(), V(0, kind === 'oboe' ? 0.8 : 0.73, kind === 'oboe' ? -0.6 : -0.68), V(0, 0.66, 0.75));
+    const held = blow(c, inst, V(0, mouth, flute ? 0.9 : 0), rot, k);
+    if (flute) {
+      c.spec.armL = { palm: held.at(0, mouth - 9.5, -0.8), dir: V(-0.15, 0.5, 0.85), nrm: V(-0.75, 0.55, -0.35), pole: V(0.35, -1, 0.45), grip: 'keys' };
+      c.spec.armR = { palm: held.at(0, mouth - 16, -1), dir: V(0.15, 0.3, 0.95), nrm: V(0.2, -0.3, 0.93), pole: V(-1, -0.55, -0.1), grip: 'keys' };
+      c.spec.look = -0.12;
+      c.spec.turn = -0.06;
+      c.spec.cock = 0.07;
+    } else {
+      c.spec.armL = { palm: held.at(1.0, L * 0.64, -0.3), dir: held.dir(-1, 0, 0.55), nrm: held.dir(-1, 0, -0.15), pole: V(0.9, -0.9, -0.1), grip: 'keys' };
+      c.spec.armR = { palm: held.at(-1.0, L * 0.33, -0.3), dir: held.dir(1, 0, 0.55), nrm: held.dir(1, 0, -0.15), pole: V(-0.9, -0.9, -0.1), grip: 'keys' };
+      c.spec.nod = 0.1;
+    }
+    figure(c);
+  }
+  POSES.flute = (c) => windPose(c, 'flute');
+  POSES.oboe = (c) => windPose(c, 'oboe');
+  POSES.clarinet = (c) => windPose(c, 'clarinet');
+
+  POSES.viola = (c) => violinPose(c, 'viola', 1.14);
+
+  // the boot beside the right hip, the wing joint leaning across to the lips on its bocal
+  POSES.bassoon = (c) => {
+    const { k, B, g } = c;
+    const op = S.orchParts;
+    if (c.stance !== 'stand') lap(c);
+    if (!op) return figure(c);
+    const L = 52;
+    const inst = op.windBody('bassoon', L, 0.8);
+    const reed = V(-2.3, L * 0.7, 5.6);
+    const rot = aim(UPY(), FRONT(), V(0.42, 0.89, 0.16), V(-0.1, 0, -1));
+    const held = blow(c, inst, reed, rot, k);
+    c.spec.armL = { palm: held.at(-1.8, L * 0.55, -0.4), dir: held.dir(1, 0.15, 0.35), nrm: held.dir(1, 0, -0.35), pole: V(1, -0.7, 0.1), grip: 'keys' };
+    c.spec.armR = { palm: held.at(2.6, L * 0.3, -0.2), dir: held.dir(-1, 0.1, 0.45), nrm: held.dir(-1, 0, -0.3), pole: V(-1, -0.45, -0.5), grip: 'keys' };
+    c.spec.nod = 0.02;
+    c.spec.turn = 0.06;
+    figure(c);
+    void g;
+    void B;
+  };
+
+  // French horn: the coils in front of the chest, the bell resting by the right hip with the hand in it
+  POSES.horn = (c) => {
+    const { k, g } = c;
+    const op = S.orchParts;
+    if (c.stance !== 'stand') lap(c);
+    if (!op) return figure(c);
+    const inst = new T.Group();
+    op.BRASS.horn2(inst, brassMat(), true);
+    const coil = V(-3.6, 18.6, 0.5), bellAt = V(0, 2, 0);
+    const down = V(-0.45, -0.7, -0.55);
+    const rot = aim(bellAt.clone().sub(coil), V(0, 0, 1), down, V(0.25, 0, 1));
+    const lips = blowAt(c);
+    const held = hold(g, inst, coil, lips.clone().add(V(-3.5 * k, -13 * k, 8.5 * k)), rot, k);
+    // the mouthpipe: from the valves up to the mouthpiece at the lips
+    const from = held.at(-5.4, 18, 1.5);
+    tubeThrough(g, [from, from.clone().lerp(lips, 0.45).add(V(0.6 * k, 0.4 * k, 2.6 * k)), lips.clone().add(V(0.05 * k, -0.5 * k, 1.5 * k)), lips.clone().add(V(0, -0.05 * k, 0.45 * k))], 0.27 * k, brassMat(), 32);
+    rod(g, lips.clone().add(V(0, -0.1 * k, 0.55 * k)).toArray(), lips.toArray(), 0.34 * k, MAT.chrome(), 12);
+    c.spec.armL = { palm: held.at(-3.4, 15.4, 3.2), dir: held.dir(0.35, 1, -0.25), nrm: held.dir(0, 0.1, -1), pole: V(0.9, -0.85, 0), grip: 'keys' };
+    c.spec.armR = { palm: held.at(0.9, 3.4, 1.4), dir: held.dir(-0.15, 1, -0.3), nrm: held.dir(0, 0, -1), pole: V(-1, -0.3, -0.5), grip: 'relaxed' };
+    c.spec.nod = 0.04;
+    figure(c);
+  };
+
+  // tuba, euphonium and horns held upright on the lap, mouthpiece turned in to the lips
+  function uprightBrass(c, s) {
+    const { k, g } = c;
+    const op = S.orchParts;
+    if (c.stance !== 'stand') lap(c);
+    if (!op) return figure(c);
+    const inst = new T.Group();
+    op.BRASS.tuba2(inst, brassMat());
+    // turned round so the valves face the player, the bell up beside the right of the head
+    const lips = blowAt(c);
+    const held = hold(g, inst, V(-9.6, 30.6, 4.4), lips.clone().add(V(-3.2 * k, -0.4 * k, 6.4 * k)), [-0.05, PI, -0.12], s * k);
+    tubeThrough(g, [held.at(-9.6, 30.6, 4.4), lips.clone().add(V(-1.1 * k, -0.05 * k, 3 * k)), lips.clone().add(V(0, 0, 0.3 * k))], 0.28 * s * k, brassMat(), 20);
+    c.spec.armR = { palm: held.at(-2.2, 21.4, 4.6), dir: held.dir(-0.2, -0.3, -1), nrm: held.dir(0, -1, 0), pole: V(-1, -0.5, -0.3), grip: 'keys' };
+    c.spec.armL = { palm: held.at(3.6, 12.5, 3.4), dir: held.dir(0.3, 0.1, -1), nrm: held.dir(-0.5, 0, -0.8), pole: V(1, -0.55, -0.3), grip: 'wrap' };
+    c.spec.look = -0.1;
+    figure(c);
+  }
+  const blowAt = (c) => moved(c, c.B.lip).add(V(0, 0, 0.2 * c.k));
+  POSES.tuba = (c) => uprightBrass(c, 0.9);
+  POSES.euph = (c) => uprightBrass(c, 0.68);
+  POSES.baritone = (c) => uprightBrass(c, 0.62);
+  POSES.thorn = (c) => uprightBrass(c, 0.52);
+
+  // concert harp resting back on the right shoulder, a hand each side of the strings
+  POSES.harp = (c) => {
+    const { k, g } = c;
+    if (c.stance === 'sit') chair(g, k, -3 * k, c.chairCol);
+    if (S.registry.harp) {
+      const lean = new T.Group();
+      lean.position.set(-3.4 * k, 0, 15 * k);
+      lean.rotation.x = -0.1;
+      g.add(lean);
+      const harp = new T.Group();
+      harp.rotation.y = -PI / 2;
+      harp.scale.setScalar(k * 0.97);
+      lean.add(harp);
+      S.registry.harp.build(harp, {}, 40, 72, 22);
+    }
+    const h = c.spec.hips;
+    c.spec.armR = { palm: V(-5.2 * k, h.y + 13.5 * k, 8 * k), dir: V(0.2, 0.35, 0.92), nrm: V(1, 0, -0.15), pole: V(-1, -0.65, -0.3), grip: 'pick' };
+    c.spec.armL = { palm: V(-1.4 * k, h.y + 15.5 * k, 12.5 * k), dir: V(-0.3, 0.25, 0.92), nrm: V(-1, 0, 0.1), pole: V(0.8, -0.9, -0.2), grip: 'pick' };
+    c.spec.turn = -0.08;
+    c.spec.look = -0.1;
+    c.spec.nod = 0.06;
+    figure(c);
+  };
+
+  // percussion and timpani: standing with a mallet in each hand
+  POSES.mallets = (c) => {
+    const { k, B, g } = c;
+    if (c.stance !== 'stand') lap(c);
+    const y = B.head[I.pelvis].y + 4.6 * k;
+    c.spec.armL = { palm: moved(c, V(7.4 * k, y, 9.5 * k)), dir: V(-0.3, -0.12, 0.94), nrm: V(-0.35, -0.92, 0), pole: V(0.9, -0.5, -0.6), grip: 'stick' };
+    c.spec.armR = { palm: moved(c, V(-7.4 * k, y + 1.6 * k, 9.5 * k)), dir: V(0.3, -0.02, 0.95), nrm: V(0.35, -0.92, 0), pole: V(-0.9, -0.5, -0.6), grip: 'stick' };
+    c.spec.nod = 0.12;
+    const P0 = figure(c);
+    const wood = std(0xd9b27c, 0.5, 0, { key: 'stick' });
+    const felt = std(0xece6d6, 0.85, 0, { key: 'felt' });
+    for (const [hand, sx] of [[P0.handL, 1], [P0.handR, -1]]) {
+      const tip = hand.clone().add(V(-sx * 2.4 * k, -1.2 * k, 11.5 * k));
+      const butt = hand.clone().add(V(sx * 0.5 * k, 0.3 * k, -2.4 * k));
+      rod(g, butt.toArray(), tip.toArray(), 0.24 * k, wood, 8);
+      sphere(g, 0.85 * k, felt, tip.x, tip.y, tip.z, 12);
+    }
+  };
+
+  // at a piano or celesta: on the bench, hands out to the keys (the piano is its own item)
+  POSES.pianist = (c) => {
+    const { k, g } = c;
+    if (c.stance === 'sit' && S.registry.bench) {
+      const b = new T.Group();
+      b.position.z = -3 * k;
+      b.scale.setScalar(k);
+      g.add(b);
+      S.registry.bench.build(b, {}, 30, 19, 13);
+      c.spec.hips.y = 22.2 * k;
+    }
+    for (const [side, sx] of [['armL', 1], ['armR', -1]]) c.spec[side] = { palm: V(sx * 6.4 * k, 29.6 * k, 11 * k), dir: V(-sx * 0.1, -0.16, 1), nrm: V(0, -1, -0.16), pole: V(sx * 0.7, -0.5, -0.7), grip: 'keys' };
+    c.spec.lean = 0.05;
+    c.spec.nod = 0.14;
+    figure(c);
+  };
+
+  // choir: standing tall, the music folder open in both hands
+  POSES.choir = (c) => {
+    const { k, B, g } = c;
+    if (c.stance !== 'stand') lap(c);
+    const y = B.head[I.spine_03].y - 2.5 * k;
+    const z = front(B, 0, y - 4 * k, y + 4 * k) + 7 * k;
+    const at = moved(c, V(0, y, z));
+    const folder = new T.Group();
+    folder.position.copy(at);
+    folder.rotation.x = 0.55;
+    g.add(folder);
+    const cover = std(0x121216, 0.6, 0.05, { key: 'folder' }), paper = std(0xf4f1e8, 0.9, 0, { key: 'paper' });
+    for (const sx of [-1, 1]) {
+      const leaf = new T.Group();
+      leaf.rotation.y = -sx * 0.16;
+      folder.add(leaf);
+      box(leaf, 8.4 * k, 11.2 * k, 0.24 * k, cover, sx * 4.3 * k, 0, 0.12 * k);
+      box(leaf, 7.8 * k, 10.6 * k, 0.1 * k, paper, sx * 4.2 * k, 0, -0.06 * k);
+    }
+    for (const [side, sx] of [['armL', 1], ['armR', -1]]) c.spec[side] = { palm: at.clone().add(V(sx * 8 * k, -3.6 * k, 0.6 * k)), dir: V(-sx * 0.55, 0.3, 0.78), nrm: V(-sx * 0.8, 0.35, -0.5), pole: V(sx * 0.8, -0.9, -0.25), grip: 'wrap' };
+    c.spec.nod = 0.1;
+    c.spec.look = -0.04;
+    figure(c);
+  };
+
   // put the wheelchair under a figure whose hips were moved back or forward
   const wheelchairAt = (c, dz) => {
     const w = new T.Group();
@@ -917,19 +1137,21 @@
     const k = h > 0 ? h / nominalH(r.inst, r.stance) : 1;
     const inner = new T.Group();
     g.add(inner);
-    const B = P.body(bodyKey(r.sex, r.build), k, r.inst === 'vocal', r.look.face);
-    const astride = ['cello', 'drums', 'sticks'].includes(r.inst);
+    const B = P.body(bodyKey(r.sex, r.build), k, r.inst === 'vocal' || r.inst === 'choir', r.look.face);
+    const astride = ['cello', 'drums', 'sticks', 'harp', 'bassoon'].includes(r.inst);
     const look = r.stance === 'stand' ? r.look : { ...r.look, seated: true, astride };
-    const c = { g: inner, k, B, look, sex: r.sex, build: r.build, inst: r.inst, stance: r.stance, move: r.move, type: r.type };
+    const c = { g: inner, k, B, look, sex: r.sex, build: r.build, inst: r.inst, stance: r.stance, move: r.move, type: r.type, chairCol: o.chairCol };
     c.spec = base(c);
     // chairs and wheelchairs for poses that don't bring their own seat
-    const ownSeat = ['cello', 'keys', 'drums', 'sticks', 'hurdy', 'dulcimer'].includes(r.inst);
-    if (r.stance === 'sit' && !ownSeat) chair(inner, k, -3 * k);
+    const ownSeat = ['cello', 'keys', 'drums', 'sticks', 'hurdy', 'dulcimer', 'harp', 'pianist'].includes(r.inst);
+    if (r.stance === 'sit' && !ownSeat) chair(inner, k, -3 * k, c.chairCol);
     if (r.stance === 'wheels' && r.inst !== 'keys') wheelchair(inner, k);
     (POSES[r.inst] || POSES.none)(c);
     // centre the whole act on its spot
     const bb = new T.Box3().setFromObject(inner);
     if (isFinite(bb.min.x)) inner.position.set(-(bb.min.x + bb.max.x) / 2, 0, -(bb.min.z + bb.max.z) / 2);
+    // the seat (or the feet) from the middle of the footprint, for setting out an orchestra
+    g.userData.anchor = [inner.position.x, inner.position.z - (r.stance === 'sit' && r.inst !== 'drums' ? 3 * k : 0)];
     // where the face ended up, for the close-up in the performer window
     if (c.figure) g.userData.head = c.figure.head.clone().add(inner.position);
   }

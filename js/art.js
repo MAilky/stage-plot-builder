@@ -790,7 +790,15 @@
   };
 
   // Text and area are drawn specially by the renderer, but give them art for thumbnails.
-  A.text = (w, h, sw, o) => fitText(w / 2, h / 2, o.text || 'Text', w, h * 2, 999);
+  // o.chip puts the words on a white tag, so they read over a black riser too
+  A.text = (w, h, sw, o) => {
+    const t = o.text || 'Text';
+    const words = fitText(w / 2, h / 2, t, w, h * 2, 999, o.textColor);
+    if (!o.chip) return words;
+    const size = Math.min(h * 0.84, (w * 1.7) / Math.max(String(t).length, 1));
+    const cw = String(t).length * size * 0.6 + size * 0.8, ch = size * 1.45;
+    return `<rect x="${f(w / 2 - cw / 2)}" y="${f(h / 2 - ch / 2)}" width="${f(cw)}" height="${f(ch)}" rx="${f(size * 0.35)}" fill="#fff" fill-opacity="0.92" stroke="#999" stroke-width="${f(sw * 0.4)}"/>` + words;
+  };
   // Warning tape: black and yellow diagonal stripes over the whole box.
   function hazardStripes(w, h, band) {
     let s = `<rect x="0" y="0" width="${f(w)}" height="${f(h)}" fill="#f5c400"/>`;

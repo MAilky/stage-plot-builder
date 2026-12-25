@@ -145,6 +145,7 @@
       const reach = hasBoom ? Math.min(o.reach || 26, d * 0.75) : 0;
       let bz = 0;
       if (hasBoom) bz = style === 'round' ? Math.min(d / 2 - 6, reach * 0.5) : Math.max(0, Math.min(d / 2 - 0.6 - R, reach * 0.6));
+      G.userData.anchor = [0, bz];
       const micH = h;
       const pivotH = hasBoom ? Math.max(short ? 8.5 : 12, micH - reach * 0.2 - 4) : micH - 2.2;
 

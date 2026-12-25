@@ -241,8 +241,9 @@
       copy.x += dx;
       copy.y += dy;
       copy.lock = false;
+      delete copy.orch;
       state.items.push(copy);
-      state.channels.filter((c) => c.itemId === id).forEach((c) => state.channels.push({ ...clone(c), id: uid('c'), itemId: copy.id }));
+      state.channels.filter((c) => c.itemId === id).forEach((c) => state.channels.push({ ...clone(c), id: uid('c'), itemId: copy.id, orch: undefined }));
       state.mixes.filter((m) => m.itemId === id).forEach((m) => state.mixes.push({ ...clone(m), id: uid('m'), itemId: copy.id }));
       out.push(copy.id);
     });
@@ -1059,8 +1060,9 @@
         if (c.group) c.group = newGroup[c.group] || (newGroup[c.group] = uid('g'));
         c.x += 24;
         c.y += 24;
+        delete c.orch;
         state.items.push(c);
-        ch.forEach((x) => state.channels.push({ ...x, id: uid('c'), itemId: c.id }));
+        ch.forEach((x) => state.channels.push({ ...x, id: uid('c'), itemId: c.id, orch: undefined }));
         mx.forEach((x) => state.mixes.push({ ...x, id: uid('m'), itemId: c.id }));
         ids.push(c.id);
       });
@@ -1162,6 +1164,7 @@
       `<div class="lib-row" draggable="true" data-ref="${esc(d.id)}" title="${esc(d.name)} · ${sizeLabel(d)} · click or drag onto the stage"><span class="th${d.model === 'person' ? ' tall' : ''}">${thumb(d)}</span><span class="tx"><span class="nm">${esc(d.name)}</span><span class="sz">${sizeLabel(d)}</span></span>${d.custom ? `<button class="del" data-del="${esc(d.id)}" title="Remove from library">×</button>` : ''}<button class="add" tabindex="-1" aria-hidden="true">+</button></div>`;
     let html = '';
     if (q) {
+      if (orch && orchSearch(q)) html += riserMode ? riserRow() : orchRows();
       cats.forEach((cat) => {
         const list = all.filter((d) => d.cat === cat && (d.name + ' ' + d.cat).toLowerCase().includes(q));
         const make = cat === PERF_CAT && perfSearch(q);
@@ -1170,7 +1173,7 @@
       if (!cats.includes(PERF_CAT) && perfSearch(q) && !riserMode) html += `<div class="lib-sec">${esc(PERF_CAT)}</div>` + createRow;
     } else {
       const list = all.filter((d) => d.cat === libCat);
-      if (libCat === PERF_CAT) html = list.map(row).join('') + createRow;
+      if (libCat === PERF_CAT) html = list.map(row).join('') + createRow + (orch ? orchRow('symphony', 'Add orchestra or band…', 'Seating, risers and mics in one go') : '');
       else if (list.some((d) => d.sub)) {
         // grouped drop-down sections, e.g. Guitar / Bass / Keyboard amps
         const sorder = (SP.subOrder && SP.subOrder[libCat]) || [];
@@ -1180,11 +1183,19 @@
         const folded = libCat === 'Mixing Desks';
         html = groups.map((g, i) => `<details class="lib-group"${folded && i ? '' : ' open'}><summary>${esc(g)}</summary>${list.filter((d) => (d.sub || 'Other') === g).map(row).join('')}</details>`).join('');
       } else html = list.map(row).join('');
+      if (orch && libCat === ORCH_CAT) html = orchRows() + html;
+      if (orch && riserMode) html = riserRow() + html;
     }
     $('libList').innerHTML = html || '<p class="empty" style="padding:12px">No equipment matches that search.</p>';
   }
 
   const PERF_CAT = 'Performers / Artists';
+  const ORCH_CAT = 'Classical';
+  const orchRow = (preset, name, hint, tab = '') => `<div class="lib-row lib-create" role="button" tabindex="0" data-orch="${preset}" data-orch-tab="${tab}" title="${hint}"><span class="th"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="20" r="2"/><path d="M6.3 18.2A6.4 6.4 0 0 1 17.7 18.2M3.2 15.4a10.5 10.5 0 0 1 17.6 0M1.6 11a15 15 0 0 1 20.8 0" fill="none"/></svg></span><span class="tx"><span class="nm">${name}</span><span class="sz">${hint}</span></span></div>`;
+  const orchRows = () => orchRow('symphony', 'Add orchestra…', 'Players, stands, risers and mics') + orchRow('quartet', 'Add quartet or ensemble…', 'String, wind, brass or piano group') + orchRow('concert', 'Add band or choir…', 'Concert, brass and big band, choir');
+  const riserRow = () => orchRow('symphony', 'Add orchestral risers…', 'Decks to suit an orchestra or band', 'stage');
+  const ORCH_WORDS = 'orchestra orchestral symphony quartet trio quintet ensemble strings chamber choir concert band brass big film pit pops'.split(' ');
+  const orchSearch = (q) => q.length >= 3 && q.split(/\s+/).every((w) => ORCH_WORDS.some((x) => x.startsWith(w)));
   const createRow = `<div class="lib-row lib-create" role="button" tabindex="0" title="Choose sex, hair, clothes, instrument and pose"><span class="th"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="7" r="4"/><path d="M2.5 21c0-4.4 3.4-7.5 7.5-7.5s7.5 3.1 7.5 7.5"/><path d="M19 7v6M16 10h6"/></svg></span><span class="tx"><span class="nm">Create performer…</span><span class="sz">Look, instrument and pose</span></span></div>`;
   // searching for any kind of player offers to make one
   const PERF_WORDS = 'create performer person people man men woman women non-binary wheelchair seated standing singer vocalist guitarist bassist drummer keyboardist pianist percussionist violinist cellist trumpeter trombonist saxophonist accordionist piper conductor dj dancer crew presenter musician player artist guitar bass keys drums violin cello trumpet trombone sax mandolin banjo resonator accordion bagpipes dulcimer hurdy'.split(' ');
@@ -1219,16 +1230,36 @@
       return;
     }
     const t = e.target.closest('.lib-row');
+    if (t && t.dataset.orch) return orch.open({ preset: t.dataset.orch, tab: t.dataset.orchTab });
     if (t && t.classList.contains('lib-create')) return createPerformer();
     if (t) addFromLibrary(t.dataset.ref);
   });
   $('libList').addEventListener('keydown', (e) => {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('lib-create')) {
       e.preventDefault();
-      createPerformer();
+      if (e.target.dataset.orch) orch.open({ preset: e.target.dataset.orch, tab: e.target.dataset.orchTab });
+      else createPerformer();
     }
   });
   $('libSearch').addEventListener('input', renderLibrary);
+
+  /* --------------------------------------------------------- orchestras */
+
+  // the builder window and the placing live in orch-ui.js and orch-place.js
+  const orch = SP.orchPlace
+    ? SP.orchPlace({
+        get state() { return state; },
+        makeItem, removeItems, getDef, clone, uid, eng, commit, fitView, toast, areYouSure, inUnits, fmtLen,
+        cablePlan: () => cablePlan(),
+        patchItem: () => patchItem(),
+        applyPatch: (it, p) => applyPatch(it, p),
+        clearSelection: () => {
+          sel = new Set();
+          if (phoneMq.matches) setDrawer(false);
+        },
+        download: (data, name, type) => download(new Blob([data], { type }), name),
+      })
+    : null;
 
   /* --------------------------------------------------------- performers */
 
@@ -1466,6 +1497,7 @@
       return `<h3>${grouped ? 'Group' : 'Selection'}</h3>
       <div class="btn-row">${grouped ? '<button data-act="ungroup">Ungroup</button>' : '<button data-act="group" class="primary">Group</button>'}${!grouped && someGrouped ? '<button data-act="ungroup">Ungroup all</button>' : ''}</div>
       <p class="muted" style="font-size:12px;margin:2px 0 0">${grouped ? 'Click any piece to pick up the whole group. Ungroup to edit pieces on their own.' : 'Group these to move and turn them as one piece.'}</p>
+      ${orchPanel(items)}
       <h3>Rotate as one</h3>
       ${dialPicker(items[0].rot)}
       <div class="btn-row" style="justify-content:center"><button data-act="rotL">⟲ ${state.settings.rotStep}°</button><button data-act="rot90L">⟲ 90°</button><button data-act="rot180">180°</button><button data-act="rot90R">⟳ 90°</button><button data-act="rotR">⟳ ${state.settings.rotStep}°</button></div>
@@ -1491,6 +1523,7 @@
       <label class="check" title="Sits on top of whatever it is placed on: a riser, a table, a case, or a head on its cab"><input type="checkbox" id="pStack" ${it.autoStack !== false ? 'checked' : ''}/> Auto stack (sit on top of what's underneath)</label>`;
     return `
       ${def.model === 'person' ? '<div class="btn-row"><button data-act="editPerf" class="primary">Edit performer</button></div>' : ''}
+      ${orchPanel(items)}
       ${isText ? `<div class="row one"><label class="fld"><span class="lbl">${it.ref === 'area' ? 'Area label' : 'Text'}</span><textarea id="pText" rows="2">${esc(it.o.text || '')}</textarea></label></div>` : ''}
       <div class="row one">${textField('pLabel', 'Label on plot', it.label, def.name)}</div>
       <label class="check"><input type="checkbox" id="pShowLabel" ${it.showLabel ? 'checked' : ''}/> Show label under item</label>
@@ -1519,6 +1552,16 @@
       <h3>Arrange</h3>
       <div class="btn-row"><button data-act="dup">Duplicate</button><button data-act="${it.lock ? 'unlock' : 'lock'}">${it.lock ? 'Unlock' : 'Lock'}</button><button data-act="addinput" title="Add an input for this item">+ Input</button><button data-act="del" class="danger">Delete</button></div>
       <div class="layer-row"><span class="lbl">Layer</span><button data-act="back" title="Send to back ( [ )">⤓</button><button data-act="down" title="Send backward">↓</button><button data-act="up" title="Bring forward">↑</button><button data-act="front" title="Bring to front ( ] )">⤒</button></div>`;
+  }
+
+  // for a piece of an orchestra: pick up its section or the lot, change or remove it
+  function orchPanel(items) {
+    const first = items[0].orch;
+    const o = first && orch && (state.orchestras || {})[first.id];
+    if (!o || !items.every((i) => i.orch && i.orch.id === first.id)) return '';
+    const sec = items.every((i) => i.orch.sec === first.sec) && SP.orch.SEC[first.sec];
+    return `<h3>${esc(o.name)}</h3><div class="btn-row">${sec ? `<button data-act="orchSec">Select ${esc(sec[0].toLowerCase())}</button>` : ''}<button data-act="orchAll">Select all of it</button></div>
+      <div class="btn-row"><button data-act="orchEdit" class="primary">Change the line-up</button><button data-act="orchDel" class="danger">Remove it all</button></div>`;
   }
 
   // Area look (Mike, 23 Dec): box colour or none, text colour, and a warning pattern
@@ -2012,7 +2055,7 @@
       .join('');
     return `<div class="h3-row"><h3>Input list · ${state.channels.length} channel${state.channels.length === 1 ? '' : 's'}</h3>${state.channels.length ? '<button class="clear-all" data-act="clearChans">Clear all</button>' : ''}</div>
       ${state.channels.length ? `<table class="list"><thead><tr><th>#</th><th>Source</th><th>Mic/DI</th><th>Stand</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="empty">Inputs appear here when you add mics, drums, amps, keys or DIs. You can also add them by hand.</p>'}
-      <div class="btn-row"><button data-act="addinput">+ Add input</button><button data-act="sortInputs" title="Order by position on stage, left to right">Order left → right</button><button data-act="csvInputs">Download CSV</button></div>`;
+      <div class="btn-row"><button data-act="addinput">+ Add input</button><button data-act="sortInputs" title="Order by position on stage, left to right">Order left → right</button><button data-act="csvInputs">Download CSV</button>${orch && state.channels.length ? '<button data-act="xlsxLines" title="A lines list with the patch, mics, stands and totals">Lines list (Excel)</button>' : ''}</div>`;
   }
 
   function monitorsPanel() {
@@ -2871,6 +2914,11 @@
         break;
       }
       case 'csvInputs': return downloadCSV();
+      case 'xlsxLines': return orch.downloadLines();
+      case 'orchSec': { const o = items[0] && items[0].orch; if (o) sel = new Set(orch.of(o.id).filter((i) => i.orch.sec === o.sec).map((i) => i.id)); renderAll(); return; }
+      case 'orchAll': { const o = items[0] && items[0].orch; if (o) sel = new Set(orch.of(o.id).map((i) => i.id)); renderAll(); return; }
+      case 'orchEdit': { const o = items[0] && items[0].orch; if (o) orch.open({ oid: o.id }); return; }
+      case 'orchDel': { const o = items[0] && items[0].orch; if (o) areYouSure(`Remove the whole ${(state.orchestras[o.id] || {}).name || 'orchestra'}, with its channels and stage boxes?`, () => { orch.remove(o.id); sel = new Set(); commit(); toast('Removed. Undo puts it back.'); }); return; }
       case 'engCsv': return downloadCableCSV();
       case 'gotoStage': return setTab('stage');
       case 'openStaging': setTab('risers'); return;

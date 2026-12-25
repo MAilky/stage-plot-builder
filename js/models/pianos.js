@@ -80,9 +80,8 @@
 
   S.define('grand', {
     build(G, o, w, h, d) {
-      // built with the spine on the left, then mirrored so the bass side is on the player's left
+      // the player sits at +z facing -z, so their left, the bass side and the spine are at -x
       const g = new T.Group();
-      g.scale.x = -1;
       G.add(g);
       const kd = 11; // keyboard block depth in front of the case
       const L = d - kd;
@@ -94,7 +93,7 @@
       rim.holes.push(grandShape(w - 2.4, L - 2.6, 1.2, new T.Path()));
       const geo = new T.ExtrudeGeometry(rim, { depth: caseH, bevelEnabled: false, curveSegments: 24 });
       geo.rotateX(-PI / 2); // shape y -> -z, extrude -> +y
-      // the case is mirrored, so draw both faces of every wall: solid from inside and out
+      // draw both faces of every wall: solid from inside and out
       const solid = (m) => M(m.uuid + '|ds', () => {
         const c = m.clone();
         c.side = T.DoubleSide;

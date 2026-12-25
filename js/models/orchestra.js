@@ -339,7 +339,7 @@
     },
     // French horn on its stand, real inches: bell (12" mouth) down over a felt cone, the coils
     // standing up above it, four rotary valves with levers and the mouthpipe out to the left.
-    horn2(g, mat) {
+    horn2(g, mat, held) {
       bell(g, 0.3, 6, 12, mat, 0, 13.2, 0, [PI, 0, 0]);
       const cx = -3.6, cy = 18.6, R = 5.6;
       [[R, 0, 0.42], [R - 0.75, 0.75, 0.36], [R - 1.5, 1.5, 0.32]].forEach(([r, z, t]) => torus(g, r, t, mat, cx, cy, z, 0, 64));
@@ -354,6 +354,7 @@
         box(g, 0.25, 2.4, 0.25, silver(), vx + i * 1.3, cy - 2.2, 2.3);
         if (i < 3) torus(g, 1.1 + i * 0.25, 0.22, mat, vx + i * 1.3 + 0.6, cy + 1.6 + i * 0.3, 1.2, 0, 32);
       }
+      if (held) return;
       // mouthpipe and mouthpiece
       tube(g, [[vx, cy - 0.6, 1.4], [cx - R * 0.7, cy - 2.4, 1.8], [cx - R - 1.5, cy - 4.2, 2], [cx - R - 3, cy - 5, 2.1]], 0.28, mat, 24);
       const mp = cyl(g, 0.28, 0.4, 1.4, MAT.chrome(), 0, 0, 0, 16);
@@ -495,78 +496,84 @@
 
   /* -------------------------------------------------------- woodwind */
 
+  // a woodwind on its own: built along +y (foot at 0, mouth end at L), keys toward +z
+  function windBody(kind, L, r) {
+    const metal = kind === 'flute' || kind === 'piccolo';
+    const mat = metal ? silver() : kind === 'recorder' || kind === 'kaval' ? std(0xc8955a, 0.45, 0, { key: 'boxwood' }) : kind === 'bassoon' || kind === 'contrabassoon' ? M('bassoonWood', () => new T.MeshPhysicalMaterial({ color: 0x7a2a12, roughness: 0.3, clearcoat: 1 })) : grenadilla();
+    const inst = new T.Group();
+    const keys = (grp, x, z, y0, y1, n, rr, face = 1) => {
+      for (let i = 0; i < n; i++) {
+        const y = y0 + ((y1 - y0) * (i + 0.5)) / n;
+        torus(grp, rr + 0.04, 0.05, silver(), x, y, z, PI / 2, 16);
+        if (i % 2 === 0) cyl(grp, 0.28, 0.28, 0.12, silver(), x, y, z + face * rr, 10).rotation.x = PI / 2;
+      }
+      rod(grp, [x + rr * 0.7, y0, z + face * rr * 0.75], [x + rr * 0.7, y1, z + face * rr * 0.75], 0.07, silver(), 6);
+    };
+    if (kind === 'bassoon' || kind === 'contrabassoon') {
+      if (kind === 'bassoon') {
+        // boot (U-bend) at the bottom, long bass joint + bell, shorter wing joint with the silver bocal
+        const rb = 1.05, rw = 0.8;
+        const boot = rbox(inst, rb * 2 + rw * 2 + 0.2, L * 0.27, rb * 2.3, 1, mat, 0.1, L * 0.135 + 0.6, 0);
+        cyl(inst, rb * 1.15, rb * 1.15, 0.6, MAT.black(), 0.1, 0, 0, 20);
+        cyl(inst, rb, rb, L * 0.66, mat, rb, L * 0.27, 0, 24);
+        cyl(inst, rb * 1.12, rb * 1.05, L * 0.06, std(0xe8dcc0, 0.4, 0, { key: 'ivoryRing' }), rb, L * 0.93, 0, 24);
+        cyl(inst, rw, rw, L * 0.36, mat, -rw, L * 0.27, 0, 24);
+        tube(inst, [[-rw, L * 0.63, 0], [-rw, L * 0.66, 0.6], [-rw - 0.5, L * 0.69, 2.8], [-rw - 1.5, L * 0.7, 5.2]], 0.17, silver(), 24);
+        cyl(inst, 0.25, 0.12, 1.4, std(0xc9a06a, 0.5), -rw - 1.5, L * 0.7, 5.2, 8).rotation.x = PI / 2;
+        keys(inst, rb, 0, L * 0.3, L * 0.85, 8, rb, -1);
+        keys(inst, -rw, 0, L * 0.3, L * 0.6, 6, rw, 1);
+        for (let i = 0; i < 5; i++) cyl(inst, 0.3, 0.3, 0.12, silver(), 0.1, L * 0.06 + i * L * 0.04, rb * 1.15, 10).rotation.x = PI / 2;
+      } else {
+        // contrabassoon: four bores folded side by side, metal bell pointing down at the front
+        const rr = [1.0, 1.2, 1.4, 1.6], hh = [0.62, 0.78, 0.9, 0.82];
+        const xs = [-2.4, -0.4, 1.8, 4.3].map((x) => x * 0.95);
+        rr.forEach((r2, i) => cyl(inst, r2, r2, L * hh[i] - L * 0.12, mat, xs[i], L * 0.12, 0, 24));
+        for (let i = 0; i < 3; i++) {
+          const top = i % 2 === 1;
+          const y = top ? Math.min(hh[i], hh[i + 1]) * L : L * 0.12;
+          const R = (xs[i + 1] - xs[i]) / 2, cx = (xs[i] + xs[i + 1]) / 2;
+          const t = add(inst, new T.TorusGeometry(R, (rr[i] + rr[i + 1]) / 2, 12, 20, PI), i === 1 ? silver() : mat);
+          t.position.set(cx, y, 0);
+          if (!top) t.rotation.z = PI;
+        }
+        rbox(inst, xs[3] - xs[0] + 3.6, L * 0.08, 3.6, 0.8, MAT.satin(), (xs[0] + xs[3]) / 2, L * 0.08, 0);
+        rod(inst, [(xs[0] + xs[3]) / 2, 0, 0], [(xs[0] + xs[3]) / 2, L * 0.05, 0], 0.3, MAT.chrome());
+        bell(inst, rr[3], 4.6, L * 0.11, brass(), xs[3], L * 0.12, 0, [PI, 0, 0]);
+        tube(inst, [[xs[0], L * 0.62, 0], [xs[0], L * 0.66, 1], [xs[0] - 1.5, L * 0.72, 3.5], [xs[0] - 2, L * 0.74, 7]], 0.2, silver(), 24);
+        keys(inst, xs[1], 0, L * 0.2, L * 0.7, 6, rr[1], 1);
+        keys(inst, xs[2], 0, L * 0.2, L * 0.8, 7, rr[2], 1);
+      }
+    } else if (kind === 'bassclar' || kind === 'contraclar') {
+      // black straight body; silver crook at the top, U-bend and upturned silver bell at the bottom
+      const rr = kind === 'contraclar' ? 1.2 : 0.85;
+      const y0 = L * 0.22, y1 = L * 0.86;
+      cyl(inst, rr, rr, y1 - y0, mat, 0, y0, 0, 24);
+      keys(inst, 0, 0, y0 + 2, y1 - 2, 12, rr, 1);
+      tube(inst, [[0, y1, 0], [0, y1 + L * 0.05, 0], [0.4, y1 + L * 0.09, -1.5], [0.6, y1 + L * 0.1, -3.2]], rr * 0.42, silver(), 24);
+      cyl(inst, rr * 0.4, rr * 0.25, 2.6, MAT.black(), 0.6, y1 + L * 0.1, -3.2, 12).rotation.x = -PI / 2.6;
+      const ub = add(inst, new T.TorusGeometry(rr * 1.4, rr * 1.05, 14, 20, PI), silver());
+      ub.position.set(0, y0, rr * 1.4);
+      ub.rotation.set(0, PI / 2, PI);
+      bell(inst, rr * 1.05, rr * 3.2, L * 0.2, silver(), 0, y0, rr * 2.8);
+      rod(inst, [0, 0, rr * 0.9], [0, y0 - rr, rr * 0.9], 0.18, MAT.chrome());
+    } else {
+      cyl(inst, r, r, L * 0.88, mat, 0, L * 0.06, 0, 20);
+      if (!metal) bell(inst, r, r * (kind === 'english' ? 1.4 : kind === 'recorder' || kind === 'kaval' ? 1.05 : 1.9), L * 0.1, mat, 0, 0, 0, [PI, 0, 0]).position.y = L * 0.1;
+      if (kind === 'english' || kind === 'oboe') cyl(inst, 0.15, 0.15, 1.5, std(0xc9a06a, 0.5), 0, L * 0.94, 0, 6);
+      else cyl(inst, r * 0.9, r * 0.7, L * 0.06, metal ? silver() : std(0x0b0b0b, 0.3), 0, L * 0.94, 0, 12);
+      // silver keys and rings
+      for (let i = 0; i < 10; i++) torus(inst, r + 0.05, 0.06, silver(), 0, L * 0.15 + i * L * 0.07, 0, PI / 2, 16);
+      for (let i = 0; i < 6; i++) cyl(inst, 0.3, 0.3, 0.15, silver(), 0, L * 0.3 + i * L * 0.08, r, 10).rotation.x = PI / 2;
+    }
+    return inst;
+  }
+
   S.define('woodwind', {
     build(g, o, w, h, d, pose) {
       const kind = o.kind || 'clarinet';
       const L = Math.max(d, h);
-      const metal = kind === 'flute' || kind === 'piccolo';
-      const mat = metal ? silver() : kind === 'recorder' || kind === 'kaval' ? std(0xc8955a, 0.45, 0, { key: 'boxwood' }) : kind === 'bassoon' || kind === 'contrabassoon' ? M('bassoonWood', () => new T.MeshPhysicalMaterial({ color: 0x7a2a12, roughness: 0.3, clearcoat: 1 })) : grenadilla();
-      const inst = new T.Group();
       const r = Math.max(0.35, Math.min(w, 8) * 0.12);
-      const keys = (grp, x, z, y0, y1, n, rr, face = 1) => {
-        for (let i = 0; i < n; i++) {
-          const y = y0 + ((y1 - y0) * (i + 0.5)) / n;
-          torus(grp, rr + 0.04, 0.05, silver(), x, y, z, PI / 2, 16);
-          if (i % 2 === 0) cyl(grp, 0.28, 0.28, 0.12, silver(), x, y, z + face * rr, 10).rotation.x = PI / 2;
-        }
-        rod(grp, [x + rr * 0.7, y0, z + face * rr * 0.75], [x + rr * 0.7, y1, z + face * rr * 0.75], 0.07, silver(), 6);
-      };
-      if (kind === 'bassoon' || kind === 'contrabassoon') {
-        if (kind === 'bassoon') {
-          // boot (U-bend) at the bottom, long bass joint + bell, shorter wing joint with the silver bocal
-          const rb = 1.05, rw = 0.8;
-          const boot = rbox(inst, rb * 2 + rw * 2 + 0.2, L * 0.27, rb * 2.3, 1, mat, 0.1, L * 0.135 + 0.6, 0);
-          cyl(inst, rb * 1.15, rb * 1.15, 0.6, MAT.black(), 0.1, 0, 0, 20);
-          cyl(inst, rb, rb, L * 0.66, mat, rb, L * 0.27, 0, 24);
-          cyl(inst, rb * 1.12, rb * 1.05, L * 0.06, std(0xe8dcc0, 0.4, 0, { key: 'ivoryRing' }), rb, L * 0.93, 0, 24);
-          cyl(inst, rw, rw, L * 0.36, mat, -rw, L * 0.27, 0, 24);
-          tube(inst, [[-rw, L * 0.63, 0], [-rw, L * 0.66, 0.6], [-rw - 0.5, L * 0.69, 2.8], [-rw - 1.5, L * 0.7, 5.2]], 0.17, silver(), 24);
-          cyl(inst, 0.25, 0.12, 1.4, std(0xc9a06a, 0.5), -rw - 1.5, L * 0.7, 5.2, 8).rotation.x = PI / 2;
-          keys(inst, rb, 0, L * 0.3, L * 0.85, 8, rb, -1);
-          keys(inst, -rw, 0, L * 0.3, L * 0.6, 6, rw, 1);
-          for (let i = 0; i < 5; i++) cyl(inst, 0.3, 0.3, 0.12, silver(), 0.1, L * 0.06 + i * L * 0.04, rb * 1.15, 10).rotation.x = PI / 2;
-        } else {
-          // contrabassoon: four bores folded side by side, metal bell pointing down at the front
-          const rr = [1.0, 1.2, 1.4, 1.6], hh = [0.62, 0.78, 0.9, 0.82];
-          const xs = [-2.4, -0.4, 1.8, 4.3].map((x) => x * 0.95);
-          rr.forEach((r2, i) => cyl(inst, r2, r2, L * hh[i] - L * 0.12, mat, xs[i], L * 0.12, 0, 24));
-          for (let i = 0; i < 3; i++) {
-            const top = i % 2 === 1;
-            const y = top ? Math.min(hh[i], hh[i + 1]) * L : L * 0.12;
-            const R = (xs[i + 1] - xs[i]) / 2, cx = (xs[i] + xs[i + 1]) / 2;
-            const t = add(inst, new T.TorusGeometry(R, (rr[i] + rr[i + 1]) / 2, 12, 20, PI), i === 1 ? silver() : mat);
-            t.position.set(cx, y, 0);
-            if (!top) t.rotation.z = PI;
-          }
-          rbox(inst, xs[3] - xs[0] + 3.6, L * 0.08, 3.6, 0.8, MAT.satin(), (xs[0] + xs[3]) / 2, L * 0.08, 0);
-          rod(inst, [(xs[0] + xs[3]) / 2, 0, 0], [(xs[0] + xs[3]) / 2, L * 0.05, 0], 0.3, MAT.chrome());
-          bell(inst, rr[3], 4.6, L * 0.11, brass(), xs[3], L * 0.12, 0, [PI, 0, 0]);
-          tube(inst, [[xs[0], L * 0.62, 0], [xs[0], L * 0.66, 1], [xs[0] - 1.5, L * 0.72, 3.5], [xs[0] - 2, L * 0.74, 7]], 0.2, silver(), 24);
-          keys(inst, xs[1], 0, L * 0.2, L * 0.7, 6, rr[1], 1);
-          keys(inst, xs[2], 0, L * 0.2, L * 0.8, 7, rr[2], 1);
-        }
-      } else if (kind === 'bassclar' || kind === 'contraclar') {
-        // black straight body; silver crook at the top, U-bend and upturned silver bell at the bottom
-        const rr = kind === 'contraclar' ? 1.2 : 0.85;
-        const y0 = L * 0.22, y1 = L * 0.86;
-        cyl(inst, rr, rr, y1 - y0, mat, 0, y0, 0, 24);
-        keys(inst, 0, 0, y0 + 2, y1 - 2, 12, rr, 1);
-        tube(inst, [[0, y1, 0], [0, y1 + L * 0.05, 0], [0.4, y1 + L * 0.09, -1.5], [0.6, y1 + L * 0.1, -3.2]], rr * 0.42, silver(), 24);
-        cyl(inst, rr * 0.4, rr * 0.25, 2.6, MAT.black(), 0.6, y1 + L * 0.1, -3.2, 12).rotation.x = -PI / 2.6;
-        const ub = add(inst, new T.TorusGeometry(rr * 1.4, rr * 1.05, 14, 20, PI), silver());
-        ub.position.set(0, y0, rr * 1.4);
-        ub.rotation.set(0, PI / 2, PI);
-        bell(inst, rr * 1.05, rr * 3.2, L * 0.2, silver(), 0, y0, rr * 2.8);
-        rod(inst, [0, 0, rr * 0.9], [0, y0 - rr, rr * 0.9], 0.18, MAT.chrome());
-      } else {
-        cyl(inst, r, r, L * 0.88, mat, 0, L * 0.06, 0, 20);
-        if (!metal) bell(inst, r, r * (kind === 'english' ? 1.4 : kind === 'recorder' || kind === 'kaval' ? 1.05 : 1.9), L * 0.1, mat, 0, 0, 0, [PI, 0, 0]).position.y = L * 0.1;
-        if (kind === 'english' || kind === 'oboe') cyl(inst, 0.15, 0.15, 1.5, std(0xc9a06a, 0.5), 0, L * 0.94, 0, 6);
-        else cyl(inst, r * 0.9, r * 0.7, L * 0.06, metal ? silver() : std(0x0b0b0b, 0.3), 0, L * 0.94, 0, 12);
-        // silver keys and rings
-        for (let i = 0; i < 10; i++) torus(inst, r + 0.05, 0.06, silver(), 0, L * 0.15 + i * L * 0.07, 0, PI / 2, 16);
-        for (let i = 0; i < 6; i++) cyl(inst, 0.3, 0.3, 0.15, silver(), 0, L * 0.3 + i * L * 0.08, r, 10).rotation.x = PI / 2;
-      }
+      const inst = windBody(kind, L, r);
       const tall = kind === 'bassoon' || kind === 'contrabassoon' || kind === 'bassclar' || kind === 'contraclar';
       if (pose === 'plan') {
         inst.rotation.x = -PI / 2;
@@ -975,5 +982,5 @@
     },
   });
 
-  S.orchParts = { fiddle, plucked, tube, bell, BRASS, hurdy };
+  S.orchParts = { fiddle, plucked, tube, bell, BRASS, hurdy, windBody };
 })();

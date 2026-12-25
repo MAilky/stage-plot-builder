@@ -14,7 +14,7 @@
   const HAIR_COLS = [['#15110e', 'Black'], ['#3b2a1c', 'Dark brown'], ['#6b4a2b', 'Brown'], ['#7d3b1c', 'Red'], ['#c59d5f', 'Blonde'], ['#9f9a92', 'Grey']];
   const TOP_COLS = [['#17171a', 'Black'], ['#e9e6e0', 'White'], ['#7a1f2b', 'Red'], ['#2b4a7a', 'Blue'], ['#2f5d3a', 'Green'], ['#4b2b5c', 'Purple']];
   const PLAYS = [['none', 'Nothing'], ['vocal', 'Vocals'], ['electric', 'Electric guitar'], ['acoustic', 'Acoustic guitar'], ['bass', 'Bass'], ['keys', 'Keys'], ['drums', 'Drums'], ['perc', 'Percussion'], ['dj', 'DJ']];
-  const MORE = [['violin', 'Violin'], ['cello', 'Cello'], ['upright', 'Double bass'], ['trumpet', 'Trumpet'], ['trombone', 'Trombone'], ['sax', 'Saxophone'], ['accordion', 'Accordion'], ['mandolin', 'Mandolin'], ['banjo', 'Banjo'], ['reso', 'Resonator guitar'], ['pipes', 'Bagpipes'], ['hurdy', 'Hurdy-gurdy'], ['dulcimer', 'Dulcimer'], ['conductor', 'Conductor'], ['sticks', 'Drummer, no kit']];
+  const MORE = [['violin', 'Violin'], ['cello', 'Cello'], ['upright', 'Double bass'], ['trumpet', 'Trumpet'], ['trombone', 'Trombone'], ['sax', 'Saxophone'], ['accordion', 'Accordion'], ['mandolin', 'Mandolin'], ['banjo', 'Banjo'], ['reso', 'Resonator guitar'], ['pipes', 'Bagpipes'], ['hurdy', 'Hurdy-gurdy'], ['dulcimer', 'Dulcimer'], ['conductor', 'Conductor'], ['sticks', 'Drummer, no kit'], ['viola', 'Viola'], ['flute', 'Flute'], ['oboe', 'Oboe'], ['clarinet', 'Clarinet'], ['bassoon', 'Bassoon'], ['horn', 'French horn'], ['tuba', 'Tuba'], ['harp', 'Harp'], ['mallets', 'Percussionist'], ['pianist', 'Pianist'], ['choir', 'Choir singer']];
 
   // whole outfits; f says whether to use the cut for a woman
   const plain = { hat: '', tie: '', lanyard: '', shoeCol: '' };
