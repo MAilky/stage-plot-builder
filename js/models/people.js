@@ -739,39 +739,32 @@
     const lips = moved(c, c.B.lip).add(V(0, 0, 0.2 * c.k));
     return hold(c.g, inst, mouthpiece, lips, rot, scale);
   }
-  const brassMat = () => M('brassLacqP', () => new T.MeshStandardMaterial({ color: 0xd9a940, roughness: 0.2, metalness: 1 }));
-
+  // the brass (js/models/brass.js): the mouthpiece at the lips, the hands
+  // where the model says they go
   POSES.trumpet = (c) => {
     const { k } = c;
-    const op = S.orchParts;
+    const bp = S.brassParts;
     if (c.stance !== 'stand') lap(c);
-    if (!op) return figure(c);
-    const ig = new T.Group();
-    op.BRASS.trumpet(ig, 19, brassMat());
-    const held = blow(c, ig, V(0.75, -0.88, -19 * 0.578), [0.07, 0, 0], k);
-    c.spec.armL = { palm: held.at(1.05, -2.8, -1.1), dir: held.dir(-0.35, 0, 1), nrm: held.dir(-1, 0, 0), pole: V(0.75, -1, 0.1), grip: 'wrap' };
-    c.spec.armR = { palm: held.at(-1.15, 0.9, -1.2), dir: held.dir(0.55, -0.1, 0.8), nrm: held.dir(0.45, -0.9, 0), pole: V(-0.95, -0.75, 0.05), grip: 'keys' };
+    if (!bp) return figure(c);
+    const inst = bp.brassBody(c.brass === 'cornet' ? 'cornet' : 'trumpet');
+    const u = inst.userData;
+    const held = blow(c, inst, V(...u.mouth), [0.07, 0, 0], k);
+    c.spec.armL = { palm: held.at(...u.hands.L), dir: held.dir(-0.35, 0, 1), nrm: held.dir(-1, 0, 0), pole: V(0.75, -1, 0.1), grip: 'wrap' };
+    c.spec.armR = { palm: held.at(...u.hands.R), dir: held.dir(0.55, -0.1, 0.8), nrm: held.dir(0.45, -0.9, 0), pole: V(-0.95, -0.75, 0.05), grip: 'keys' };
     c.spec.nod = -0.02;
     figure(c);
   };
 
   POSES.trombone = (c) => {
     const { k } = c;
-    const op = S.orchParts;
+    const bp = S.brassParts;
     if (c.stance !== 'stand') lap(c);
-    if (!op) return figure(c);
-    const L = 40;
-    const ig = new T.Group();
-    op.BRASS.trombone(ig, L, brassMat());
-    const chrome = MAT.chrome();
-    // mouthpiece and the two slide stays the hands hold
-    cyl(ig, 0.55, 0.3, 0.6, chrome, 0.8, -6.8, -L * 0.3 - 0.9, 16).rotation.x = PI / 2;
-    rod(ig, [0.8, -6.5, -L * 0.3 - 0.9], [0.8, -6.5, -L * 0.3], 0.2, chrome, 8);
-    rod(ig, [-0.8, -6.5, L * 0.13], [0.8, -6.5, L * 0.13], 0.22, chrome, 8);
-    rod(ig, [-0.8, -6.5, -L * 0.14], [0.8, -6.5, -L * 0.14], 0.22, chrome, 8);
-    const held = blow(c, ig, V(0.8, -6.5, -L * 0.3 - 1.1), [0.05, 0, -0.62], k);
-    c.spec.armL = { palm: held.at(0.9, -5.4, -L * 0.14), dir: held.dir(-1, 0.35, 0.2), nrm: held.dir(-0.1, -0.4, -0.9), pole: V(0.85, -1, 0.1), grip: 'wrap' };
-    c.spec.armR = { palm: held.at(-0.2, -7.2, L * 0.13), dir: held.dir(1, 0.15, 0.3), nrm: held.dir(0.1, 1, -0.1), pole: V(-0.8, -1, -0.1), grip: 'wrap' };
+    if (!bp) return figure(c);
+    const inst = bp.brassBody('trombone');
+    const u = inst.userData;
+    const held = blow(c, inst, V(...u.mouth), [0.05, 0, -0.45], k);
+    c.spec.armL = { palm: held.at(...u.hands.L), dir: held.dir(-1, 0.35, 0.2), nrm: held.dir(-0.1, -0.4, -0.9), pole: V(0.85, -1, 0.1), grip: 'wrap' };
+    c.spec.armR = { palm: held.at(...u.hands.R), dir: held.dir(1, 0.15, 0.3), nrm: held.dir(0.1, 1, -0.1), pole: V(-0.8, -1, -0.1), grip: 'wrap' };
     figure(c);
   };
 
@@ -1015,51 +1008,42 @@
     figure(c);
   };
 
-  // French horn: the coils in front of the chest, the bell resting by the right hip with the hand in it
+  // French horn: the coils in front of the chest, the bell out by the right
+  // hip with the hand in it, the left hand on the levers
   POSES.horn = (c) => {
-    const { k, g } = c;
-    const op = S.orchParts;
+    const { k } = c;
+    const bp = S.brassParts;
     if (c.stance !== 'stand') lap(c);
-    if (!op) return figure(c);
-    const inst = new T.Group();
-    op.BRASS.horn2(inst, brassMat(), true);
-    const coil = V(-3.6, 18.6, 0.5), bellAt = V(0, 2, 0);
-    const down = V(-0.45, -0.7, -0.55);
-    const rot = aim(bellAt.clone().sub(coil), V(0, 0, 1), down, V(0.25, 0, 1));
-    const lips = blowAt(c);
-    const held = hold(g, inst, coil, lips.clone().add(V(-3.5 * k, -13 * k, 8.5 * k)), rot, k);
-    // the mouthpipe: from the valves up to the mouthpiece at the lips
-    const from = held.at(-5.4, 18, 1.5);
-    tubeThrough(g, [from, from.clone().lerp(lips, 0.45).add(V(0.6 * k, 0.4 * k, 2.6 * k)), lips.clone().add(V(0.05 * k, -0.5 * k, 1.5 * k)), lips.clone().add(V(0, -0.05 * k, 0.45 * k))], 0.27 * k, brassMat(), 32);
-    rod(g, lips.clone().add(V(0, -0.1 * k, 0.55 * k)).toArray(), lips.toArray(), 0.34 * k, MAT.chrome(), 12);
-    c.spec.armL = { palm: held.at(-3.4, 15.4, 3.2), dir: held.dir(0.35, 1, -0.25), nrm: held.dir(0, 0.1, -1), pole: V(0.9, -0.85, 0), grip: 'keys' };
-    c.spec.armR = { palm: held.at(0.9, 3.4, 1.4), dir: held.dir(-0.15, 1, -0.3), nrm: held.dir(0, 0, -1), pole: V(-1, -0.3, -0.5), grip: 'relaxed' };
+    if (!bp) return figure(c);
+    const inst = bp.brassBody('horn');
+    const u = inst.userData;
+    const held = blow(c, inst, V(...u.mouth), new T.Quaternion().setFromEuler(new T.Euler(0, -0.45, -1.75, 'YZX')), k);
+    c.spec.armL = { palm: held.at(...u.hands.L), dir: held.dir(0.45, -0.9, -0.2), nrm: held.dir(0, 0, -1), pole: V(0.9, -0.85, 0), grip: 'keys' };
+    c.spec.armR = { palm: held.at(...u.hands.R), dir: held.dir(0, 1, 0), nrm: held.dir(0, 0, -1), pole: V(-1, -0.3, -0.5), grip: 'relaxed' };
     c.spec.nod = 0.04;
     figure(c);
   };
 
-  // tuba, euphonium and horns held upright on the lap, mouthpiece turned in to the lips
-  function uprightBrass(c, s) {
-    const { k, g } = c;
-    const op = S.orchParts;
+  // tuba, euphonium and the smaller horns held upright on the lap, the bell up
+  // by the right of the head, the right hand on the valves, the left round the bell
+  function uprightBrass(c, kind, s) {
+    const { k } = c;
+    const bp = S.brassParts;
     if (c.stance !== 'stand') lap(c);
-    if (!op) return figure(c);
-    const inst = new T.Group();
-    op.BRASS.tuba2(inst, brassMat());
-    // turned round so the valves face the player, the bell up beside the right of the head
-    const lips = blowAt(c);
-    const held = hold(g, inst, V(-9.6, 30.6, 4.4), lips.clone().add(V(-3.2 * k, -0.4 * k, 6.4 * k)), [-0.05, PI, -0.12], s * k);
-    tubeThrough(g, [held.at(-9.6, 30.6, 4.4), lips.clone().add(V(-1.1 * k, -0.05 * k, 3 * k)), lips.clone().add(V(0, 0, 0.3 * k))], 0.28 * s * k, brassMat(), 20);
-    c.spec.armR = { palm: held.at(-2.2, 21.4, 4.6), dir: held.dir(-0.2, -0.3, -1), nrm: held.dir(0, -1, 0), pole: V(-1, -0.5, -0.3), grip: 'keys' };
-    c.spec.armL = { palm: held.at(3.6, 12.5, 3.4), dir: held.dir(0.3, 0.1, -1), nrm: held.dir(-0.5, 0, -0.8), pole: V(1, -0.55, -0.3), grip: 'wrap' };
+    if (!bp) return figure(c);
+    const inst = bp.brassBody(kind);
+    const u = inst.userData;
+    // turned so the mouthpipe runs back to the lips and the valves half face front
+    const held = blow(c, inst, V(...u.mouth), new T.Quaternion().setFromEuler(new T.Euler(0, 0.75, 0.08, 'YZX')), s * k);
+    c.spec.armR = { palm: held.at(...u.hands.R), dir: held.dir(0.1, -0.3, 1), nrm: held.dir(0, -1, -0.2), pole: V(-0.55, -1, 0.1), grip: 'keys' };
+    c.spec.armL = { palm: held.at(...u.hands.L), dir: held.dir(-1, 0.2, 0.2), nrm: held.dir(0, 0, -1), pole: V(1, -0.55, -0.1), grip: 'wrap' };
     c.spec.look = -0.1;
     figure(c);
   }
-  const blowAt = (c) => moved(c, c.B.lip).add(V(0, 0, 0.2 * c.k));
-  POSES.tuba = (c) => uprightBrass(c, 0.9);
-  POSES.euph = (c) => uprightBrass(c, 0.68);
-  POSES.baritone = (c) => uprightBrass(c, 0.62);
-  POSES.thorn = (c) => uprightBrass(c, 0.52);
+  POSES.tuba = (c) => uprightBrass(c, 'tuba', 0.95);
+  POSES.euph = (c) => uprightBrass(c, 'euph', 1);
+  POSES.baritone = (c) => uprightBrass(c, 'euph', 0.92);
+  POSES.thorn = (c) => uprightBrass(c, 'euph', 0.76);
 
   // concert harp resting back on the right shoulder, a hand each side of the strings
   POSES.harp = (c) => {
@@ -1164,7 +1148,7 @@
     const B = P.body(bodyKey(r.sex, r.build), k, r.inst === 'vocal' || r.inst === 'choir', r.look.face);
     const astride = ['cello', 'drums', 'sticks', 'harp', 'bassoon'].includes(r.inst);
     const look = r.stance === 'stand' ? r.look : { ...r.look, seated: true, astride };
-    const c = { g: inner, k, B, look, sex: r.sex, build: r.build, inst: r.inst, stance: r.stance, move: r.move, type: r.type, chairCol: o.chairCol, noRig: r.noRig, kbTop: o.kbTop, atStand: o.atStand, sax: o.sax };
+    const c = { g: inner, k, B, look, sex: r.sex, build: r.build, inst: r.inst, stance: r.stance, move: r.move, type: r.type, chairCol: o.chairCol, noRig: r.noRig, kbTop: o.kbTop, atStand: o.atStand, sax: o.sax, brass: o.brass };
     c.spec = base(c);
     // chairs and wheelchairs for poses that don't bring their own seat
     const ownSeat = ['cello', 'keys', 'drums', 'sticks', 'hurdy', 'dulcimer', 'harp', 'pianist'].includes(r.inst);

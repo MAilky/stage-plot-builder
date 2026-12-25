@@ -534,11 +534,19 @@
   use('g-pedal-steel', 'pedalsteel');
   ['g-cimbalom', 'g-dulcimer-on-table-stand'].forEach((id) => use(id, 'cimbalom'));
   use('g-hurdy-gurdy-zinfonia', 'hurdygurdy');
-  ['trumpet', 'g-trumpet', 'g-cornet'].forEach((id) => use(id, 'brass', { kind: 'trumpet' }));
-  ['trombone', 'g-trombone'].forEach((id) => use(id, 'brass', { kind: 'trombone' }));
-  ['french-horn', 'g-french-horn'].forEach((id) => use(id, 'brass', { kind: 'horn' }));
-  ['tuba', 'g-tuba'].forEach((id) => use(id, 'brass', { kind: 'tuba' }));
-  use('g-euphonium', 'brass', { kind: 'euph', silver: true });
+  // brass is in js/models/brass.js; like the woodwinds it takes its real size
+  // lying down, and plots saved with the old footprint are refitted on load
+  [
+    ['trumpet', 'trumpet'], ['g-trumpet', 'trumpet'], ['g-cornet', 'cornet'], ['trombone', 'trombone'], ['g-trombone', 'trombone'],
+    ['french-horn', 'horn'], ['g-french-horn', 'horn'], ['tuba', 'tuba'], ['g-tuba', 'tuba'], ['g-euphonium', 'euph', { silver: true }],
+  ].forEach(([id, kind, mo]) => {
+    const d = byId[id] || byId[slug(id)];
+    const flat = SP.models && SP.models.brassParts && SP.models.brassParts.FLAT[kind];
+    if (!d || !flat) return;
+    const was = [d.w, d.d, d.h];
+    use(id, 'brass', { kind, ...mo }, { w: flat[0], d: flat[1], h: Math.round(flat[1] + (kind === 'trombone' ? 8 : 6)) });
+    d.was = was;
+  });
   // saxes, woodwinds and recorders are in js/models/winds.js. Each takes its real
   // size lying down; plots saved with the old footprint are refitted on load.
   [

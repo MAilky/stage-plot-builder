@@ -131,6 +131,7 @@
           const look = O.lookFor(sec, e.n, e.pose);
           const mo = { ...look, inst: e.pose, stance: e.stance, orch: true };
           if (o.colours && e.stance === 'sit') mo.chairCol = O.SEC[sec][2];
+          if (sec === 'cnt' || sec === 'flug') mo.brass = 'cornet';
           // a sax section: two altos, two tenors and a baritone (four: one tenor)
           if (sec === 'sax') {
             const total = plan.list.filter((p) => p.kind === 'player' && p.sec === 'sax').length;

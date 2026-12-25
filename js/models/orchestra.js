@@ -1,6 +1,6 @@
 /*
  * Orchestral and folk instruments: plucked folk strings, brass, harp,
- * accordion, bagpipes and small items (violins are in violins.js, woodwinds
+ * accordion, bagpipes and small items (violins are in violins.js, brass in brass.js, woodwinds
  * and saxophones in winds.js).
  * Typical sizes: violin 590 mm long (body 356), viola 660-700 (body 400),
  * cello 1220 (body 760), double bass 1800-1900 (body 1110); concert harp
@@ -19,7 +19,6 @@
 
   const varnish = (c = 0x8a3c12, k = 'violin') => M('varn|' + k, () => new T.MeshPhysicalMaterial({ color: c, map: tex('maple'), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.15 }));
   const ebonyM = () => std(0x0c0a08, 0.4, 0, { key: 'fbEbony' });
-  const brass = () => M('brassLacq', () => new T.MeshStandardMaterial({ color: 0xd9a940, roughness: 0.22, metalness: 1 }));
   const silver = () => std(0xd8dadc, 0.15, 1, { key: 'silverPlate' });
   const grenadilla = () => std(0x141210, 0.35, 0.05, { key: 'grenadilla' });
 
@@ -221,182 +220,6 @@
     const c = new T.CatmullRomCurve3(pts.map((p) => new T.Vector3(...p)));
     return add(g, new T.TubeGeometry(c, seg, r, 10), mat);
   }
-  function bell(g, r0, R, L, mat, x, y, z, rot) {
-    const pts = [];
-    for (let i = 0; i <= 14; i++) {
-      const t = i / 14;
-      pts.push([r0 + (R - r0) * Math.pow(t, 3.2), t * L]);
-    }
-    const m = lathe(g, pts, mat, x, y, z, 32);
-    m.material = M('bellDS|' + mat.uuid, () => {
-      const c = mat.clone();
-      c.side = T.DoubleSide;
-      return c;
-    });
-    if (rot) m.rotation.set(...rot);
-    return m;
-  }
-
-  // Brass built lying along z (bell toward +z), in a group stood or laid by the caller
-  const BRASS = {
-    trumpet(g, L, mat) {
-      // Three tube levels as on a real Bb trumpet: bell pipe on top (bow behind the valves),
-      // leadpipe from the mouthpiece to the main tuning slide under the bell, and the slide
-      // return into the valve block. Valves stand upright with pearl buttons on top.
-      const vz = [-L * 0.1, -L * 0.03, L * 0.04];
-      bell(g, 0.24, 2.35, L * 0.5, mat, -0.55, 0, L * 0.0, [PI / 2, 0, 0]);
-      tube(g, [[-0.55, 0, L * 0.0], [-0.55, 0, -L * 0.2], [-0.5, -0.4, -L * 0.29], [-0.3, -1.6, -L * 0.33], [0, -2.9, -L * 0.29], [0, -3.1, -L * 0.2], [0, -3.1, vz[0]]], 0.24, mat);
-      // leadpipe and main tuning slide
-      tube(g, [[0.75, -0.9, -L * 0.5], [0.75, -1.05, -L * 0.2], [0.75, -1.3, L * 0.15], [0.75, -1.5, L * 0.3], [0.55, -2.3, L * 0.36], [0.3, -3.6, L * 0.32], [0.2, -3.8, L * 0.2], [0.1, -3.7, vz[2] + 0.6]], 0.22, mat);
-      cyl(g, 0.3, 0.42, 1.3, MAT.chrome(), 0.75, -0.88, -L * 0.53, 20).rotation.x = PI / 2; // mouthpiece
-      cyl(g, 0.55, 0.3, 0.5, MAT.chrome(), 0.75, -0.88, -L * 0.565, 20).rotation.x = PI / 2; // cup
-      // first and third valve slides
-      tube(g, [[-0.3, -4.0, vz[0]], [-0.7, -4.6, -L * 0.14], [-0.7, -4.6, -L * 0.24], [-0.3, -4.0, -L * 0.25]], 0.17, mat, 24);
-      tube(g, [[0.4, -4.1, vz[2]], [0.8, -4.8, L * 0.08], [0.8, -4.8, L * 0.17], [0.4, -4.2, L * 0.18]], 0.17, mat, 24);
-      const nick = silver();
-      const pearl = std(0xf2efe6, 0.3, 0, { key: 'pearlKey' });
-      vz.forEach((z) => {
-        cyl(g, 0.46, 0.46, 3.4, nick, 0, -2.75, z, 24);
-        cyl(g, 0.54, 0.54, 0.3, nick, 0, -1.0, z, 24); // top cap
-        cyl(g, 0.54, 0.54, 0.4, nick, 0, -4.5, z, 24); // bottom cap
-        rod(g, [0, -0.9, z], [0, 0.9, z], 0.09, MAT.chrome(), 10);
-        cyl(g, 0.48, 0.48, 0.28, pearl, 0, 1.0, z, 24);
-      });
-      // finger hook and water key
-      tube(g, [[0.75, -1.1, -L * 0.13], [1.15, -0.8, -L * 0.13], [1.15, -0.3, -L * 0.12]], 0.07, mat, 10);
-      rod(g, [0.3, -4.0, L * 0.32], [0.3, -4.3, L * 0.24], 0.08, nick, 8);
-    },
-    trombone(g, L, mat) {
-      bell(g, 0.3, 4.3, L * 0.42, mat, 0, 0, L * 0.05, [PI / 2, 0, 0]);
-      tube(g, [[0, 0, L * 0.05], [0, 0, -L * 0.25], [0, -2, -L * 0.32], [0, -4, -L * 0.25], [0, -4, L * 0.1]], 0.3, mat);
-      // slide: two long tubes and the U-bend at the far end
-      [-0.8, 0.8].forEach((dx) => rod(g, [dx, -6.5, -L * 0.3], [dx, -6.5, L * 0.48], 0.32, silver()));
-      tube(g, [[-0.8, -6.5, L * 0.48], [0, -6.5, L * 0.52], [0.8, -6.5, L * 0.48]], 0.32, silver(), 8);
-      rod(g, [-0.8, -6.5, -L * 0.3], [0, -4, -L * 0.25], 0.25, mat);
-    },
-    horn(g, L, mat) {
-      torus(g, L * 0.32, 0.4, mat, 0, 0, 0, 0, 48);
-      torus(g, L * 0.24, 0.35, mat, 0, 0, 0.8, 0, 40);
-      bell(g, 0.4, L * 0.3, L * 0.45, mat, L * 0.32, 0, 0, [PI / 2, 0, -0.4]);
-      for (let i = 0; i < 4; i++) cyl(g, 0.45, 0.45, 3, silver(), -L * 0.08 + i * 1.1, -1.5, 0, 12);
-    },
-    tuba(g, L, mat) {
-      // vertical body: wide bell up, oval coils below (L = height)
-      bell(g, 1, L * 0.24, L * 0.55, mat, 0, L * 0.42, 0);
-      tube(g, [[0, L * 0.42, 0], [0, L * 0.1, 0], [-L * 0.1, L * 0.04, 0], [-L * 0.16, L * 0.15, 0], [-L * 0.16, L * 0.6, 0], [-L * 0.1, L * 0.7, -1]], L * 0.04, mat);
-      tube(g, [[-L * 0.1, L * 0.35, 0], [-L * 0.25, L * 0.32, 2], [-L * 0.25, L * 0.5, 2], [-L * 0.1, L * 0.5, 0]], L * 0.025, mat);
-      for (let i = 0; i < 4; i++) cyl(g, 0.7, 0.7, 6, silver(), L * 0.12, L * 0.3, -2 + i * 1.5, 12);
-    },
-    // French horn on its stand, real inches: bell (12" mouth) down over a felt cone, the coils
-    // standing up above it, four rotary valves with levers and the mouthpipe out to the left.
-    horn2(g, mat, held) {
-      bell(g, 0.3, 6, 12, mat, 0, 13.2, 0, [PI, 0, 0]);
-      const cx = -3.6, cy = 18.6, R = 5.6;
-      [[R, 0, 0.42], [R - 0.75, 0.75, 0.36], [R - 1.5, 1.5, 0.32]].forEach(([r, z, t]) => torus(g, r, t, mat, cx, cy, z, 0, 64));
-      // bell tail rising out of the bell into the coil
-      tube(g, [[0, 13, 0], [0.3, 14.6, 0.2], [0.6, 16.4, 0.4], [cx + R * 0.82, cy - R * 0.4, 0.2]], 0.42, mat, 24);
-      // rotary valve cluster in the middle of the coil, with slide loops above
-      const vx = cx - 1.8;
-      for (let i = 0; i < 4; i++) {
-        const v = cyl(g, 0.7, 0.7, 1.6, silver(), vx + i * 1.3, 0, 0, 20);
-        v.rotation.x = PI / 2;
-        v.position.set(vx + i * 1.3, cy - 0.6, 1.4);
-        box(g, 0.25, 2.4, 0.25, silver(), vx + i * 1.3, cy - 2.2, 2.3);
-        if (i < 3) torus(g, 1.1 + i * 0.25, 0.22, mat, vx + i * 1.3 + 0.6, cy + 1.6 + i * 0.3, 1.2, 0, 32);
-      }
-      if (held) return;
-      // mouthpipe and mouthpiece
-      tube(g, [[vx, cy - 0.6, 1.4], [cx - R * 0.7, cy - 2.4, 1.8], [cx - R - 1.5, cy - 4.2, 2], [cx - R - 3, cy - 5, 2.1]], 0.28, mat, 24);
-      const mp = cyl(g, 0.28, 0.4, 1.4, MAT.chrome(), 0, 0, 0, 16);
-      mp.rotation.z = PI / 2 - 0.45;
-      mp.position.set(cx - R - 3.6, cy - 5.3, 2.1);
-      // stand: low tripod and the cone up into the bell
-      const m = MAT.satin();
-      for (let i = 0; i < 3; i++) {
-        const a = (i / 3) * PI * 2 + PI / 6;
-        rod(g, [Math.cos(a) * 7, 0.3, Math.sin(a) * 7], [0, 1.4, 0], 0.25, m);
-        sphere(g, 0.35, MAT.rubber(), Math.cos(a) * 7, 0.3, Math.sin(a) * 7);
-      }
-      lathe(g, [[0.001, 0], [2.4, 0], [1.6, 3], [0.6, 6], [0.001, 6]], std(0x161616, 0.9, 0, { key: 'feltCone' }), 0, 1.4, 0, 24);
-    },
-    // Upright tuba (or euphonium), real inches for a 36" BBb tuba: bell up, the wide bottom bow
-    // resting on the floor, four upright piston valves on the front and an oval coil beside.
-    tuba2(g, mat) {
-      bell(g, 1.7, 8.5, 16, mat, 0, 20, 0);
-      // main bore: down from the bell to the bottom bow and back up the back of the horn
-      tube(g, [[0, 20.2, 0], [0, 12, 0], [0.4, 5, 0], [-1.5, 2.2, 0], [-5, 2.4, 0], [-6.8, 5.5, 0], [-7, 12, 0], [-6.6, 17, 0]], 1.65, mat, 64);
-      // valve section on the front
-      const vz = 3.2, vx = [-4.4, -3, -1.6, -0.2];
-      vx.forEach((x) => {
-        cyl(g, 0.65, 0.65, 6.5, silver(), x, 13, vz, 20);
-        cyl(g, 0.75, 0.75, 0.6, silver(), x, 19.4, vz, 20);
-        cyl(g, 0.6, 0.6, 0.35, std(0xf2efe6, 0.3, 0, { key: 'pearlKey' }), x, 20.6, vz, 20);
-        rod(g, [x, 19.9, vz], [x, 20.6, vz], 0.12, MAT.chrome(), 8);
-        cyl(g, 0.75, 0.75, 0.6, silver(), x, 12.5, vz, 20);
-      });
-      tube(g, [[-6.6, 17, 0], [-6, 18.5, 1.8], [-4.4, 18, vz]], 1.0, mat, 16);
-      tube(g, [[-0.2, 13, vz], [0.8, 12, 2.2], [0.6, 14, 0.8]], 1.0, mat, 16);
-      // oval coil and valve slides beside the valves
-      tube(g, [[-4.4, 14, vz], [-8.4, 15, 2.6], [-9.2, 21, 2.4], [-7, 25.5, 2], [-4.2, 24, 2.4], [-3, 20.2, vz]], 0.75, mat, 48);
-      [[-3, 10.5, 4.5], [-1.6, 9.8, 5], [-0.2, 10.4, 4.6]].forEach(([x, y, z]) => tube(g, [[x, 12.6, vz], [x + 0.2, y, z], [x - 0.6, y - 0.4, z - 0.4], [x - 0.8, 12.6, vz - 0.5]], 0.45, mat, 20));
-      // leadpipe up to the mouthpiece at the top left
-      tube(g, [[-4.4, 19.6, vz], [-6.5, 24, 3.6], [-8.5, 28, 4], [-9.2, 30, 4.4]], 0.4, mat, 24);
-      const mp = cyl(g, 0.4, 0.6, 1.8, MAT.chrome(), 0, 0, 0, 16);
-      mp.rotation.z = 0.5;
-      mp.position.set(-9.6, 30.6, 4.4);
-      // rubber pads on the bottom bow
-      [-1.5, -5].forEach((x) => sphere(g, 0.7, MAT.rubber(), x, 0.7, 0, 12));
-    },
-  };
-
-  S.define('brass', {
-    build(g, o, w, h, d, pose) {
-      const kind = o.kind || 'trumpet';
-      const mat = o.silver ? silver() : brass();
-      const inst = new T.Group();
-      if (kind === 'horn' || kind === 'tuba' || kind === 'euph') {
-        // real-size models, scaled to fit the item; the same standing model is used in the plan
-        const horn = kind === 'horn';
-        BRASS[horn ? 'horn2' : 'tuba2'](inst, mat);
-        const [rw, rd, rh] = horn ? [19.5, 14, 24.5] : [19, 18, 36.5];
-        inst.scale.setScalar(Math.min(w / rw, d / rd, h / rh) * 0.98);
-        if (horn) inst.position.x = 3.5 * inst.scale.x;
-        else inst.position.x = 0.5 * inst.scale.x;
-        g.add(inst);
-        return;
-      }
-      const L = d;
-      BRASS[kind](inst, L, mat);
-      if (kind === 'horn') {
-        if (pose === 'plan') inst.rotation.x = -PI / 2;
-        inst.position.y = pose === 'plan' ? 3 : L * 0.36;
-        g.add(inst);
-        return;
-      }
-      if (pose === 'plan') {
-        inst.position.y = 4;
-        g.add(inst);
-        return;
-      }
-      // on its stand bell-down, as players leave them: the bell sits over a felt-tipped cone
-      // on a small tripod (the trombone's slide rests on the floor)
-      inst.rotation.x = PI / 2;
-      const end = kind === 'trombone' ? L * 0.52 + 0.4 : L * 0.5 + 3.6;
-      inst.position.y = end;
-      g.add(inst);
-      const m = MAT.satin();
-      for (let i = 0; i < 3; i++) {
-        const a = (i / 3) * PI * 2 + PI / 6;
-        rod(g, [Math.cos(a) * 5.5, 0.3, Math.sin(a) * 5.5], [0, 1.6, 0], 0.22, m);
-        sphere(g, 0.35, MAT.rubber(), Math.cos(a) * 5.5, 0.3, Math.sin(a) * 5.5);
-      }
-      cyl(g, 0.45, 0.45, 1.2, m, 0, 1.2, 0, 16);
-      // peg cone up into the bell
-      const cone = kind === 'trombone' ? [[1.9, 0], [1.4, 3], [0.5, 5.5]] : [[1.5, 0], [1.1, 3], [0.35, 6]];
-      lathe(g, [[0.001, 0], ...cone, [0.001, cone[2][1]]], std(0x161616, 0.9, 0, { key: 'feltCone' }), 0, 1.8, 0, 24);
-    },
-  });
-
   /* ---------------------------------------------------- harp and co */
 
   S.define('harp', {
@@ -774,5 +597,5 @@
     },
   });
 
-  S.orchParts = { fiddle, plucked, tube, bell, BRASS, hurdy };
+  S.orchParts = { fiddle, plucked, tube, hurdy };
 })();

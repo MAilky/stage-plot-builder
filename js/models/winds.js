@@ -665,7 +665,7 @@
     clarinet: [3, 26], bassclar: [14, 40], contraclar: [19, 54], flute: [2, 27], piccolo: [1.5, 13],
     oboe: [2.5, 28], english: [3, 32], bassoon: [4, 54], contrabassoon: [13, 56], recorder: [2, 13], kaval: [1.5, 27],
   };
-  S.windParts = { windBody, FLAT };
+  S.windParts = { windBody, FLAT, kit: { MATS, bits, along, sweep, turned, faceTo, move, rodGeo, ballGeo, discGeo, domeGeo, ringGeo, padGeo, tripod } };
 
   /* ------------------------------------------------- on their own stands */
 
