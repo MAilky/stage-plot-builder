@@ -397,6 +397,12 @@ const delta = (map, k) => {
   return { i: b64(new Uint16Array(idx)), d: b64(new Int16Array(d)) };
 };
 
+// Faces: MakeHuman's three broad ethnic shapes, kept for the head and neck only,
+// so any face can go on any build. Stored as the young adult targets.
+const RACES = ['african', 'asian', 'caucasian'];
+const faceVerts = new Set([...list.slice(0, nBody), ...list.slice(extra.lashes.from, extra.skirt.from)]);
+const headWeight = (v) => Math.min(1, top4(v).reduce((s, [b, w]) => s + (BONES[b] === 'head' ? w : BONES[b] === 'neck_01' ? w * 0.7 : 0), 0));
+
 const bodies = {};
 for (const [key, r] of Object.entries(BODIES)) {
   const P = shape(r);
@@ -416,10 +422,12 @@ for (const [key, r] of Object.entries(BODIES)) {
     const lo = [0, 1, 2].map((k) => Math.min(...ids.map((i) => P[i][k]))), hi = [0, 1, 2].map((k) => Math.max(...ids.map((i) => P[i][k])));
     return { c, r: ((hi[0] - lo[0] + hi[1] - lo[1]) / 4) * INCH * scale };
   };
+  const races = Object.values(r.race).reduce((s, w) => s + w, 0);
   bodies[key] = {
     gender: r.gender,
     age: r.age,
     height: r.tall,
+    race: Object.fromEntries(Object.entries(r.race).map(([n, w]) => [n, +(w / races).toFixed(3)])),
     pos: b64(pos),
     joints: b64(new Int16Array(joints.map(q16))),
     eyes: ['l', 'r'].map((s) => {
@@ -430,6 +438,32 @@ for (const [key, r] of Object.entries(BODIES)) {
     open: delta(expression(r, 'mouth-open', 0.75), INCH * scale),
     smile: delta(expression(r, 'mouth-corner-puller', 0.35), INCH * scale),
   };
+}
+
+// each ethnic shape's pull on the face, in inches at the reference body's size
+const faces = {};
+for (const [gender, key] of [['female', 'f-avg'], ['male', 'm-avg']]) {
+  const r = BODIES[key], P = shape(r);
+  const minY = Math.min(...bodyVerts.map((v) => P[v][1])), top = Math.max(...bodyVerts.map((v) => P[v][1]));
+  const scale = INCH * (r.tall / ((top - minY) * INCH));
+  faces[gender] = { height: r.tall };
+  for (const race of RACES) {
+    const all = new Map(target(`macrodetails/${race}-${gender}-young`).map(([i, x, y, z]) => [i, [x, y, z]]));
+    // these shapes also change overall height, so measure from the neck's base
+    const at0 = RIG.neck_01.head, base = at0.strategy === 'MEAN' ? at0.vertex_indices : vertsOf(at0.cube_name);
+    const lift = [0, 1, 2].map((k) => base.reduce((s, i) => s + (all.get(i) || [0, 0, 0])[k], 0) / base.length);
+    const d = new Map();
+    for (const v of faceVerts) {
+      const w = headWeight(v);
+      if (w > 0.02) d.set(v, (all.get(v) || [0, 0, 0]).map((x, k) => (x - lift[k]) * w));
+    }
+    // the eyeballs and mouth move with the face
+    const mean = (name) => {
+      const ids = vertsOf(name);
+      return [0, 1, 2].map((k) => +((ids.reduce((s, i) => s + ((all.get(i) || [0, 0, 0])[k]), 0) / ids.length - lift[k]) * scale).toFixed(4));
+    };
+    faces[gender][race] = { ...delta(d, scale), eyes: [mean('helper-l-eye'), mean('helper-r-eye')], mouth: mean('joint-mouth') };
+  }
 }
 
 const skinI = new Uint8Array(list.length * 4), skinW = new Uint8Array(list.length * 4), lipBits = new Uint8Array(list.length), earBits = new Uint8Array(list.length);
@@ -462,6 +496,7 @@ const data = {
   lips: b64(lipBits),
   ears: b64(earBits),
   bodies,
+  faces,
 };
 fs.writeFileSync(
   OUT,

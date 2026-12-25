@@ -20,6 +20,18 @@
   const SEXES = [['m', 'Man'], ['f', 'Woman'], ['n', 'Non-binary']];
   const BUILDS = [['avg', 'Average'], ['slim', 'Slim'], ['ath', 'Athletic'], ['big', 'Larger'], ['old', 'Older']];
   const SKINS = ['#f3d3bd', '#e6b795', '#c99069', '#a56c47', '#7c4d31', '#53301e'];
+  // ready-made faces for the performer window: features, skin, hair and eyes
+  // that go together, across a spread of backgrounds
+  const LOOKS = [
+    ['fair', 'Fair', { face: 'eu', skin: '#f3d3bd', hairCol: '#c59d5f', eyes: '#4a6b8a' }],
+    ['light', 'Light', { face: 'eu', skin: '#e6b795', hairCol: '#3b2a1c', eyes: '#4a2e1c' }],
+    ['golden', 'Light warm', { face: 'ea', skin: '#e8bc98', hairCol: '#15110e', eyes: '#24160d' }],
+    ['tan', 'Warm tan', { face: 'sea', skin: '#c99069', hairCol: '#15110e', eyes: '#24160d' }],
+    ['olive', 'Olive', { face: 'med', skin: '#bd8560', hairCol: '#2a1b12', eyes: '#4a2e1c' }],
+    ['brown', 'Brown', { face: 'sa', skin: '#a06a45', hairCol: '#15110e', eyes: '#24160d' }],
+    ['dark', 'Dark brown', { face: 'af', skin: '#7c4d31', hairCol: '#15110e', eyes: '#24160d' }],
+    ['deep', 'Deep', { face: 'af', skin: '#53301e', hairCol: '#15110e', eyes: '#24160d' }],
+  ];
   const HAIR_COLS = [['#15110e', 'Black'], ['#3b2a1c', 'Dark brown'], ['#6b4a2b', 'Brown'], ['#7d3b1c', 'Auburn'], ['#b0581f', 'Ginger'], ['#c59d5f', 'Blonde'], ['#9f9a92', 'Grey'], ['#dedbd5', 'White'], ['#2d4f8a', 'Blue'], ['#b23a78', 'Pink']];
   const CLOTH_COLS = ['#17171a', '#4a4d55', '#e9e6e0', '#7a1f2b', '#b8432b', '#c9932e', '#2f5d3a', '#1d5358', '#2b4a7a', '#22304a', '#4b2b5c', '#a94d6e', '#6e5637'];
   const TOPS = [['tee', 'T-shirt'], ['long', 'Long sleeve'], ['tank', 'Vest top'], ['shirt', 'Shirt'], ['blouse', 'Blouse'], ['hoodie', 'Hoodie'], ['jacket', 'Leather jacket'], ['denim', 'Denim jacket'], ['suit', 'Suit jacket'], ['waistcoat', 'Waistcoat'], ['dresstop', 'Dress top']];
@@ -110,7 +122,12 @@
     f: { skin: SKINS[1], hair: 'long', hairCol: '#3b2a1c', top: 'blouse', topCol: '#22242a', bottom: 'jeans', botCol: '#22304a', shoes: 'boots' },
     n: { skin: SKINS[2], hair: 'curly', hairCol: '#2a1b12', top: 'long', topCol: '#1d5358', bottom: 'cargo', botCol: '#17171a', shoes: 'trainers' },
   };
-  const LOOK_KEYS = ['skin', 'hair', 'hairCol', 'beard', 'stubble', 'glasses', 'earrings', 'hat', 'hatCol', 'headphones', 'top', 'topCol', 'bottom', 'botCol', 'shoes', 'shoeCol', 'underCol', 'tie', 'tieCol', 'lanyard', 'eyes'];
+  const LOOK_KEYS = ['face', 'skin', 'hair', 'hairCol', 'beard', 'stubble', 'glasses', 'earrings', 'hat', 'hatCol', 'headphones', 'top', 'topCol', 'bottom', 'botCol', 'shoes', 'shoeCol', 'underCol', 'tie', 'tieCol', 'lanyard', 'eyes'];
+
+  const faceFor = (skin) => {
+    const i = SKINS.indexOf(skin);
+    return i >= 4 ? 'af' : i === 3 ? 'sa' : i === 2 ? 'med' : 'eu';
+  };
 
   // turn any item's options, old or new, into one complete choice
   function resolve(o = {}) {
@@ -131,6 +148,8 @@
     const look = { ...BASE_LOOK[sex] };
     for (const key of LOOK_KEYS) if (o[key] !== undefined) look[key] = o[key];
     if (o.shirt != null && o.topCol === undefined) look.topCol = '#' + o.shirt.toString(16).padStart(6, '0');
+    // a face to go with the skin, unless one was picked
+    if (!look.face) look.face = faceFor(look.skin);
     if (look.beard === 'stubble') {
       look.stubble = true;
       look.beard = '';
@@ -628,7 +647,7 @@
     g.add(seat);
     c.g = seat;
     c.k = s;
-    c.B = P.body(bodyKey(c.sex, c.build), s);
+    c.B = P.body(bodyKey(c.sex, c.build), s, false, c.look.face);
     const at = (x, y, z) => V(x * s, y * s, z * s);
     const footY = c.B.head[I.foot_l].y;
     c.spec = {
@@ -898,7 +917,7 @@
     const k = h > 0 ? h / nominalH(r.inst, r.stance) : 1;
     const inner = new T.Group();
     g.add(inner);
-    const B = P.body(bodyKey(r.sex, r.build), k, r.inst === 'vocal');
+    const B = P.body(bodyKey(r.sex, r.build), k, r.inst === 'vocal', r.look.face);
     const astride = ['cello', 'drums', 'sticks'].includes(r.inst);
     const look = r.stance === 'stand' ? r.look : { ...r.look, seated: true, astride };
     const c = { g: inner, k, B, look, sex: r.sex, build: r.build, inst: r.inst, stance: r.stance, move: r.move, type: r.type };
@@ -919,6 +938,7 @@
 
   const ofLabel = (list, v) => (list.find((x) => x[0] === v) || list[0])[1];
   window.SP.performers = {
+    LOOKS,
     SEXES, BUILDS, SKINS, HAIR_COLS, CLOTH_COLS, TOPS, BOTTOMS, SHOES, HATS, BEARDS, INSTRUMENTS, STANCES, MOVES, GUITARS, BASSES, HAIRS: P.HAIR_STYLES,
     stancesFor, movesFor, resolve, refFor, labelFor, size, ofLabel, BASE_LOOK, LOOK_KEYS,
   };

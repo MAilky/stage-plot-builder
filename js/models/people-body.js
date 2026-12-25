@@ -73,16 +73,36 @@
     return m && f ? [[m, 0.5], [f, 0.5]] : [[D.bodies['m-avg'], 1]];
   }
 
-  // one body shape at a size (k = 1 is its natural height), with a face expression
+  const faceCache = new Map();
+  function faceData(o) {
+    let v = faceCache.get(o);
+    if (!v) faceCache.set(o, (v = { i: u16(o.i), d: i16(o.d) }));
+    return v;
+  }
+
+  // faces from different backgrounds, as mixes of MakeHuman's three broad shapes
+  const FACES = {
+    eu: { caucasian: 1 },
+    ea: { asian: 1 },
+    sea: { asian: 0.75, caucasian: 0.25 },
+    med: { caucasian: 0.7, african: 0.15, asian: 0.15 },
+    sa: { caucasian: 0.55, african: 0.2, asian: 0.25 },
+    af: { african: 1 },
+  };
+
+  // one body shape at a size (k = 1 is its natural height), with a face
+  // expression and, if asked, a different face on it
   const bodyCache = new Map();
-  function body(key, k, mouthOpen) {
-    const id = key + '|' + k.toFixed(3) + '|' + (mouthOpen ? 1 : 0);
+  function body(key, k, mouthOpen, face) {
+    const mix = FACES[face];
+    const id = key + '|' + k.toFixed(3) + '|' + (mouthOpen ? 1 : 0) + '|' + (mix ? face : '');
     let B = bodyCache.get(id);
     if (B) return B;
     const list = sources(key);
     const t = topology();
     const s = D.step * k;
     const pos = new Float32Array(D.n * 3), j = new Float32Array(D.bones.length * 6);
+    const eyeShift = [[0, 0, 0], [0, 0, 0]], mouthShift = [0, 0, 0];
     for (const [src, share] of list) {
       const p0 = i16(src.pos), j0 = i16(src.joints);
       for (let i = 0; i < pos.length; i++) pos[i] += p0[i] * s * share;
@@ -93,6 +113,22 @@
       };
       morph(src.smile);
       if (mouthOpen) morph(src.open);
+      // swap the body's own face mix for the one asked for
+      if (mix)
+        for (const [gender, wg] of [['female', 1 - src.gender], ['male', src.gender]]) {
+          const F = D.faces[gender], size = share * wg * (src.height / F.height) * k;
+          for (const race of ['african', 'asian', 'caucasian']) {
+            const w = ((mix[race] || 0) - (src.race[race] || 0)) * size;
+            if (Math.abs(w) < 1e-4) continue;
+            const idx = faceData(F[race]);
+            for (let n = 0; n < idx.i.length; n++) for (let c = 0; c < 3; c++) pos[idx.i[n] * 3 + c] += idx.d[n * 3 + c] * D.step * w;
+            for (let c = 0; c < 3; c++) {
+              eyeShift[0][c] += F[race].eyes[0][c] * w;
+              eyeShift[1][c] += F[race].eyes[1][c] * w;
+              mouthShift[c] += F[race].mouth[c] * w;
+            }
+          }
+        }
     }
     const mixed = (get) => list.reduce((sum, [src, share]) => sum + get(src) * share, 0);
     const head = [], tail = [];
@@ -101,7 +137,7 @@
       tail.push(V(j[i * 6 + 3] * s, j[i * 6 + 4] * s, j[i * 6 + 5] * s));
     });
     B = {
-      key,
+      key: key + (mix ? '|' + face : ''),
       k,
       open: !!mouthOpen,
       female: mixed((b) => b.gender) < 0.3,
@@ -109,15 +145,15 @@
       nrm: null,
       head,
       tail,
-      eyes: [0, 1].map((e) => ({ c: V(mixed((b) => b.eyes[e][0]) * k, mixed((b) => b.eyes[e][1]) * k, mixed((b) => b.eyes[e][2]) * k), r: mixed((b) => b.eyes[e][3]) * k })),
-      mouth: V(mixed((b) => b.mouth[0]) * k, mixed((b) => b.mouth[1]) * k, mixed((b) => b.mouth[2]) * k),
+      eyes: [0, 1].map((e) => ({ c: V(mixed((b) => b.eyes[e][0]) * k + eyeShift[e][0], mixed((b) => b.eyes[e][1]) * k + eyeShift[e][1], mixed((b) => b.eyes[e][2]) * k + eyeShift[e][2]), r: mixed((b) => b.eyes[e][3]) * k })),
+      mouth: V(mixed((b) => b.mouth[0]) * k + mouthShift[0], mixed((b) => b.mouth[1]) * k + mouthShift[1], mixed((b) => b.mouth[2]) * k + mouthShift[2]),
       height: mixed((b) => b.height) * k,
     };
     roundChest(B, head[B_.neck_01].y);
     B.nrm = normalsOf(pos, t.tris);
     measure(B);
     bodyCache.set(id, B);
-    if (bodyCache.size > 24) bodyCache.delete(bodyCache.keys().next().value);
+    if (bodyCache.size > 40) bodyCache.delete(bodyCache.keys().next().value);
     return B;
   }
 
@@ -125,15 +161,18 @@
   // underwear would: nothing should point through a top
   function roundChest(B, neckY) {
     const t = topology(), p = B.pos, k = B.k, n = D.nBody;
-    const near = Array.from({ length: n }, () => new Set());
-    for (let i = 0; i < t.tris.length; i += 3)
-      for (let e = 0; e < 3; e++) {
-        const a = t.tris[i + e], b = t.tris[i + ((e + 1) % 3)];
-        if (a < n && b < n) {
-          near[a].add(b);
-          near[b].add(a);
+    if (!t.near) {
+      t.near = Array.from({ length: n }, () => new Set());
+      for (let i = 0; i < t.tris.length; i += 3)
+        for (let e = 0; e < 3; e++) {
+          const a = t.tris[i + e], b = t.tris[i + ((e + 1) % 3)];
+          if (a < n && b < n) {
+            t.near[a].add(b);
+            t.near[b].add(a);
+          }
         }
-      }
+    }
+    const near = t.near;
     for (const side of [-1, 1]) {
       let tip = -1;
       for (let i = 0; i < n; i++) {

@@ -1,7 +1,7 @@
 /*
- * "Create performer": pick a person the way you'd kit out a game character.
- * Body, hair and face, clothes, instrument and pose, with a live 3D preview of
- * the same model the stage draws. app.js places the result on the stage.
+ * "Create performer": a few quick choices with a live 3D preview of the same
+ * model the stage draws. Who, a ready-made look, hair, clothes, what they play
+ * and how they're placed. app.js puts the result on the stage.
  */
 (function () {
   const SP = window.SP;
@@ -9,26 +9,47 @@
   const PI = Math.PI;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-  const TABS = [['body', 'Body'], ['face', 'Hair & face'], ['clothes', 'Clothes'], ['inst', 'Instrument'], ['pose', 'Pose']];
-  const HEIGHTS = [['s', 'Shorter'], ['m', 'Average'], ['t', 'Taller']];
-  const EYES = [['#4a2e1c', 'Brown'], ['#24160d', 'Dark brown'], ['#6b5224', 'Hazel'], ['#4a6b8a', 'Blue'], ['#4f6b4a', 'Green'], ['#707a80', 'Grey']];
-  const SHOE_COLS = [['#1c1c20', 'Black'], ['#5a3a22', 'Brown'], ['#e9e6e0', 'White'], ['#8a1c1c', 'Red']];
-  const TIES = [['', 'No tie'], ['tie', 'Tie'], ['bow', 'Bow tie']];
-  const GROUPS = [
-    ['Band', ['none', 'vocal', 'electric', 'acoustic', 'bass', 'keys', 'drums', 'sticks', 'perc', 'dj']],
-    ['Orchestra, brass and folk', ['violin', 'cello', 'upright', 'trumpet', 'trombone', 'sax', 'accordion', 'pipes', 'mandolin', 'banjo', 'reso', 'hurdy', 'dulcimer', 'conductor']],
-  ];
-  // whole looks in one tap; anything can still be changed afterwards
-  const plain = { hat: '', tie: '', lanyard: '' };
+  const BUILDS = [['avg', 'Average'], ['slim', 'Slim'], ['big', 'Larger'], ['old', 'Older']];
+  const STYLES = [['short', 'Short'], ['medium', 'Medium'], ['long', 'Long'], ['tied', 'Tied up'], ['curly', 'Curly'], ['locs', 'Locs'], ['bald', 'Bald']];
+  const HAIR_COLS = [['#15110e', 'Black'], ['#3b2a1c', 'Dark brown'], ['#6b4a2b', 'Brown'], ['#7d3b1c', 'Red'], ['#c59d5f', 'Blonde'], ['#9f9a92', 'Grey']];
+  const TOP_COLS = [['#17171a', 'Black'], ['#e9e6e0', 'White'], ['#7a1f2b', 'Red'], ['#2b4a7a', 'Blue'], ['#2f5d3a', 'Green'], ['#4b2b5c', 'Purple']];
+  const PLAYS = [['none', 'Nothing'], ['vocal', 'Vocals'], ['electric', 'Electric guitar'], ['acoustic', 'Acoustic guitar'], ['bass', 'Bass'], ['keys', 'Keys'], ['drums', 'Drums'], ['perc', 'Percussion'], ['dj', 'DJ']];
+  const MORE = [['violin', 'Violin'], ['cello', 'Cello'], ['upright', 'Double bass'], ['trumpet', 'Trumpet'], ['trombone', 'Trombone'], ['sax', 'Saxophone'], ['accordion', 'Accordion'], ['mandolin', 'Mandolin'], ['banjo', 'Banjo'], ['reso', 'Resonator guitar'], ['pipes', 'Bagpipes'], ['hurdy', 'Hurdy-gurdy'], ['dulcimer', 'Dulcimer'], ['conductor', 'Conductor'], ['sticks', 'Drummer, no kit']];
+
+  // whole outfits; f says whether to use the cut for a woman
+  const plain = { hat: '', tie: '', lanyard: '', shoeCol: '' };
   const OUTFITS = [
-    ['casual', 'Casual', (f) => ({ ...plain, top: f ? 'blouse' : 'tee', topCol: f ? '#a94d6e' : '#4a4d55', bottom: 'jeans', botCol: '#2b4a7a', shoes: 'trainers', shoeCol: '' })],
-    ['blacks', 'Stage blacks', (f) => ({ ...plain, top: f ? 'long' : 'tee', topCol: '#17171a', bottom: 'trousers', botCol: '#17171a', shoes: 'boots', shoeCol: '' })],
-    ['rock', 'Rock', () => ({ ...plain, top: 'jacket', topCol: '#17171a', bottom: 'jeans', botCol: '#17171a', shoes: 'boots', shoeCol: '' })],
-    ['smart', 'Smart', (f) => ({ ...plain, top: f ? 'blouse' : 'shirt', topCol: '#e9e6e0', bottom: 'trousers', botCol: '#22304a', shoes: 'smart', shoeCol: '' })],
-    ['formal', 'Black tie', (f) => ({ ...plain, top: f ? 'dresstop' : 'suit', topCol: '#17171a', bottom: f ? 'longskirt' : 'trousers', botCol: '#17171a', shoes: 'smart', shoeCol: '', tie: f ? '' : 'bow', tieCol: '#17171a', underCol: '#e9e6e0' })],
-    ['crew', 'Crew', () => ({ ...plain, top: 'tee', topCol: '#17171a', bottom: 'cargo', botCol: '#17171a', shoes: 'boots', shoeCol: '', lanyard: '#b31d2b' })],
-    ['highland', 'Highland', () => ({ ...plain, top: 'jacket', topCol: '#17171a', bottom: 'kilt', botCol: '#2f5d3a', shoes: 'smart', shoeCol: '', hat: 'bonnet', hatCol: '#17171a' })],
+    ['casual', 'Casual', (f) => ({ ...plain, top: f ? 'blouse' : 'tee', topCol: f ? '#7a1f2b' : '#2b4a7a', bottom: 'jeans', botCol: '#2b4a7a', shoes: 'trainers' })],
+    ['blacks', 'Stage black', (f) => ({ ...plain, top: f ? 'long' : 'tee', topCol: '#17171a', bottom: 'trousers', botCol: '#17171a', shoes: 'boots' })],
+    ['smart', 'Smart', (f) => ({ ...plain, top: f ? 'blouse' : 'shirt', topCol: '#e9e6e0', bottom: 'trousers', botCol: '#22304a', shoes: 'smart' })],
+    ['formal', 'Formal', (f) => ({ ...plain, top: f ? 'dresstop' : 'suit', topCol: '#17171a', bottom: f ? 'longskirt' : 'trousers', botCol: '#17171a', shoes: 'smart', tie: f ? '' : 'bow', tieCol: '#17171a', underCol: '#e9e6e0' })],
+    ['rock', 'Rock', () => ({ ...plain, top: 'jacket', topCol: '#17171a', bottom: 'jeans', botCol: '#17171a', shoes: 'boots' })],
   ];
+  // pipers come in a kilt unless other clothes are picked
+  const HIGHLAND = () => ({ ...plain, top: 'jacket', topCol: '#17171a', bottom: 'kilt', botCol: '#2f5d3a', shoes: 'smart', hat: 'bonnet', hatCol: '#17171a' });
+  const outfitOf = (c) =>
+    OUTFITS.find((o) => {
+      const w = o[2](c.sex === 'f');
+      return w.top === c.top && w.bottom === c.bottom && w.shoes === c.shoes;
+    });
+
+  /* ------------------------------------------------------------- looks */
+
+  // the hair model for one of the simple styles
+  const hairFor = (style, sex, face) =>
+    style === 'short' ? (face === 'af' || sex !== 'm' ? 'crop' : 'short')
+    : style === 'medium' ? (sex === 'm' ? 'wavy' : 'bob')
+    : style === 'tied' ? (face === 'af' ? 'bun' : 'ponytail')
+    : style === 'curly' ? (face === 'af' ? 'afro' : 'curly')
+    : style;
+  const styleOf = (hair) => ({ short: 'short', crop: 'short', buzz: 'short', slick: 'short', bob: 'medium', wavy: 'medium', long: 'long', ponytail: 'tied', bun: 'tied', curly: 'curly', afro: 'curly', locs: 'locs', bald: 'bald' })[hair] || 'short';
+  // how each look wears its hair until a style is picked
+  const USUAL = {
+    f: { fair: 'long', light: 'tied', golden: 'medium', tan: 'long', olive: 'long', brown: 'tied', dark: 'curly', deep: 'curly' },
+    n: { fair: 'medium', light: 'curly', golden: 'short', tan: 'medium', olive: 'curly', brown: 'medium', dark: 'locs', deep: 'short' },
+  };
+  const usualHair = (sex, id, face) => hairFor((USUAL[sex] || {})[id] || 'short', sex, face);
+  const lookOf = (c) => (SP.performers.LOOKS.find((l) => l[2].face === c.face && l[2].skin === c.skin) || [])[0] || '';
 
   // one complete choice: every key present, so nothing leaks through from the
   // library item the performer is filed under
@@ -36,21 +57,48 @@
     const r = SP.performers.resolve(o), L = r.look;
     return {
       inst: r.inst, stance: r.stance, move: r.move, sex: r.sex, build: r.build, height: o.height || 'm', type: r.type || '',
-      skin: L.skin, hair: L.hair || 'short', hairCol: L.hairCol, beard: L.stubble ? 'stubble' : L.beard || '', stubble: false,
+      face: L.face, skin: L.skin, hair: L.hair || 'short', hairCol: L.hairCol, beard: L.stubble ? 'stubble' : L.beard || '', stubble: false,
       glasses: !!L.glasses, earrings: !!L.earrings, headphones: !!L.headphones, hat: L.hat || '', hatCol: L.hatCol || '#18181b',
       top: L.top, topCol: L.topCol, bottom: L.bottom, botCol: L.botCol, shoes: L.shoes || 'trainers', shoeCol: L.shoeCol || '',
       underCol: L.underCol || '#e9e6e0', tie: L.tie === true ? 'tie' : L.tie || '', tieCol: L.tieCol || '#7a1420', lanyard: L.lanyard || '',
       eyes: L.eyes || '#4a2e1c', who: o.who || '',
     };
   }
+  // where a brand new performer starts
+  const fresh = () => full({ sex: 'm', inst: 'none', ...SP.performers.LOOKS[1][2], hair: 'short', ...OUTFITS[0][2](false) });
 
-  let dlg = null, state = null, done = null, editing = false, tab = 'body', last = null;
-  const touched = new Set();
+  let dlg = null, state = null, done = null, editing = false, last = null;
+  let focus = 'body', more = false;
+  // what has been chosen by hand, so changing something else leaves it alone
+  let touched = new Set(), lastTouched = new Set();
 
   /* ------------------------------------------------------------ preview */
 
-  let view = null; // {renderer, scene, camera, floor, model}
+  let view = null; // {renderer, scene, studio, camera, floor, model}
   let az = 0.4, el = 0.1, zoom = 1, queued = 0, stale = true;
+
+  function lit(scene, shadows) {
+    scene.add(new T.HemisphereLight(0xffffff, 0x6a6460, 0.75));
+    const sun = new T.DirectionalLight(0xffffff, 1.15);
+    sun.position.set(-120, 220, 180);
+    if (shadows) {
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(1024, 1024);
+      const sc = sun.shadow.camera;
+      sc.left = -80;
+      sc.right = 80;
+      sc.top = 120;
+      sc.bottom = -40;
+      sc.near = 10;
+      sc.far = 800;
+      sun.shadow.normalBias = 0.3;
+    }
+    scene.add(sun);
+    const rim = new T.DirectionalLight(0xdfe8ff, 0.9);
+    rim.position.set(140, 120, -200);
+    scene.add(rim);
+    return scene;
+  }
 
   function makeView(canvas) {
     const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -60,52 +108,48 @@
     renderer.toneMappingExposure = 1.05;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
-    const scene = new T.Scene();
-    scene.environment = SP.models.environment(renderer);
-    scene.add(new T.HemisphereLight(0xffffff, 0x6a6460, 0.75));
-    const sun = new T.DirectionalLight(0xffffff, 1.15);
-    sun.position.set(-120, 220, 180);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    const sc = sun.shadow.camera;
-    sc.left = -80;
-    sc.right = 80;
-    sc.top = 120;
-    sc.bottom = -40;
-    sc.near = 10;
-    sc.far = 800;
-    sun.shadow.normalBias = 0.3;
-    scene.add(sun);
-    const rim = new T.DirectionalLight(0xdfe8ff, 0.9);
-    rim.position.set(140, 120, -200);
-    scene.add(rim);
+    // the preview, and a second set for photographing the faces to pick from
+    const scene = lit(new T.Scene(), true), studio = lit(new T.Scene(), false);
+    scene.environment = studio.environment = SP.models.environment(renderer);
     // the little plinth they stand on
     const floor = new T.Mesh(new T.CylinderGeometry(1, 1.03, 1.2, 64), new T.MeshStandardMaterial({ color: 0x3a3b41, roughness: 0.75, metalness: 0.2 }));
     floor.position.y = -0.62;
     floor.receiveShadow = true;
     scene.add(floor);
-    return { renderer, scene, camera: new T.PerspectiveCamera(26, 1, 2, 4000), floor, model: null };
+    return { renderer, scene, studio, camera: new T.PerspectiveCamera(26, 1, 2, 4000), floor, model: null };
   }
 
-  function rebuild() {
-    const s = SP.performers.size(state);
-    if (view.model) {
-      view.scene.remove(view.model);
-      view.model.traverse((o) => o.isMesh && o.geometry.dispose());
-    }
+  function figure(c) {
+    const s = SP.performers.size(c);
     const g = new T.Group();
-    SP.models.registry.person.build(g, { ...state }, s.w, s.h, s.d, '3d');
+    SP.models.registry.person.build(g, { ...c }, s.w, s.h, s.d, '3d');
     g.traverse((m) => {
       if (m.isMesh) {
         m.castShadow = true;
         m.receiveShadow = true;
       }
     });
-    view.model = g;
-    view.scene.add(g);
     g.updateMatrixWorld(true);
+    return g;
+  }
+  const drop = (g) => g.traverse((o) => o.isMesh && o.geometry.dispose());
+
+  function rebuild() {
+    if (view.model) {
+      view.scene.remove(view.model);
+      drop(view.model);
+    }
+    view.model = figure(state);
+    view.scene.add(view.model);
     stale = false;
   }
+
+  function aimCamera(aim, dist, turn, lift) {
+    const c = view.camera;
+    c.position.set(aim.x + dist * Math.sin(turn) * Math.cos(lift), aim.y + dist * Math.sin(lift), aim.z + dist * Math.cos(turn) * Math.cos(lift));
+    c.lookAt(aim);
+  }
+  const tanHalf = () => Math.tan((view.camera.fov * PI) / 360);
 
   function draw() {
     queued = 0;
@@ -122,14 +166,13 @@
     const mid = bb.getCenter(new T.Vector3()), ext = bb.getSize(new T.Vector3());
     const rad = Math.max(ext.x, ext.z) / 2 + 3;
     floor.scale.set(rad, 1, rad);
-    const t = Math.tan((camera.fov * PI) / 360);
-    // on the hair and face page the camera moves in on the head
-    const head = tab === 'face' && model.userData.head;
-    const aim = head ? head.clone().add(new T.Vector3(0, -1, 0)) : mid;
+    const t = tanHalf();
+    // choosing a face or hair moves the camera in on the head
+    const head = focus === 'head' && model.userData.head;
+    const aim = head ? head.clone().add(new T.Vector3(0, -1.5, 0)) : mid;
     const wide = Math.max(ext.x, ext.z);
-    const dist = (head ? 9 / t / Math.min(1, camera.aspect) : Math.max(ext.y * 0.56, (wide * 0.56) / camera.aspect) / t + wide * 0.35) / zoom;
-    camera.position.set(aim.x + dist * Math.sin(az) * Math.cos(el), aim.y + dist * Math.sin(el), aim.z + dist * Math.cos(az) * Math.cos(el));
-    camera.lookAt(aim);
+    const dist = (head ? 10.5 / t / Math.min(1, camera.aspect) : Math.max(ext.y * 0.56, (wide * 0.56) / camera.aspect) / t + wide * 0.35) / zoom;
+    aimCamera(aim, dist, az, el);
     renderer.render(view.scene, camera);
   }
   const redraw = () => {
@@ -139,6 +182,59 @@
     stale = true;
     redraw();
   };
+
+  /* ---------------------------------------------------------- portraits */
+
+  // the faces to choose from are pictures of the model itself, taken one at a
+  // time so the window stays responsive
+  const portraits = new Map();
+  let waiting = 0;
+
+  function photograph(sex, id) {
+    const look = SP.performers.LOOKS.find((l) => l[0] === id)[2];
+    const g = figure(full({ sex, inst: 'none', ...look, ...OUTFITS[1][2](sex === 'f'), hair: usualHair(sex, id, look.face) }));
+    const { renderer, camera, studio } = view;
+    const px = 176, ratio = renderer.getPixelRatio();
+    renderer.setPixelRatio(1);
+    renderer.setSize(px, px, false);
+    camera.aspect = 1;
+    camera.updateProjectionMatrix();
+    const head = g.userData.head || new T.Vector3(0, 64, 0);
+    aimCamera(head.clone().add(new T.Vector3(0, -0.5, 0)), 6.8 / tanHalf(), 0.2, 0.03);
+    studio.add(g);
+    renderer.render(studio, camera);
+    const out = document.createElement('canvas');
+    out.width = out.height = px;
+    out.getContext('2d').drawImage(renderer.domElement, 0, 0);
+    studio.remove(g);
+    drop(g);
+    // give the canvas back to the preview before the screen is next painted
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(1, 1, false);
+    draw();
+    return out.toDataURL('image/png');
+  }
+
+  function takePortraits() {
+    clearTimeout(waiting);
+    if (!dlg || !dlg.open || !view) return;
+    const sex = state.sex;
+    const next = SP.performers.LOOKS.find((l) => !portraits.has(sex + '|' + l[0]));
+    if (!next) return;
+    waiting = setTimeout(() => {
+      if (!dlg.open) return;
+      let url = '';
+      try {
+        url = photograph(sex, next[0]);
+      } catch (e) {
+        console.error(e);
+      }
+      portraits.set(sex + '|' + next[0], url);
+      const img = state.sex === sex && dlg.querySelector(`[data-look="${next[0]}"] img`);
+      if (img && url) img.src = url;
+      takePortraits();
+    }, 40);
+  }
 
   function orbit(canvas) {
     const pts = new Map();
@@ -179,61 +275,45 @@
   /* ------------------------------------------------------------ choices */
 
   const sec = (title, body) => `<div class="pc-sec"><h4>${esc(title)}</h4>${body}</div>`;
-  const tiles = (k, list) =>
-    `<div class="pc-tiles">${list.map(([v, name]) => `<button type="button" data-k="${k}" data-v="${esc(v)}" class="${state[k] === v ? 'on' : ''}" aria-pressed="${state[k] === v}">${esc(name)}</button>`).join('')}</div>`;
-  const swatches = (k, list) =>
-    `<div class="pc-swatches">${list.map((c) => {
-      const [hex, name] = Array.isArray(c) ? c : [c, c];
-      const on = (state[k] || '').toLowerCase() === hex.toLowerCase();
-      return `<button type="button" data-k="${k}" data-v="${hex}" class="${on ? 'on' : ''}" aria-pressed="${on}" title="${esc(name)}" aria-label="${esc(name)}" style="--c:${hex}"></button>`;
+  const tile = (attrs, name, on) => `<button type="button" ${attrs} class="${on ? 'on' : ''}" aria-pressed="${!!on}">${esc(name)}</button>`;
+  const tiles = (k, list, current = state[k]) => `<div class="pc-tiles">${list.map(([v, name]) => tile(`data-k="${k}" data-v="${v}"`, name, current === v)).join('')}</div>`;
+  const swatches = (k, label, list) =>
+    `<div class="pc-swatches">${list.map(([hex, name]) => {
+      const on = (state[k] || '').toLowerCase() === hex;
+      return `<button type="button" data-k="${k}" data-v="${hex}" class="${on ? 'on' : ''}" aria-pressed="${on}" title="${name}" aria-label="${label}: ${name}" style="--c:${hex}"></button>`;
     }).join('')}</div>`;
-  const toggles = (list) =>
-    `<div class="pc-tiles">${list.map(([k, name, onValue]) => `<button type="button" data-toggle="${k}" data-v="${esc(onValue || '')}" class="${state[k] ? 'on' : ''}" aria-pressed="${!!state[k]}">${esc(name)}</button>`).join('')}</div>`;
+
+  function looks() {
+    const mine = lookOf(state);
+    return `<div class="pc-looks">${SP.performers.LOOKS.map(([id, name]) => {
+      const src = portraits.get(state.sex + '|' + id);
+      return `<button type="button" data-look="${id}" class="${mine === id ? 'on' : ''}" aria-pressed="${mine === id}" title="${name}" aria-label="Look: ${name}"><img alt="" ${src ? `src="${src}"` : ''}/></button>`;
+    }).join('')}</div>`;
+  }
 
   function page() {
     const F = SP.performers;
-    if (tab === 'body')
-      return sec('Sex', tiles('sex', F.SEXES)) + sec('Build', tiles('build', F.BUILDS)) + sec('Height', tiles('height', HEIGHTS)) + sec('Skin tone', swatches('skin', F.SKINS));
-    if (tab === 'face')
-      return (
-        sec('Hair style', tiles('hair', SP.models.people.HAIR_STYLES)) +
-        sec('Hair colour', swatches('hairCol', F.HAIR_COLS)) +
-        sec('Facial hair', tiles('beard', F.BEARDS)) +
-        sec('Eyes', swatches('eyes', EYES)) +
-        sec('Extras', toggles([['glasses', 'Glasses'], ['earrings', 'Earrings'], ['headphones', 'Headphones']])) +
-        sec('Hat', tiles('hat', F.HATS) + (state.hat ? swatches('hatCol', F.CLOTH_COLS) : ''))
-      );
-    if (tab === 'clothes')
-      return (
-        sec('Whole outfit', `<div class="pc-tiles">${OUTFITS.map(([id, name]) => `<button type="button" data-outfit="${id}">${esc(name)}</button>`).join('')}</div>`) +
-        sec('Top', tiles('top', F.TOPS) + swatches('topCol', F.CLOTH_COLS)) +
-        sec('Bottom', tiles('bottom', F.BOTTOMS) + swatches('botCol', F.CLOTH_COLS)) +
-        sec('Shoes', tiles('shoes', F.SHOES) + swatches('shoeCol', SHOE_COLS)) +
-        sec('Tie', tiles('tie', TIES) + (state.tie ? swatches('tieCol', F.CLOTH_COLS) : '')) +
-        sec('Extras', toggles([['lanyard', 'Crew lanyard', '#b31d2b']]))
-      );
-    if (tab === 'inst') {
-      const name = Object.fromEntries(F.INSTRUMENTS);
-      let html = GROUPS.map(([title, ids]) => sec(title, tiles('inst', ids.map((id) => [id, name[id]])))).join('<!--shape-->');
-      // the choice of guitar goes under the list, so the list doesn't jump
-      if (state.inst === 'electric') html = html.replace('<!--shape-->', sec('Guitar shape', tiles('type', F.GUITARS)));
-      if (state.inst === 'bass') html = html.replace('<!--shape-->', sec('Bass type', tiles('type', F.BASSES)));
-      return html;
-    }
     const stances = F.STANCES.filter(([v]) => F.stancesFor(state.inst).includes(v));
-    const moves = F.MOVES.filter(([v]) => F.movesFor(state.inst, state.stance).includes(v));
-    return sec('Position', tiles('stance', stances)) + (moves.length ? sec('Doing', tiles('move', moves)) : '') + '<p class="pc-hint">Turn them to face any way once they are on the stage.</p>';
+    const extras = [['glasses', 'Glasses', !!state.glasses]];
+    if (state.sex !== 'f') extras.unshift(['beard', 'Beard', !!state.beard]);
+    const outfit = outfitOf(state);
+    const showMore = more || MORE.some(([id]) => id === state.inst);
+    return (
+      sec('Who', tiles('sex', F.SEXES) + tiles('build', BUILDS)) +
+      sec('Look', looks()) +
+      sec('Hair', tiles('style', STYLES, styleOf(state.hair)) + swatches('hairCol', 'Hair', HAIR_COLS) + `<div class="pc-tiles pc-extras">${extras.map(([k, name, on]) => tile(`data-toggle="${k}"`, name, on)).join('')}</div>`) +
+      sec('Clothes', `<div class="pc-tiles">${OUTFITS.map(([id, name]) => tile(`data-outfit="${id}"`, name, outfit && outfit[0] === id)).join('')}</div>` + swatches('topCol', 'Top', TOP_COLS)) +
+      sec('Playing', tiles('inst', showMore ? PLAYS.concat(MORE) : PLAYS) + (showMore ? '' : '<button type="button" class="pc-more" data-pc="more">More instruments</button>')) +
+      sec('Position', tiles('stance', stances))
+    );
   }
 
-  function render(keepScroll) {
+  function render() {
     const body = dlg.querySelector('.pc-options');
-    const y = keepScroll ? body.scrollTop : 0;
-    dlg.querySelectorAll('.pc-tabs button').forEach((b) => {
-      b.classList.toggle('on', b.dataset.tab === tab);
-      b.setAttribute('aria-selected', b.dataset.tab === tab);
-    });
+    const y = body.scrollTop;
     body.innerHTML = page();
     body.scrollTop = y;
+    takePortraits();
   }
 
   function normalise() {
@@ -243,46 +323,72 @@
     state.type = r.type || '';
   }
 
-  function choose(k, v) {
-    if (k === 'sex' && v !== state.sex) {
-      // whatever hasn't been picked by hand follows the new default look
-      const look = SP.performers.resolve({ sex: v }).look;
-      for (const key of ['hair', 'beard', 'top', 'topCol', 'bottom', 'botCol', 'shoes']) if (!touched.has(key)) state[key] = look[key] || '';
-    }
-    state[k] = v;
-    touched.add(k);
-    if (k === 'tie' && v && !['shirt', 'suit', 'waistcoat'].includes(state.top)) state.top = 'shirt';
-    if (k === 'inst' || k === 'stance') normalise();
-    if (k === 'inst') zoom = 1;
+  // put an outfit on, keeping a top colour that was picked by hand
+  function wear(clothes) {
+    const w = { ...clothes };
+    if (touched.has('topCol')) delete w.topCol;
+    Object.assign(state, w);
+  }
+  // clothes that weren't picked by hand suit whoever it is and what they play
+  function dress() {
+    if (!touched.has('outfit')) wear(state.inst === 'pipes' ? HIGHLAND() : OUTFITS[0][2](state.sex === 'f'));
   }
 
-  function randomise() {
-    const F = SP.performers;
+  function choose(k, v) {
+    if (k === 'style') {
+      state.hair = hairFor(v, state.sex, state.face);
+      touched.add('style');
+    } else if (k === 'sex') {
+      if (v === state.sex) return;
+      const style = styleOf(state.hair), outfit = outfitOf(state);
+      state.sex = v;
+      state.hair = touched.has('style') ? hairFor(style, v, state.face) : usualHair(v, lookOf(state), state.face);
+      if (v === 'f') state.beard = '';
+      // the same outfit, in the other cut
+      if (touched.has('outfit') && outfit) wear(outfit[2](v === 'f'));
+      dress();
+    } else {
+      state[k] = v;
+      touched.add(k);
+      if (k === 'inst') {
+        normalise();
+        dress();
+        zoom = 1;
+      }
+      if (k === 'stance') normalise();
+    }
+  }
+
+  function pickLook(id) {
+    const look = SP.performers.LOOKS.find((l) => l[0] === id)[2];
+    const style = styleOf(state.hair);
+    Object.assign(state, { face: look.face, skin: look.skin, eyes: look.eyes });
+    if (!touched.has('hairCol')) state.hairCol = look.hairCol;
+    state.hair = touched.has('style') ? hairFor(style, state.sex, look.face) : usualHair(state.sex, id, look.face);
+  }
+
+  // anyone at all; what they play and how they're placed stay as chosen
+  function surprise() {
     const any = (list) => list[Math.floor(Math.random() * list.length)];
     const sex = any(['m', 'm', 'm', 'f', 'f', 'f', 'n']);
-    const f = sex === 'f';
-    state.sex = sex;
-    state.build = any(['avg', 'avg', 'avg', 'slim', 'ath', 'big', 'old']);
-    state.height = any(['s', 'm', 'm', 't']);
-    state.skin = any(F.SKINS);
-    state.hair = any(f ? ['long', 'long', 'wavy', 'bob', 'ponytail', 'bun', 'curly', 'afro', 'locs', 'crop'] : sex === 'n' ? ['curly', 'bob', 'crop', 'wavy', 'buzz', 'locs', 'short'] : ['short', 'short', 'crop', 'buzz', 'slick', 'curly', 'long', 'locs', 'afro', 'bald']);
-    const dark = F.SKINS.indexOf(state.skin) >= 4;
-    state.hairCol = state.build === 'old' ? any(['#9f9a92', '#dedbd5', '#6b4a2b']) : dark ? any(['#15110e', '#15110e', '#3b2a1c']) : any(['#15110e', '#3b2a1c', '#6b4a2b', '#7d3b1c', '#c59d5f', '#3b2a1c']);
-    state.beard = sex === 'm' ? any(['', '', '', 'stubble', 'short', 'full']) : '';
-    state.eyes = dark ? '#24160d' : any(EYES)[0];
+    const [, , look] = any(SP.performers.LOOKS);
+    Object.assign(state, { sex, build: any(['avg', 'avg', 'avg', 'slim', 'big', 'old']), face: look.face, skin: look.skin, eyes: look.eyes });
+    state.hairCol = state.build === 'old' ? '#9f9a92' : look.hairCol;
+    // natural hair for the face it's on; any style can still be picked by hand
+    const styles = look.face === 'af'
+      ? sex === 'm' ? ['short', 'short', 'short', 'curly', 'locs', 'bald'] : ['short', 'curly', 'curly', 'tied', 'locs', 'locs']
+      : sex === 'm' ? ['short', 'short', 'short', 'medium', 'curly', 'bald'] : ['short', 'medium', 'long', 'long', 'tied', 'curly'];
+    state.hair = hairFor(any(styles), sex, look.face);
+    state.beard = sex === 'm' && Math.random() < 0.35 ? 'short' : '';
     state.glasses = Math.random() < 0.18;
-    state.earrings = Math.random() < (f ? 0.45 : 0.1);
-    state.headphones = false;
-    const look = any(OUTFITS.filter(([id]) => id !== 'highland' && id !== 'crew'))[2](f);
-    Object.assign(state, look);
-    const tone = any(F.CLOTH_COLS);
-    if (state.top !== 'suit' && state.top !== 'jacket' && Math.random() < 0.6) state.topCol = tone;
-    if (Math.random() < 0.12) state.hat = any(['cap', 'beanie']);
-    if (!['none', 'vocal'].includes(state.inst)) normalise();
-    else state.move = any(F.movesFor(state.inst, state.stance));
+    touched.delete('topCol');
+    const clothes = state.inst === 'pipes' ? HIGHLAND() : any(OUTFITS)[2](sex === 'f');
+    if (clothes.top !== 'suit' && clothes.top !== 'jacket' && Math.random() < 0.6) clothes.topCol = any(TOP_COLS)[0];
+    wear(clothes);
+    ['style', 'outfit', 'hairCol'].forEach((k) => touched.add(k));
   }
 
-  /* ------------------------------------------------------------ window */
+  /* ------------------------------------------------------------- window */
 
   function build() {
     dlg = document.createElement('dialog');
@@ -294,13 +400,10 @@
       <div class="pc-main">
         <div class="pc-stage">
           <div class="pc-canvas"><canvas></canvas></div>
-          <button type="button" class="pc-random" data-pc="random">Randomise</button>
+          <button type="button" class="pc-random" data-pc="random">Surprise me</button>
           <span class="pc-turn">Drag to turn</span>
         </div>
-        <div class="pc-side">
-          <div class="pc-tabs" role="tablist">${TABS.map(([id, name]) => `<button type="button" role="tab" data-tab="${id}">${esc(name)}</button>`).join('')}</div>
-          <div class="pc-options"></div>
-        </div>
+        <div class="pc-options"></div>
       </div>
       <div class="pc-foot">
         <input type="text" id="pcName" maxlength="40" placeholder="Name (optional)" aria-label="Name shown on the plot" autocomplete="off"/>
@@ -311,31 +414,39 @@
     dlg.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
-      if (b.dataset.tab) {
-        tab = b.dataset.tab;
-        zoom = 1;
-        render();
-        redraw();
-        return;
-      }
       if (b.dataset.pc === 'cancel') return dlg.close();
       if (b.dataset.pc === 'ok') {
         state.who = dlg.querySelector('#pcName').value.trim();
         const out = { ...state };
         dlg.close();
-        if (!editing) last = { ...out, who: '' };
+        if (!editing) {
+          last = { ...out, who: '' };
+          lastTouched = new Set(touched);
+        }
         if (done) done(out);
         return;
       }
-      if (b.dataset.pc === 'random') randomise();
+      if (b.dataset.pc === 'more') {
+        more = true;
+        return render();
+      }
+      // faces and hair are looked at close up, everything else full length
+      const near = !!b.dataset.look || !!b.dataset.toggle || b.dataset.k === 'style' || b.dataset.k === 'hairCol';
+      if (b.dataset.pc !== 'random') {
+        if (near !== (focus === 'head')) zoom = 1;
+        focus = near ? 'head' : 'body';
+      }
+      if (b.dataset.pc === 'random') surprise();
+      else if (b.dataset.look) pickLook(b.dataset.look);
       else if (b.dataset.k) choose(b.dataset.k, b.dataset.v);
-      else if (b.dataset.toggle) choose(b.dataset.toggle, state[b.dataset.toggle] ? (b.dataset.v ? '' : false) : b.dataset.v || true);
+      else if (b.dataset.toggle === 'beard') state.beard = state.beard ? '' : 'short';
+      else if (b.dataset.toggle === 'glasses') state.glasses = !state.glasses;
       else if (b.dataset.outfit) {
-        const o = OUTFITS.find((x) => x[0] === b.dataset.outfit)[2](state.sex === 'f');
-        Object.assign(state, o);
-        Object.keys(o).forEach((k) => touched.add(k));
+        touched.delete('topCol');
+        touched.add('outfit');
+        wear(OUTFITS.find((x) => x[0] === b.dataset.outfit)[2](state.sex === 'f'));
       } else return;
-      render(true);
+      render();
       changed();
     });
     // keys pressed in here must not move things on the plot underneath
@@ -361,10 +472,11 @@
     if (!dlg) build();
     editing = !!opts.editing;
     done = opts.onDone;
-    state = full(start || last || {});
-    touched.clear();
-    if (editing) ['hair', 'beard', 'top', 'topCol', 'bottom', 'botCol', 'shoes'].forEach((k) => touched.add(k));
-    tab = 'body';
+    state = start ? full(start) : last ? { ...last } : fresh();
+    // someone already made keeps their hair and clothes unless changed here
+    touched = new Set(start ? ['style', 'outfit', 'topCol'] : lastTouched);
+    focus = 'body';
+    more = false;
     az = 0.4;
     el = 0.1;
     zoom = 1;
@@ -374,6 +486,7 @@
     dlg.querySelector('#pcName').value = state.who || '';
     dlg.showModal();
     render();
+    dlg.querySelector('.pc-options').scrollTop = 0;
     redraw();
   }
 
