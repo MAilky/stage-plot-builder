@@ -131,6 +131,12 @@
           const look = O.lookFor(sec, e.n, e.pose);
           const mo = { ...look, inst: e.pose, stance: e.stance, orch: true };
           if (o.colours && e.stance === 'sit') mo.chairCol = O.SEC[sec][2];
+          // a sax section: two altos, two tenors and a baritone (four: one tenor)
+          if (sec === 'sax') {
+            const total = plan.list.filter((p) => p.kind === 'player' && p.sec === 'sax').length;
+            const kind = (total === 4 ? ['', '', 'tenor', 'bari'] : ['', '', 'tenor', 'tenor', 'bari'])[(e.n - 1) % (total === 4 ? 4 : 5)];
+            if (kind) mo.sax = kind;
+          }
           const sz = SP.performers.size(SP.performers.resolve(mo));
           const it = make('orch-player', { label: O.SEC[sec][1] + (plan.kind !== 'ens' && !cond && e.n ? ' ' + e.n : ''), showLabel: plan.kind === 'ens' && !!o.labels, mo, w: sz.w, d: sz.d, h: sz.h });
           itemOf.set(e, tag(place(it, e.u, e.v, e.rot, fitted(it)), e));

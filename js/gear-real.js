@@ -539,18 +539,22 @@
   ['french-horn', 'g-french-horn'].forEach((id) => use(id, 'brass', { kind: 'horn' }));
   ['tuba', 'g-tuba'].forEach((id) => use(id, 'brass', { kind: 'tuba' }));
   use('g-euphonium', 'brass', { kind: 'euph', silver: true });
-  ['sax', 'g-alto-sax', 'g-tenor-sax', 'g-baritone-sax'].forEach((id) => use(id, 'brass', { kind: 'sax' }));
-  use('g-soprano-sax', 'brass', { kind: 'soprano' }); // the soprano is the straight one
-  ['clarinet', 'g-clarinet'].forEach((id) => use(id, 'woodwind', { kind: 'clarinet' }));
-  use('g-bass-clarinet', 'woodwind', { kind: 'bassclar' });
-  use('g-contra-clarinet', 'woodwind', { kind: 'contraclar' });
-  ['flute', 'g-flute'].forEach((id) => use(id, 'woodwind', { kind: 'flute' }));
-  use('g-piccolo', 'woodwind', { kind: 'piccolo' });
-  use('g-oboe', 'woodwind', { kind: 'oboe' });
-  use('g-english-horn', 'woodwind', { kind: 'english' });
-  use('g-bassoon', 'woodwind', { kind: 'bassoon' });
-  use('g-contrabassoon', 'woodwind', { kind: 'contrabassoon' });
-  ['g-recorder', 'g-kaval'].forEach((id) => use(id, 'woodwind', { kind: 'recorder' }));
+  // saxes, woodwinds and recorders are in js/models/winds.js. Each takes its real
+  // size lying down; plots saved with the old footprint are refitted on load.
+  [
+    ['sax', 'altosax'], ['g-alto-sax', 'altosax'], ['g-tenor-sax', 'tenorsax'], ['g-baritone-sax', 'barisax'],
+    ['g-soprano-sax', 'sopranosax'], // the soprano is the straight one
+    ['clarinet', 'clarinet'], ['g-clarinet', 'clarinet'], ['g-bass-clarinet', 'bassclar'], ['g-contra-clarinet', 'contraclar'],
+    ['flute', 'flute'], ['g-flute', 'flute'], ['g-piccolo', 'piccolo'], ['g-oboe', 'oboe'], ['g-english-horn', 'english'],
+    ['g-bassoon', 'bassoon'], ['g-contrabassoon', 'contrabassoon'], ['g-recorder', 'recorder'], ['g-kaval', 'kaval'],
+  ].forEach(([id, kind]) => {
+    const d = byId[id] || byId[slug(id)];
+    const flat = SP.models && SP.models.windParts && SP.models.windParts.FLAT[kind];
+    if (!d || !flat) return;
+    const was = [d.w, d.d, d.h];
+    use(id, 'woodwind', { kind }, { w: flat[0], d: flat[1], h: Math.round(flat[1] + 2) });
+    d.was = was;
+  });
   ['harp', 'g-harp'].forEach((id) => use(id, 'harp'));
   ['accordion', 'g-accordion'].forEach((id) => use(id, 'accordion'));
   ['g-bagpipes', 'g-gaida-bagpipe'].forEach((id) => use(id, 'bagpipes'));

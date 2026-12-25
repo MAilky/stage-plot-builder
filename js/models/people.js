@@ -775,23 +775,35 @@
     figure(c);
   };
 
+  // saxes: the mouthpiece at the lips, the left hand above the right, on a neck strap
   POSES.sax = (c) => {
     const { k, B, g } = c;
-    const op = S.orchParts;
+    const wp = S.windParts;
     if (c.stance !== 'stand') lap(c);
-    if (!op) return figure(c);
-    const L = 25;
-    const ig = new T.Group();
-    op.BRASS.sax(ig, L, brassMat());
-    cyl(ig, 0.3, 0.45, 1.8, std(0x141210, 0.3, 0.1, { key: 'saxMouth' }), 0, L * 0.97, -4.2, 12).rotation.x = PI / 2 - 0.2;
-    const held = blow(c, ig, V(0, L * 0.985, -4.6), [-0.04, -0.4, 0.14], k);
-    c.spec.armL = { palm: held.at(1.35, L * 0.68, 0.4), dir: held.dir(-0.5, 0, 1), nrm: held.dir(-1, 0, -0.2), pole: V(0.9, -0.8, -0.2), grip: 'keys' };
-    c.spec.armR = { palm: held.at(-1.7, L * 0.42, 0.3), dir: held.dir(0.6, -0.1, 1), nrm: held.dir(1, 0, -0.3), pole: V(-0.9, -0.6, -0.45), grip: 'keys' };
+    if (!wp) return figure(c);
+    const kind = { tenor: 'tenorsax', bari: 'barisax', soprano: 'sopranosax' }[c.sax] || 'altosax';
+    // the neck turned across, the yaw and the lean: the bigger the horn, the
+    // further it hangs to the player's right
+    const [turn, yaw, lean] = { altosax: [0.3, -0.2, -0.04], tenorsax: [0.65, -0.12, -0.13], barisax: [1.1, -0.05, -0.1], sopranosax: [0, 0, 0] }[kind];
+    const inst = wp.windBody(kind, { held: true, turn });
+    const u = inst.userData;
+    const straight = kind === 'sopranosax';
+    const rot = straight ? aim(UPY(), FRONT(), V(0, 0.76, -0.65), V(0, 0.65, 0.76)) : [-0.04, yaw, lean];
+    const held = blow(c, inst, V(...u.mouth), rot, k);
+    const [lx, ly, lz] = u.hands.L, [rx, ry, rz] = u.hands.R;
+    if (straight) {
+      c.spec.armL = { palm: held.at(1.0, ly, -0.3), dir: held.dir(-1, 0, 0.55), nrm: held.dir(-1, 0, -0.15), pole: V(0.9, -0.9, -0.1), grip: 'keys' };
+      c.spec.armR = { palm: held.at(-1.0, ry, -0.3), dir: held.dir(1, 0, 0.55), nrm: held.dir(1, 0, -0.15), pole: V(-0.9, -0.9, -0.1), grip: 'keys' };
+    } else {
+      c.spec.armL = { palm: held.at(lx, ly, lz), dir: held.dir(-0.5, 0, 1), nrm: held.dir(-1, 0, -0.2), pole: V(0.9, -0.8, -0.2), grip: 'keys' };
+      c.spec.armR = { palm: held.at(rx, ry, rz), dir: held.dir(0.6, -0.1, 1), nrm: held.dir(1, 0, -0.3), pole: V(-0.9, -0.6, -0.45), grip: 'keys' };
+    }
     c.spec.nod = 0.06;
     figure(c);
-    // neck strap down to the body of the horn
+    if (straight || !u.hook) return;
+    // neck strap down to the ring on the back of the horn
     const neck = B.head[I.neck_01];
-    const hook = held.at(0, L * 0.62, -1.2);
+    const hook = held.at(...u.hook);
     const behind = moved(c, V(0, neck.y + 1.2 * k, front(B, 0, neck.y, neck.y + 1.5 * k, -1) - 0.2 * k));
     for (const sx of [-1, 1]) strap(g, [behind, moved(c, V(sx * 2.4 * k, neck.y + 0.7 * k, neck.z + 0.6 * k)), moved(c, V(sx * 2 * k, neck.y - 4 * k, front(B, sx * 2 * k, neck.y - 5 * k, neck.y - 3 * k) + 0.6 * k)), hook], [V(0, 0, -1), V(sx, 0.6, 0.2), V(0, 0, 1), V(0, 0, 1)], 0.8 * k, fabric('#101012', 0.8));
   };
@@ -956,28 +968,26 @@
 
   // flute, oboe and clarinet: the mouth end at the lips, a hand each side of the keys
   function windPose(c, kind) {
-    const { k, g } = c;
-    const op = S.orchParts;
+    const { k } = c;
+    const wp = S.windParts;
     if (c.stance !== 'stand') lap(c);
-    if (!op) return figure(c);
+    if (!wp) return figure(c);
     const flute = kind === 'flute';
-    const L = flute ? 26.5 : kind === 'oboe' ? 25 : 26;
-    const inst = op.windBody(kind, L, flute ? 0.45 : kind === 'oboe' ? 0.55 : 0.6);
-    const mouth = flute ? L - 4.4 : L - 0.4;
-    if (flute) cyl(inst, 0.75, 0.75, 0.3, std(0xd8dadc, 0.15, 1, { key: 'silverPlate' }), 0, mouth, 0.45, 20).rotation.x = PI / 2;
+    const inst = wp.windBody(kind);
+    const u = inst.userData;
     const rot = flute
       ? aim(UPY(), FRONT(), V(1, 0.1, -0.24), V(0, 0.75, 0.66))
       : aim(UPY(), FRONT(), V(0, kind === 'oboe' ? 0.8 : 0.73, kind === 'oboe' ? -0.6 : -0.68), V(0, 0.66, 0.75));
-    const held = blow(c, inst, V(0, mouth, flute ? 0.9 : 0), rot, k);
+    const held = blow(c, inst, V(...u.mouth), rot, k);
     if (flute) {
-      c.spec.armL = { palm: held.at(0, mouth - 9.5, -0.8), dir: V(-0.15, 0.5, 0.85), nrm: V(-0.75, 0.55, -0.35), pole: V(0.35, -1, 0.45), grip: 'keys' };
-      c.spec.armR = { palm: held.at(0, mouth - 16, -1), dir: V(0.15, 0.3, 0.95), nrm: V(0.2, -0.3, 0.93), pole: V(-1, -0.55, -0.1), grip: 'keys' };
+      c.spec.armL = { palm: held.at(...u.hands.L), dir: V(-0.15, 0.5, 0.85), nrm: V(-0.75, 0.55, -0.35), pole: V(0.35, -1, 0.45), grip: 'keys' };
+      c.spec.armR = { palm: held.at(...u.hands.R), dir: V(0.15, 0.3, 0.95), nrm: V(0.2, -0.3, 0.93), pole: V(-1, -0.55, -0.1), grip: 'keys' };
       c.spec.look = -0.12;
       c.spec.turn = -0.06;
       c.spec.cock = 0.07;
     } else {
-      c.spec.armL = { palm: held.at(1.0, L * 0.64, -0.3), dir: held.dir(-1, 0, 0.55), nrm: held.dir(-1, 0, -0.15), pole: V(0.9, -0.9, -0.1), grip: 'keys' };
-      c.spec.armR = { palm: held.at(-1.0, L * 0.33, -0.3), dir: held.dir(1, 0, 0.55), nrm: held.dir(1, 0, -0.15), pole: V(-0.9, -0.9, -0.1), grip: 'keys' };
+      c.spec.armL = { palm: held.at(...u.hands.L), dir: held.dir(-1, 0, 0.55), nrm: held.dir(-1, 0, -0.15), pole: V(0.9, -0.9, -0.1), grip: 'keys' };
+      c.spec.armR = { palm: held.at(...u.hands.R), dir: held.dir(1, 0, 0.55), nrm: held.dir(1, 0, -0.15), pole: V(-0.9, -0.9, -0.1), grip: 'keys' };
       c.spec.nod = 0.1;
     }
     figure(c);
@@ -990,22 +1000,19 @@
 
   // the boot beside the right hip, the wing joint leaning across to the lips on its bocal
   POSES.bassoon = (c) => {
-    const { k, B, g } = c;
-    const op = S.orchParts;
+    const { k } = c;
+    const wp = S.windParts;
     if (c.stance !== 'stand') lap(c);
-    if (!op) return figure(c);
-    const L = 52;
-    const inst = op.windBody('bassoon', L, 0.8);
-    const reed = V(-2.3, L * 0.7, 5.6);
+    if (!wp) return figure(c);
+    const inst = wp.windBody('bassoon');
+    const u = inst.userData;
     const rot = aim(UPY(), FRONT(), V(0.42, 0.89, 0.16), V(-0.1, 0, -1));
-    const held = blow(c, inst, reed, rot, k);
-    c.spec.armL = { palm: held.at(-1.8, L * 0.55, -0.4), dir: held.dir(1, 0.15, 0.35), nrm: held.dir(1, 0, -0.35), pole: V(1, -0.7, 0.1), grip: 'keys' };
-    c.spec.armR = { palm: held.at(2.6, L * 0.3, -0.2), dir: held.dir(-1, 0.1, 0.45), nrm: held.dir(-1, 0, -0.3), pole: V(-1, -0.45, -0.5), grip: 'keys' };
+    const held = blow(c, inst, V(...u.mouth), rot, k);
+    c.spec.armL = { palm: held.at(...u.hands.L), dir: held.dir(1, 0.15, 0.35), nrm: held.dir(1, 0, -0.35), pole: V(1, -0.7, 0.1), grip: 'keys' };
+    c.spec.armR = { palm: held.at(...u.hands.R), dir: held.dir(-1, 0.1, 0.45), nrm: held.dir(-1, 0, -0.3), pole: V(-1, -0.45, -0.5), grip: 'keys' };
     c.spec.nod = 0.02;
     c.spec.turn = 0.06;
     figure(c);
-    void g;
-    void B;
   };
 
   // French horn: the coils in front of the chest, the bell resting by the right hip with the hand in it
@@ -1157,7 +1164,7 @@
     const B = P.body(bodyKey(r.sex, r.build), k, r.inst === 'vocal' || r.inst === 'choir', r.look.face);
     const astride = ['cello', 'drums', 'sticks', 'harp', 'bassoon'].includes(r.inst);
     const look = r.stance === 'stand' ? r.look : { ...r.look, seated: true, astride };
-    const c = { g: inner, k, B, look, sex: r.sex, build: r.build, inst: r.inst, stance: r.stance, move: r.move, type: r.type, chairCol: o.chairCol, noRig: r.noRig, kbTop: o.kbTop, atStand: o.atStand };
+    const c = { g: inner, k, B, look, sex: r.sex, build: r.build, inst: r.inst, stance: r.stance, move: r.move, type: r.type, chairCol: o.chairCol, noRig: r.noRig, kbTop: o.kbTop, atStand: o.atStand, sax: o.sax };
     c.spec = base(c);
     // chairs and wheelchairs for poses that don't bring their own seat
     const ownSeat = ['cello', 'keys', 'drums', 'sticks', 'hurdy', 'dulcimer', 'harp', 'pianist'].includes(r.inst);
