@@ -241,6 +241,142 @@
     },
   });
 
+  /* ------------------------------------------------ patch leads */
+
+  // A patch lead lying flat, true to size: XLR ('xf' female, 'xm' male) or
+  // 1/4" jack ('ts', 'trs') at each end, two connectors at an end for a Y or
+  // twin lead. The top of the plan drawing (-z) is the first of o.ends.
+  S.define('patchlead', {
+    build(g, o, w, h, d) {
+      const ends = o.ends || ['xf', 'xm'];
+      const topN = o.topN || 1, botN = o.botN || 1;
+      const rubber = std(0x151517, 0.6, 0, { key: 'leadRubber' });
+      const boot = std(0x0b0b0c, 0.82, 0, { key: 'leadBoot' });
+      const nickel = std(0xbfc3c9, 0.3, 0.88, { key: 'leadNickel' });
+      const hole = std(0x040404, 0.9, 0, { key: 'leadHole' });
+      const cr = 0.115;
+      // a round section lying along z, from z0 (radius r0) to z1 (radius r1)
+      const along = (x, y, z0, z1, r0, r1, mat) => {
+        const m = add(g, new T.CylinderGeometry(r1, r0, Math.abs(z1 - z0), 20), mat, x, y, (z0 + z1) / 2);
+        m.rotation.x = z1 > z0 ? PI / 2 : -PI / 2;
+        return m;
+      };
+      const disc = (x, y, z, r, mat, dir) => {
+        const m = add(g, new T.CircleGeometry(r, 20), mat, x, y, z);
+        if (dir < 0) m.rotation.y = PI;
+        return m;
+      };
+      // one connector with its tip at z and pointing along dir; returns where
+      // the cable leaves it
+      const plug = (type, x, z, dir) => {
+        const at = (back) => z - dir * back;
+        if (type === 'xf' || type === 'xm') {
+          const y = 0.38;
+          along(x, y, at(1.9), at(0), 0.37, 0.37, nickel);
+          along(x, y, at(2.15), at(1.9), 0.33, 0.37, nickel);
+          along(x, y, at(3.1), at(2.15), 0.17, 0.33, boot);
+          [2.35, 2.55].forEach((k) => along(x, y, at(k + 0.05), at(k), 0.3, 0.3, boot));
+          if (type === 'xf') {
+            // socket face with its three holes, and the latch tab on top
+            disc(x, y, z + dir * 0.005, 0.3, hole, dir);
+            [[-0.13, 0.05], [0.13, 0.05], [0, -0.13]].forEach(([px, py]) => {
+              const ring = add(g, new T.TorusGeometry(0.065, 0.018, 6, 14), nickel, x + px, y + py, z + dir * 0.012);
+              ring.rotation.y = dir < 0 ? PI : 0;
+            });
+            box(g, 0.2, 0.08, 0.55, nickel, x, y + 0.39, at(0.55));
+          } else {
+            // open shell with three pins standing inside it
+            disc(x, y, z + dir * 0.004, 0.3, hole, dir);
+            add(g, new T.TorusGeometry(0.33, 0.04, 8, 28), nickel, x, y, z + dir * 0.02);
+            [[-0.13, 0.05], [0.13, 0.05], [0, -0.13]].forEach(([px, py]) => rod(g, [x + px, y + py, z], [x + px, y + py, z + dir * 0.09], 0.05, nickel, 8));
+          }
+          return new T.Vector3(x, y, at(3.05));
+        }
+        const y = 0.3;
+        // tip, sleeve and the insulating ring or rings of a jack
+        sphere(g, 0.12, nickel, x, y, at(0.12), 12);
+        along(x, y, at(0.3), at(0.14), 0.085, 0.11, nickel);
+        along(x, y, at(1.25), at(0.3), 0.125, 0.125, nickel);
+        (type === 'trs' ? [0.36, 0.66] : [0.36]).forEach((k) => along(x, y, at(k + 0.09), at(k), 0.132, 0.132, hole));
+        along(x, y, at(1.38), at(1.25), 0.3, 0.2, nickel);
+        along(x, y, at(2.5), at(1.38), 0.29, 0.29, nickel);
+        along(x, y, at(3.2), at(2.5), 0.15, 0.25, boot);
+        return new T.Vector3(x, y, at(3.15));
+      };
+      const lead = (pts) => add(g, new T.TubeGeometry(new T.CatmullRomCurve3(pts), 48, cr, 8), rubber);
+      const V = (x, y, z) => new T.Vector3(x, y, z);
+      const spread = Math.max(0, w / 2 - 0.65);
+      const xs = (n) => (n === 2 ? [-spread, spread] : [0]);
+      const a = xs(topN).map((x) => plug(ends[0], x, -d / 2 + 0.02, -1));
+      const b = xs(botN).map((x) => plug(ends[1], x, d / 2 - 0.1, 1));
+      const wave = 0.17;
+      if (topN === botN && a.length === 1) {
+        const p = a[0], q = b[0];
+        lead([p, V(0, cr * 1.6, p.z + 0.6), V(wave, cr, -0.9), V(-wave, cr, 0.9), V(0, cr * 1.6, q.z - 0.6), q]);
+      } else if (topN === botN) {
+        // a twin lead: the two cables are bonded along the middle and part
+        // near the ends
+        a.forEach((p, i) => {
+          const q = b[i], side = i ? 1 : -1, x = side * cr;
+          lead([p, V(p.x, cr * 1.6, p.z + 0.5), V(x, cr, -1.3), V(x + wave / 2, cr, 0), V(x, cr, 1.3), V(q.x, cr * 1.6, q.z - 0.5), q]);
+        });
+        [-1.4, 1.4].forEach((z) => along(0, cr, z - 0.2, z + 0.2, cr * 2.2, cr * 2.2, boot));
+      } else {
+        // a Y lead: two tails into a moulded split, one lead out of it
+        const two = a.length > 1 ? a : b, one = a.length > 1 ? b[0] : a[0];
+        const toward = Math.sign(one.z), zs = -toward * 0.7;
+        along(0, 0.2, zs - 0.4, zs + 0.4, 0.24, 0.24, boot);
+        two.forEach((p) => lead([p, V(p.x, cr * 1.6, p.z + toward * 0.5), V(p.x * 0.55, cr, zs - toward * 1), V(0, 0.2, zs - toward * 0.35)]));
+        lead([V(0, 0.2, zs + toward * 0.35), V(wave, cr, zs + toward * 1.3), V(-wave, cr, one.z - toward * 1.1), V(0, cr * 1.6, one.z - toward * 0.5), one]);
+      }
+      // the yellow band marks the phantom powered lead
+      if (o.powered) along(wave * 0.4, cr, -0.55, 0.05, cr * 1.5, cr * 1.5, std(0xf2c21b, 0.45, 0, { key: 'leadYellow' }));
+    },
+  });
+
+  // The connector plate on a lectern or wall: VGA, S-Video, HDMI, component
+  // and composite sockets
+  S.define('portplate', {
+    build(g, o, w, h, d) {
+      boxB(g, w, h * 0.7, d, std(0x2b2d31, 0.45, 0.6, { key: 'portPlate' }), 0, 0, 0);
+      paintedPlate(g, w * 0.95, d * 0.9, 'portFace', 256, (c, W, H) => {
+        c.fillStyle = '#c9ccd2';
+        c.fillRect(0, 0, W, H);
+        const cy = H * 0.52, cell = W / 5;
+        const shape = (col, pts) => {
+          c.fillStyle = col;
+          c.beginPath();
+          pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+          c.closePath();
+          c.fill();
+        };
+        const dot = (x, y, r, col) => {
+          c.fillStyle = col;
+          c.beginPath();
+          c.arc(x, y, r, 0, PI * 2);
+          c.fill();
+        };
+        const trap = (i, ww, hh, col) => {
+          const x = cell * (i + 0.5);
+          shape(col, [[x - ww / 2, cy - hh / 2], [x + ww / 2, cy - hh / 2], [x + ww * 0.38, cy + hh / 2], [x - ww * 0.38, cy + hh / 2]]);
+        };
+        trap(0, cell * 0.86, H * 0.34, '#1f4fa8'); // VGA
+        for (let row = 0; row < 3; row++) for (let k = 0; k < 5; k++) dot(cell * 0.24 + k * cell * 0.13, cy - H * 0.09 + row * H * 0.09, H * 0.022, '#05070c');
+        dot(cell * 1.5, cy, H * 0.19, '#15161a'); // S-Video
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([px, py]) => dot(cell * 1.5 + px * H * 0.075, cy + py * H * 0.07, H * 0.028, '#9aa0aa'));
+        trap(2, cell * 0.82, H * 0.24, '#111216'); // HDMI
+        c.fillStyle = '#b9902f';
+        c.fillRect(cell * 2.24, cy - H * 0.025, cell * 0.52, H * 0.04);
+        ['#2a9d46', '#2160c4', '#c8332b'].forEach((col, i) => {
+          dot(cell * 3.5, H * (0.22 + i * 0.3), H * 0.12, col); // component
+          dot(cell * 3.5, H * (0.22 + i * 0.3), H * 0.045, '#08090b');
+        });
+        dot(cell * 4.5, cy, H * 0.17, '#e2b81f'); // composite
+        dot(cell * 4.5, cy, H * 0.06, '#08090b');
+      }, 0, h * 0.7 + 0.01, 0);
+    },
+  });
+
   /* ------------------------------------------------ DI, power, boxes */
 
   // A steel DI box: the folded shell overhangs the ends to guard the sockets,

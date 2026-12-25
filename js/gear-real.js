@@ -448,6 +448,8 @@
   use('g-drum-shield-1-2-3-panels', 'shield', { n: 3 });
   use('g-gobo-baffle-panel', 'shield', { n: 2 });
   // DI, power, stage boxes, cables
+  Object.values(byId).forEach((it) => it.art === 'cableicon' && use(it.id, 'patchlead', it.o));
+  use('g-vga-s-video-hdmi-component-composite-ports', 'portplate');
   ['di', 'g-di-box-mono'].forEach((id) => use(id, 'dibox'));
   ['di-st', 'g-di-box-stereo'].forEach((id) => use(id, 'dibox', { stereo: true }));
   use('ac-quad', 'powerbox');
