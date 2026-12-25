@@ -12,7 +12,7 @@
   const S = window.SP && window.SP.models;
   if (!S) return;
   const T = window.THREE;
-  const { std, MAT, add, box, boxB, cyl, rod, sphere, rbox, paintedPlate, canvasTex, M, rng } = S.util;
+  const { std, MAT, add, box, boxB, cyl, rod, sphere, rbox, paintedPlate, canvasTex, M, rng, lathe } = S.util;
   const PI = Math.PI;
 
   const polish = () => std(0x0a0a0b, 0.12, 0.15, { key: 'pianoBlack' });
@@ -124,6 +124,14 @@
         if (end < 8) continue;
         box(g, 0.16, 0.1, end - 5, strM, x, caseY + 5, zKey - 5 - (end - 5) / 2 + 0);
       }
+      // dampers in a row behind the fallboard, and the frame's bars
+      const damp = std(0x17130f, 0.6, 0, { key: 'damper' });
+      for (let i = 0; i < 26; i++) box(g, (w - 9) / 34, 0.6, 1.1, damp, -w / 2 + 3.6 + i * ((w - 12) / 25), caseY + 5.3, zKey - 7.5);
+      const bar = std(0xa57b32, 0.32, 0.8, { key: 'grandBar' });
+      [-0.3, -0.08, 0.16].forEach((f) => {
+        const end = reach(w * f);
+        if (end > 12) box(g, 1.4, 0.5, end - 8, bar, w * f, caseY + 5.2, zKey - 8 - (end - 8) / 2);
+      });
       // lid: hinged on the spine, open on its stick unless closed
       const lidMat = M('pianoLidDS', () => new T.MeshStandardMaterial({ color: o.white ? 0xf3f1ea : 0x0a0a0b, roughness: 0.12, metalness: 0.15, side: T.DoubleSide }));
       const lid = new T.Group();
@@ -178,18 +186,6 @@
         boxB(g, 3, 2, d - caseD, mat, sx * (w / 2 - 2.5), 0, kz + (d - caseD) / 2);
       });
       [-1.6, 0, 1.6].forEach((x) => boxB(g, 0.8, 0.5, 3, MAT.brushed(), x, 2.5, kz + 1.4));
-    },
-  });
-
-  /* ------------------------------------------------------------- bench */
-
-  S.define('bench', {
-    build(g, o, w, h, d) {
-      const mat = polish();
-      rbox(g, w, 2.6, d, 0.6, std(0x111111, 0.85, 0, { key: 'benchPad' }), 0, h - 1.3, 0);
-      boxB(g, w - 1, 2.2, d - 1, mat, 0, h - 4.8, 0);
-      [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => boxB(g, 1.6, h - 4.8, 1.6, mat, sx * (w / 2 - 1.5), 0, sz * (d / 2 - 1.5))));
-      if (o.adjust) [-1, 1].forEach((sx) => cyl(g, 1, 1, 0.8, MAT.chrome(), sx * (w / 2 + 0.2), h - 4, 0).rotation.z = PI / 2);
     },
   });
 
@@ -297,6 +293,148 @@
     },
   });
 
+  /* ------------------------------------ harpsichord, Mellotron, monosynth */
+
+  // single case, two manuals, lid open on its stick, on a turned-leg stand
+  function harpsichord(g, w, h, d) {
+    const paint = std(0x24453b, 0.42, 0.05, { key: 'harpPaint' });
+    const gilt = std(0xc09a4c, 0.32, 0.85, { key: 'harpGilt' });
+    const cream = std(0xe3d8b8, 0.6, 0, { key: 'harpCream' });
+    const kd = 9, L = d - kd, zKey = d / 2 - kd;
+    const caseH = 9, caseY = h - caseH - 1;
+    // the wing outline: straight spine on the left, angled tail, long bentside
+    const wing = (inset = 0, path) => {
+      const s = path || new T.Shape();
+      const x0 = -w / 2 + inset, x1 = w / 2 - inset, y0 = inset, y1 = L - inset;
+      s.moveTo(x0, y0);
+      s.lineTo(x0, y1 - 1.5);
+      s.lineTo(x0 + w * 0.22, y1);
+      s.bezierCurveTo(x0 + w * 0.42, y1 - L * 0.06, x0 + w * 0.44, L * 0.66, x1 - w * 0.2, L * 0.48);
+      s.bezierCurveTo(x1 - w * 0.06, L * 0.36, x1, L * 0.3, x1, L * 0.2);
+      s.lineTo(x1, y0);
+      s.lineTo(x0, y0);
+      return s;
+    };
+    const both = (m) => M(m.uuid + '|ds', () => {
+      const c = m.clone();
+      c.side = T.DoubleSide;
+      return c;
+    });
+    const rim = wing();
+    rim.holes.push(wing(1, new T.Path()));
+    const geo = new T.ExtrudeGeometry(rim, { depth: caseH, bevelEnabled: false, curveSegments: 24 });
+    geo.rotateX(-PI / 2);
+    add(g, geo, both(paint), 0, caseY, zKey);
+    flat(g, wing(), both(paint), 0, caseY + 0.05, zKey);
+    flat(g, wing(0.9), both(std(0xd8b476, 0.5, 0, { key: 'harpBoard' })), 0, caseY + caseH * 0.62, zKey);
+    // gilt moulding round the top edge
+    const rimPts = wing(0.5).getPoints(20).map((p) => new T.Vector3(p.x, caseY + caseH, zKey - p.y));
+    add(g, new T.TubeGeometry(new T.CatmullRomCurve3(rimPts, true, 'catmullrom', 0.02), 300, 0.28, 8, true), gilt);
+    // rose, bridge and strings
+    const sy = caseY + caseH * 0.62;
+    const ring = new T.Mesh(new T.RingGeometry(1.2, 2.2, 32), gilt);
+    ring.rotation.x = -PI / 2;
+    ring.position.set(w * 0.06, sy + 0.05, zKey - L * 0.3);
+    g.add(ring);
+    const bridge = new T.CatmullRomCurve3([[-w / 2 + 5, L * 0.86], [-w * 0.2, L * 0.6], [w * 0.05, L * 0.4], [w / 2 - 5, L * 0.2]].map(([x, y]) => new T.Vector3(x, sy + 0.5, zKey - y)));
+    add(g, new T.TubeGeometry(bridge, 60, 0.3, 8, false), std(0x6a3a18, 0.45, 0, { key: 'harpBridge' }));
+    const pts = bridge.getPoints(200);
+    const strM = std(0xd9c58a, 0.3, 0.9, { key: 'harpString' });
+    for (let i = 0; i < 34; i++) {
+      const x = -w / 2 + 4.6 + (i * (w - 10)) / 33;
+      const at = pts.reduce((best, p) => (Math.abs(p.x - x) < Math.abs(best.x - x) ? p : best), pts[0]);
+      const len = zKey - 3 - (at.z - 2);
+      if (len > 2) add(g, new T.BoxGeometry(0.07, 0.05, len), strM, x, sy + 0.9, zKey - 3 - len / 2);
+    }
+    boxB(g, w - 2.4, 1.4, 1.6, std(0x3a2008, 0.4, 0, { key: 'harpRail' }), 0, caseY + caseH - 1.6, zKey - 2.2); // jack rail
+    // lid: painted inside, gilt edged, hinged on the spine
+    const lid = new T.Group();
+    lid.position.set(-w / 2, caseY + caseH + 0.25, zKey);
+    g.add(lid);
+    flat(lid, wing(), paint, w / 2, 0.15, 0);
+    const under = M('harpUnder', () => new T.MeshStandardMaterial({ color: 0xe3d8b8, roughness: 0.6, side: T.BackSide }));
+    flat(lid, wing(), under, w / 2, 0, 0);
+    const lidPts = wing(1.6).getPoints(20).map((p) => new T.Vector3(p.x + w / 2, -0.05, -p.y));
+    add(lid, new T.TubeGeometry(new T.CatmullRomCurve3(lidPts, true, 'catmullrom', 0.02), 300, 0.22, 6, true), gilt);
+    const ang = 0.8;
+    lid.rotation.z = ang;
+    const reach = w * 0.66;
+    rod(g, [w * 0.18, caseY + caseH, zKey - L * 0.28], [-w / 2 + reach * Math.cos(ang), caseY + caseH + reach * Math.sin(ang), zKey - L * 0.28], 0.35, paint);
+    // two manuals between painted cheeks, and the name board
+    boxB(g, w, 2.2, kd, paint, 0, caseY, zKey + kd / 2);
+    [-1, 1].forEach((sx) => boxB(g, 2.2, 6, kd - 1, paint, sx * (w / 2 - 1.1), caseY + 2.2, zKey + (kd - 1) / 2));
+    keyRow(g, 0, w - 4.8, caseY + 2.2, d / 2 - 0.5, 61, 5, { wl: 4.6, bl: 2.9 });
+    boxB(g, w - 4.6, 2, 4.4, paint, 0, caseY + 2.2, zKey + 2.2);
+    keyRow(g, 0, w - 4.8, caseY + 4.2, zKey + 4.6, 61, 5, { wl: 4.6, bl: 2.9 });
+    boxB(g, w - 4.4, 2.4, 0.5, cream, 0, caseY + 4.6, zKey + 0.1);
+    // music rack
+    [-0.22, 0.22].forEach((f) => rod(g, [w * f, caseY + caseH, zKey - 0.8], [w * f, caseY + caseH + 8, zKey - 2.6], 0.25, gilt));
+    boxB(g, w * 0.5, 0.6, 0.5, paint, 0, caseY + caseH + 7.6, zKey - 2.55);
+    boxB(g, w * 0.5, 0.5, 1.4, paint, 0, caseY + caseH + 0.6, zKey - 1.2);
+    // turned legs on a stretcher frame
+    const turned = [[0, 0], [1.3, 0], [1.3, 1], [0.7, 1.8], [0.7, 3.6], [1.25, 4.2], [1.25, 5.6], [0.75, 6.4], [1.05, caseY * 0.45], [0.65, caseY * 0.7], [1.3, caseY * 0.88], [1.15, caseY], [0, caseY]];
+    const legs = [[-w / 2 + 2.2, d / 2 - 2.6], [w / 2 - 2.2, d / 2 - 2.6], [-w / 2 + 2.2, zKey - L * 0.42], [w / 2 - 2.6, zKey - L * 0.16], [-w / 2 + 3.4, zKey - L * 0.9]];
+    legs.forEach(([x, z]) => lathe(g, turned, paint, x, 0, z, 20));
+    [[0, 1], [0, 2], [2, 4], [1, 3], [3, 4]].forEach(([a, b]) => rod(g, [legs[a][0], 4.9, legs[a][1]], [legs[b][0], 4.9, legs[b][1]], 0.55, paint));
+  }
+
+  // a white tape-replay keyboard in its cabinet
+  function mellotron(g, w, h, d) {
+    const white = std(0xece8dc, 0.42, 0.02, { key: 'melloBody' });
+    const dark = std(0x161618, 0.45, 0.2, { key: 'melloPanel' });
+    const bed = h - 8;
+    boxB(g, w - 2, 2.2, d - 2, dark, 0, 0, 0); // plinth
+    rbox(g, w, bed - 2.2, d, 0.9, white, 0, 2.2 + (bed - 2.2) / 2, 0);
+    keyRow(g, 0, w - 7, bed, d / 2 - 0.6, 35, 7);
+    [-1, 1].forEach((sx) => rbox(g, 3, 2.6, d * 0.42, 0.6, white, sx * (w / 2 - 1.5), bed + 1.3, d / 2 - d * 0.21));
+    // the raised back with the controls along its front
+    const bd = d * 0.56;
+    rbox(g, w, 8, bd, 1, white, 0, bed + 4, -d / 2 + bd / 2);
+    const front = -d / 2 + bd;
+    boxB(g, w - 4, 3.6, 0.3, dark, 0, bed + 2.8, front + 0.05);
+    [-0.34, -0.22, -0.1, 0.26].forEach((f, i) => {
+      const k = cyl(g, i === 3 ? 1.25 : 0.8, i === 3 ? 1.35 : 0.9, 1, std(0x0b0b0c, 0.35, 0.2, { key: 'melloKnob' }), w * f, bed + 4.1, front + 0.65, 24);
+      k.rotation.x = PI / 2;
+      boxB(g, 0.12, 0.7, 0.06, white, w * f, bed + 4.8, front + 1.2);
+    });
+    boxB(g, 3.4, 1, 0.1, MAT.brushed(), w * 0.06, bed + 4, front + 0.25);
+    for (let i = 0; i < 9; i++) boxB(g, w * 0.5, 0.25, 0.1, dark, 0, 7 + i * 1.3, -d / 2 - 0.02);
+  }
+
+  // a small analogue synth: wooden cheeks and a tilted panel full of knobs
+  function monosynth(g, w, h, d) {
+    const wd = wood(0x7a4524, 'cheek');
+    const dark = std(0x141416, 0.42, 0.2, { key: 'monoCase' });
+    const base = 2.4, pw = w - 3, pd = d * 0.46;
+    boxB(g, w - 2.4, base, d, dark, 0, 0, 0);
+    [-1, 1].forEach((sx) => rbox(g, 1.4, base + 1.4, d, 0.4, wd, sx * (w / 2 - 0.7), (base + 1.4) / 2, 0));
+    const kl = Math.min(6, d - pd - 0.6);
+    keyRow(g, 1.6, pw - 3.4, base, d / 2 - 0.3, 37, 5, { wl: kl, bl: kl * 0.62 });
+    [0, 1].forEach((i) => {
+      const wh = cyl(g, 1.15, 1.15, 0.55, std(0x0d0d0e, 0.5, 0.1, { key: 'monoWheel' }), -pw / 2 + 0.8 + i * 1.35, base - 0.7, d / 2 - kl * 0.55, 24);
+      wh.rotation.z = PI / 2;
+    });
+    const panel = new T.Group();
+    panel.position.set(0, base + 0.3, d / 2 - kl - 0.7);
+    panel.rotation.x = 0.62; // the back edge lifts
+    g.add(panel);
+    boxB(panel, pw, 0.5, pd, dark, 0, -0.5, -pd / 2);
+    const knob = std(0x0a0a0b, 0.3, 0.25, { key: 'monoKnob' });
+    const white = std(0xf0f0ee, 0.4, 0, { key: 'kbLine' });
+    const r = rng(3);
+    for (let row = 0; row < 3; row++) {
+      for (let i = 0; i < 11; i++) {
+        if ((i === 4 || i === 8) && row === 2) continue;
+        const x = -pw / 2 + 1.3 + (i * (pw - 2.6)) / 10, z = -pd + 1.1 + row * ((pd - 2) / 2);
+        cyl(panel, 0.42, 0.52, 0.6, knob, x, 0, z, 20);
+        const a = r() * 4.4 - 2.2;
+        const mark = boxB(panel, 0.07, 0.02, 0.42, white, x - Math.sin(a) * 0.22, 0.61, z - Math.cos(a) * 0.22);
+        mark.rotation.y = a;
+      }
+    }
+    [4, 8].forEach((i, k) => boxB(panel, 0.9, 0.45, 0.55, std(k ? 0xd96f2b : 0xe8e8e4, 0.4, 0, { key: 'monoSw' + k }), -pw / 2 + 1.3 + (i * (pw - 2.6)) / 10, 0, -1));
+  }
+
   /* --------------------------------------------------- electric pianos */
 
   function chromeLegs(g, w, d, top, splay = 0.12) {
@@ -316,31 +454,14 @@
       const st = o.style || 'ep';
       if (st === 'celesta') return S.registry.upright.build(g, { wood: true, keys: 49 }, w, h, d);
       const legs = o.legs !== false && h > 14;
-      const caseH = st === 'mono' ? Math.min(h, 5) : st === 'mello' ? h : st === 'harpsi' ? 10 : 7;
-      const top = legs && st !== 'mello' ? h - caseH : 0;
-      if (st === 'mello') {
-        const body = std(0xe9e3d4, 0.5, 0, { key: 'melloBody' });
-        boxB(g, w, h - 6, d, wood(0x6b3c1c, 'mello'), 0, 0, 0);
-        boxB(g, w, 6, d * 0.55, body, 0, h - 6, -d / 2 + d * 0.275);
-        keyRow(g, 0, w - 6, h - 6, d / 2 - 0.3, 35, 7);
-        [-1, 1].forEach((sx) => boxB(g, 2.4, 2.5, d * 0.45, body, sx * (w / 2 - 1.2), h - 6, d / 2 - d * 0.225));
-        return;
-      }
-      if (st === 'harpsi') {
-        const m = wood(0x6a3a18, 'harpsi');
-        const geo = new T.ExtrudeGeometry(grandShape(w, d - 6), { depth: caseH, bevelEnabled: false, curveSegments: 16 });
-        geo.rotateX(-PI / 2);
-        add(g, geo, m, 0, top, d / 2 - 6);
-        boxB(g, w, 2, 7, m, 0, top + 1, d / 2 - 3.5);
-        keyRow(g, 0, w - 4, top + 3, d / 2 - 0.4, 61, 5, { reversed: true, wl: 4.5 });
-        keyRow(g, 0, w - 4, top + 5.2, d / 2 - 4, 61, 5, { reversed: true, wl: 3.6 });
-        // turned legs
-        [[-w / 2 + 3, d / 2 - 4], [w / 2 - 3, d / 2 - 4], [-w / 2 + 3, -d * 0.2], [w * 0.1, -d * 0.4]].forEach(([x, z]) => cyl(g, 1.2, 1, top, m, x, 0, z, 12));
-        return;
-      }
-      const caseMat = st === 'wurli' ? std(o.color || 0xd8c9a8, 0.45, 0, { key: 'wurli' + (o.color || '') }) : st === 'combo' ? std(0x1a1a1a, 0.5) : st === 'mono' ? std(0x161616, 0.4) : tolex();
-      const keys = { ep: 73, wurli: 64, clav: 60, combo: 44, mono: 37 }[st];
-      const first = { ep: 4, wurli: 9, clav: 5, combo: 5, mono: 0 }[st];
+      const caseH = 7;
+      const top = legs ? h - caseH : 0;
+      if (st === 'mello') return mellotron(g, w, h, d);
+      if (st === 'harpsi') return harpsichord(g, w, h, d);
+      if (st === 'mono') return monosynth(g, w, h, d);
+      const caseMat = st === 'wurli' ? std(o.color || 0xd8c9a8, 0.45, 0, { key: 'wurli' + (o.color || '') }) : st === 'combo' ? std(0x1a1a1a, 0.5) : tolex();
+      const keys = { ep: 73, wurli: 64, clav: 60, combo: 44 }[st];
+      const first = { ep: 4, wurli: 9, clav: 5, combo: 5 }[st];
       const kd = Math.min(7, d * 0.45);
       // lower case
       if (st === 'wurli') {
@@ -361,18 +482,11 @@
         boxB(g, w, caseH * 0.45, panD, caseMat, 0, top + caseH * 0.55, -d / 2 + panD / 2);
         const lid = boxB(g, w, 0.6, panD, caseMat, 0, top + caseH, -d / 2 + 0.6);
         lid.rotation.x = -0.15;
-      } else if (st === 'mono') {
-        boxB(g, w - 3, caseH * 0.45, panD, std(0x1b1b1b, 0.4), 0, top + caseH * 0.55, -d / 2 + panD / 2);
-        [-1, 1].forEach((sx) => boxB(g, 1.4, caseH + 0.8, d, wood(0x7a4524, 'cheek'), sx * (w / 2 - 0.7), top, 0));
-        const r = rng(3);
-        for (let i = 0; i < 22; i++) cyl(g, 0.45, 0.5, 0.8, std(0x0d0d0d, 0.4), -w / 2 + 3 + (i % 11) * ((w - 6) / 10), top + caseH, -d / 2 + 1.6 + Math.floor(i / 11) * (panD * 0.45) + r(), 12);
       } else {
         rbox(g, w, caseH * 0.6, panD, 1.6, caseMat, 0, top + caseH * 0.85, -d / 2 + panD / 2);
         [-1, 1].forEach((sx) => rbox(g, 2, caseH * 0.4, d - panD + 1, 0.8, caseMat, sx * (w / 2 - 1), top + caseH * 0.7, d / 2 - (d - panD) / 2));
       }
-      const kw = w - (st === 'mono' ? 8 : 5);
-      keyRow(g, st === 'mono' ? 2 : 0, kw, top + caseH * 0.55, d / 2 - 0.3, keys, first, { reversed: st === 'combo', wl: Math.min(5.6, kd) });
-      if (st === 'mono') [0.9, 2.3].forEach((x) => (cyl(g, 1.1, 1.1, 0.6, std(0x111111, 0.6), -w / 2 + 2.4 + x, top + caseH * 0.55 + 0.4, d / 2 - 2.8).rotation.z = PI / 2));
+      keyRow(g, 0, w - 5, top + caseH * 0.55, d / 2 - 0.3, keys, first, { reversed: st === 'combo', wl: Math.min(5.6, kd) });
       if (legs) {
         if (st === 'combo') {
           // chrome Z-stand
@@ -389,7 +503,7 @@
           boxB(g, w - 3, top * 0.6, 0.2, std(0x6f6a5c, 0.9, 0, { key: 'cloth' }), 0, top * 0.2, d / 2 + 0.05);
           [-1, 1].forEach((sx) => boxB(g, 1.4, top, d, std(0x111111, 0.6), sx * (w / 2 - 0.7), 0, 0));
         } else chromeLegs(g, w, d, top);
-        if (st !== 'mono' && st !== 'combo') boxB(g, 3, 1.4, 4.5, std(0x111111, 0.5), w * 0.1, 0, d / 2 + 4); // sustain pedal
+        if (st !== 'combo') boxB(g, 3, 1.4, 4.5, std(0x111111, 0.5), w * 0.1, 0, d / 2 + 4); // sustain pedal
       }
     },
   });

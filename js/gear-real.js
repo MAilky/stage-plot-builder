@@ -104,7 +104,7 @@
   R('nord-stage-73', 'Nord Stage 4 73 on X-stand', 'keyboard', mm(1069), mm(349), 41, { nord: true, keys: 73, hk: mm(121) }, { art: 'keyboard', o: { whites: 43 }, ...IN(['Keys L', 'DI', ''], ['Keys R', 'DI', '']) });
   R('nord-electro-73', 'Nord Electro 73 on X-stand', 'keyboard', mm(1052), mm(309), 40, { nord: true, keys: 73, hk: mm(98) }, { art: 'keyboard', o: { whites: 43 }, ...IN(['Keys L', 'DI', ''], ['Keys R', 'DI', '']) });
   R('nord-double', 'Nord Stage 4 88 + Nord Electro 73, two-tier stand', 'keyboard2', mm(1282), 28, 50, { nord: true, keys: 88, top: { keys: 73 } }, { art: 'keyboard', o: { whites: 52 }, ...IN(['Keys 1 L', 'DI', ''], ['Keys 1 R', 'DI', ''], ['Keys 2 L', 'DI', ''], ['Keys 2 R', 'DI', '']) });
-  R('synth-61', 'Synth 61-key (black) on X-stand', 'keyboard', 38.5, 13, 40, { keys: 61 }, { art: 'keyboard', o: { whites: 36 }, ...IN(['Synth L', 'DI', ''], ['Synth R', 'DI', '']) });
+  R('synth-61', 'Synth 61-key (black) on X-stand', 'keyboard', 38.5, 13, 40, { keys: 61, style: 'synth' }, { art: 'keyboard', o: { whites: 36 }, ...IN(['Synth L', 'DI', ''], ['Synth R', 'DI', '']) });
 
   C('Mics & Stands');
   R('km210', 'Vocal mic on K&M 210/9 boom stand', 'micstand', 30, 34, 60, { mic: 'dyn' }, { art: 'mic', ...IN(['Vocal', 'Dynamic', 'Tall boom']) });
@@ -363,16 +363,16 @@
   ['djembe', 'Djembe'].forEach((id) => use(id, 'djembe'));
 
   // keyboards: generic black boards, on an X-stand at playing height
-  [['kb-88', 88], ['kb-76', 76], ['kb-61', 61], ['kb-49', 49]].forEach(([id, keys]) => {
+  [['kb-88', 88, 'work'], ['kb-76', 76, 'work'], ['kb-61', 61, 'arranger'], ['kb-49', 49, 'synth']].forEach(([id, keys, style]) => {
     const d = byId[id];
-    if (d) use(id, 'keyboard', { keys, hk: d.h }, { h: 36 + d.h });
+    if (d) use(id, 'keyboard', { keys, style, hk: d.h }, { h: 36 + d.h });
   });
-  use('Keyboard on single stand', 'keyboard', { keys: 88, hk: 5 });
-  use('Keyboard - no stand', 'keyboard', { keys: 88, stand: false });
+  use('Keyboard on single stand', 'keyboard', { keys: 88, style: 'arranger', hk: 5 });
+  use('Keyboard - no stand', 'keyboard', { keys: 88, style: 'arranger', stand: false });
   use('Stage piano 88-key', 'keyboard', { keys: 88, stand: false, nord: true });
-  use('Workstation synth 88-key', 'keyboard', { keys: 88, stand: false });
-  use('Controller keyboard 61-key', 'keyboard', { keys: 61, stand: false });
-  use('Keyboards double tier', 'keyboard2', { keys: 88, top: { keys: 61 } });
+  use('Workstation synth 88-key', 'keyboard', { keys: 88, style: 'work', stand: false });
+  use('Controller keyboard 61-key', 'keyboard', { keys: 61, style: 'ctrl', stand: false });
+  use('Keyboards double tier', 'keyboard2', { keys: 88, style: 'work', top: { keys: 61, style: 'synth' } });
 
   use('mic-boom', 'micstand', { mic: 'dyn' });
   use('mic-straight', 'micstand', { base: 'round', boom: false });
@@ -477,7 +477,7 @@
   use('g-large-diaphragm-condenser-suspended', 'ldc');
   ['music-stand', 'g-music-stand'].forEach((id) => use(id, 'musicstand'));
   use('g-music-stand-with-lamp', 'musicstand', { lamp: true });
-  use('g-big-band-stand-with-without-chair', 'lectern', { wood: false });
+  use('g-big-band-stand-with-without-chair', 'bigband');
   // DJ and production
   use('dj-controller', 'djcontroller');
   use('dj-table', 'table', { skirt: true });
@@ -588,6 +588,7 @@
     ['gong', 44, 22, 58], ['g-gong', 44, 22, 58], ['glock', 34, 18, 34], ['g-glockenspiel', 34, 18, 34],
     ['congas-2', 32, 18, 40], ['g-conga-double', 32, 18, 40], ['rl-congas', 32, 18, 40],
     ['congas-3', 46, 20, 40], ['rl-congas3', 46, 20, 40], ['g-conga-single', 16, 16, 40],
+    ['g-big-band-stand-with-without-chair', 19, 14, 40],
   ].forEach(([id, w, d, h]) => {
     const def = byId[id] || byId[slug(id)];
     if (!def) return;

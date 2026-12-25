@@ -1,9 +1,9 @@
 /*
- * Furniture, video and venue items: chairs, stools, tables, sofa, lamp, plant,
+ * Furniture, video and venue items: tables, sofa, lamp, plant, font,
  * lectern, laptop, tablet, TV, camera, projector, screens, LED wall, fan,
  * hazer, sandbag, extinguisher, first aid, exit sign, choir risers.
- * Typical real sizes: stacking chair 450 × 520 × 820 mm (seat 450 mm);
- * 6 ft trestle table 1830 × 760 × 740 mm; LED wall tiles 500 × 500 mm.
+ * Seating, stands and the podium are in seating.js.
+ * Typical real sizes: 6 ft trestle table 1830 × 760 × 740 mm; LED wall tiles 500 × 500 mm.
  * Original geometry only.
  */
 (function () {
@@ -13,39 +13,6 @@
   const { std, MAT, add, box, boxB, cyl, rod, sphere, rbox, plane, paintedFace, canvasTex, M, rng, lathe, torus } = S.util;
   const PI = Math.PI;
   const wood = () => (S.pianoParts ? S.pianoParts.woodTex(0x6b4426, 'oak') : std(0x6b4426, 0.5));
-
-  /* ------------------------------------------------------- seating */
-
-  S.define('chair', {
-    build(g, o, w, h, d) {
-      const frame = MAT.satin();
-      const seatH = Math.min(18, h * 0.56);
-      const seat = std(o.color || 0x1d1d1f, 0.7, 0, { key: 'seat' + (o.color || '') });
-      // stacking chair: tubular frame, moulded seat and back; the sitter faces +z
-      rbox(g, w, 1.4, d * 0.85, 0.5, seat, 0, seatH, d * 0.05);
-      [-1, 1].forEach((sx) => {
-        const x = sx * (w / 2 - 1);
-        rod(g, [x, 0.4, d / 2 - 1], [x, seatH, d / 2 - 2], 0.4, frame);
-        rod(g, [x, 0.4, -d / 2 + 1], [x, h - 2, -d / 2 + 2.2], 0.4, frame);
-      });
-      const back = rbox(g, w - 1, 8, 1.2, 0.5, seat, 0, h - 5, -d / 2 + 2.4);
-      back.rotation.x = -0.12;
-    },
-  });
-
-  S.define('stool', {
-    build(g, o, w, h, d) {
-      const frame = o.wood ? wood() : MAT.satin();
-      const r = Math.min(w, d) / 2;
-      cyl(g, r * 0.95, r * 0.9, 2.2, std(0x161616, 0.75, 0, { key: 'stoolSeat' }), 0, h - 2.2, 0, 32);
-      for (let i = 0; i < 4; i++) {
-        const a = (i / 4) * PI * 2 + PI / 4;
-        rod(g, [Math.cos(a) * r * 0.55, h - 2.2, Math.sin(a) * r * 0.55], [Math.cos(a) * r, 0.4, Math.sin(a) * r], 0.45, frame);
-      }
-      if (h > 20) S.util.torus(g, r * 0.82, 0.3, frame, 0, h * 0.32, 0);
-      if (o.back) boxB(g, w * 0.7, 8, 1, std(0x161616, 0.75), 0, h, -r * 0.8);
-    },
-  });
 
   // Baptismal font: stone bowl on a turned pedestal
   S.define('font', {
@@ -169,19 +136,6 @@
       if (o.mic) {
         rod(g, [w * 0.22, h - 3, d * 0.2], [w * 0.1, h + 8, -d * 0.22], 0.15, std(0x111111, 0.5, 0.4));
         sphere(g, 0.5, std(0x111111, 0.6), w * 0.1, h + 8, -d * 0.22, 10);
-      }
-    },
-  });
-
-  S.define('podium', {
-    build(g, o, w, h, d) {
-      // conductor's podium: a low carpeted box with a rail at the back
-      boxB(g, w, Math.min(h, 10), d, std(0x141414, 0.95, 0, { key: 'podium' }), 0, 0, 0);
-      if (o.rail !== false) {
-        const m = MAT.satin();
-        rod(g, [-w / 2 + 2, Math.min(h, 10), -d / 2 + 2], [-w / 2 + 2, Math.min(h, 10) + 36, -d / 2 + 2], 0.6, m);
-        rod(g, [w / 2 - 2, Math.min(h, 10), -d / 2 + 2], [w / 2 - 2, Math.min(h, 10) + 36, -d / 2 + 2], 0.6, m);
-        rod(g, [-w / 2 + 2, Math.min(h, 10) + 36, -d / 2 + 2], [w / 2 - 2, Math.min(h, 10) + 36, -d / 2 + 2], 0.6, m);
       }
     },
   });
