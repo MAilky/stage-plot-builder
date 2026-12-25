@@ -413,7 +413,7 @@
   // things an export can leave out (opts.hide): bg, worlds, set, front, dims,
   // labels, numbers, staging, people, cables
   const isStaging = (it) => { const d = getDef(it.ref); return !!(d.stage || d.art === 'riser' || d.art === 'drummat' || d.art === 'rug'); };
-  const isPerson = (it) => getDef(it.ref).art === 'person';
+  const isPerson = (it) => getDef(it.ref).art === 'person' || getDef(it.ref).model === 'person';
   function sceneMarkup(opts) {
     const s = state.settings;
     const hide = opts.hide || {};
@@ -650,6 +650,11 @@
       e.preventDefault();
       return;
     }
+    if (placingPerf) {
+      // a tap drops them; a drag still slides the view
+      drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y, place: true };
+      return;
+    }
     if (placingPatch) {
       placingPatch = false;
       svg.style.cursor = '';
@@ -837,6 +842,7 @@
     if (!drag) return;
     const d = drag;
     drag = null;
+    if (d.place && e && e.type === 'pointerup' && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 10) return dropPerformer(toWorld(e));
     if (d.panelLater) setTimeout(renderPanel, 0);
     svg.classList.remove('panning');
     if ((d.mode === 'move' || d.mode === 'resize' || d.mode === 'rotate' || d.mode === 'grotate' || d.mode === 'mw') && d.moved) commit();
@@ -1072,6 +1078,7 @@
         commit();
       }
     } else if (e.key === 'Escape') {
+      if (placingPerf) return stopPlacing();
       sel.clear();
       renderOverlay();
       renderPanel();
@@ -1124,7 +1131,8 @@
   /* -------------------------------------------------------------- library */
 
   function thumb(def) {
-    if (def.model && SP.models && SP.models.has(def.model)) return `<img data-mref="${esc(def.id)}" alt="" style="object-fit:contain"/>`;
+    // a person is tall and narrow: fill the tile's height and trim the sides
+    if (def.model && SP.models && SP.models.has(def.model)) return `<img data-mref="${esc(def.id)}" alt="" style="object-fit:${def.model === 'person' ? 'cover' : 'contain'}"/>`;
     if (def.img) return `<img src="${esc(def.img)}" alt="" style="object-fit:contain"/>`;
     const pad = Math.max(def.w, def.d) * 0.08 + 2;
     const o = def.id === 'text' ? { text: 'Text' } : def.o || {};
@@ -1151,16 +1159,19 @@
       .map((c) => `<button data-cat="${esc(c)}" class="${!q && c === libCat ? 'on' : ''}">${esc(c)}</button>`)
       .join('');
     const row = (d) =>
-      `<div class="lib-row" draggable="true" data-ref="${esc(d.id)}" title="${esc(d.name)} · ${sizeLabel(d)} · click or drag onto the stage"><span class="th">${thumb(d)}</span><span class="tx"><span class="nm">${esc(d.name)}</span><span class="sz">${sizeLabel(d)}</span></span>${d.custom ? `<button class="del" data-del="${esc(d.id)}" title="Remove from library">×</button>` : ''}<button class="add" tabindex="-1" aria-hidden="true">+</button></div>`;
+      `<div class="lib-row" draggable="true" data-ref="${esc(d.id)}" title="${esc(d.name)} · ${sizeLabel(d)} · click or drag onto the stage"><span class="th${d.model === 'person' ? ' tall' : ''}">${thumb(d)}</span><span class="tx"><span class="nm">${esc(d.name)}</span><span class="sz">${sizeLabel(d)}</span></span>${d.custom ? `<button class="del" data-del="${esc(d.id)}" title="Remove from library">×</button>` : ''}<button class="add" tabindex="-1" aria-hidden="true">+</button></div>`;
     let html = '';
     if (q) {
       cats.forEach((cat) => {
         const list = all.filter((d) => d.cat === cat && (d.name + ' ' + d.cat).toLowerCase().includes(q));
-        if (list.length) html += `<div class="lib-sec">${esc(cat)}</div>` + list.map(row).join('');
+        const make = cat === PERF_CAT && perfSearch(q);
+        if (list.length || make) html += `<div class="lib-sec">${esc(cat)}</div>` + list.map(row).join('') + (make ? createRow : '');
       });
+      if (!cats.includes(PERF_CAT) && perfSearch(q) && !riserMode) html += `<div class="lib-sec">${esc(PERF_CAT)}</div>` + createRow;
     } else {
       const list = all.filter((d) => d.cat === libCat);
-      if (list.some((d) => d.sub)) {
+      if (libCat === PERF_CAT) html = list.map(row).join('') + createRow;
+      else if (list.some((d) => d.sub)) {
         // grouped drop-down sections, e.g. Guitar / Bass / Keyboard amps
         const sorder = (SP.subOrder && SP.subOrder[libCat]) || [];
         const sidx = (g) => { const i = sorder.indexOf(g); return i < 0 ? 999 : i; };
@@ -1172,6 +1183,12 @@
     }
     $('libList').innerHTML = html || '<p class="empty" style="padding:12px">No equipment matches that search.</p>';
   }
+
+  const PERF_CAT = 'Performers / Artists';
+  const createRow = `<div class="lib-row lib-create" role="button" tabindex="0" title="Choose sex, hair, clothes, instrument and pose"><span class="th"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="7" r="4"/><path d="M2.5 21c0-4.4 3.4-7.5 7.5-7.5s7.5 3.1 7.5 7.5"/><path d="M19 7v6M16 10h6"/></svg></span><span class="tx"><span class="nm">Create performer…</span><span class="sz">Look, instrument and pose</span></span></div>`;
+  // searching for any kind of player offers to make one
+  const PERF_WORDS = 'create performer person people man men woman women non-binary wheelchair seated standing singer vocalist guitarist bassist drummer keyboardist pianist percussionist violinist cellist trumpeter trombonist saxophonist accordionist piper conductor dj dancer crew presenter musician player artist guitar bass keys drums violin cello trumpet trombone sax mandolin banjo resonator accordion bagpipes dulcimer hurdy'.split(' ');
+  const perfSearch = (q) => q.length >= 2 && q.split(/\s+/).every((w) => PERF_WORDS.some((x) => x.startsWith(w)));
 
   $('libChips').addEventListener('click', (e) => {
     const b = e.target.closest('[data-cat]');
@@ -1202,9 +1219,86 @@
       return;
     }
     const t = e.target.closest('.lib-row');
+    if (t && t.classList.contains('lib-create')) return createPerformer();
     if (t) addFromLibrary(t.dataset.ref);
   });
+  $('libList').addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('lib-create')) {
+      e.preventDefault();
+      createPerformer();
+    }
+  });
   $('libSearch').addEventListener('input', renderLibrary);
+
+  /* --------------------------------------------------------- performers */
+
+  let placingPerf = null; // a performer waiting for a tap on the stage
+  function createPerformer() {
+    SP.creator.open(null, { onDone: startPlacing });
+  }
+  function placeBar(on) {
+    let bar = $('placeBar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'placeBar';
+      bar.className = 'place-bar';
+      bar.innerHTML = '<span>Tap the stage to place</span><button type="button" data-place="middle">Put in the middle</button><button type="button" data-place="cancel">Cancel</button>';
+      bar.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-place]');
+        if (!b) return;
+        if (b.dataset.place === 'middle') dropPerformer(null);
+        else stopPlacing();
+      });
+      wrap.appendChild(bar);
+    }
+    bar.hidden = !on;
+  }
+  function startPlacing(cfg) {
+    if (SP.view3d && SP.view3d.active) SP.view3d.show(false);
+    sel.clear();
+    renderOverlay();
+    renderPanel();
+    placingPerf = cfg;
+    svg.style.cursor = 'crosshair';
+    if (phoneMq.matches) setPhoneBar(false);
+    placeBar(true);
+  }
+  function stopPlacing() {
+    placingPerf = null;
+    svg.style.cursor = '';
+    placeBar(false);
+  }
+  // put them where the stage was tapped, or in a clear spot mid-view
+  function dropPerformer(at) {
+    const cfg = placingPerf;
+    if (!cfg) return;
+    stopPlacing();
+    const F = SP.performers, r = F.resolve(cfg), size = F.size(cfg);
+    const x = at ? at.x : view.x + wrap.clientWidth / view.s / 2;
+    const y = at ? at.y : view.y + wrap.clientHeight / view.s / 2;
+    const it = makeItem(F.refFor(r), snapV(x), snapV(y), { mo: { ...cfg }, ...size, label: cfg.who || F.labelFor(r), showLabel: true });
+    if (!at) freeSpot(it);
+    sel = new Set([it.id]);
+    commit();
+  }
+  function editPerformer(it) {
+    const F = SP.performers;
+    const before = { ...(getDef(it.ref).mo || {}), ...(it.mo || {}) };
+    SP.creator.open(before, {
+      editing: true,
+      onDone(cfg) {
+        const r = F.resolve(cfg);
+        // a label that was never typed follows the new choice
+        const auto = !it.label || it.label === getDef(it.ref).name || it.label === F.labelFor(F.resolve(before)) || it.label === before.who;
+        it.ref = F.refFor(r);
+        it.mo = { ...cfg };
+        Object.assign(it, F.size(cfg));
+        if (cfg.who) it.label = cfg.who;
+        else if (auto) it.label = F.labelFor(r);
+        commit();
+      },
+    });
+  }
   $('btnAddText').onclick = () => addFromLibrary('text');
   $('btnAddArea').onclick = () => addFromLibrary('area');
 
@@ -1396,6 +1490,7 @@
       <div class="row">${numField('pE', it.autoStack === false ? 'Height off the deck' : 'Extra height', it.elev || 0, { min: 0 })}<span></span></div>
       <label class="check" title="Sits on top of whatever it is placed on: a riser, a table, a case, or a head on its cab"><input type="checkbox" id="pStack" ${it.autoStack !== false ? 'checked' : ''}/> Auto stack (sit on top of what's underneath)</label>`;
     return `
+      ${def.model === 'person' ? '<div class="btn-row"><button data-act="editPerf" class="primary">Edit performer</button></div>' : ''}
       ${isText ? `<div class="row one"><label class="fld"><span class="lbl">${it.ref === 'area' ? 'Area label' : 'Text'}</span><textarea id="pText" rows="2">${esc(it.o.text || '')}</textarea></label></div>` : ''}
       <div class="row one">${textField('pLabel', 'Label on plot', it.label, def.name)}</div>
       <label class="check"><input type="checkbox" id="pShowLabel" ${it.showLabel ? 'checked' : ''}/> Show label under item</label>
@@ -2835,6 +2930,7 @@
       case 'logoUpload': return pickImage((url) => { state.info.logo = url; commit(); }, 800);
       case 'logoRemove': state.info.logo = null; break;
       case 'kitFinish': { const it = items[0]; if (it) it.mo = { ...(it.mo || {}), finish: el.dataset.v }; break; }
+      case 'editPerf': if (items[0]) editPerformer(items[0]); return;
       case 'kitLogo': { const it = items[0]; if (!it) return; const head = ((it.mo || {}).reso) || '#111111'; return pickImage((url) => setSkin(it, url, head), 1600); }
       case 'kitLogoRemove': { const it = items[0]; if (it && it.mo) delete it.mo.logo; break; }
     }
@@ -3783,6 +3879,13 @@
       if (!def || def.model !== 'drumkit' || !(it.mo && it.mo.fixed) || !SP.drumKits) return;
       const k = SP.drumKits.size(kitOpts(it));
       if (k) { it.w = Math.round(k.w); it.d = Math.round(k.d); }
+    });
+    // performers are drawn life size; one saved with its old default footprint takes the new one
+    state.items.forEach((it) => {
+      const def = getDef(it.ref);
+      if (!def || !def.was || (it.mo && it.mo.inst)) return;
+      const [w, d, h] = def.was;
+      if (it.w === w && it.d === d && (it.h === h || it.h == null)) Object.assign(it, { w: def.w, d: def.d, h: def.h });
     });
     sel.clear();
     $('plotTitle').value = state.title || '';

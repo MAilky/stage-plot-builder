@@ -1,0 +1,12 @@
+MakeHuman assets, used for the performer figures
+================================================
+
+js/models/people-data.js is built by tools/build-people.js from the base mesh,
+body targets, rig and skin weights that ship with MPFB2 (MakeHuman for Blender),
+https://github.com/makehumancommunity/mpfb2
+
+Those assets are released by the MakeHuman community under Creative Commons
+CC0 1.0 Universal (public domain dedication):
+https://creativecommons.org/publicdomain/zero/1.0/
+
+No MakeHuman or MPFB source code (which is GPL) is used or copied.

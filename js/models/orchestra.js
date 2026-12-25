@@ -106,10 +106,12 @@
     [-1, 1].forEach((sx) => box(g, sp.W * 0.03, sp.B * 0.2, 0.05, std(0x080402, 0.9), sx * sp.W * 0.2, y0 + sp.B * 0.44, sp.t / 2 + 0.3));
     const fbL = sp.L - sp.B - sp.neck * 0.35 + sp.B * 0.35;
     const fb = box(g, sp.W * 0.17, fbL, 0.35, ebonyM(), 0, y0 + sp.B * 0.62 + fbL / 2, sp.t / 2 + 0.6);
-    fb.rotation.x = 0.04;
-    box(g, sp.W * 0.13, sp.neck, sp.t * 0.35, varnish(), 0, y0 + sp.B + sp.neck / 2, sp.t * 0.1);
-    box(g, sp.W * 0.12, sp.neck * 0.55, sp.t * 0.35, varnish(), 0, y0 + sp.L - sp.neck * 0.45, sp.t * 0.1);
-    torus(g, sp.W * 0.07, sp.W * 0.035, varnish(), 0, y0 + sp.L - sp.W * 0.05, sp.t * 0.1, 0, 16);
+    fb.rotation.x = -0.015;
+    // the neck carries the fingerboard, proud of the belly
+    const nz = sp.t / 2 + 0.43 - sp.t * 0.175;
+    box(g, sp.W * 0.13, sp.neck, sp.t * 0.35, varnish(), 0, y0 + sp.B + sp.neck / 2 - 0.1, nz);
+    box(g, sp.W * 0.12, sp.neck * 0.55, sp.t * 0.35, varnish(), 0, y0 + sp.L - sp.neck * 0.45, nz - sp.t * 0.1);
+    torus(g, sp.W * 0.07, sp.W * 0.035, varnish(), 0, y0 + sp.L - sp.W * 0.05, nz - sp.t * 0.1, 0, 16);
     box(g, sp.W * 0.2, sp.B * 0.25, 0.25, ebonyM(), 0, y0 + sp.B * 0.13, sp.t / 2 + 0.4);
     box(g, sp.W * 0.3, sp.W * 0.12, 0.12, std(0xe2c79a, 0.6), 0, y0 + sp.B * 0.38, sp.t / 2 + 0.6).rotation.x = PI / 2;
     for (let i = 0; i < 4; i++) box(g, 0.04, sp.L - sp.B * 0.25, 0.04, std(0xcfcfcf, 0.3, 1, { key: 'str' }), (i - 1.5) * sp.W * 0.035, y0 + sp.B * 0.25 + (sp.L - sp.B * 0.25) / 2, sp.t / 2 + 0.9);
