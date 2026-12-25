@@ -620,3 +620,8 @@ details.fold > summary:hover h3 { color: #141416; }
   .oc-main { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
   .oc-form { border-left: 1px solid var(--line); border-top: 0; }
 }
+
+/* Stage marker colours */
+.mk-cols { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 8px; }
+.mk-cols input[type="color"] { width: 34px; height: 30px; padding: 2px; }
+.mk-cols button { width: 30px; height: 30px; padding: 0; }

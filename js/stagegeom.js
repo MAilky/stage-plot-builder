@@ -116,5 +116,47 @@
     return geom;
   }
 
-  SP.stage = { dims, halfW, deckAt, outline, inside, svgD, threeShape, rakeTop };
+  /* Centre and distance markers (Mike, 25 Dec): tape on the front edge, at the centre and
+   * every so many metres or feet either side of it, in colours that repeat. */
+  const MARKS = { centre: false, line: false, dist: false, unit: 'm', step: 1, n: null, cols: ['#e53935', '#fdd835', '#43a047', '#1e88e5'], nums: true };
+  const marksOf = (st) => ({ ...MARKS, ...(st.marks || {}) });
+  // the downstage edge at x: the furthest downstage the outline reaches there
+  function frontY(st, x) {
+    const pts = outline(st);
+    let best = null;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const a = pts[j], b = pts[i];
+      if ((a.x - x) * (b.x - x) > 0 || a.x === b.x) continue;
+      const y = a.y + ((b.y - a.y) * (x - a.x)) / (b.x - a.x);
+      if (best === null || y > best) best = y;
+    }
+    return best;
+  }
+  // where everything goes: the step in inches, how many fit each side, and one entry per tape
+  function marks(st) {
+    const m = marksOf(st), g = dims(st), cx = g.w / 2;
+    const step = Math.max(12, m.step * (m.unit === 'ft' ? 12 : 39.3701));
+    // the straight or curved run of the front edge the tapes can sit on
+    const half = g.shape === 'ellipse' ? g.w * 0.47 : g.shape === 'curvedfront' ? halfW(g, 0.8 * g.d) : g.wDown / 2 - (g.shape === 'rounded' ? Math.min(g.w, g.d) * 0.04 : 0);
+    const fit = Math.max(0, Math.floor((half - 3) / step));
+    const count = m.n == null ? fit : Math.max(0, Math.min(fit, Math.round(m.n)));
+    const len = Math.max(12, Math.min(24, g.w / 30)), wid = len * 0.3;
+    const tapes = [];
+    const add = (x, o) => {
+      const y = frontY(st, x);
+      if (y != null) tapes.push({ x, y, len, wid, ...o });
+    };
+    if (m.centre) add(cx, { centre: true, colour: '#ffffff', len: len * 1.5, wid: wid * 1.5, text: 'CL' });
+    if (m.dist && m.cols.length) {
+      for (let k = 1; k <= count; k++) {
+        const d = Math.round(k * m.step * 100) / 100;
+        const text = m.nums ? d + (m.unit === 'ft' ? "'" : 'm') : '';
+        [-1, 1].forEach((side) => add(cx + side * k * step, { colour: m.cols[(k - 1) % m.cols.length], text }));
+      }
+    }
+    const lineY = m.line ? frontY(st, cx) : null;
+    return { m, step, fit, count, tapes, line: lineY == null ? null : { x: cx, y: lineY } };
+  }
+
+  SP.stage = { dims, halfW, deckAt, outline, inside, svgD, threeShape, rakeTop, frontY, marks, marksOf };
 })();

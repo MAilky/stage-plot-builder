@@ -442,6 +442,57 @@
     return Math.abs(lx) <= it.w / 2 && Math.abs(ly) <= it.d / 2;
   }
 
+  // centre and distance markers: glow tape on the deck at the front, on the rake
+  const markText = new Map();
+  function markTexture(text) {
+    let tex = markText.get(text);
+    if (tex) return tex;
+    const c = document.createElement('canvas');
+    c.width = 160;
+    c.height = 80;
+    const x = c.getContext('2d');
+    x.font = 'bold 52px Helvetica, Arial, sans-serif';
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.lineWidth = 9;
+    x.strokeStyle = '#000';
+    x.strokeText(text, 80, 42);
+    x.fillStyle = '#fff';
+    x.fillText(text, 80, 42);
+    tex = new T.CanvasTexture(c);
+    if ('colorSpace' in tex) tex.colorSpace = T.SRGBColorSpace;
+    tex.anisotropy = 8;
+    markText.set(text, tex);
+    return tex;
+  }
+  function stageMarks(st, G) {
+    const r = SP.stage.marks(st);
+    const tilt = -Math.atan((G.hDown - G.hUp) / G.d);
+    // a flat piece lying on the deck, its middle at (x, z)
+    const lay = (geo, mat3, x, z, lift) => {
+      const m = new T.Mesh(geo, mat3);
+      m.position.set(x, SP.stage.deckAt(st, z) + lift, z);
+      m.rotation.x = tilt;
+      root.add(m);
+    };
+    const tape = (colour) => new T.MeshStandardMaterial({ color: colour, emissive: colour, emissiveIntensity: 0.5, roughness: 0.7 });
+    if (r.line) {
+      // dashed, two feet on, one off
+      for (let z = 0; z < r.line.y - 6; z += 36) {
+        const len = Math.min(24, r.line.y - z);
+        lay(new T.BoxGeometry(1.5, 0.2, len), tape('#bbbbbb'), r.line.x, z + len / 2, 0.15);
+      }
+    }
+    r.tapes.forEach((t) => {
+      lay(new T.BoxGeometry(t.wid, 0.25, t.len), tape(t.colour), t.x, t.y - t.len / 2 - 0.5, 0.2);
+      if (t.text) {
+        const geo = new T.PlaneGeometry(20, 10);
+        geo.rotateX(-Math.PI / 2);
+        lay(geo, new T.MeshBasicMaterial({ map: markTexture(t.text), transparent: true, depthWrite: false }), t.x, t.y - t.len - 6, 0.4);
+      }
+    });
+  }
+
   function build() {
     const state = app.state;
     const st = state.stage;
@@ -499,6 +550,8 @@
       deck.receiveShadow = true;
       root.add(deck);
     }
+
+    stageMarks(st, G);
 
     // worlds and wings, drape and backdrop, lighting rig (js/dressing3d.js)
     if (SP.dressing3d) SP.dressing3d.build(T, root, state, H, M);

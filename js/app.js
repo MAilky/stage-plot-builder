@@ -401,6 +401,32 @@
     return out;
   }
 
+  // centre and distance markers: tape across the front edge (js/stagegeom.js places them)
+  function marksMarkup(hair) {
+    const r = SP.stage.marks(state.stage);
+    let out = '';
+    if (r.line) out += `<line x1="${f(r.line.x)}" y1="0" x2="${f(r.line.x)}" y2="${f(r.line.y)}" stroke="#666" stroke-width="${f(hair)}" stroke-dasharray="8 5"/>`;
+    const fs = Math.max(5, Math.min(11, state.stage.w / 70));
+    r.tapes.forEach((t) => {
+      out += `<rect x="${f(t.x - t.wid / 2)}" y="${f(t.y - t.len)}" width="${f(t.wid)}" height="${f(t.len * 1.35)}" fill="${t.colour}" stroke="#111" stroke-width="${f(hair * (t.centre ? 1.6 : 0.7))}"/>`;
+      if (t.text) out += `<text x="${f(t.x)}" y="${f(t.y - t.len - fs * 0.75)}" font-family="Helvetica, Arial, sans-serif" font-size="${f(fs)}" font-weight="bold" text-anchor="middle" dominant-baseline="central" fill="#111">${esc(t.text)}</text>`;
+    });
+    return out;
+  }
+  const setMarks = (patch) => { state.stage.marks = { ...SP.stage.marksOf(state.stage), ...patch }; };
+  // one of the Stage panel's marker controls
+  function markInput(t) {
+    if (t.dataset.mk != null) {
+      const cols = SP.stage.marksOf(state.stage).cols.slice();
+      cols[+t.dataset.mk] = t.value;
+      setMarks({ cols });
+    } else if (t.id === 'mkStep') {
+      const [unit, v] = t.value.split(':');
+      setMarks({ unit, step: +v });
+    } else if (t.id === 'mkN') setMarks({ n: t.value === '' ? null : Math.max(0, Math.round(+t.value || 0)) });
+    else setMarks({ [{ mkCentre: 'centre', mkLine: 'line', mkDist: 'dist', mkNums: 'nums' }[t.id]]: t.checked });
+  }
+
   // video wall depth in plan, matching dressing3d.js (inches from the upstage edge)
   const WALL_Z = 9.8;
   function stagePath() {
@@ -445,6 +471,7 @@
       out += `<g clip-path="url(#${opts.idp}stageClip)">${g}</g>`;
     }
     out += `${stagePath()} fill="none" stroke="#111" stroke-width="${f(hair * 3)}"/>`;
+    out += marksMarkup(hair);
     if (!hide.worlds) out += worldsMarkup(hair, opts.interactive);
     if (!hide.set) out += setMarkup(hair);
     // front of stage
@@ -1966,6 +1993,24 @@
   const worldNum = (k, label, inches) =>
     `<label class="fld"><span class="lbl">${label}</span><span class="unit-in"><input type="number" data-wf="${k}" step="${U() === 'm' ? 0.01 : 0.1}" value="${fmtNum(inches)}"/><span class="unit-tag">${unitTag()}</span></span></label>`;
 
+  function marksSection() {
+    const r = SP.stage.marks(state.stage), m = r.m;
+    const steps = (unit, list) => list.map((v) => `<option value="${unit}:${v}"${m.unit === unit && m.step === v ? ' selected' : ''}>${v} ${unit}</option>`).join('');
+    const tick = (id, on, label) => `<label class="check"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}/> ${label}</label>`;
+    return `<h3>Stage markers</h3>
+      ${tick('mkCentre', m.centre, 'Centre marker')}
+      ${tick('mkLine', m.line, 'Centre line up the stage')}
+      ${tick('mkDist', m.dist, 'Coloured markers either side of centre')}
+      ${m.dist ? `<div class="row">
+        <label class="fld"><span class="lbl">One every</span><select id="mkStep"><optgroup label="Metres">${steps('m', [1, 1.5, 2, 2.5, 3, 4, 5])}</optgroup><optgroup label="Feet">${steps('ft', [3, 4, 5, 6, 8, 10, 12, 16])}</optgroup></select></label>
+        <label class="fld"><span class="lbl">Markers each side</span><input type="number" id="mkN" min="0" max="60" step="1" value="${r.count}"/></label>
+      </div>
+      <p class="muted" style="font-size:12px;margin:0 0 6px">Up to ${r.fit} fit each side of this stage.</p>
+      <p class="muted" style="font-size:12px;margin:0 0 4px">Colours from the centre outwards, then they repeat.</p>
+      <div class="mk-cols">${m.cols.map((c, i) => `<input type="color" id="mkCol${i}" data-mk="${i}" value="${c}" aria-label="Marker colour ${i + 1}"/>`).join('')}<button data-act="mkLess" title="One colour fewer"${m.cols.length < 2 ? ' disabled' : ''}>−</button><button data-act="mkMore" title="One colour more"${m.cols.length >= 8 ? ' disabled' : ''}>+</button></div>
+      ${tick('mkNums', m.nums, 'Write the distance at each marker')}` : ''}`;
+  }
+
   function stagePanel() {
     const s = state.settings, st = state.stage;
     const bg = state.bg;
@@ -1979,6 +2024,7 @@
       <p class="muted" style="font-size:12px;margin:4px 0 2px">Rake: leave the heights the same for a flat stage.</p>
       <div class="row">${numField('sHU', 'Upstage height (3D)', SP.stage.dims(st).hUp, { min: 0 })}${numField('sHD', 'Downstage height (3D)', SP.stage.dims(st).hDown, { min: 0 })}</div>
       <p class="muted" style="font-size:12px;margin:6px 0 0">Risers, steps, thrusts and catwalks are in the next section down: <a role="button" tabindex="0" class="linkish" data-act="openStaging">Risers</a>.</p>
+      ${marksSection()}
       ${fold('stGrid', 'Grid and snapping', `
       ${unitRow('stage')}
       <div class="row">
@@ -2618,6 +2664,7 @@
     const it = sel.size === 1 ? getItem([...sel][0]) : null;
     const num = () => parseFloat(t.value);
     const ok = () => Number.isFinite(num());
+    if (/^mk/.test(t.id) && (t.dataset.mk != null || (t.id === 'mkN' && ok()))) markInput(t);
     switch (t.id) {
       case 'pFill': if (it) it.o = { ...(it.o || {}), fill: t.value }; break;
       case 'pLabelCol': if (it) it.labelColour = t.value; break;
@@ -2791,6 +2838,9 @@
       case 'eLabels': eng().labels = t.value; break;
       case 'eRoute': eng().route = t.value; break;
     }
+    if (/^mk/.test(t.id)) markInput(t);
+    // a typed count shows what fits on this stage
+    if (t.id === 'mkN') t.value = SP.stage.marks(state.stage).count;
     pendingCommit = false;
     // keep focus in text boxes: don't rebuild the panel for typed values
     const rebuild = t.type === 'checkbox' || t.tagName === 'SELECT';
@@ -2922,6 +2972,12 @@
       case 'engCsv': return downloadCableCSV();
       case 'gotoStage': return setTab('stage');
       case 'openStaging': setTab('risers'); return;
+      case 'mkMore': case 'mkLess': {
+        const cols = SP.stage.marksOf(state.stage).cols;
+        const more = ['#e53935', '#fdd835', '#43a047', '#1e88e5', '#fb8c00', '#8e24aa', '#ffffff', '#111111'];
+        setMarks({ cols: a === 'mkMore' ? [...cols, more.find((c) => !cols.includes(c)) || more[0]] : cols.slice(0, -1) });
+        break;
+      }
       case 'worldAdd': addWorld(el.dataset.kind); break;
       case 'sbAdd': { const bx = eng().boxes; const p = boxSpots(bx.length + 1)[bx.length]; let n = bx.length + 1; while (bx.some((b) => b.name === 'SB' + n)) n++; bx.push({ ...newBox(n - 1, p) }); break; }
       case 'sbDel': { const e = eng(); e.boxes = e.boxes.filter((b) => b.id !== el.dataset.id); state.channels.forEach((c) => { if (c.box === el.dataset.id) c.box = null; }); break; }
