@@ -56,7 +56,7 @@
     canvas.height = Math.max(8, Math.round(lmm * ppm));
     const c = canvas.getContext('2d');
     c.scale(canvas.width / wmm, canvas.height / lmm);
-    const P = { w: wmm, l: lmm, c, canvas, r: rng(seed), knobs: [], caps: [], screens: [], slabs: [], k: 1 };
+    const P = { w: wmm, l: lmm, c, canvas, r: rng(seed), knobs: [], caps: [], screens: [], slabs: [], extra: [], k: 1 };
     let depth = 0; // how many P.plan frames we are inside
 
     P.rect = (x, y, w, h, col, rad) => {
@@ -216,7 +216,7 @@
       P.rect(x - b, y - b, w + 2 * b, h + 2 * b, frame, b * 0.7);
       P.frame(x - b + 0.6, y - b + 0.6, w + 2 * b - 1.2, h + 2 * b - 1.2, 'rgba(255,255,255,0.16)', 0.9, b * 0.7);
       P.rect(x, y, w, h, '#020305');
-      P.screens.push({ x, y, w, h, b, frame, raise: o.raise != null ? o.raise : 6, style: o.style || 'ah', page: o.page || 'channels', n: o.n, seed: o.seed || 0 });
+      P.screens.push({ x, y, w, h, b, frame, raise: o.raise != null ? o.raise : 6, style: o.style || 'ah', page: o.page || 'channels', n: o.n, seed: o.seed || 0, ppm: o.ppm });
     };
     // a raised block standing on the deck (top-left corner)
     P.slab = (x, y, w, h, t, col) => {
@@ -360,6 +360,8 @@
     tablet: { bg: '#20242b', panel: '#2c313a', head: '#3a404b', text: '#eef0f3', accent: '#34c3ff', eq: '#ffcc33' },
   };
 
+  const PAGES = {}; // screens drawn by other model files
+
   function curve(c, x, y, w, h, r, col, fill) {
     const pts = [];
     const bands = [0.12 + r() * 0.1, 0.35 + r() * 0.1, 0.6 + r() * 0.1, 0.84 + r() * 0.08];
@@ -391,6 +393,7 @@
   }
 
   function screenUI(c, W, H, s) {
+    if (PAGES[s.page]) return PAGES[s.page](c, W, H, s);
     const u = UI[s.style] || UI.ah;
     const r = rng(hash(s.style + s.page + Math.round(W) + 'x' + Math.round(H) + (s.seed || '')));
     const R = (x, y, w, h, col) => {
@@ -839,7 +842,7 @@
     const k = [s.style, s.page, Math.round(s.w), Math.round(s.h), s.n || 0, s.seed || 0, lod].join('|');
     let m = screenCache.get(k);
     if (m) return m;
-    const ppm = lod === 'thumb' ? Math.min(0.6, 200 / s.w) : Math.min(2.4, 900 / s.w);
+    const ppm = lod === 'thumb' ? Math.min(0.6, 200 / s.w) : Math.min(s.ppm || 2.4, 900 / s.w);
     const cv = document.createElement('canvas');
     cv.width = Math.max(8, Math.round(s.w * ppm));
     cv.height = Math.max(8, Math.round(s.h * ppm));
@@ -923,13 +926,15 @@
       s.set(k.r, k.r, k.h);
       col.set(k.ptr);
     });
-    instances(g, capGeo(), capMat(), d.caps, (c, p, q, s, col) => {
+    instances(g, capGeo(), capMat(), d.caps, (c, p, q, s, col, e) => {
       p.set(X(c.x), Y(c.y), Z);
+      if (c.rot) q.setFromEuler(e.set(0, 0, PI / 2));
       s.set(c.w, c.l, c.h);
       col.set(c.col);
     });
-    instances(g, unitBox(), inkMat(), d.caps, (c, p, q, s, col) => {
+    instances(g, unitBox(), inkMat(), d.caps, (c, p, q, s, col, e) => {
       p.set(X(c.x), Y(c.y), Z + c.h * 0.86);
+      if (c.rot) q.setFromEuler(e.set(0, 0, PI / 2));
       s.set(c.w * 1.04, Math.max(1.6, c.l * 0.085), c.h * 0.08);
       col.set(c.line);
     });
@@ -942,11 +947,12 @@
   }
 
   const deckCache = new Map();
-  function painted(key, wmm, lmm, lod, layout) {
+  function painted(key, wmm, lmm, lod, layout, fine) {
     const k = [key, lod, Math.round(wmm), Math.round(lmm)].join('|');
     let d = deckCache.get(k);
     if (d) return d;
-    const ppm = lod === 'thumb' ? Math.min(0.5, 560 / wmm) : Math.min(1.6, 2048 / wmm);
+    // small gear asks for more dots per mm than a desk needs
+    const ppm = lod === 'thumb' ? Math.min(0.5 * (fine ? 2 : 1), 560 / wmm) : Math.min(fine || 1.6, 2048 / wmm);
     const P = painter(wmm, lmm, ppm, hash(key));
     layout(P);
     const tex = new T.CanvasTexture(P.canvas);
@@ -956,7 +962,7 @@
     const mat = new T.MeshStandardMaterial({ map: tex, roughness: 0.6, metalness: 0.1, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.14 });
     mat.userData.shared = true;
     S.shared.add(mat);
-    d = { mat, w: wmm, l: lmm, knobs: P.knobs, caps: P.caps, screens: P.screens, slabs: P.slabs };
+    d = { mat, w: wmm, l: lmm, knobs: P.knobs, caps: P.caps, screens: P.screens, slabs: P.slabs, extra: P.extra };
     deckCache.set(k, d);
     return d;
   }
@@ -974,9 +980,10 @@
     g.rotation.x = -(PI / 2 - ang);
     g.scale.set(o.width / o.wmm, len / o.lmm, o.unit || 1);
     parent.add(g);
-    const d = painted(o.key, o.wmm, o.lmm, o.lod || 'full', o.layout);
+    const d = painted(o.key, o.wmm, o.lmm, o.lod || 'full', o.layout, o.ppm);
     add(g, new T.PlaneGeometry(o.wmm, o.lmm), d.mat, 0, 0, o.lift != null ? o.lift : 1.1);
     features(g, d, o.lod || 'full');
+    if (o.parts) o.parts(g, d);
     return g;
   }
 
@@ -1200,5 +1207,5 @@
     },
   });
 
-  S.consoleKit = { specs, deck, rearPanel, strip, bank, keys, knobs, groups, wheel, jacks, channel, dca, TINT, mix, shade, alpha };
+  S.consoleKit = { specs, pages: PAGES, deck, rearPanel, strip, bank, keys, knobs, groups, wheel, jacks, channel, dca, TINT, mix, shade, alpha };
 })();

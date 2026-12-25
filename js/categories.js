@@ -18,7 +18,8 @@
     'Power, DI & Stageboxes': 'Power',
     'Cases & Furniture': 'Stage Furniture',
   };
-  const HIDE = new Set(['pulpit', 'altar', 'choir-3', 'font']);
+  // the DJ ones are second copies of the drawn units (25 Dec)
+  const HIDE = new Set(['pulpit', 'altar', 'choir-3', 'font', 'rl-turntable', 'g-turntable-direct-drive', 'g-cd-media-player-cdj-style', 'g-dj-mixer-2-4-ch', 'g-dj-setup-3-styles']);
   // Sub-sections inside each list, in the order they show (Mike, 23 Dec). First match wins.
   const SUBS = {
     Amplifiers: [[/kb-amp|keyboard/i, 'Keyboard amps'], [/bass|svt/i, 'Bass amps'], [/.*/, 'Guitar amps']],
@@ -27,7 +28,7 @@
     'Keys / Pianos': [[/organ|rotary|tonewheel/, 'Organs'], [/^(piano-|g-grand-piano|g-baby-grand)/, 'Acoustic pianos'], [/electric|wurlitzer|nord-electro|clavinet/, 'Electric pianos'], [/bench|stand|keyboards-double-tier|no-stand/, 'Stands & benches'], [/.*/, 'Stage keyboards & synths']],
     Guitars: [[/stand|rack/, 'Stands & racks'], [/pedalboard|effects-pedal|modeller/, 'Pedals & modellers'], [/bass|guitarron/, 'Bass guitars'], [/steel/, 'Steel guitars'], [/electric|lespaul|strat|tele|guitar-synth/, 'Electric guitars'], [/acoustic|classical|twelve|j45|resonator|gtr-12/, 'Acoustic guitars'], [/.*/, 'Folk & world strings']],
     'Mics & Stands': [[/stand|boom|rl-km|overheads|straight|short|mic-boom/, 'Mic stands'], [/.*/, 'Microphones']],
-    'DJ Kit': [[/cdj|turntable|vinyl|media-player|cd-/, 'Players & turntables'], [/mixer|djm/, 'Mixers'], [/.*/, 'Controllers & tables']],
+    'DJ Kit': [[/^rl-dj-/, 'DJ setups'], [/cdj|media-player|cd-/, 'Players'], [/turntable|sl1[12]|plx/, 'Turntables'], [/xone/, 'Xone mixers'], [/djm|dj-mixer/, 'DJM mixers'], [/xdj|opus|ddj|controller/, 'All-in-ones & controllers'], [/.*/, 'Tables & monitors']],
     Percussion: [[/pad-electronic|sample-pad|drum-machine/, 'Electronic pads'], [/stand|table/, 'Stands & tables'], [/pan\b|pans|steel-pan|tenor-pan|guitar-pan/, 'Steel pans'], [/conga|bongo|cajon|djembe|timbale|tambourine|tabla|dhol|daf|doumbek|dumbek|tarabuka|nagada|darbuka|matka|tambora|tamborim|surdo|atabaque|caja|guira|tambor/, 'Hand & Latin drums'], [/.*/, 'Small percussion']],
     'Mixing Desks': [[/^(foh|mon-desk|g-mixing)/, 'Generic desks'], [/.*/, 'Digital consoles']],
     'Stage Monitors': [[/wedge|db-m|drumfill/, 'Wedges'], [/sidefill/, 'Side fills'], [/iem|in-ear|personal-monitor/, 'In-ear monitors'], [/.*/, 'Other']],

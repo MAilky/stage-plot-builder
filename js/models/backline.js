@@ -639,23 +639,4 @@
     },
   });
 
-  // DJ controller: two jogs and a mixer section in one slab
-  S.define('djcontroller', {
-    faceBack: true,
-    build(g, o, w, h, d) {
-      const G = new T.Group();
-      G.rotation.y = PI;
-      g.add(G);
-      rbox(G, w, Math.min(h, 2.4), d, 0.5, std(0x18181a, 0.4, 0.3, { key: 'djc' }), 0, Math.min(h, 2.4) / 2, 0);
-      const top = Math.min(h, 2.4);
-      [-1, 1].forEach((sx) => {
-        cyl(G, d * 0.28, d * 0.28, 0.5, MAT.brushed(), sx * w * 0.3, top, d * 0.05, 48);
-        cyl(G, d * 0.22, d * 0.22, 0.55, std(0x0d0d0d, 0.3, 0.6), sx * w * 0.3, top, d * 0.05, 48);
-        for (let i = 0; i < 8; i++) rbox(G, 1.1, 0.35, 1.1, 0.15, std([0xd62a1f, 0x2fa0ff, 0x7a3fd0, 0x2fd06a][i % 4], 0.6, 0, { key: 'djpad' + (i % 4) }), sx * w * 0.3 - 2.6 + (i % 4) * 1.7, top + 0.15, d * 0.36 + Math.floor(i / 4) * 1.4);
-      });
-      for (let i = 0; i < 2; i++) box(G, 0.4, 0.5, 3, std(0x0b0b0b, 0.6), (i - 0.5) * 2.4, top + 0.2, d * 0.18);
-      box(G, 3, 0.5, 0.5, std(0x0b0b0b, 0.6), 0, top + 0.2, d * 0.4);
-      for (let i = 0; i < 12; i++) cyl(G, 0.35, 0.35, 0.6, std(0x111111, 0.4), (i % 3 - 1) * 1.4 + (i % 2 ? 0.1 : 0), top, -d * 0.35 + Math.floor(i / 3) * 1.4, 12);
-    },
-  });
 })();

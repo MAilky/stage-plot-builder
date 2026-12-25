@@ -206,14 +206,38 @@
   R('trunk-cable', 'Cable trunk 3 ft on castors', 'trunk', 36, 24, 28, {}, { art: 'case', free: true, o: { label: 'CABLE' } });
 
   C('DJ');
-  R('cdj3000', 'Pioneer DJ CDJ-3000', 'cdj', mm(329), mm(453), mm(118), {}, { art: 'cdj' });
-  R('cdj2000', 'Pioneer DJ CDJ-2000NXS2', 'cdj', mm(320), mm(453), mm(159), {}, { art: 'cdj' });
-  R('djm-a9', 'Pioneer DJ DJM-A9 mixer', 'djmixer', mm(407), mm(458), mm(108), { ch: 4 }, { art: 'mixer', o: { ch: 4 }, ...IN(['DJ L', 'DI', ''], ['DJ R', 'DI', '']) });
-  R('djm900', 'Pioneer DJ DJM-900NXS2 mixer', 'djmixer', mm(333), mm(408), mm(108), { ch: 4 }, { art: 'mixer', o: { ch: 4 }, ...IN(['DJ L', 'DI', ''], ['DJ R', 'DI', '']) });
+  // Sizes are the makers' published W x D x H; the models are in js/models/dj*.js
+  const stereo = () => IN(['DJ L', 'DI', ''], ['DJ R', 'DI', '']);
+  const booth = (label, mo, w = 72) => [`DJ booth: ${label}`, 'djsetup', w, 30, 42, mo, { art: 'table', o: { label: 'DJ' }, ...stereo() }];
+  R('dj-2cdj', ...booth('2 × CDJ-3000 + DJM-A9', { players: 2 }));
+  R('dj-4cdj', ...booth('4 × CDJ-3000 + DJM-A9', { players: 4 }, 96));
+  R('dj-xone96', ...booth('2 × CDJ-3000 + Xone:96', { players: 2, mixer: 'xone96' }));
+  R('dj-vinyl', ...booth('2 × turntables + DJM-900NXS2', { vinyl: true, mixer: '900' }));
+  R('dj-xone92', ...booth('2 × turntables + Xone:92', { vinyl: true, mixer: 'xone92' }));
+  const unitItem = (id, name, model, w, d, h, unit, art, extra = {}) => R(id, name, model, mm(w), mm(d), mm(h), { unit }, { art, ...extra });
+  const mixer = (id, name, w, d, h, unit, ch) => R(id, name, 'djmixer', mm(w), mm(d), mm(h), { unit, ch }, { art: 'mixer', o: { ch }, ...stereo() });
+  unitItem('cdj3000', 'CDJ-3000 player', 'cdj', 329, 453, 118, 'cdj3000', 'cdj');
+  unitItem('cdj2000', 'CDJ-2000NXS2 player', 'cdj', 320, 414.4, 113.2, 'cdj2000nxs2', 'cdj');
+  unitItem('sl1210mk7', 'SL-1210MK7 turntable', 'turntable', 453, 353, 169, 'sl1210mk7', 'turntable');
+  unitItem('sl1200mk7', 'SL-1200MK7 turntable', 'turntable', 453, 353, 169, 'sl1200mk7', 'turntable');
+  unitItem('sl1210mk2', 'SL-1210MK2 turntable', 'turntable', 453, 353, 169, 'sl1210mk2', 'turntable');
+  unitItem('sl1200mk2', 'SL-1200MK2 turntable', 'turntable', 453, 353, 169, 'sl1200mk2', 'turntable');
+  unitItem('sl1210gr2', 'SL-1210GR2 turntable', 'turntable', 453, 353, 169, 'sl1210gr2', 'turntable');
+  unitItem('plx1000', 'PLX-1000 turntable', 'turntable', 453, 353, 159, 'plx1000', 'turntable');
   R('turntable', 'Direct-drive turntable (SL-1200 style)', 'turntable', mm(453), mm(353), mm(162), {}, { art: 'turntable' });
-  R('dj-2cdj', 'DJ booth: 2 × CDJ-3000 + DJM-A9 on table', 'djsetup', 72, 30, 42, { players: 2 }, { art: 'table', o: { label: 'DJ' }, ...IN(['DJ L', 'DI', ''], ['DJ R', 'DI', '']) });
-  R('dj-4cdj', 'DJ booth: 4 × CDJ-3000 + DJM-A9 on table', 'djsetup', 96, 30, 42, { players: 4 }, { art: 'table', o: { label: 'DJ' }, ...IN(['DJ L', 'DI', ''], ['DJ R', 'DI', '']) });
-  R('dj-vinyl', 'DJ booth: 2 turntables + DJM-900NXS2 on table', 'djsetup', 72, 30, 42, { vinyl: true, mixer: '900' }, { art: 'table', o: { label: 'DJ' }, ...IN(['DJ L', 'DI', ''], ['DJ R', 'DI', '']) });
+  mixer('djm900', 'DJM-900NXS2 mixer', 333, 414, 108, 'djm900', 4);
+  mixer('djm-a9', 'DJM-A9 mixer', 407.4, 458.3, 108, 'djm-a9', 4);
+  mixer('djm-v10', 'DJM-V10 mixer (6 channel)', 437.6, 467, 108, 'djm-v10', 6);
+  mixer('xone96', 'Xone:96 mixer', 336, 410, 109, 'xone96', 6);
+  mixer('xone92', 'Xone:92 mixer', 320, 376, 106, 'xone92', 6);
+  mixer('xone-px5', 'Xone:PX5 mixer', 320, 375.6, 110, 'xonepx5', 5);
+  mixer('xone43', 'Xone:43 mixer', 320, 370, 110, 'xone43', 5);
+  const allin = (id, name, w, d, h, unit) => unitItem(id, name, 'djmixer', w, d, h, unit, 'mixer', { o: { ch: 4 }, ...stereo() });
+  allin('xdj-xz', 'XDJ-XZ all-in-one', 878, 466.1, 118.4, 'xdj-xz');
+  allin('xdj-rx3', 'XDJ-RX3 all-in-one', 728.1, 469.5, 118.4, 'xdj-rx3');
+  allin('opus-quad', 'OPUS-QUAD all-in-one', 925.7, 499.7, 142, 'opus-quad');
+  unitItem('ddj-flx10', 'DDJ-FLX10 controller', 'djcontroller', 716, 400.3, 73.4, 'ddjflx10', 'mixer', { o: { ch: 4 }, ...stereo() });
+  unitItem('ddj-flx4', 'DDJ-FLX4 controller', 'djcontroller', 482, 272.8, 59.2, 'ddjflx4', 'mixer', { o: { ch: 2 }, ...stereo() });
 
   // Ampeg-style head on its 8×10
   S.define('bassrig', {
