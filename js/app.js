@@ -246,6 +246,8 @@
       state.channels.filter((c) => c.itemId === id).forEach((c) => state.channels.push({ ...clone(c), id: uid('c'), itemId: copy.id, orch: undefined }));
       state.mixes.filter((m) => m.itemId === id).forEach((m) => state.mixes.push({ ...clone(m), id: uid('m'), itemId: copy.id }));
       out.push(copy.id);
+      // one player or mixer copied: it goes on the end of the row, not on top
+      if (ids.length === 1 && isDJ(copy)) djJoin(copy, false, src);
     });
     return out;
   }
@@ -321,6 +323,104 @@
 
   /* ------------------------------------------------------------- drawing */
 
+  /* ------------------------------------------- mic stands and singers */
+
+  // A vocal mic stand in front of someone is set to their mouth, and a singer
+  // with a stand holds no mic of their own (Mike, 25 Dec). It is worked out from
+  // the plot each time it is drawn, so it follows whatever moves.
+  const NO_VOCAL = new Set(['violin', 'viola', 'cello', 'upright', 'flute', 'oboe', 'clarinet', 'bassoon', 'sax', 'trumpet', 'trombone', 'horn', 'tuba', 'euph', 'baritone', 'thorn', 'pipes', 'harp', 'mallets', 'conductor', 'perc']);
+  const mouthCache = new Map();
+  let micFit = new Map();
+  const moOf = (def, it) => ({ ...(def.mo || {}), ...(it.mo || {}) });
+  const vocalStand = (it) => {
+    const def = getDef(it.ref);
+    if (def.model !== 'micstand' || it.ref === 'orch-mic') return false;
+    const mo = moOf(def, it);
+    return !mo.pair && mo.mic !== 'inst' && it.h >= 38 && it.h <= 76;
+  };
+  // the height of the riser under an item (the stage deck itself is the same for both)
+  function riserUnder(it) {
+    let h = 0;
+    state.items.forEach((r) => {
+      if (r === it || getDef(r.ref).art !== 'riser') return;
+      const [lx, lz] = fitLocal(r, it.x, it.y);
+      if (Math.abs(lx) <= r.w / 2 && Math.abs(lz) <= r.d / 2) h = Math.max(h, (r.h || 0) + (r.elev || 0));
+    });
+    return h + (it.elev || 0);
+  }
+  // plan point in an item's own frame (x across, z towards its front), and back
+  function fitLocal(it, x, y) {
+    const a = ((it.rot || 0) * Math.PI) / 180, dx = x - it.x, dy = y - it.y;
+    const lx = dx * Math.cos(a) + dy * Math.sin(a);
+    return [it.flip ? -lx : lx, -dx * Math.sin(a) + dy * Math.cos(a)];
+  }
+  function fitWorld(it, lx, lz) {
+    const a = ((it.rot || 0) * Math.PI) / 180;
+    if (it.flip) lx = -lx;
+    return [it.x + lx * Math.cos(a) - lz * Math.sin(a), it.y + lx * Math.sin(a) + lz * Math.cos(a)];
+  }
+  function mouthOf(it) {
+    const def = getDef(it.ref);
+    if (def.model !== 'person' || !SP.performers) return null;
+    const mo = moOf(def, it);
+    const inst = SP.performers.resolve(mo).inst;
+    if (NO_VOCAL.has(inst)) return null;
+    const key = (it.h || def.h) + '|' + JSON.stringify(mo);
+    if (!mouthCache.has(key)) {
+      const g = SP.models.make(def, it, '3d');
+      if (mouthCache.size > 200) mouthCache.clear();
+      mouthCache.set(key, (g && g.userData.mouth) || null);
+    }
+    const m = mouthCache.get(key);
+    if (!m) return null;
+    const [x, y] = fitWorld(it, m[0], m[2]);
+    const a = ((it.rot || 0) * Math.PI) / 180;
+    return { it, inst, x, y, h: riserUnder(it) + m[1], face: [-Math.sin(a), Math.cos(a)] };
+  }
+  function findMicFits() {
+    const fits = new Map();
+    if (!SP.models || !window.THREE) return fits;
+    const stands = state.items.filter(vocalStand);
+    if (!stands.length) return fits;
+    const mouths = state.items.map(mouthOf).filter(Boolean);
+    const pairs = [];
+    stands.forEach((s) => {
+      const def = getDef(s.ref);
+      const boom = moOf(def, s).boom !== false;
+      const g = SP.models.make(def, s, '3d');
+      const bz = (g && g.userData.anchor && g.userData.anchor[1]) || 0;
+      const [bx, by] = fitWorld(s, 0, bz);
+      const floor = riserUnder(s);
+      mouths.forEach((m) => {
+        const [lx, lz] = fitLocal(s, m.x, m.y);
+        const ahead = bz - lz, h = m.h - floor;
+        if (ahead < (boom ? 4 : 1) || ahead > (boom ? 38 : 16) || Math.abs(lx) > (boom ? 20 : 8) || h < 30 || h > 82) return;
+        // they have to be facing the stand
+        const to = [bx - m.x, by - m.y], len = Math.hypot(...to) || 1;
+        if ((m.face[0] * to[0] + m.face[1] * to[1]) / len < 0.35) return;
+        const r = (v) => Math.round(v * 2) / 2;
+        pairs.push({ s, m, score: Math.hypot(lx, ahead - (boom ? 20 : 5)), mo: { fit: [r(lx), r(h), r(lz)], bz } });
+      });
+    });
+    pairs.sort((a, b) => a.score - b.score).forEach(({ s, m, mo }) => {
+      if (fits.has(s.id) || fits.has(m.it.id)) return;
+      fits.set(s.id, mo);
+      fits.set(m.it.id, m.inst === 'vocal' ? { atStand: true } : {});
+    });
+    return fits;
+  }
+  // an item as it is drawn: with its fit, and room for a boom that reaches past its footprint
+  function eff(it) {
+    const m = micFit.get(it.id);
+    if (!m || !Object.keys(m).length) return it;
+    const e = { ...it, mo: { ...(it.mo || {}), ...m } };
+    if (m.fit) {
+      e.w = Math.max(it.w, 2 * (Math.abs(m.fit[0]) + 3));
+      e.d = Math.max(it.d, 2 * (Math.abs(m.fit[2]) + 2));
+    }
+    return e;
+  }
+
   const artCache = new Map();
   function itemArt(it) {
     const def = getDef(it.ref);
@@ -343,7 +443,8 @@
   }
 
   function itemMarkup(it) {
-    const inner = `<g transform="translate(${f(-it.w / 2)} ${f(-it.d / 2)})">${itemArt(it)}</g>`;
+    const e = eff(it);
+    const inner = `<g transform="translate(${f(-e.w / 2)} ${f(-e.d / 2)})">${itemArt(e)}</g>`;
     const flip = it.flip ? ' scale(-1 1)' : '';
     return `<g transform="translate(${f(it.x)} ${f(it.y)}) rotate(${f(it.rot)})${flip}">${inner}</g>`;
   }
@@ -454,6 +555,7 @@
     }
   }
   function sceneMarkup_(opts, hide) {
+    micFit = findMicFits();
     const hair = opts.hair;
     const st = state.stage;
     const s = state.settings;
@@ -806,6 +908,8 @@
         o.it.x = o.x + dx;
         o.it.y = o.y + dy;
       });
+      const flush = djSnap(drag.origs.map((o) => o.it), e);
+      if (flush) drag.origs.forEach((o) => { o.it.x += flush.dx; o.it.y += flush.dy; });
       renderScene();
       return;
     }
@@ -983,6 +1087,83 @@
     addFromLibrary(ref, snapV(p.x), snapV(p.y));
   });
 
+  /* ---------------------------------------------------- DJ units in a row */
+  // Players, turntables and mixers sit flush, side by side (Mike, 25 Dec)
+  const DJ_MODELS = new Set(['cdj', 'turntable', 'djmixer', 'djcontroller']);
+  const isDJ = (it) => DJ_MODELS.has(getDef(it.ref).model);
+  const isDJMixer = (it) => getDef(it.ref).model === 'djmixer';
+  const DJ_GAP = 0.15;
+  const turned = (a, b) => Math.abs((((a - b) % 360) + 540) % 360 - 180) > 1;
+  // a point in an item's own frame, and back again
+  function inFrame(o, x, y) {
+    const r = (o.rot * Math.PI) / 180, dx = x - o.x, dy = y - o.y;
+    return [dx * Math.cos(r) + dy * Math.sin(r), -dx * Math.sin(r) + dy * Math.cos(r)];
+  }
+  const fromFrame = (o, lx, ly = 0) => {
+    const r = (o.rot * Math.PI) / 180;
+    return [o.x + lx * Math.cos(r) - ly * Math.sin(r), o.y + lx * Math.sin(r) + ly * Math.cos(r)];
+  };
+  // while dragging: how far to shift what is moving so a unit lands flush
+  function djSnap(moving, e) {
+    if (e && e.altKey) return null;
+    const still = state.items.filter((o) => !moving.includes(o) && isDJ(o));
+    let best = null;
+    moving.filter(isDJ).forEach((m) => still.forEach((s) => {
+      if (turned(m.rot, s.rot)) return;
+      const [lx, ly] = inFrame(s, m.x, m.y);
+      const gap = (s.w + m.w) / 2 + DJ_GAP;
+      if (Math.abs(ly) > 8 || Math.abs(lx) > gap + 8) return;
+      const tx = lx < 0 ? -gap : gap;
+      const [wx, wy] = fromFrame(s, tx);
+      if (still.some((o) => o !== s && Math.hypot(o.x - wx, o.y - wy) < (o.w + m.w) / 2 - 1)) return;
+      const d = Math.hypot(lx - tx, ly);
+      if (!best || d < best.d) best = { d, dx: wx - m.x, dy: wy - m.y };
+    }));
+    return best;
+  }
+  // the units standing flush with this one, left to right
+  function djRow(s) {
+    const units = state.items
+      .filter((o) => isDJ(o) && !turned(o.rot, s.rot) && Math.abs(inFrame(s, o.x, o.y)[1]) < 8)
+      .map((o) => ({ o, at: inFrame(s, o.x, o.y)[0] }))
+      .sort((a, b) => a.at - b.at);
+    const touching = (a, b) => b.at - a.at - (a.o.w + b.o.w) / 2 < 3;
+    let i = units.findIndex((u) => u.o === s), j = i;
+    while (i > 0 && touching(units[i - 1], units[i])) i--;
+    while (j < units.length - 1 && touching(units[j], units[j + 1])) j++;
+    return units.slice(i, j + 1);
+  }
+  // a player or mixer added from the list joins the row already there
+  function djJoin(it, dropped, beside) {
+    const others = state.items.filter((o) => o !== it && isDJ(o));
+    if (!others.length) return false;
+    const near = others.map((o) => [o, Math.hypot(o.x - it.x, o.y - it.y)]).sort((a, b) => a[1] - b[1])[0];
+    if (dropped && near[1] > 36) return false;
+    const s = beside || (dropped ? near[0] : others[others.length - 1]);
+    it.rot = s.rot;
+    const row = djRow(s).filter((u) => u.o !== it);
+    const left = row[0].at - row[0].o.w / 2, right = row[row.length - 1].at + row[row.length - 1].o.w / 2;
+    const [ax] = dropped ? inFrame(s, it.x, it.y) : [0];
+    if (isDJMixer(it) && row.length > 1 && !row.some((u) => isDJMixer(u.o))) {
+      // a mixer goes in the middle of the players
+      const list = row.map((u) => u.o);
+      list.splice(Math.ceil(list.length / 2), 0, it);
+      const total = list.reduce((t, o) => t + o.w, DJ_GAP * (list.length - 1));
+      let at = (left + right) / 2 - total / 2;
+      const base = { x: s.x, y: s.y, rot: s.rot };
+      list.forEach((o) => {
+        [o.x, o.y] = fromFrame(base, at + o.w / 2);
+        at += o.w + DJ_GAP;
+      });
+      return true;
+    }
+    // otherwise on the end: where it was dropped, or the side of the mixer with fewer
+    const m = row.findIndex((u) => isDJMixer(u.o));
+    const onLeft = dropped ? ax < (left + right) / 2 : m >= 0 && m < row.length - 1 - m;
+    [it.x, it.y] = fromFrame(s, onLeft ? left - DJ_GAP - it.w / 2 : right + DJ_GAP + it.w / 2);
+    return true;
+  }
+
   let addOffset = 0;
   function addFromLibrary(ref, x, y) {
     const clicked = x === undefined;
@@ -1009,7 +1190,7 @@
       });
       state.items.splice(firstGear < 0 ? state.items.length : firstGear, 0, it);
     }
-    if (clicked && !isUnder(def, ref)) freeSpot(it);
+    if (!(isDJ(it) && djJoin(it, !clicked)) && clicked && !isUnder(def, ref)) freeSpot(it);
     sel = new Set([it.id]);
     commit();
   }
@@ -4028,7 +4209,7 @@
   $('btnFit').onclick = fitView;
 
   // New / templates
-  // "With people": one choice for templates and orchestras, remembered
+  // "With performers / models": one choice for templates and orchestras, remembered
   const PEOPLE_KEY = 'spb.people';
   SP.peoplePref = {
     get() { try { return localStorage.getItem(PEOPLE_KEY) !== '0'; } catch (e) { return true; } },
@@ -4060,6 +4241,13 @@
       if (extra.label) state.mixes.forEach((m) => m.itemId === it.id && (m.name = extra.label));
       return it;
     };
+    // a guitarist or bassist; without performers the instrument waits on its stand
+    add.player = (ref, instrument, x, y, extra) => {
+      if (people) return add(ref, x, y, extra);
+      const it = add(instrument, x, y, { label: getDef(ref).mo.inst === 'bass' ? 'Bass' : 'Guitar' });
+      state.channels = state.channels.filter((c) => c.itemId !== it.id);
+      return it;
+    };
     add.drummer = (kit) => {
       if (!people) return;
       const g = SP.models && SP.models.make(getDef(kit.ref), kit, '3d');
@@ -4082,6 +4270,14 @@
       state.channels.forEach((c) => c.itemId === instrument.id && (c.itemId = who.id));
       state.items = state.items.filter((i) => i !== instrument);
     };
+    // off-stage areas (wings, monitor world) and set dressing, sizes in feet
+    add.world = (kind, x, y, w, d, label) => {
+      const wd = addWorld(kind);
+      Object.assign(wd, { x: x * 12, y: y * 12, w: w * 12, d: d * 12 });
+      if (label) wd.label = label;
+    };
+    add.drape = (o) => Object.assign(setd(), { drape: true }, o);
+    add.rig = (o) => Object.assign(rig(), o);
     t.build(add);
     sel.clear();
   }
@@ -4399,6 +4595,8 @@
     get state() { return state; },
     sceneMarkup,
     itemArt,
+    fitMics: () => (micFit = findMicFits()),
+    eff,
     aabb,
     worldBounds,
     getDef,

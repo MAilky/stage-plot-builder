@@ -150,16 +150,25 @@
   });
 
   S.define('lectern', {
+    // The front panel faces the audience (+z); the reading top slopes down to
+    // the speaker standing behind, with its ledge on their side.
     build(g, o, w, h, d) {
       const m = o.wood === false ? std(0x1a1a1a, 0.5, 0.2) : wood();
-      boxB(g, w * 0.7, h - 6, d * 0.6, m, 0, 0, -d * 0.1);
+      boxB(g, w * 0.7, h - 7.5, d * 0.6, m, 0, 0, d * 0.1);
       boxB(g, w, 2, d, m, 0, 0, 0);
-      const top = boxB(g, w, 1.4, d * 0.85, m, 0, h - 5, -d * 0.05);
-      top.rotation.x = 0.25;
-      boxB(g, w, 1.2, 1, m, 0, h - 5, d / 2 - 1.5);
+      const tilt = 0.25, td = d * 0.85, cz = d * 0.05, cy = h - 4.3;
+      const top = box(g, w, 1.4, td, m, 0, cy, cz);
+      top.rotation.x = -tilt;
+      // the wedge between the column and the sloping top
+      const under = (z) => cy - 0.72 + (z - cz) * Math.tan(tilt);
+      const z0 = d * 0.1 - d * 0.3, z1 = d * 0.1 + d * 0.3;
+      S.util.profileX(g, [[z0, h - 7.5], [z1, h - 7.5], [z1, under(z1)], [z0, under(z0)]], w * 0.7, m);
+      // ledge along the speaker's edge
+      const ez = cz - (td / 2) * Math.cos(tilt) + 0.3, ey = cy - (td / 2) * Math.sin(tilt);
+      boxB(g, w, 1.5, 1, m, 0, ey, ez);
       if (o.mic) {
-        rod(g, [w * 0.25, h - 3, -d * 0.2], [w * 0.15, h + 6, d * 0.1], 0.15, std(0x111111, 0.5, 0.4));
-        sphere(g, 0.5, std(0x111111, 0.6), w * 0.15, h + 6, d * 0.1, 10);
+        rod(g, [w * 0.22, h - 3, d * 0.2], [w * 0.1, h + 8, -d * 0.22], 0.15, std(0x111111, 0.5, 0.4));
+        sphere(g, 0.5, std(0x111111, 0.6), w * 0.1, h + 8, -d * 0.22, 10);
       }
     },
   });

@@ -166,7 +166,7 @@
     const sg = new T.Group();
     sg.position.y = y;
     g.add(sg);
-    const c = kind === 'ks28' ? LA_BROWN : DB_BLACK;
+    const c = kind === 'ks28' || kind === 'sb18' ? LA_BROWN : DB_BLACK;
     cab(sg, w, H, D, paint(c), 0, 0.6);
     const gw = w - 1.4, gh = H - 1.4;
     const n = cones || (kind === 'gen' ? 1 : 2);
@@ -184,17 +184,18 @@
   }
   // K1 and K2 sizes are approximate (Mike, 23 Dec): check against the maker's spec sheet.
   const ELEM = { kara: [mm(733), mm(252), mm(500)], k1: [mm(1000), mm(330), mm(560)], k2: [mm(1000), mm(340), mm(560)], j8: [mm(1100), mm(360), mm(570)] };
-  // L-Acoustics cabinets are brown, d&b cabinets black (Mike, 23 Dec)
-  const LA_BROWN = 0x6b4a2e, DB_BLACK = 0x161616;
+  // L-Acoustics cabinets are their dark grey-brown (Pantone 426 C on the spec
+  // sheets), d&b cabinets black (Mike, 23 and 25 Dec)
+  const LA_BROWN = 0x3a332f, DB_BLACK = 0x161616;
   if (window.SP) window.SP.paBoxSize = (kind) => (ELEM[kind] ? { w: ELEM[kind][0], h: ELEM[kind][1], d: ELEM[kind][2] } : null);
-  const SUB = { ks28: [mm(1342), mm(550), mm(700)], jsub: [mm(1100), mm(540), mm(1062)] };
+  const SUB = { ks28: [mm(1342), mm(550), mm(700)], jsub: [mm(1100), mm(540), mm(1062)], sb18: [mm(701), mm(540), mm(728)] };
 
   S.define('linearray', {
     build(g, o, w, h, d) {
       const kind = o.box || 'kara';
       const [ew, eh, ed] = ELEM[kind];
       const n = o.n || 8;
-      const subW = o.flown ? 0 : SUB[o.sub || (kind === 'kara' ? 'ks28' : 'jsub')][0];
+      const subW = o.flown || o.subs === 0 ? 0 : SUB[o.sub || (kind === 'kara' ? 'ks28' : 'jsub')][0];
       const s = w / Math.max(ew, subW); // allow resizing
       const root = new T.Group();
       root.scale.setScalar(s);
@@ -255,6 +256,109 @@
     },
   });
   S.define('sub', { build: (g, o, w, h, d) => sub(g, o.kind || 'ks28', w, h, d, 0, o.cones) });
+
+  // A constant-curvature box as L-Acoustics ARCS II and Kara are shaped: the
+  // front is taller than the back, so stacked boxes fan out into an arc.
+  function arcBox(g, w, H, D, back, parts) {
+    const zf = D / 2 - 1.1;
+    profileX(g, [[zf, 0], [zf, H], [-D / 2, H - (H - back) / 2], [-D / 2, (H - back) / 2]], w, paint(LA_BROWN), 0.3);
+    front(g, w - 1.4, H - 1, 0, H / 2, D / 2, parts);
+    const steel = std(0x1a1a1a, 0.4, 0.8, { key: 'rigSteel' });
+    [-1, 1].forEach((sx) => {
+      box(g, 0.45, H * 0.85, 2.6, steel, sx * (w / 2 + 0.2), H / 2, D / 2 - 2.4);
+      box(g, 0.45, back * 0.8, 2.6, steel, sx * (w / 2 + 0.2), H / 2, -D / 2 + 2.2);
+      box(g, 0.25, 0.9, D * 0.35, std(0x0e0e0e, 0.7), sx * (w / 2 + 0.05), H * 0.55, 0);
+    });
+  }
+  // boxes stacked on their front edges, the lowest aimed `first` radians up and
+  // each one after it `splay` radians further
+  function arcStack(g, y, n, first, splay, H, D, make) {
+    const zf = D / 2 - 1.1;
+    let pivot = new T.Group();
+    pivot.position.set(0, y, zf);
+    g.add(pivot);
+    for (let i = 0; i < n; i++) {
+      const p = new T.Group();
+      p.rotation.x = i ? -splay : -first;
+      pivot.add(p);
+      const e = new T.Group();
+      e.position.set(0, 0, -zf);
+      p.add(e);
+      make(e);
+      const next = new T.Group();
+      next.position.set(0, H, 0);
+      p.add(next);
+      pivot = next;
+    }
+  }
+  // the steel frame a stacked array sits on: a plate with a solid wedge under
+  // the raised back of the lowest box, so there is no daylight between them
+  function bumper(g, w, D, y, rise) {
+    const steel = std(0x1a1a1a, 0.4, 0.8, { key: 'rigSteel' });
+    boxB(g, w, 1.2, D - 2, steel, 0, y, -0.5);
+    if (rise > 0.6) {
+      const wedge = profileX(g, [[D / 2 - 1.5, 0], [-D / 2 + 1.2, rise], [-D / 2 + 1.2, 0]], w - 3, steel, 0.2);
+      wedge.position.y = y + 1.2;
+    }
+  }
+
+  /* Side fill: two ARCS II on two KS28s (Mike, 25 Dec). */
+  S.define('sidefill-arcs', {
+    build(g, o, w, h, d) {
+      const [sw, sh, sd] = SUB.ks28;
+      const root = new T.Group();
+      root.scale.setScalar(w / sw);
+      g.add(root);
+      sub(root, 'ks28', sw, sh, sd, 0);
+      sub(root, 'ks28', sw, sh, sd, sh);
+      const aw = mm(820), ah = mm(439), ad = mm(652), back = ah - ad * Math.tan(PI / 8);
+      bumper(root, aw, ad, sh * 2, (ad - 2) * Math.tan(PI / 16));
+      arcStack(root, sh * 2 + 1.2, 2, -PI / 16, PI / 8, ah, ad, (e) => {
+        const gw = aw - 1.4, gh = ah - 1;
+        arcBox(e, aw, ah, ad, back, [{ cone: gh * 0.4, x: -gw * 0.3, y: 0 }, { cone: gh * 0.4, x: gw * 0.3, y: 0 }, { slot: [gw * 0.1, gh * 0.82], x: 0, y: 0 }]);
+      });
+    },
+  });
+
+  /* DJ side fill, the "Texas headphones": three Kara at 10 degrees on two SB18s. */
+  S.define('dj-texas', {
+    build(g, o, w, h, d) {
+      const [sw, sh, sd] = SUB.sb18;
+      const [kw, kh, kd] = ELEM.kara;
+      const root = new T.Group();
+      root.scale.setScalar(w / Math.max(sw, kw));
+      g.add(root);
+      sub(root, 'sb18', sw, sh, sd, 0, 1);
+      sub(root, 'sb18', sw, sh, sd, sh, 1);
+      const back = kh - 2 * kd * Math.tan((5 * PI) / 180);
+      bumper(root, kw - 1, kd, sh * 2, (kd - 2) * Math.tan((10 * PI) / 180));
+      arcStack(root, sh * 2 + 1.2, 3, (-10 * PI) / 180, (10 * PI) / 180, kh, kd, (e) => {
+        const gw = kw - 1.4, gh = kh - 1;
+        arcBox(e, kw, kh, kd, back, [{ cone: gh * 0.42, x: -gw * 0.3, y: 0 }, { cone: gh * 0.42, x: gw * 0.3, y: 0 }, { slot: [gw * 0.12, gh * 0.85], x: 0, y: 0 }]);
+      });
+    },
+  });
+
+  /* Drum fill: an SB18 with a 12" coaxial top tipped up at the drummer's ears. */
+  S.define('drumfill-la', {
+    build(g, o, w, h, d) {
+      const [sw, sh, sd] = SUB.sb18;
+      const root = new T.Group();
+      root.scale.setScalar(w / sw);
+      g.add(root);
+      sub(root, 'sb18', sw, sh, sd, 0, 1);
+      // wedge-shaped coaxial top, its face looking up at about 25 degrees
+      const tw = 17, th = 15, td = 13;
+      const top = new T.Group();
+      top.position.set(0, sh + 0.4, 1.5);
+      top.rotation.x = (-22 * PI) / 180;
+      root.add(top);
+      profileX(top, [[td / 2 - 1.1, 0], [td / 2 - 1.1, th], [-td / 2 + 3, th], [-td / 2, th * 0.45], [-td / 2, 0]], tw, paint(LA_BROWN), 0.4);
+      front(top, tw - 1.4, th - 1.4, 0, th / 2, td / 2, [{ cone: (th - 2) * 0.45, x: 0, y: 0 }]);
+      boxB(root, tw * 0.7, 1, 6, std(0x1a1a1a, 0.4, 0.8, { key: 'rigSteel' }), 0, sh, -td / 2 + 3);
+    },
+  });
+
 
   // Two-way box on a pole or on the floor (generic tops and side fills).
   S.define('speaker', {

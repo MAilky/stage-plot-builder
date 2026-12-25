@@ -86,7 +86,7 @@
 
   function draw() {
     $('ocForm').innerHTML = `<div class="row one"><label class="fld"><span class="lbl">Start from</span><select id="ocPreset">${presetOptions()}</select></label></div>
-      <div class="oc-people">${check('players', 'With people', cfg.opt.players)}<span>${cfg.opt.players ? 'Untick for seating, stands and mics on their own' : 'No players: seating, stands, mics and big instruments'}</span></div>
+      <div class="oc-people">${check('players', 'With performers / models', cfg.opt.players)}<span>${cfg.opt.players ? 'Untick for seating, stands and mics on their own' : 'No performers: seating, stands, mics and big instruments'}</span></div>
       <div class="oc-tabs" role="tablist">${[['line', 'Line-up'], ['stage', 'Seating and risers'], ['mics', 'Mics and patching']].map(([k, n]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
       <div class="oc-body">${tab === 'line' ? lineTab() : tab === 'stage' ? stageTab() : micsTab()}</div>`;
     sketch();

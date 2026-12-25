@@ -497,6 +497,16 @@
     const lips = moved(c, B.lip);
     c.spec.nod = 0.04;
     c.spec.cock = 0.05;
+    if (c.atStand) {
+      // a mic stand does the holding: hands free and easy, the mouth at the mic
+      c.spec.nod = 0;
+      c.spec.cock = 0.02;
+      const low = (sx) => ({ wrist: moved(c, V(sx * 10.5 * k, B.head[I.pelvis].y + 1.5 * k, 3 * k)), dir: V(sx * 0.06, -1, 0.16), nrm: V(-sx, 0, 0.1), pole: V(sx * 0.6, -0.3, -0.8), grip: 'relaxed' });
+      c.spec.armL = gesture(c, 'armL', 1) || (c.stance === 'stand' ? low(1) : c.spec.armL);
+      c.spec.armR = gesture(c, 'armR', -1) || (c.stance === 'stand' ? low(-1) : c.spec.armR);
+      figure(c);
+      return;
+    }
     c.spec.armL = gesture(c, 'armL', 1) || (c.stance === 'stand' ? { wrist: moved(c, V(12 * k, B.head[I.pelvis].y + 8 * k, 6 * k)), dir: V(0.25, -0.25, 0.95), nrm: V(-0.6, 0.6, 0.2), pole: V(0.9, -0.6, -0.5), grip: 'relaxed' } : c.spec.armL);
     if (c.move === 'wave') c.spec.armL = { wrist: moved(c, rest(c, 'upperarm_l')).add(V(7.5 * k, 9 * k, 3 * k)), dir: V(0.12, 1, 0.05), nrm: V(-0.1, 0, 1), pole: V(1, -0.9, 0), grip: 'flat' };
     const head = lips.clone().add(V(0, -0.35 * k, 0.9 * k));
@@ -1147,7 +1157,7 @@
     const B = P.body(bodyKey(r.sex, r.build), k, r.inst === 'vocal' || r.inst === 'choir', r.look.face);
     const astride = ['cello', 'drums', 'sticks', 'harp', 'bassoon'].includes(r.inst);
     const look = r.stance === 'stand' ? r.look : { ...r.look, seated: true, astride };
-    const c = { g: inner, k, B, look, sex: r.sex, build: r.build, inst: r.inst, stance: r.stance, move: r.move, type: r.type, chairCol: o.chairCol, noRig: r.noRig, kbTop: o.kbTop };
+    const c = { g: inner, k, B, look, sex: r.sex, build: r.build, inst: r.inst, stance: r.stance, move: r.move, type: r.type, chairCol: o.chairCol, noRig: r.noRig, kbTop: o.kbTop, atStand: o.atStand };
     c.spec = base(c);
     // chairs and wheelchairs for poses that don't bring their own seat
     const ownSeat = ['cello', 'keys', 'drums', 'sticks', 'hurdy', 'dulcimer', 'harp', 'pianist'].includes(r.inst);
@@ -1160,7 +1170,10 @@
     // the seat (or the feet) from the middle of the footprint, for setting out an orchestra
     g.userData.anchor = [inner.position.x, inner.position.z - (r.stance === 'sit' && r.inst !== 'drums' ? 3 * k : 0)];
     // where the face ended up, for the close-up in the performer window
-    if (c.figure) g.userData.head = c.figure.head.clone().add(inner.position);
+    if (c.figure) {
+      g.userData.head = c.figure.head.clone().add(inner.position);
+      g.userData.mouth = c.figure.mouth.clone().add(inner.position).toArray(); // for mic stands (js/app.js)
+    }
   }
 
   S.define('person', { build: (g, o, w, h, d) => performer(g, o, w, h, d) });

@@ -39,7 +39,7 @@
     'Stage Furniture': [[/chair|stool|sofa/, 'Seating'], [/table|lectern|podium/, 'Tables & lecterns'], [/stand/, 'Stands'], [/.*/, 'Floor & decor']],
     'Staging & Risers': [[/stair|steps/, 'Steps & stairs'], [/thrust|catwalk|front-/, 'Thrusts & catwalks'], [/gobo|backdrop|wings|shield|legs|baffle/, 'Backdrops & panels'], [/litedeck|riser|deck|platform/, 'Decks & risers'], [/.*/, 'Other']],
     'Performers / Artists': [[/^p-|man-|woman-|generic/, 'Figures & markers'], [/conductor|dancer|crew|presenter/, 'Crew & presenters'], [/.*/, 'Musicians']],
-    'PA Systems': [[/flown/, 'Flown arrays'], [/^(sub-|rl-ks28|rl-jsub|g-subwoofer|ks28)/, 'Subs'], [/^(di|di-st)$|g-di-box/, 'DI boxes'], [/.*/, 'Ground stacks']],
+    'PA Systems': [[/flown/, 'Flown arrays'], [/^(sub-|rl-ks28|rl-jsub|rl-substack|g-subwoofer|ks28)/, 'Subs'], [/^(di|di-st)$|g-di-box/, 'DI boxes'], [/.*/, 'Ground stacks']],
   };
   // The order the lists show in the library (Mike, 23 Dec). Anything not named goes after these.
   const CAT_ORDER = ['Drums', 'Amplifiers', 'Classical', 'DJ Kit', 'Guitars', 'Keys / Pianos', 'Percussion', 'Mics & Stands', 'Mixing Desks', 'PA Systems', 'Stage Monitors', 'Staging & Risers', 'Stage Furniture', 'Lighting & Rigging', 'Video & Conference', 'Racks & Cases', 'Safety & Text', 'Power', 'Performers / Artists', 'Extras'];

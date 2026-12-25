@@ -142,12 +142,30 @@
       const short = h < 36;
       const hasBoom = o.boom !== false;
       const R = Math.min(o.spread || (short ? 9.5 : 14.5), Math.min(w, d) / 2 - 0.6);
-      const reach = hasBoom ? Math.min(o.reach || 26, d * 0.75) : 0;
+      let reach = hasBoom ? Math.min(o.reach || 26, d * 0.75) : 0;
       let bz = 0;
       if (hasBoom) bz = style === 'round' ? Math.min(d / 2 - 6, reach * 0.5) : Math.max(0, Math.min(d / 2 - 0.6 - R, reach * 0.6));
+      if (o.bz != null) bz = o.bz;
       G.userData.anchor = [0, bz];
-      const micH = h;
-      const pivotH = hasBoom ? Math.max(short ? 8.5 : 12, micH - reach * 0.2 - 4) : micH - 2.2;
+      let micH = h;
+      // Fitted to a singer (o.fit = their mouth, in this stand's frame): the mic is
+      // set just short of the lips and the boom swings round to get it there.
+      const fit = o.fit && new T.Vector3(...o.fit);
+      let yaw = 0;
+      if (fit) {
+        const back = new T.Vector3(-fit.x, 0, bz - fit.z).normalize(); // from the mouth to the stand
+        if (hasBoom) {
+          const tip = fit.clone().addScaledVector(back, 5.55);
+          const rx = tip.x, rz = tip.z - bz, hr = Math.max(2, Math.hypot(rx, rz));
+          reach = Math.sqrt(Math.max(1, hr * hr - 1.3 * 1.3));
+          yaw = Math.atan2(1.3, reach) - Math.atan2(rx, -rz);
+          micH = fit.y; // the tip is set 0.5" higher below
+        } else {
+          micH = fit.y - 2.06;
+          yaw = Math.atan2(back.x, back.z);
+        }
+      }
+      const pivotH = hasBoom ? Math.max(short ? 8.5 : 12, fit ? micH - 5 : micH - reach * 0.2 - 4) : micH - 2.2;
 
       let tubeBot, hubH = 0;
       if (style === 'round') {
@@ -204,57 +222,63 @@
         tube(g, [0, upTop - 0.2, bz], [0, upTop + 0.6, bz], 0.18, MAT.chrome(), 12);
         const mc = mic(o.mic || 'dyn');
         mc.position.set(0, upTop + 0.7, bz);
-        mc.rotation.x = 2.3; // pointing up and back to the performer
+        mc.rotation.set(2.3, yaw, 0, 'YXZ'); // pointing up and back to the performer
         g.add(mc);
         return;
       }
 
-      // boom joint: neck on the upright, two clamp discs, big side knob
+      // boom joint: neck on the upright, two clamp discs, big side knob. The joint
+      // and boom turn on the upright, so a fitted stand can swing to its singer.
       lath(g, [[0.36, 0], [0.62, 0], [0.66, 0.25], [0.6, 1.2], [0.36, 1.25]], pl, [0, upTop - 0.4, bz], UP, 32);
-      add(g, new T.BoxGeometry(0.5, 1.4, 1.3), pl, 0.05, pivotH - 0.45, bz);
+      const arm = new T.Group();
+      arm.position.z = bz;
+      arm.rotation.y = yaw;
+      g.add(arm);
+      add(arm, new T.BoxGeometry(0.5, 1.4, 1.3), pl, 0.05, pivotH - 0.45, 0);
       const X = new T.Vector3(1, 0, 0);
-      knob(g, 1.05, 0.5, pl, [0.1, pivotH, bz], X, 18);
-      knob(g, 1.05, 0.5, pl, [0.62, pivotH, bz], X, 18);
-      tube(g, [0, pivotH, bz], [2.2, pivotH, bz], 0.17, MAT.chrome(), 12);
-      knob(g, 1.15, 0.85, pl, [2.15, pivotH, bz], X, 10);
+      knob(arm, 1.05, 0.5, pl, [0.1, pivotH, 0], X, 18);
+      knob(arm, 1.05, 0.5, pl, [0.62, pivotH, 0], X, 18);
+      tube(arm, [0, pivotH, 0], [2.2, pivotH, 0], 0.17, MAT.chrome(), 12);
+      knob(arm, 1.15, 0.85, pl, [2.15, pivotH, 0], X, 10);
       const bx = 1.3; // boom sits beside the upright
-      const tipY = micH + 0.5, tipZ = bz - reach;
-      const dir = new T.Vector3(0, tipY - pivotH, tipZ - bz);
+      const tipY = micH + 0.5, tipZ = -reach;
+      const dir = new T.Vector3(0, tipY - pivotH, tipZ);
       const L = dir.length();
       dir.normalize();
-      const P = (s) => [bx, pivotH + dir.y * s, bz + dir.z * s];
+      const P = (s) => [bx, pivotH + dir.y * s, dir.z * s];
       // sleeve through the joint
-      lath(g, [[0.38, -1.7], [0.6, -1.7], [0.66, -1.4], [0.66, 1.4], [0.6, 1.7], [0.38, 1.7]], pl, P(0), dir, 32);
+      lath(arm, [[0.38, -1.7], [0.6, -1.7], [0.66, -1.4], [0.66, 1.4], [0.6, 1.7], [0.38, 1.7]], pl, P(0), dir, 32);
       const back = short ? 4.5 : 7;
       const outer = Math.min(L * 0.5, short ? 6 : 13);
-      tube(g, P(-back), P(outer), 0.39, m, 24);
+      tube(arm, P(-back), P(outer), 0.39, m, 24);
       // telescope clamp and inner section
-      lath(g, [[0.3, -0.7], [0.5, -0.7], [0.56, -0.5], [0.56, 0.5], [0.5, 0.7], [0.3, 0.7]], pl, P(outer), dir, 32);
-      tbar(g, P(outer), new T.Vector3(1, 0, 0), 0.9, 1.4, pl);
-      tube(g, P(outer), P(L - 0.4), 0.3, m, 20);
-      tube(g, P(L - 0.5), P(L + 0.3), 0.17, MAT.chrome(), 12);
+      lath(arm, [[0.3, -0.7], [0.5, -0.7], [0.56, -0.5], [0.56, 0.5], [0.5, 0.7], [0.3, 0.7]], pl, P(outer), dir, 32);
+      tbar(arm, P(outer), new T.Vector3(1, 0, 0), 0.9, 1.4, pl);
+      tube(arm, P(outer), P(L - 0.4), 0.3, m, 20);
+      tube(arm, P(L - 0.5), P(L + 0.3), 0.17, MAT.chrome(), 12);
       // counterweight on the back end
       const neg = dir.clone().negate();
-      lath(g, [[0, -1.0], [0.62, -1.0], [0.82, -0.8], [0.88, -0.4], [0.88, 1.8], [0.82, 2.15], [0.55, 2.35], [0, 2.4]], std(0x121212, 0.3, 0.6, { key: 'ms-weight' }), P(-back), neg, 40);
-      const rx = o.mic === 'ldc' ? 0 : o.mic === 'cond' && h > 70 ? 0.3 : 1.25; // toward the performer; overheads point down
+      lath(arm, [[0, -1.0], [0.62, -1.0], [0.82, -0.8], [0.88, -0.4], [0.88, 1.8], [0.82, 2.15], [0.55, 2.35], [0, 2.4]], std(0x121212, 0.3, 0.6, { key: 'ms-weight' }), P(-back), neg, 40);
+      const rx = fit ? PI / 2 + 0.17 : o.mic === 'ldc' ? 0 : o.mic === 'cond' && h > 70 ? 0.3 : 1.25; // toward the performer; overheads point down
       if (o.pair) {
         // stereo bar across the boom tip with a spaced pair of pencil mics splayed outwards
         const ty = tipY + dir.y * 0.3, tz = tipZ + dir.z * 0.3;
         const half = o.pair / 2;
-        rbox(g, o.pair + 1.2, 0.3, 0.9, 0.12, MAT.black(), bx, ty, tz);
+        rbox(arm, o.pair + 1.2, 0.3, 0.9, 0.12, MAT.black(), bx, ty, tz);
         [-1, 1].forEach((sx) => {
-          lath(g, [[0, 0], [0.32, 0], [0.32, 0.5], [0, 0.5]], pl, [bx + sx * half, ty - 0.55, tz], UP, 20);
+          lath(arm, [[0, 0], [0.32, 0], [0.32, 0.5], [0, 0.5]], pl, [bx + sx * half, ty - 0.55, tz], UP, 20);
           const mc = mic(o.mic || 'cond');
           mc.position.set(bx + sx * half, ty - 0.1, tz);
           mc.rotation.set(rx, sx * 0.55, 0, 'YXZ');
-          g.add(mc);
+          arm.add(mc);
         });
         return;
       }
       const mc = mic(o.mic || 'dyn');
-      mc.position.set(bx, tipY + dir.y * 0.5, tipZ + dir.z * 0.5);
+      const ext = fit ? 0 : 0.5; // a fitted boom ends where the swivel has to be
+      mc.position.set(bx, tipY + dir.y * ext, tipZ + dir.z * ext);
       mc.rotation.x = rx;
-      g.add(mc);
+      arm.add(mc);
     },
   });
 

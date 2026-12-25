@@ -558,6 +558,7 @@
 
     // items, bottom of the list first, so platforms are known before what sits on them
     const platforms = [];
+    app.fitMics();
     state.items.forEach((it) => {
       const def = app.getDef(it.ref);
       const style = def.img ? (def.free ? 'flat' : 'solid') : STYLE[def.art] || 'plate';
@@ -579,7 +580,7 @@
       const h = Math.max(it.h || 0, 0.5);
       let top = base + h;
 
-      const model = def.model && SP.models && SP.models.has(def.model) ? SP.models.make(def, it, '3d') : null;
+      const model = def.model && SP.models && SP.models.has(def.model) ? SP.models.make(def, app.eff(it), '3d') : null;
       if (model) {
         // detailed model of the real product (js/models/)
         inner.add(model);
