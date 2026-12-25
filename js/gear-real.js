@@ -595,6 +595,36 @@
     def.was = [def.w, def.d, def.h];
     Object.assign(def, { w, d, h });
   });
+  /* ---- lighting and rigging (js/models/lighting.js) ---- */
+  // blinders and the fog machine take truer footprints; saved plots are refitted on load
+  [['blinder-2', 18, 10, 11], ['blinder-4', 18, 15, 18], ['fogger', 10, 22, 10]].forEach(([id, w, d, h]) => {
+    const def = byId[id];
+    if (!def) return;
+    def.was = [def.w, def.d, def.h];
+    Object.assign(def, { w, d, h });
+  });
+  use('par', 'lxpar');
+  use('ledpar', 'lxpar', { led: true });
+  use('moving-spot', 'lxmover');
+  use('moving-wash', 'lxmover', { wash: true });
+  use('batten', 'lxbatten');
+  use('profile', 'lxprofile');
+  use('fresnel', 'lxfresnel');
+  use('followspot', 'lxfollow');
+  use('blinder-2', 'lxblinder', { cells: 2 });
+  use('blinder-4', 'lxblinder', { cells: 4 });
+  use('strobe', 'lxstrobe');
+  use('hazer', 'hazer', { label: 'HAZE' });
+  use('fogger', 'hazer', { label: 'FOG' });
+  use('mirrorball', 'lxmirrorball');
+  use('lx-desk', 'lxdesk');
+  use('tbar', 'lxtbar', { heads: 4 });
+  ['truss-10', 'truss-8', 'truss-5', 'g-truss-square'].forEach((id) => use(id, 'lxtruss'));
+  use('g-truss-triangle', 'lxtruss', { tri: true });
+  use('truss-corner', 'lxcorner');
+  use('truss-circle', 'lxcircle');
+  use('truss-totem', 'lxtotem');
+
   use('g-conga-single', 'conga1');
   use('g-tenor-pan', 'steelpan');
   use('g-guitar-pan', 'steelpan', { n: 2 });

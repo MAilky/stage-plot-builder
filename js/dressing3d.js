@@ -320,7 +320,6 @@
     const cols = COLOURS[r.colour] || COLOURS.warm;
     let real = 0;
     const maxReal = 10;
-    const fixture = new T.CylinderGeometry(5, 6, 13, 12);
     lines.forEach((ln, li) => {
       const t = truss(T, len, mats);
       t.position.set(st.w / 2, y, ln.z);
@@ -333,15 +332,17 @@
         const aimZ = ln.kind === 'front' ? st.d * 0.55 : ln.kind === 'us' ? st.d * 0.45 : ln.z + (ln.kind === 'ds' ? -40 : 30);
         const aimX = st.w / 2 + (x - st.w / 2) * (ln.kind === 'front' ? 0.8 : 0.6);
         const target = new T.Vector3(aimX, H, aimZ);
-        const body = new T.Mesh(fixture, mats.fixture);
-        body.position.copy(pos);
-        body.lookAt(target);
-        body.rotateX(Math.PI / 2);
-        body.castShadow = true;
-        root.add(body);
-        if (!r.beams) continue;
         const colour = cols[(i + li) % cols.length];
         const dir = target.clone().sub(pos);
+        if (SP.lighting) {
+          // a PAR on its clamp and yoke, panned and tilted onto its target
+          const lamp = SP.lighting.rigLamp(r.beams ? colour : 0x3a3a3e);
+          lamp.position.copy(pos);
+          lamp.rotation.y = Math.atan2(dir.x, dir.z);
+          lamp.getObjectByName('head').rotation.x = Math.atan2(-dir.y, Math.hypot(dir.x, dir.z));
+          root.add(lamp);
+        }
+        if (!r.beams) continue;
         const dist = dir.length();
         const angle = ln.kind === 'front' ? 0.22 : 0.18;
         // soft visible beam
@@ -368,7 +369,6 @@
     const mats = Object.assign({}, baseMats);
     mats.truss = mats.truss || new T.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.35, metalness: 0.8 });
     mats.lace = mats.lace || new T.LineBasicMaterial({ color: 0x9aa0a6 });
-    mats.fixture = mats.fixture || new T.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.5, metalness: 0.3 });
     addWorlds(T, root, state, mats);
     addDrape(T, root, state, H);
     addRig(T, root, state, H, mats);
