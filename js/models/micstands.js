@@ -1,12 +1,13 @@
 /*
- * Microphones and microphone stands, modelled by hand from product photos (no maker files).
- *   K&M 210/9-style tripod boom: height 900-1605 mm, two-section boom 425-775 mm,
- *   25 mm lower tube, 20 mm upper tube, folding legs from a cast hub with braces to a
- *   lower collar, T-bar height clutch, side clamp knob at the boom joint, end counterweight.
- *   K&M 259-style short boom: the same parts on a small tripod.
- *   K&M 260-style straight stand: cast round base about 270 mm across.
- *   Mics: handheld dynamic vocal (ball grille), instrument dynamic (flat grille),
- *   pencil condenser. 3/8" thread stud and a swivel clip at the boom tip.
+ * Microphones and microphone stands, modelled by hand from product photos (no maker files, no logos).
+ *   K&M 210/9 tripod boom: die-cast leg hub, three tube legs on ribbed rubber feet (28" across),
+ *   22 mm lower tube with a cable clip, ribbed height clutch, 16 mm upper tube, boom joint with a
+ *   two-ball T-lever, telescopic boom with a foam grip on its tail, 3/8" stud and disc at the tip.
+ *   Height 35-63", boom 18-30".
+ *   K&M 259: the same parts on a short tripod (17-25"). K&M 21021: taller, with a longer boom.
+ *   K&M 260/1: 250 mm cast round base, straight tube, height clutch.
+ *   Mics: ball-grille vocal (SM58 shape), finned-grille instrument (SM57 shape), pencil condenser,
+ *   each in a plastic stand clip with a swivel, screwed onto the stud.
  */
 (function () {
   const S = window.SP && window.SP.models;
@@ -17,19 +18,20 @@
   const UP = new T.Vector3(0, 1, 0);
   const V = (a) => new T.Vector3(a[0], a[1], a[2]);
 
-  const powder = () => std(0x2a2a2e, 0.3, 0.6, { key: 'ms-powder' });
-  const plastic = () => std(0x1a1a1a, 0.45, 0.05, { key: 'ms-plastic' });
-  const castIron = () => std(0x171717, 0.3, 0.6, { key: 'ms-cast' });
+  const powder = () => std(0x202023, 0.3, 0.55, { key: 'ms-powder' });
+  const plastic = () => std(0x1a1a1c, 0.42, 0.1, { key: 'ms-plastic' });
+  const castBlack = () => std(0x1d1d20, 0.34, 0.55, { key: 'ms-cast' });
+  const foam = () => std(0x0b0b0b, 0.97, 0, { key: 'ms-foam' });
+  const sleeveMat = () => std(0x17171a, 0.45, 0.08, { key: 'ms-sleeve', side: T.DoubleSide });
 
-  // wire mesh for mic grilles
-  // woven wire mesh: diagonal steel wires over a dark inside
-  function meshMat() {
-    return M('ms|mesh', () => {
-      const t = canvasTex('micMesh', 256, 256, (g, w, h) => {
-        g.fillStyle = '#35373b';
+  // woven steel wire mesh: diagonal wires over a dark inside
+  function weave(key, repeatU, repeatV, wire, gap) {
+    return M('ms|' + key, () => {
+      const t = canvasTex(key, 256, 256, (g, w, h) => {
+        g.fillStyle = gap;
         g.fillRect(0, 0, w, h);
-        g.strokeStyle = '#e6e8ea';
-        g.lineWidth = 7;
+        g.strokeStyle = wire;
+        g.lineWidth = 8;
         for (let i = -w; i <= w * 2; i += 32) {
           g.beginPath();
           g.moveTo(i, 0);
@@ -40,14 +42,15 @@
         }
       });
       t.wrapS = t.wrapT = T.RepeatWrapping;
-      t.repeat.set(3, 2);
-      return new T.MeshStandardMaterial({ color: 0xe0e2e4, map: t, bumpMap: t, bumpScale: 1.2, roughness: 0.36, metalness: 0.62 });
+      t.repeat.set(repeatU, repeatV);
+      return new T.MeshStandardMaterial({ color: 0xe4e6e8, map: t, bumpMap: t, bumpScale: 1.1, roughness: 0.34, metalness: 0.64 });
     });
   }
+  const meshMat = () => weave('micMesh', 3, 2, '#e6e8ea', '#35373b');
 
   // Lathe from [r, y] points (y ascending), optional knurl (ridges around the rim).
   function latheGeo(pts, seg = 40, knurl = 0, ridges = 14) {
-    const geo = new T.LatheGeometry(pts.map(([r, y]) => new T.Vector2(r, y)), seg);
+    const geo = new T.LatheGeometry(pts.map(([r, y]) => new T.Vector2(Math.max(0.001, r), y)), seg);
     if (knurl) {
       const p = geo.attributes.position;
       for (let i = 0; i < p.count; i++) {
@@ -63,237 +66,331 @@
   }
   // Put a mesh at point a with its local +y along dir.
   function orient(m, a, dir) {
-    m.position.copy(V(a));
+    m.position.copy(Array.isArray(a) ? V(a) : a);
     m.quaternion.setFromUnitVectors(UP, dir.clone().normalize());
     return m;
   }
   function lath(g, pts, mat, a, dir, seg, knurl, ridges) {
     return orient(add(g, latheGeo(pts, seg, knurl, ridges), mat), a, dir || UP);
   }
-  // Tube with soft rolled ends.
-  function tube(g, a, b, r, mat, seg = 24) {
-    return rod(g, a, b, r, mat, seg);
-  }
+  const arr = (v) => (Array.isArray(v) ? v : [v.x, v.y, v.z]);
+  const tube = (g, a, b, r, mat, seg = 20) => rod(g, arr(a), arr(b), r, mat, seg);
+  const along = (p, dir, s) => p.clone().addScaledVector(dir, s);
   // Round knob with a ridged grip, axis along dir, centred on a.
   function knob(g, r, t, mat, a, dir, ridges = 14) {
-    const pts = [[0, -t / 2], [r * 0.82, -t / 2], [r, -t / 2 + t * 0.25], [r, t / 2 - t * 0.25], [r * 0.82, t / 2], [0, t / 2]];
-    return lath(g, pts, mat, a, dir, 56, 0.05, ridges);
-  }
-  // T-bar screw: stem out from a along dir, cross bar at its end.
-  function tbar(g, a, dir, len, bar, mat) {
-    const d = dir.clone().normalize();
-    const e = V(a).add(d.clone().multiplyScalar(len));
-    tube(g, a, e.toArray(), 0.16, MAT.chrome(), 12);
-    let cross = new T.Vector3().crossVectors(d, UP);
-    if (cross.lengthSq() < 0.01) cross = new T.Vector3(1, 0, 0);
-    cross = new T.Vector3().crossVectors(cross, d).normalize(); // bar stands up across the stem
-    const p0 = e.clone().add(cross.clone().multiplyScalar(-bar / 2)), p1 = e.clone().add(cross.clone().multiplyScalar(bar / 2));
-    tube(g, p0.toArray(), p1.toArray(), 0.22, mat, 16);
-    sphere(g, 0.25, mat, p0.x, p0.y, p0.z, 12);
-    sphere(g, 0.25, mat, p1.x, p1.y, p1.z, 12);
-    lath(g, [[0, 0], [0.32, 0], [0.32, 0.5], [0, 0.5]], mat, e.clone().add(d.clone().multiplyScalar(-0.5)).toArray(), d, 20);
+    const pts = [[0, -t / 2], [r * 0.82, -t / 2], [r, -t / 2 + t * 0.22], [r, t / 2 - t * 0.22], [r * 0.82, t / 2], [0, t / 2]];
+    return lath(g, pts, mat, a, dir, 48, 0.05, ridges);
   }
 
   /* ---------------------------------------------------------- mics */
-  // Built along -y from the clip swivel at the origin; the body sits 1.25" off the swivel on +z.
-  function mic(kind) {
-    if (kind === 'ldc' && S.ldcPart) return S.ldcPart();
+  // Each mic is drawn with the tip of its grille at the origin and the body running
+  // up +y. clip: where the stand clip holds it; r: the handle's radius along it.
+  const dynR = (s) => (s < 2.68 ? 0.71 : s < 3.2 ? 0.69 - (s - 2.68) * 0.055 : s < 4.6 ? 0.66 - (s - 3.2) * 0.072 : 0.56 - (s - 4.6) * 0.056);
+  const MICS = {
+    dyn: { clip: 4.25, r: dynR },
+    inst: { clip: 4.0, r: (s) => (s < 1.7 ? 0.62 : s < 3 ? 0.55 : 0.56 - (s - 3) * 0.035) },
+    cond: { clip: 3.9, r: () => 0.42 },
+  };
+
+  function micBody(kind) {
     const g = new T.Group();
-    const o = 1.25; // body axis offset
-    const body = new T.Group();
-    body.position.z = o;
-    g.add(body);
-    const dark = std(0x1d1e20, 0.35, 0.5, { key: 'ms-micbody' });
+    const lathe = (pts, mat, seg = 44) => add(g, latheGeo(pts, seg), mat);
+    const ring = (R, t, s, mat) => {
+      const m = add(g, new T.TorusGeometry(R, t, 8, 48), mat, 0, s, 0);
+      m.rotation.x = PI / 2;
+      return m;
+    };
     if (kind === 'cond') {
-      // pencil condenser
-      add(body, latheGeo([[0, -2.6], [0.4, -2.6], [0.42, -2.5], [0.42, 2.4], [0.38, 2.6], [0, 2.6]], 32), std(0x2c2c2c, 0.3, 0.75, { key: 'ms-pencil' }));
-      add(body, latheGeo([[0, -4.05], [0.24, -4.05], [0.36, -3.95], [0.41, -3.7], [0.41, -2.6], [0, -2.6]], 32), meshMat());
-      add(body, new T.TorusGeometry(0.41, 0.04, 8, 32), MAT.chrome()).rotation.x = PI / 2;
-      body.children[2].position.y = -2.62;
+      // pencil condenser: slim body, slotted capsule
+      lathe([[0, 1.45], [0.4, 1.45], [0.42, 1.55], [0.42, 6.45], [0.38, 6.6], [0, 6.6]], std(0x2c2c2e, 0.3, 0.75, { key: 'ms-pencil' }), 32);
+      lathe([[0, 0], [0.24, 0], [0.36, 0.1], [0.41, 0.35], [0.41, 1.45], [0, 1.45]], meshMat(), 32);
+      ring(0.42, 0.04, 1.47, MAT.chrome());
+      ring(0.43, 0.025, 2.1, MAT.black());
     } else if (kind === 'inst') {
-      // flat-grille instrument dynamic
-      add(body, latheGeo([[0, -2.3], [0.6, -2.3], [0.63, -2.15], [0.62, -0.8], [0.52, 1.2], [0.44, 2.2], [0.4, 2.35], [0, 2.35]], 32), dark);
-      add(body, latheGeo([[0, -4.0], [0.42, -4.0], [0.55, -3.9], [0.6, -3.6], [0.6, -2.3], [0, -2.3]], 32), meshMat());
-      const ring = add(body, new T.TorusGeometry(0.61, 0.05, 8, 32), MAT.chrome(), 0, -2.3, 0);
-      ring.rotation.x = PI / 2;
+      // instrument dynamic: mesh cap inside a crown of black fins, a band, waisted body
+      const black = std(0x1a1a1c, 0.5, 0.35, { key: 'ms-57crown' });
+      lathe([[0, 0], [0.18, 0.03], [0.34, 0.13], [0.43, 0.28], [0.45, 0.45], [0, 0.45]], weave('micMesh57', 6, 2, '#8d9197', '#141517'));
+      lathe([[0, 0.3], [0.45, 0.3], [0.47, 0.4], [0.47, 1.3], [0, 1.3]], std(0x101011, 0.7, 0.1, { key: 'ms-57core' }), 32);
+      for (let i = 0; i < 22; i++) {
+        const a = (i / 22) * PI * 2;
+        const fin = add(g, new T.BoxGeometry(0.075, 1.0, 0.16), black, Math.cos(a) * 0.55, 0.72, Math.sin(a) * 0.55);
+        fin.rotation.y = -a;
+      }
+      lathe([[0.46, 0.18], [0.6, 0.2], [0.62, 0.3], [0.58, 0.34], [0.46, 0.34]], black, 32);
+      lathe([[0, 1.18], [0.62, 1.18], [0.64, 1.24], [0.64, 1.66], [0.6, 1.72], [0, 1.72]], std(0x131314, 0.35, 0.4, { key: 'ms-57band' }));
+      lathe([[0, 1.72], [0.56, 1.72], [0.54, 2.5], [0.55, 3.0], [0.45, 6.0], [0.43, 6.18], [0, 6.18]], std(0x33353a, 0.55, 0.45, { key: 'ms-57body' }));
     } else {
-      // handheld vocal dynamic with a ball grille
-      add(body, latheGeo([[0, -3.0], [0.8, -3.0], [0.86, -2.9], [0.86, -2.6], [0.8, -2.45], [0.78, -1.5], [0.66, 0.3], [0.52, 1.8], [0.45, 2.25], [0.4, 2.4], [0, 2.4]], 36), dark);
-      const ball = add(body, latheGeo([[0, -4.95], [0.45, -4.88], [0.8, -4.62], [0.98, -4.2], [1.0, -3.85], [0.95, -3.45], [0.88, -3.1], [0.86, -2.95], [0, -2.95]], 36), meshMat());
-      ball.castShadow = true;
-      const ring = add(body, new T.TorusGeometry(0.87, 0.06, 8, 40), MAT.chrome(), 0, -2.98, 0);
-      ring.rotation.x = PI / 2;
-      // the band round the middle of the ball, and the on/off switch
-      add(body, new T.TorusGeometry(0.995, 0.045, 6, 40), std(0x9ea2a8, 0.35, 0.85, { key: 'ms-band' }), 0, -3.82, 0).rotation.x = PI / 2;
-      add(body, new T.BoxGeometry(0.34, 0.85, 0.14), plastic(), 0, -1.35, 0.76);
-      add(body, new T.BoxGeometry(0.18, 0.3, 0.1), MAT.chrome(), 0, -1.5, 0.84);
+      // vocal dynamic: silver ball grille with its seam band, bright collar, dark handle
+      const silver = std(0xbcc0c5, 0.3, 0.85, { key: 'ms-58silver' });
+      lathe([[0, 0], [0.32, 0.06], [0.58, 0.18], [0.8, 0.38], [0.94, 0.62], [1.005, 0.86], [0.995, 1.12], [0.93, 1.4], [0.84, 1.66], [0.78, 1.86], [0, 1.86]], weave('micMesh58', 5, 3, '#e8eaec', '#4a4d52'));
+      ring(1.0, 0.05, 0.88, silver);
+      lathe([[0, 1.84], [0.8, 1.84], [0.8, 1.92], [0.76, 2.08], [0.72, 2.1], [0, 2.1]], silver);
+      lathe([[0, 2.1], [0.715, 2.1], [0.71, 2.64], [0.66, 2.66], [0.66, 2.72], [0, 2.72]], std(0x0e0e10, 0.3, 0.3, { key: 'ms-58name' }));
+      const pts = [[0, 2.7]];
+      [2.72, 3.2, 3.9, 4.6, 5.4, 6.22].forEach((s) => pts.push([dynR(s), s]));
+      pts.push([0.45, 6.36], [0.42, 6.38], [0, 6.38]);
+      lathe(pts, std(0x3e4046, 0.48, 0.5, { key: 'ms-58body' }));
+      // the XLR end
+      cyl(g, 0.33, 0.33, 0.02, std(0x050505, 0.8, 0, { key: 'ms-xlr' }), 0, 6.375, 0, 24);
+      [[0, 0.16], [-0.14, -0.08], [0.14, -0.08]].forEach(([x, z]) => cyl(g, 0.045, 0.045, 0.04, MAT.chrome(), x, 6.39, z, 8));
     }
-    // XLR end
-    const tail = kind === 'cond' ? 2.6 : kind === 'inst' ? 2.35 : 2.4;
-    add(body, latheGeo([[0, tail], [0.3, tail], [0.3, tail + 0.12], [0, tail + 0.12]], 20), MAT.chrome());
-    // clip: cradle ring around the body, arm and swivel
-    const cm = plastic();
-    const ring = add(body, new T.TorusGeometry(kind === 'cond' ? 0.5 : kind === 'inst' ? 0.7 : 0.82, 0.16, 10, 36, PI * 1.35), cm, 0, -0.2, 0);
-    ring.rotation.x = PI / 2;
-    ring.rotation.z = PI * 0.82;
-    add(g, new T.BoxGeometry(0.55, 1.5, 0.5), cm, 0, -0.2, o * 0.45);
-    knob(g, 0.5, 0.45, cm, [0.36, 0, 0], new T.Vector3(1, 0, 0), 12);
-    add(g, new T.CylinderGeometry(0.34, 0.34, 0.7, 20), cm, 0, 0, 0).rotation.z = PI / 2;
     return g;
   }
 
+  /* ---------------------------------------------------------- clips */
+  // the upward direction square to the mic's axis
+  const upFrom = (aim) => {
+    const u = UP.clone().addScaledVector(aim, -UP.dot(aim));
+    return u.lengthSq() < 1e-4 ? new T.Vector3(0, 0, -1) : u.normalize();
+  };
+  // from the stud it screws onto to the tip of the grille
+  function clipReach(kind, stud, aim) {
+    const m = MICS[kind] || MICS.dyn;
+    return stud.clone().multiplyScalar(1.05).addScaledVector(upFrom(aim), m.r(m.clip) + 0.36).addScaledVector(aim, m.clip);
+  }
+  // A stand clip screwed on at `at` (the stud), its foot along `stud`, holding a mic
+  // that points along `aim`.
+  function mountMic(g, kind, at, stud, aim) {
+    const m = MICS[kind] || MICS.dyn;
+    const pl = plastic();
+    const up = upFrom(aim);
+    const rc = m.r(m.clip) + 0.36;
+    const swivel = along(at, stud, 1.05);
+    const centre = along(swivel, up, rc);
+    const tip = along(centre, aim, m.clip);
+    // threaded foot: knurled collar, neck
+    lath(g, [[0.2, 0], [0.47, 0], [0.5, 0.05], [0.5, 0.3], [0.45, 0.34], [0.2, 0.34]], pl, at, stud, 32, 0.035, 22);
+    lath(g, [[0.2, 0.3], [0.44, 0.32], [0.36, 0.9], [0.3, 1.05], [0.2, 1.05]], pl, at, stud, 24);
+    // swivel: screw head on one side, ears up to the sleeve
+    const side = new T.Vector3().crossVectors(aim, up).normalize();
+    lath(g, [[0, -0.34], [0.34, -0.34], [0.34, 0.34], [0, 0.34]], pl, swivel, side, 24);
+    lath(g, [[0, 0.34], [0.2, 0.34], [0.2, 0.46], [0, 0.46]], MAT.chrome(), swivel, side, 16);
+    tube(g, swivel, along(centre, up, -m.r(m.clip) - 0.06), 0.2, pl, 16);
+    // the mic itself, then the clip's sleeve round its handle
+    const body = micBody(kind);
+    body.quaternion.setFromUnitVectors(new T.Vector3(0, -1, 0), aim);
+    body.position.copy(tip);
+    g.add(body);
+    const lu = up.clone().applyQuaternion(body.quaternion.clone().invert());
+    const open = Math.atan2(lu.x, lu.z);
+    const a = m.clip - 0.95, b = m.clip + 0.95;
+    add(body, new T.CylinderGeometry(m.r(b) + 0.13, m.r(a) + 0.13, b - a, 40, 1, true, open + 0.62, PI * 2 - 1.24), sleeveMat(), 0, m.clip, 0);
+    [a, b].forEach((s) => {
+      // rounded edge of the sleeve, open at the same side
+      const pts = [];
+      for (let i = 0; i <= 24; i++) {
+        const t = open + 0.62 + (i / 24) * (PI * 2 - 1.24), r = m.r(s) + 0.13;
+        pts.push(new T.Vector3(Math.sin(t) * r, s, Math.cos(t) * r));
+      }
+      add(body, new T.TubeGeometry(new T.CatmullRomCurve3(pts), 40, 0.07, 8), pl);
+    });
+  }
+
   /* ---------------------------------------------------------- stands */
-  // Tripod boom stand. One leg toward the audience, two splay back either side of the boom.
+  // die-cast leg hub, legs and rubber feet, one foot toward the audience
+  function tripod(g, bz, R, short) {
+    const pl = plastic(), cast = castBlack(), m = powder();
+    const y0 = short ? 1.6 : 2.2, H = short ? 2.9 : 3.6, k = H / 3.6;
+    const hub = [[0.3, 0], [1.42, 0], [1.56, 0.16], [1.56, 0.72], [1.4, 0.88], [1.3, 1.25], [1.14, 1.95], [0.92, 2.55], [0.7, 2.95], [0.58, 3.1], [0.64, 3.2], [0.64, 3.48], [0.52, 3.6], [0.3, 3.6]];
+    lath(g, hub.map(([r, y]) => [r, y * k]), cast, [0, y0, bz], UP, 56);
+    // the knurled lock knob on the front of the casting
+    const kd = new T.Vector3(0, 0.36, 1).normalize();
+    const kp = new T.Vector3(0, y0 + 2.2 * k, bz + 1.05);
+    tube(g, kp, along(kp, kd, 0.45), 0.22, pl);
+    knob(g, 0.56, 0.5, pl, along(kp, kd, 0.55), kd, 20);
+    lath(g, [[0, 0], [0.24, 0], [0.24, 0.05], [0, 0.05]], MAT.brushed(), along(kp, kd, 0.81), kd, 24);
+    for (let i = 0; i < 3; i++) {
+      const a = PI * 0.5 + (i / 3) * PI * 2;
+      const c = Math.cos(a), s = Math.sin(a);
+      // lug on the casting where the leg folds
+      const lug = add(g, new T.BoxGeometry(0.72, 0.82, 0.86), cast, c * 1.52, y0 + 0.42, bz + s * 1.52);
+      lug.rotation.y = -a;
+      tube(g, [c * 1.62 - s * 0.5, y0 + 0.42, bz + s * 1.62 + c * 0.5], [c * 1.62 + s * 0.5, y0 + 0.42, bz + s * 1.62 - c * 0.5], 0.13, MAT.brushed(), 12);
+      const top = new T.Vector3(c * 1.55, y0 + 0.34, bz + s * 1.55);
+      const foot = new T.Vector3(c * R, 0.6, bz + s * R);
+      const dir = foot.clone().sub(top).normalize();
+      tube(g, top, along(foot, dir, -1.2), short ? 0.3 : 0.33, m, 20);
+      // ribbed rubber foot
+      lath(g, [[0, 0], [0.36, 0], [0.46, 0.05], [0.58, 0.2], [0.58, 0.55], [0.53, 0.62], [0.58, 0.7], [0.58, 0.92], [0.53, 0.99], [0.58, 1.06], [0.58, 1.28], [0.53, 1.35], [0.58, 1.42], [0.56, 1.72], [0.46, 1.82], [0, 1.82]], MAT.rubber(), along(foot, dir, -1.62), dir, 28);
+    }
+    return y0 + H;
+  }
+
+  // 250 mm cast round base on a rubber ring
+  function roundBase(g, bz) {
+    lath(g, [[0.3, 0.14], [4.5, 0.14], [4.82, 0.26], [4.92, 0.55], [4.86, 0.9], [4.66, 1.06], [3.4, 1.2], [1.5, 1.34], [0.86, 1.46], [0.74, 1.56], [0.72, 1.95], [0.58, 2.2], [0.3, 2.2]], castBlack(), [0, 0, bz], UP, 72);
+    const rr = add(g, new T.TorusGeometry(4.55, 0.16, 8, 72), MAT.rubber(), 0, 0.14, bz);
+    rr.rotation.x = PI / 2;
+    return 2.15;
+  }
+
+  // lower tube with its cable clip, the ribbed height clutch, then the upper tube
+  function upright(g, bz, from, clutchTop, len, to) {
+    const m = powder(), pl = plastic();
+    const c0 = Math.max(from + 1, clutchTop - len);
+    tube(g, [0, from - 0.1, bz], [0, c0 + 0.1, bz], 0.43, m, 24);
+    const cy = from + (c0 - from) * 0.56;
+    lath(g, [[0.42, 0], [0.55, 0], [0.57, 0.1], [0.57, 0.62], [0.55, 0.72], [0.42, 0.72]], pl, [0, cy, bz], UP, 28);
+    const hook = add(g, new T.TorusGeometry(0.22, 0.09, 8, 20, PI * 1.5), pl, 0, cy + 0.36, bz - 0.72);
+    hook.rotation.x = PI / 2;
+    const L = clutchTop - c0;
+    lath(g, [[0.42, 0], [0.5, 0], [0.56, 0.12], [0.5, 0.34], [0.5, 0.42], [0.42, 0.42]], pl, [0, c0, bz], UP, 32);
+    lath(g, [[0.42, 0.36], [0.58, 0.42], [0.6, L * 0.5], [0.57, L - 0.45], [0.42, L - 0.4]], pl, [0, c0, bz], UP, 72, 0.045, 30);
+    lath(g, [[0.32, L - 0.45], [0.52, L - 0.42], [0.5, L - 0.08], [0.4, L], [0.32, L]], pl, [0, c0, bz], UP, 32);
+    if (to > clutchTop) tube(g, [0, clutchTop - 0.1, bz], [0, to, bz], 0.31, m, 20);
+  }
+
+  // Tripod boom stand (K&M 210/9, 259 and 21021) or a round base one (260/1).
   S.define('micstand', {
+    frame: 'model', // the plan picture frames the whole stand, boom and all
     build(G, o, w, h, d) {
       const g = new T.Group();
       G.add(g);
       if (o.dir) g.rotation.y = o.dir === 'l' ? 0.75 : -0.75;
-      const m = powder(), pl = plastic();
-      const style = o.base || 'tripod';
-      const short = h < 36;
+      const round = o.base === 'round';
+      const short = !round && h < 36;
       const hasBoom = o.boom !== false;
-      const R = Math.min(o.spread || (short ? 9.5 : 14.5), Math.min(w, d) / 2 - 0.6);
-      let reach = hasBoom ? Math.min(o.reach || 26, d * 0.75) : 0;
+      const R = Math.min(o.spread || (short ? 9.5 : 14), Math.min(w, d) / 2 - 0.6);
+      const reach = hasBoom ? Math.min(o.reach || 26, d * 0.75) : 0;
       let bz = 0;
-      if (hasBoom) bz = style === 'round' ? Math.min(d / 2 - 6, reach * 0.5) : Math.max(0, Math.min(d / 2 - 0.6 - R, reach * 0.6));
+      if (hasBoom) bz = round ? Math.min(d / 2 - 6, reach * 0.5) : Math.max(0, Math.min(d / 2 - 0.6 - R, reach * 0.6));
       if (o.bz != null) bz = o.bz;
       G.userData.anchor = [0, bz];
-      let micH = h;
-      // Fitted to a singer (o.fit = their mouth, in this stand's frame): the mic is
-      // set just short of the lips and the boom swings round to get it there.
-      const fit = o.fit && new T.Vector3(...o.fit);
-      let yaw = 0;
+      const kind = o.mic === 'inst' || o.mic === 'cond' || o.mic === 'ldc' ? o.mic : 'dyn';
+      const over = hasBoom && (kind === 'cond' || kind === 'ldc') && h >= 70;
+      // where the mic points (in the arm's frame the performer is along -z)
+      const pitch = o.aim != null ? o.aim : over || o.pair ? -1.15 : !hasBoom ? 0.48 : kind === 'inst' && h < 36 ? 0 : 0.2;
+      const aim = new T.Vector3(0, Math.sin(pitch), -Math.cos(pitch));
+      // Fitted to a singer (o.fit = their mouth, in this stand's frame): the grille is
+      // set just short of the lips and the stand turns to get it there.
+      const fit = o.fit && V(o.fit);
+      let yaw = 0, face = null;
       if (fit) {
         const back = new T.Vector3(-fit.x, 0, bz - fit.z).normalize(); // from the mouth to the stand
-        if (hasBoom) {
-          const tip = fit.clone().addScaledVector(back, 5.55);
-          const rx = tip.x, rz = tip.z - bz, hr = Math.max(2, Math.hypot(rx, rz));
-          reach = Math.sqrt(Math.max(1, hr * hr - 1.3 * 1.3));
-          yaw = Math.atan2(1.3, reach) - Math.atan2(rx, -rz);
-          micH = fit.y; // the tip is set 0.5" higher below
-        } else {
-          micH = fit.y - 2.06;
-          yaw = Math.atan2(back.x, back.z);
-        }
+        const lips = along(fit, back, 0.55);
+        const rx = lips.x, rz = lips.z - bz;
+        yaw = hasBoom ? Math.atan2(-rx, -rz) : Math.atan2(back.x, back.z);
+        face = new T.Vector3(0, lips.y, -Math.hypot(rx, rz));
       }
-      const pivotH = hasBoom ? Math.max(short ? 8.5 : 12, fit ? micH - 5 : micH - reach * 0.2 - 4) : micH - 2.2;
-
-      let tubeBot, hubH = 0;
-      if (style === 'round') {
-        // cast round base on a rubber ring, threaded socket
-        lath(g, [[0, 0.1], [5.25, 0.1], [5.45, 0.22], [5.45, 0.5], [5.1, 0.78], [3.2, 1.05], [1.6, 1.22], [0, 1.28]], castIron(), [0, 0, bz], UP, 64);
-        const rr = add(g, new T.TorusGeometry(5.2, 0.12, 8, 64), MAT.rubber(), 0, 0.12, bz);
-        rr.rotation.x = PI / 2;
-        lath(g, [[0, 1.2], [0.85, 1.2], [0.85, 1.9], [0.7, 2.3], [0, 2.3]], castIron(), [0, 0, bz], UP, 32);
-        tubeBot = 2.1;
+      // heights of the boom pivot and the top of the height clutch
+      const minP = short ? 17 : over ? 44 : 35.4, maxP = short ? 25 : over ? 79 : 63;
+      const elev = over ? 0.45 : 0.17;
+      let pivotH = 0, dir = null;
+      const studAt = new T.Vector3();
+      // a large condenser hangs in its shock mount, screwed on by the mount's joint;
+      // from there to the middle of its grille
+      const tilt = Math.min(0, pitch);
+      const ldcOff = new T.Vector3(0, 1.7, -2.7).applyAxisAngle(new T.Vector3(1, 0, 0), tilt);
+      if (hasBoom) {
+        // the stud at the end of the boom, found from where the mic has to be
+        dir = new T.Vector3(0, Math.sin(elev), -Math.cos(elev));
+        for (let i = 0; i < 4; i++) {
+          const off = kind === 'ldc' ? ldcOff : clipReach(kind, dir, aim);
+          if (face) studAt.copy(face).sub(off).z += kind === 'ldc' ? 2.5 : 0;
+          else studAt.set(0, h - (kind === 'ldc' ? off.y : off.y - aim.y), -reach); // the grille's middle at h
+          pivotH = Math.max(minP, Math.min(maxP, studAt.y - Math.abs(studAt.z) * Math.tan(elev)));
+          const pivot = new T.Vector3(0, pivotH, 0);
+          const d0 = studAt.clone().sub(pivot).normalize();
+          const perp = new T.Vector3(0, -d0.z, d0.y);
+          dir = studAt.clone().sub(along(pivot, perp, 0.75)).normalize();
+        }
       } else {
-        hubH = short ? 5.2 : 10.5;
-        const yc = short ? 1.9 : 3.8; // brace collar
-        tubeBot = yc - 0.9;
-        // hub housing
-        lath(g, [[0.5, 0], [1.4, 0], [1.55, 0.35], [1.45, 1.6], [1.05, 2.8], [0.7, 3.2], [0.5, 3.2]], pl, [0, hubH - 1.6, bz], UP, 48);
-        tbar(g, [0, hubH + 0.6, bz], new T.Vector3(1, 0, 0.35), 1.6, 1.8, pl);
-        // brace collar and tube end cap
-        lath(g, [[0.5, 0], [0.78, 0], [0.82, 0.2], [0.82, 1.0], [0.78, 1.2], [0.5, 1.2]], pl, [0, yc - 0.6, bz], UP, 32);
-        lath(g, [[0, 0], [0.45, 0], [0.52, 0.15], [0.52, 0.5], [0, 0.5]], pl, [0, tubeBot - 0.35, bz], UP, 24);
-        for (let i = 0; i < 3; i++) {
-          const a = PI * 0.5 + (i / 3) * PI * 2; // one leg toward the audience, two back beside the boom
-          const cx = Math.cos(a), cz = Math.sin(a);
-          const top = [cx * 1.3, hubH - 0.9, bz + cz * 1.3];
-          const foot = [cx * R, 0.75, bz + cz * R];
-          tube(g, top, foot, 0.42, m, 20);
-          // pivot lug and rivet
-          const lug = add(g, new T.BoxGeometry(0.95, 1.4, 0.95), pl, cx * 1.45, hubH - 0.9, bz + cz * 1.45);
-          lug.rotation.y = -a;
-          const rv = add(g, new T.CylinderGeometry(0.17, 0.17, 1.15, 12), MAT.chrome(), cx * 1.45, hubH - 0.9, bz + cz * 1.45);
-          rv.rotation.z = PI / 2;
-          rv.rotation.y = -a + PI / 2;
-          // rubber boot on the foot, pointing back along the leg
-          const back = V(top).sub(V(foot)).normalize();
-          lath(g, [[0, -0.15], [0.52, -0.15], [0.62, 0.05], [0.64, 0.9], [0.55, 2.1], [0.46, 2.5], [0, 2.5]], MAT.rubber(), [foot[0] - back.x * 0.35, 0.62, foot[2] - back.z * 0.35], back, 24);
-          // brace from the lower collar to the leg
-          const t = 0.42;
-          const lp = [top[0] + (foot[0] - top[0]) * t, top[1] + (foot[1] - top[1]) * t, top[2] + (foot[2] - top[2]) * t];
-          const cp = [cx * 0.8, yc, bz + cz * 0.8];
-          const br = tube(g, cp, lp, 0.2, m, 12);
-          br.scale.set(1.5, 1, 0.7);
-          sphere(g, 0.24, MAT.chrome(), lp[0], lp[1], lp[2], 10);
-        }
-      }
-      // upright: 25 mm lower tube, clutch, 20 mm upper tube
-      const lowerTop = hasBoom ? hubH + 2 + (pivotH - hubH - 2) * 0.48 : hubH + 2 + (pivotH - hubH - 2) * 0.5;
-      tube(g, [0, tubeBot, bz], [0, lowerTop, bz], 0.49, m, 28);
-      lath(g, [[0.45, 0], [0.82, 0], [0.86, 0.3], [0.8, 1.3], [0.6, 2.0], [0.42, 2.15], [0.4, 2.15]], pl, [0, lowerTop - 0.6, bz], UP, 40);
-      tbar(g, [0, lowerTop + 0.4, bz], new T.Vector3(1, 0, 0.35), 1.1, 2.4, pl);
-      const upTop = hasBoom ? pivotH - 1.3 : micH - 0.6;
-      tube(g, [0, lowerTop + 1.4, bz], [0, upTop, bz], 0.39, m, 28);
-
-      if (!hasBoom) {
-        // straight stand: thread stud then the clip on top
-        tube(g, [0, upTop - 0.2, bz], [0, upTop + 0.6, bz], 0.18, MAT.chrome(), 12);
-        const mc = mic(o.mic || 'dyn');
-        mc.position.set(0, upTop + 0.7, bz);
-        mc.rotation.set(2.3, yaw, 0, 'YXZ'); // pointing up and back to the performer
-        g.add(mc);
-        return;
+        const off = clipReach(kind, UP, aim);
+        studAt.set(0, face ? face.y - off.y : h - (off.y - aim.y), 0);
+        pivotH = studAt.y;
       }
 
-      // boom joint: neck on the upright, two clamp discs, big side knob. The joint
-      // and boom turn on the upright, so a fitted stand can swing to its singer.
-      lath(g, [[0.36, 0], [0.62, 0], [0.66, 0.25], [0.6, 1.2], [0.36, 1.25]], pl, [0, upTop - 0.4, bz], UP, 32);
+      // base and upright
+      const from = round ? roundBase(g, bz) : tripod(g, bz, R, short);
+      const top = hasBoom ? pivotH - 1.9 : studAt.y;
+      const clutchTop = round ? Math.min(top - 1, Math.max(from + 6, pivotH * 0.74)) : Math.min(top - 0.8, short ? 13.5 : 34.5);
+      upright(g, bz, from, clutchTop, short ? 3.2 : 4.6, top);
+
       const arm = new T.Group();
       arm.position.z = bz;
       arm.rotation.y = yaw;
       g.add(arm);
-      add(arm, new T.BoxGeometry(0.5, 1.4, 1.3), pl, 0.05, pivotH - 0.45, 0);
+
+      if (!hasBoom) {
+        tube(arm, [0, studAt.y - 0.35, 0], [0, studAt.y + 0.2, 0], 0.17, MAT.chrome(), 12);
+        lath(arm, [[0.3, 0], [0.45, 0], [0.45, 0.14], [0.3, 0.14]], powder(), [0, studAt.y - 0.14, 0], UP, 24);
+        mountMic(arm, kind, studAt, UP, aim);
+        return;
+      }
+
+      // boom joint: neck on the upright, clamp plates round the pivot, two-ball T lever
+      const pl = plastic(), m = powder(), cast = castBlack();
+      lath(arm, [[0.3, 0], [0.56, 0], [0.58, 0.24], [0.5, 0.34], [0.5, 0.95], [0.44, 1.3], [0.3, 1.3]], cast, [0, pivotH - 2.1, 0], UP, 32);
       const X = new T.Vector3(1, 0, 0);
-      knob(arm, 1.05, 0.5, pl, [0.1, pivotH, 0], X, 18);
-      knob(arm, 1.05, 0.5, pl, [0.62, pivotH, 0], X, 18);
-      tube(arm, [0, pivotH, 0], [2.2, pivotH, 0], 0.17, MAT.chrome(), 12);
-      knob(arm, 1.15, 0.85, pl, [2.15, pivotH, 0], X, 10);
-      const bx = 1.3; // boom sits beside the upright
-      const tipY = micH + 0.5, tipZ = -reach;
-      const dir = new T.Vector3(0, tipY - pivotH, tipZ);
-      const L = dir.length();
-      dir.normalize();
-      const P = (s) => [bx, pivotH + dir.y * s, dir.z * s];
-      // sleeve through the joint
-      lath(arm, [[0.38, -1.7], [0.6, -1.7], [0.66, -1.4], [0.66, 1.4], [0.6, 1.7], [0.38, 1.7]], pl, P(0), dir, 32);
-      const back = short ? 4.5 : 7;
-      const outer = Math.min(L * 0.5, short ? 6 : 13);
-      tube(arm, P(-back), P(outer), 0.39, m, 24);
-      // telescope clamp and inner section
-      lath(arm, [[0.3, -0.7], [0.5, -0.7], [0.56, -0.5], [0.56, 0.5], [0.5, 0.7], [0.3, 0.7]], pl, P(outer), dir, 32);
-      tbar(arm, P(outer), new T.Vector3(1, 0, 0), 0.9, 1.4, pl);
-      tube(arm, P(outer), P(L - 0.4), 0.3, m, 20);
-      tube(arm, P(L - 0.5), P(L + 0.3), 0.17, MAT.chrome(), 12);
-      // counterweight on the back end
-      const neg = dir.clone().negate();
-      lath(arm, [[0, -1.0], [0.62, -1.0], [0.82, -0.8], [0.88, -0.4], [0.88, 1.8], [0.82, 2.15], [0.55, 2.35], [0, 2.4]], std(0x121212, 0.3, 0.6, { key: 'ms-weight' }), P(-back), neg, 40);
-      const rx = fit ? PI / 2 + 0.17 : o.mic === 'ldc' ? 0 : o.mic === 'cond' && h > 70 ? 0.3 : 1.25; // toward the performer; overheads point down
+      [-0.36, 0.36].forEach((x) => {
+        rbox(arm, 0.2, 1.35, 1.0, 0.08, cast, x, pivotH - 0.45, 0);
+        lath(arm, [[0, -0.1], [0.66, -0.1], [0.66, 0.1], [0, 0.1]], cast, [x, pivotH, 0], X, 32);
+      });
+      lath(arm, [[0, 0], [0.44, 0], [0.44, 0.1], [0, 0.1]], MAT.chrome(), [0.46, pivotH, 0], X, 32);
+      tube(arm, [0.5, pivotH, 0], [1.35, pivotH, 0], 0.22, pl, 16);
+      lath(arm, [[0, 0], [0.32, 0], [0.32, 0.42], [0, 0.42]], pl, [1.15, pivotH, 0], X, 20);
+      const hi = new T.Vector3(1.36, pivotH + 0.85, 0.34), lo = new T.Vector3(1.36, pivotH - 2.55, -1.02);
+      tube(arm, hi, lo, 0.11, pl, 10);
+      [hi, lo].forEach((p) => sphere(arm, 0.36, pl, p.x, p.y, p.z, 16));
+
+      const pivot = new T.Vector3(0, pivotH, 0);
+      const perp = new T.Vector3(0, -dir.z, dir.y);
+      const P0 = along(pivot, perp, 0.75);
+      const L = Math.max(5, studAt.clone().sub(P0).dot(dir));
+      const P = (s) => along(P0, dir, s);
+      // sleeve through the joint, with its collars and lock knob
+      lath(arm, [[0.27, -2.1], [0.52, -2.1], [0.56, -1.92], [0.56, -1.55], [0.42, -1.44], [0.42, 1.44], [0.56, 1.55], [0.56, 1.92], [0.52, 2.1], [0.27, 2.1]], m, P(0), dir, 32);
+      tube(arm, P(1.05), along(P(1.05), X, 0.7), 0.16, MAT.brushed(), 10);
+      knob(arm, 0.58, 0.5, pl, along(P(1.05), X, 0.72), X, 20);
+      lath(arm, [[0, 0], [0.24, 0], [0.24, 0.05], [0, 0.05]], MAT.brushed(), along(P(1.05), X, 0.98), X, 24);
+      // tail with a ring clip and a foam grip
+      const back = Math.max(4.5, Math.min(over ? 13 : 9.5, L * 0.5));
+      tube(arm, P(-back), P(-2.0), 0.27, m, 18);
+      lath(arm, [[0.2, 0], [0.38, 0], [0.43, 0.14], [0.43, 3.05], [0.38, 3.2], [0.2, 3.2]], foam(), P(-back - 0.2), dir, 28);
+      const clipRing = add(arm, new T.TorusGeometry(0.42, 0.09, 8, 24), pl);
+      orient(clipRing, P(-back + 3.7), dir);
+      clipRing.rotateX(PI / 2);
+      // front section, telescope collar with its round knob, inner tube
+      const outer = Math.max(3, Math.min(L * 0.46, short ? 6 : 11.5));
+      tube(arm, P(2.0), P(outer), 0.27, m, 18);
+      lath(arm, [[0.22, -0.6], [0.4, -0.6], [0.46, -0.42], [0.46, 0.42], [0.4, 0.6], [0.22, 0.6]], pl, P(outer), dir, 28);
+      tube(arm, P(outer), along(P(outer), X, 0.72), 0.15, pl, 10);
+      const kp = along(P(outer), X, 0.82);
+      sphere(arm, 0.55, pl, kp.x, kp.y, kp.z, 20);
+      tube(arm, P(outer), P(L - 0.1), 0.215, m, 16);
+      // disc and 3/8" stud
+      lath(arm, [[0, -0.22], [0.46, -0.22], [0.48, -0.16], [0.48, -0.04], [0.44, 0], [0, 0]], pl, P(L), dir, 32, 0.03, 24);
+      tube(arm, P(L - 0.1), P(L + 0.38), 0.18, MAT.chrome(), 12);
+      const stud = P(L);
+
       if (o.pair) {
-        // stereo bar across the boom tip with a spaced pair of pencil mics splayed outwards
-        const ty = tipY + dir.y * 0.3, tz = tipZ + dir.z * 0.3;
+        // stereo bar across the boom tip with a spaced pair of pencil condensers splayed
         const half = o.pair / 2;
-        rbox(arm, o.pair + 1.2, 0.3, 0.9, 0.12, MAT.black(), bx, ty, tz);
+        const c = along(stud, dir, 0.3);
+        rbox(arm, o.pair + 1.2, 0.3, 0.9, 0.12, MAT.black(), c.x, c.y, c.z);
         [-1, 1].forEach((sx) => {
-          lath(arm, [[0, 0], [0.32, 0], [0.32, 0.5], [0, 0.5]], pl, [bx + sx * half, ty - 0.55, tz], UP, 20);
-          const mc = mic(o.mic || 'cond');
-          mc.position.set(bx + sx * half, ty - 0.1, tz);
-          mc.rotation.set(rx, sx * 0.55, 0, 'YXZ');
-          arm.add(mc);
+          const at = new T.Vector3(c.x + sx * half, c.y, c.z);
+          tube(arm, at, along(at, UP, 0.5), 0.17, MAT.chrome(), 10);
+          mountMic(arm, 'cond', along(at, UP, 0.3), UP, new T.Vector3(sx * 0.45, -0.85, -0.3).normalize());
         });
         return;
       }
-      const mc = mic(o.mic || 'dyn');
-      const ext = fit ? 0 : 0.5; // a fitted boom ends where the swivel has to be
-      mc.position.set(bx, tipY + dir.y * ext, tipZ + dir.z * ext);
-      mc.rotation.x = rx;
-      arm.add(mc);
+      if (kind === 'ldc' && S.ldcPart) {
+        const mount = new T.Group();
+        mount.position.copy(along(stud, dir, 0.35));
+        mount.rotation.x = tilt;
+        const mc = S.ldcPart();
+        mc.rotation.y = PI; // its front to the performer, the joint toward the stand
+        mc.position.set(0, 3.3, -2.7);
+        mount.add(mc);
+        arm.add(mount);
+        return;
+      }
+      mountMic(arm, kind, stud, dir, aim);
     },
   });
 
-  S.micPart = mic;
+  S.micBody = micBody;
+  S.mountMic = mountMic;
   S.micMesh = meshMat;
 })();

@@ -427,7 +427,14 @@
     // real-product gear: a top-down picture of its 3D model (js/models.js)
     if (def.model && SP.models && state.settings.planStyle !== 'outline') {
       const url = SP.models.planImage(def, it);
-      if (url) return `<image href="${url}" x="0" y="0" width="${f(it.w)}" height="${f(it.d)}" preserveAspectRatio="none"/>`;
+      if (url) {
+        const frame = SP.models.frameOf(url);
+        if (!frame) return `<image href="${url}" x="0" y="0" width="${f(it.w)}" height="${f(it.d)}" preserveAspectRatio="none"/>`;
+        // drawn past its footprint: taps still go by the footprint, so a boom
+        // never blocks the singer or pedalboard under it
+        const [w, d] = frame;
+        return `<rect width="${f(it.w)}" height="${f(it.d)}" fill="none" pointer-events="all"/><image href="${url}" x="${f((it.w - w) / 2)}" y="${f((it.d - d) / 2)}" width="${f(w)}" height="${f(d)}" preserveAspectRatio="none" pointer-events="none"/>`;
+      }
     }
     if (def.img) {
       return `<image href="${esc(def.img)}" x="0" y="0" width="${f(it.w)}" height="${f(it.d)}" preserveAspectRatio="none"/>`;
@@ -4186,6 +4193,14 @@
       if (!def || def.model !== 'drumkit' || !(it.mo && it.mo.fixed) || !SP.drumKits) return;
       const k = SP.drumKits.size(kitOpts(it));
       if (k) { it.w = Math.round(k.w); it.d = Math.round(k.d); }
+    });
+    // K1 and K2 arrays are now their real size; ones saved at the old rough size take it
+    state.items.forEach((it) => {
+      const def = getDef(it.ref);
+      const box = def && def.model === 'linearray' && ((it.mo && it.mo.box) || def.mo.box);
+      if ((box !== 'k1' && box !== 'k2') || Math.abs(it.w - 1000 / 25.4) > 0.01 || Math.abs(it.d - 560 / 25.4) > 0.01) return;
+      const b = paBoxSize(box);
+      Object.assign(it, { w: b.w, d: b.d });
     });
     // performers are drawn life size; one saved with its old default footprint takes the new one
     state.items.forEach((it) => {

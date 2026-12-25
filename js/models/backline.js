@@ -631,32 +631,25 @@
   });
 
   // Handheld mic lying on the floor or a table: the same vocal mic as on the stands; wireless ones
-  // have a longer handle with a battery barrel and a coloured ID ring.
+  // have a longer, thicker handle with a battery end and a coloured ID ring.
   S.define('handheld', {
     build(g, o, w, h, d) {
-      if (!S.micPart) return;
-      const mc = S.micPart('dyn');
-      const body = mc.children[0];
-      body.removeFromParent();
-      body.children[body.children.length - 1].removeFromParent(); // no clip
+      if (!S.micBody) return;
+      const body = S.micBody('dyn'); // grille tip at the origin, handle running up +y
       if (o.wireless) {
-        // battery barrel and end cap below the handle
-        add(body, new T.LatheGeometry([[0.4, 2.3], [0.47, 2.35], [0.5, 4.4], [0.46, 4.7], [0.3, 4.8], [0.001, 4.82]].map(([r, y]) => new T.Vector2(r, y)), 32), std(0x2c2e31, 0.45, 0.5, { key: 'txBarrel' }));
-        const ring = add(body, new T.CylinderGeometry(0.51, 0.51, 0.25, 32), std(o.ring || 0x2f6fd6, 0.4, 0.2, { key: 'idRing' + (o.ring || 0) }), 0, 2.6, 0);
-        ring.castShadow = true;
+        add(body, new T.LatheGeometry([[0.7, 2.72], [0.73, 3.0], [0.74, 6.5], [0.7, 8.0], [0.62, 9.4], [0.45, 9.8], [0.001, 9.8]].map(([r, y]) => new T.Vector2(r, y)), 32), std(0x222326, 0.45, 0.5, { key: 'txBarrel' }));
+        add(body, new T.CylinderGeometry(0.72, 0.68, 0.3, 32), std(o.ring || 0x2f6fd6, 0.4, 0.2, { key: 'idRing' + (o.ring || 0) }), 0, 8.5, 0);
       }
-      const len = o.wireless ? 9.8 : 7.4; // real lengths: about 10" wireless, 6.3-7.5" wired
+      const len = o.wireless ? 9.8 : 6.4; // real lengths: about 10" wireless, 6.4" wired
       const s = Math.min(d / len, 1.6);
       const grp = new T.Group();
       grp.add(body);
-      body.position.set(0, 0, 0);
       body.scale.setScalar(s);
-      // lying along z with the grille toward +z, resting on the ball and the handle
+      // lying along z with the grille toward +z, resting on the ball and the end of the handle
       body.rotation.x = -PI / 2;
-      body.position.set(0, 0.95 * s, (o.wireless ? 0.05 : -1.2) * s); // centred on the item
-      body.rotation.z = 0;
+      body.position.set(0, (o.wireless ? 0.82 : 0.76) * s, (len / 2) * s);
+      grp.rotation.x = o.wireless ? -0.044 : -0.104;
       g.add(grp);
-      grp.rotation.x = 0.06;
     },
   });
 
@@ -748,13 +741,13 @@
     sphere(g, 0.3, frame, 0, 0.9, -R - 0.55, 12);
     return body;
   }
+  // for the mic stands: the mic in its mount, the mount's joint at (0, -3.3, -2.7)
   S.ldcPart = () => {
-    const g = new T.Group(); // hangs down from the clip
+    const g = new T.Group();
     const inner = new T.Group();
     inner.position.y = -4.2;
     g.add(inner);
     ldc(inner);
-    add(g, new T.CylinderGeometry(0.5, 0.5, 1.2, 12), std(0x161616, 0.7), 0, -0.4, 0);
     return g;
   };
   S.define('ldc', {

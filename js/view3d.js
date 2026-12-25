@@ -567,7 +567,9 @@
       if (wd) base = wd.h || 0;
       // Auto stack (on unless the item card turns it off): sit on top of whatever
       // is under the item's centre: a riser, a table, a case, or a bass head on its cab.
-      if (it.autoStack !== false) platforms.forEach((p) => {
+      // Flown arrays hang from their own height: nothing stands on them either.
+      const flown = !!((it.mo && it.mo.flown) ?? (def.mo && def.mo.flown));
+      if (it.autoStack !== false && !flown) platforms.forEach((p) => {
         if (p.top > base && inside(it, p.it)) base = p.top;
       });
       base += it.elev || 0;
@@ -709,7 +711,7 @@
       }
       root.add(shade(g));
       const st3 = STYLE[def.art];
-      if (PLATFORM.has(def.art) || st3 === 'solid' || st3 === 'table' || st3 === 'stagepiece') platforms.push({ it, top });
+      if (!flown && (PLATFORM.has(def.art) || st3 === 'solid' || st3 === 'table' || st3 === 'stagepiece')) platforms.push({ it, top });
     });
 
     // sun and shadow area sized to the stage

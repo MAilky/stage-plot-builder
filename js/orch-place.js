@@ -226,7 +226,10 @@
       const standFor = (m, spot, i) => {
         const s = O.STAND[String(m.stand).replace(/\s*x\d+$/i, '')];
         if (!s) return null;
-        const it = make('orch-mic', { label: m.name, showLabel: false, mo: { base: s.base, boom: s.boom, reach: s.reach, mic: O.HEAD[String(m.mic).replace(/\s*x\d+$/i, '')] || 'dyn' }, w: 22, d: 2 * s.reach + 14, h: s.h });
+        // instrument mics look down at what they pick up; the conductor's points at them
+        const mo = { base: s.base, boom: s.boom, reach: s.reach, mic: O.HEAD[String(m.mic).replace(/\s*x\d+$/i, '')] || 'dyn' };
+        if (m.sec !== 'cond') mo.aim = s.h >= 60 ? -0.55 : -0.25;
+        const it = make('orch-mic', { label: m.name, showLabel: false, mo, w: 22, d: 2 * s.reach + 14, h: s.h });
         const a = SP.models && SP.models.measure && SP.models.measure(app.getDef('orch-mic'), it);
         place(it, spot.u, spot.v, spot.rot, a ? a.anchor : undefined);
         // the two stands of a pair on one line move together

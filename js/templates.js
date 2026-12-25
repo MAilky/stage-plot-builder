@@ -107,11 +107,11 @@
         // side fills in the front corners: two ARCS II on two KS28s, pointing across
         add('rl-sidefill-arcs', 1, 23.5, { rot: 270, label: 'Side fill' });
         add('rl-sidefill-arcs', 35, 23.5, { rot: 90, label: 'Side fill' });
-        // the PA flies over its sub stacks
+        // the PA flies, with the sub stacks outboard of it (Mike's layout)
         add('rl-kara-flown', -3.5, 27.6, { label: 'PA L' });
         add('rl-kara-flown', 39.5, 27.6, { label: 'PA R' });
-        add('rl-substack', -3.5, 27.6, { label: 'Subs L' });
-        add('rl-substack', 39.5, 27.6, { label: 'Subs R' });
+        add('rl-substack', -7, 27.6, { label: 'Subs L' });
+        add('rl-substack', 43, 27.6, { label: 'Subs R' });
         // black cloth upstage
         add.drape({ mat: 'black' });
         // monitor world downstage left, lighting world downstage right
@@ -193,62 +193,57 @@
     {
       id: 'festival',
       name: 'Festival stage',
-      desc: '60 × 40 ft stage with rolling risers, backstage, wings, monitor world and a big PA.',
+      desc: '60 × 40 ft stage: the full band on rolling risers, backstage, wings, monitor world and a K1 PA.',
       stage: { w: 60, d: 40 },
       build(add) {
-        // a 26 ft backdrop with the backstage behind it, wings and monitor world
+        // a 26 ft backdrop with the backstage behind it, wings and the two worlds
         add.drape({ height: 26 * 12, mat: 'star' });
         add.rig({ us: true, ms: false, ds: true, front: false, beams: false, trim: 30 * 12 });
         add.world('backwing', 30, -11, 100, 22, 'Backstage');
-        add.world('wingSR', -10, 20, 20, 40);
+        add.world('wingSR', -10, 14, 20, 28);
         add.world('wingSL', 70, 8, 20, 16);
+        add.world('lighting', -6, 34, 12, 12);
         add.world('monitor', 70, 28, 20, 24);
         const deck = (x, y, w, d, label) => add('riser-rolling', x, y, { w, d, label, ...(w === 12 || d === 4 ? { mo: { wheels: true, unitL: 96 } } : {}) });
-        // backline on rolling risers
-        deck(30, 9, 12, 8, 'Drums');
-        add.drummer(add('rl-kit-pearl', 30, 9.4, { showLabel: false }));
-        add('rl-drumfill-sb18', 34.6, 7, { rot: front(34.6, 7, 30, 7.6), label: 'Drum fill' });
-        deck(18, 8, 8, 4, 'Gtr amps');
-        add('rl-halfstack', 16.6, 8, { label: 'Gtr 1' });
-        add('rl-halfstack', 19.6, 8, { label: 'Gtr 1' });
-        deck(42, 8, 8, 4, 'Bass + gtr 2');
-        add('rl-svt-rig', 40.6, 8, { label: 'Bass amp' });
-        add('rl-ac30', 43.4, 8, { label: 'Gtr 2 amp' });
-        deck(8.5, 12, 8, 8, 'Keys');
-        add.keys(add('kb-88', 8.5, 12.4, { label: 'Keys', rot: 180 }));
-        add('rl-db-m2', 5.4, 10.4, { rot: wedgeAt(5.4, 10.4, 8.5, 11), label: 'Keys wedge' });
-        add('rl-km210', 11.3, 12.2, { rot: front(8.5, 11, 11.3, 12.2), label: 'Keys BV' });
-        deck(52, 12, 8, 8, 'Perc');
-        add.percussion(add('congas-3', 52, 12.6));
-        add('rl-db-m2', 55, 10.4, { rot: wedgeAt(55, 10.4, 52, 11.6), label: 'Perc wedge' });
+        // the full band setup (Mike's layout), spread for the bigger stage: drums,
+        // keys and backline all wheel on and off on rolling risers
+        deck(30, 10, 12, 8, 'Drums');
+        add.drummer(add('rl-kit-ludwig', 30, 10, { showLabel: false }));
+        add('rl-drumfill-sb18', 34.4, 7.6, { rot: front(34.4, 7.6, 30, 8.6), label: 'Drum fill' });
+        deck(11, 11, 8, 8, 'Keys');
+        add.keys(add('rl-nord-double', 11, 10.9, { label: 'Keys', rot: 180 }));
+        add('rl-db-m2', 8.3, 10.2, { rot: wedgeAt(8.3, 10.2, 11, 9.7), label: 'Keys wedge' });
+        add('rl-km210', 13.7, 10.6, { rot: front(11, 9.7, 13.7, 10.6), label: 'Keys BV' });
+        deck(19.5, 14, 8, 4, 'Gtr');
+        add('rl-lespaul', 17.4, 14.2, { label: 'Spare gtr' });
+        add('rl-halfstack', 20.8, 14, { label: 'Gtr amp' });
+        deck(41, 14, 8, 4, 'Gtr 2 + bass');
+        add('rl-ac30', 38.6, 14, { label: 'Gtr 2 amp' });
+        add('rl-svt-rig', 41.6, 14, { label: 'Bass amp' });
+        add('rl-pbass', 44, 14.2, { label: 'Spare bass' });
         // power and stage boxes behind the risers
-        add('stagebox-32', 28.5, 3.4, { label: 'Stage box' });
-        add('distro', 32.5, 3.4);
-        add('stagebox-8', 8.5, 6.6);
-        add('stagebox-8', 52, 6.6);
-        add('ac-quad', 18, 4.8);
-        add('ac-quad', 42, 4.8);
-        // front line
-        add.player('p-guitar', 'rl-lespaul', 19, 29, { label: 'Gtr / BV' });
-        add('pedalboard-l', 18.4, 30.8, { showLabel: false });
-        add('mic-boom', 19.6, 31.2, { label: 'Gtr BV' });
-        add('p-vocal', 30, 31, { label: 'Lead vocal' });
-        add('mic-straight', 29.8, 31.6, { label: 'Lead vox' });
-        add.player('p-bass', 'rl-pbass', 41, 29, { label: 'Bass / BV' });
-        add('pedalboard-m', 41.6, 30.8, { showLabel: false });
-        add('mic-boom', 40.4, 31.2, { label: 'Bass BV', flip: true });
-        add('wedge-15', 19, 36);
-        add('wedge-15', 28.2, 36.4);
-        add('wedge-15', 31.8, 36.4);
-        add('wedge-15', 41, 36);
+        add('stagebox-32', 28, 4, { label: 'Stage box' });
+        add('distro', 32.5, 4);
+        add('stagebox-8', 11, 5.8);
+        add('ac-quad', 19.5, 11.2);
+        add('ac-quad', 34.5, 4.5);
+        add('ac-quad', 41, 11.2);
+        // front line: pedalboard, then the mic stand, three across
+        add.player('p-guitar', 'rl-lespaul', 19, 31, { label: 'Gtr / BV' }, 29);
+        add('pedalboard-l', 19, 32.2, { showLabel: false });
+        add('rl-km210', 19, 33.7, { label: 'Gtr / BV' });
+        add('p-vocal', 30, 33.1, { label: 'Lead vocal' });
+        add('rl-km260', 30, 33.7, { label: 'Lead vox' });
+        add.player('p-bass', 'rl-pbass', 41, 31, { label: 'Bass / BV' }, 29);
+        add('pedalboard-m', 41, 32.2, { showLabel: false });
+        add('rl-km210', 41, 33.7, { label: 'Bass / BV' });
+        [19, 28.5, 31.5, 41].forEach((x) => add('rl-db-m2', x, 36.4));
         // side fills flown at the edges, pointing across the stage
-        add('rl-sidefill-flown', 1.5, 27, { rot: 270, label: 'Side fill' });
-        add('rl-sidefill-flown', 58.5, 27, { rot: 90, label: 'Side fill' });
-        // big PA: flown K1 and outfill, sub line and front fills
-        add('rl-k1-flown', -4, 42, { h: 32 * 12, mo: { box: 'k1', n: 16, flown: true }, label: 'PA L' });
-        add('rl-k1-flown', 64, 42, { h: 32 * 12, mo: { box: 'k1', n: 16, flown: true }, label: 'PA R' });
-        add('rl-k2-flown', -11, 43, { h: 28 * 12, label: 'Out fill L' });
-        add('rl-k2-flown', 71, 43, { h: 28 * 12, label: 'Out fill R' });
+        add('rl-sidefill-flown', 1.5, 31, { rot: 270, label: 'Side fill' });
+        add('rl-sidefill-flown', 58.5, 31, { rot: 90, label: 'Side fill' });
+        // the PA: a K1 array each side, sub line and front fills
+        add('rl-k1-flown', -4, 42, { h: 38 * 12, mo: { box: 'k1', n: 16, flown: true }, label: 'PA L' });
+        add('rl-k1-flown', 64, 42, { h: 38 * 12, mo: { box: 'k1', n: 16, flown: true }, label: 'PA R' });
         for (let i = 0; i < 6; i++) {
           const x = 10 + i * 8;
           add('rl-ks28', x, 43.6, { showLabel: false });

@@ -259,8 +259,27 @@
     // skids under the cabinet
     [-1, 1].forEach((sx) => box(sg, 2, 0.6, D - 4, MAT.rubber(), sx * (w / 2 - 3), -0.2, -0.5));
   }
-  // K1 and K2 sizes are approximate (Mike, 23 Dec): check against the maker's spec sheet.
-  const ELEM = { kara: [mm(733), mm(252), mm(500)], k1: [mm(1000), mm(330), mm(560)], k2: [mm(1000), mm(340), mm(560)], j8: [mm(1100), mm(360), mm(570)] };
+  // width, height, depth from the makers' spec sheets (J8 approximate)
+  const ELEM = { kara: [mm(733), mm(252), mm(500)], k1: [mm(1342), mm(438), mm(520)], k2: [mm(1338), mm(354), mm(400)], j8: [mm(1100), mm(360), mm(570)] };
+  // the angles each box can be set to against the one above, and how far a hang opens
+  const ANGLES = {
+    k1: [[0, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5], 5],
+    k2: [[0.25, 1, 2, 3, 4, 5, 7.5, 10], 7.5],
+    kara: [[0, 1, 2, 3, 4, 5, 7.5, 10], 10],
+    j8: [[0, 1, 2, 3, 4, 5, 6, 7], 7],
+  };
+  // a flown array hangs as a J: nearly straight at the top for the long throw, then
+  // opening out box by box toward the bottom for the front rows
+  function jSplay(kind, n) {
+    const [allowed, max] = ANGLES[kind] || ANGLES.kara;
+    const out = [0];
+    for (let i = 1; i < n; i++) {
+      const t = n > 2 ? (i - 1) / (n - 2) : 1;
+      const want = 0.4 + (max - 0.4) * Math.pow(t, 2.2);
+      out.push(allowed.reduce((best, a) => (Math.abs(a - want) < Math.abs(best - want) ? a : best), allowed[0]));
+    }
+    return out;
+  }
   // L-Acoustics cabinets are their dark grey-brown (Pantone 426 C on the spec
   // sheets), d&b cabinets black (Mike, 23 and 25 Dec)
   const LA_BROWN = 0x3a332f, DB_BLACK = 0x161616;
@@ -277,7 +296,7 @@
       const root = new T.Group();
       root.scale.setScalar(s);
       g.add(root);
-      const splay = o.splay || [0, 0, 1, 1, 2, 3, 5, 7.5, 10, 10, 10, 10, 10, 10, 10, 10];
+      const splay = o.splay || (o.flown ? jSplay(kind, n) : [0, 0, 1, 1, 2, 3, 5, 7.5, 10, 10, 10, 10, 10, 10, 10, 10]);
       if (o.flown) {
         // hang from a bumper; h is the height of the bumper
         const top = h / s;
@@ -287,11 +306,9 @@
         let pivot = new T.Group();
         pivot.position.set(0, top, ed / 2);
         root.add(pivot);
-        let tilt = -(o.tilt || 2) * (PI / 180);
         for (let i = 0; i < n; i++) {
-          tilt += ((splay[i] || 10) * PI) / 180 * (i ? 1 : 0);
           const p = new T.Group();
-          p.rotation.x = i ? ((splay[i] || 10) * PI) / 180 : -(o.tilt || 2) * (PI / 180);
+          p.rotation.x = i ? (splay[i] * PI) / 180 : -(o.tilt ?? 1) * (PI / 180);
           pivot.add(p);
           const e = new T.Group();
           e.position.set(0, -eh, -ed / 2);

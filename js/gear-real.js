@@ -118,15 +118,15 @@
   R('db-m4', 'd&b M4 wedge (15" coax)', 'wedge', mm(580), mm(505), mm(363), { lip: 0.24, coax: true }, { art: 'wedge', mon: true });
   R('sidefill-kara', 'Side fill: 3 × Kara II on a KS28', 'linearray', mm(1342), mm(700), 53, { box: 'kara', n: 3, subs: 1 }, { art: 'speaker', mon: true, o: { label: 'SIDEFILL' } });
   R('sidefill-arcs', 'Side fill: 2 × ARCS II on 2 × KS28', 'sidefill-arcs', mm(1342), mm(700), 79, {}, { art: 'speaker', mon: true, o: { label: 'SIDEFILL' } });
-  R('sidefill-flown', 'Side fill, flown: 6 × K2', 'linearray', mm(1000), mm(560), 264, { box: 'k2', n: 6, flown: true }, { art: 'speaker', mon: true, o: { label: 'SIDEFILL' } });
+  R('sidefill-flown', 'Side fill, flown: 6 × K2', 'linearray', mm(1338), mm(400), 264, { box: 'k2', n: 6, flown: true, splay: [0, 2, 3, 5, 7.5, 10] }, { art: 'speaker', mon: true, o: { label: 'SIDEFILL' } });
   R('dj-texas', 'DJ side fill: 3 × Kara II on 2 × SB18', 'dj-texas', mm(733), mm(728), 74, {}, { art: 'speaker', mon: true, o: { label: 'SIDEFILL' } });
   R('drumfill-sb18', 'Drum fill: SB18 with a 12" top', 'drumfill-la', mm(701), mm(728), 36, {}, { art: 'speaker', mon: true, o: { label: 'DRUM FILL' } });
 
   C('PA');
   R('kara-flown', 'L-Acoustics Kara II array, flown (12 boxes)', 'linearray', mm(733), mm(500), 300, { box: 'kara', n: 12, flown: true }, { art: 'linearray', o: { label: 'KARA' } });
   R('frontfill', 'Front fill: Kara II on the stage lip', 'linearray', mm(733), mm(500), 11, { box: 'kara', n: 1, subs: 0 }, { art: 'linearray', o: { label: 'FILL' } });
-  R('k1-flown', 'L-Acoustics K1 array, flown (12 boxes)', 'linearray', mm(1000), mm(560), 300, { box: 'k1', n: 12, flown: true }, { art: 'linearray', o: { label: 'K1' } });
-  R('k2-flown', 'L-Acoustics K2 array, flown (12 boxes)', 'linearray', mm(1000), mm(560), 300, { box: 'k2', n: 12, flown: true }, { art: 'linearray', o: { label: 'K2' } });
+  R('k1-flown', 'L-Acoustics K1 array, flown (12 boxes)', 'linearray', mm(1342), mm(520), 300, { box: 'k1', n: 12, flown: true }, { art: 'linearray', o: { label: 'K1' } });
+  R('k2-flown', 'L-Acoustics K2 array, flown (12 boxes)', 'linearray', mm(1338), mm(400), 300, { box: 'k2', n: 12, flown: true }, { art: 'linearray', o: { label: 'K2' } });
   R('kara-ground', 'L-Acoustics Kara II ground stack (4 on KS28)', 'linearray', mm(1342), mm(700), 63, { box: 'kara', n: 4, subs: 1 }, { art: 'linearray', o: { label: 'KARA' } });
   R('j8-flown', 'd&b J8 array, flown (12 boxes)', 'linearray', mm(1100), mm(570), 330, { box: 'j8', n: 12, flown: true }, { art: 'linearray', o: { label: 'J8' } });
   R('ks28', 'L-Acoustics KS28 sub', 'sub', mm(1342), mm(700), mm(550), { kind: 'ks28' }, { art: 'sub', o: { label: 'KS28' } });

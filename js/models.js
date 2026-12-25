@@ -660,6 +660,7 @@
   }
 
   const planCache = new Map();
+  const planFrames = new Map(); // pictures drawn wider than the footprint: url -> [w, d]
   // Top-down picture of an item's model, as a PNG data URL with a fine outline.
   // Returns null if the item has no model or WebGL is unavailable.
   function planImage(def, it, maxPx = 1400) {
@@ -671,31 +672,39 @@
     try {
       const { renderer, scene, cam, sun, catcher } = planRenderer();
       scene.environment = environment(renderer, 'plan');
-      const big = Math.max(it.w, it.d);
-      const k = Math.max(maxPx < 400 ? 0.5 : 3, Math.min(14, maxPx / big));
-      const pw = Math.max(16, Math.round(it.w * k)), ph = Math.max(16, Math.round(it.d * k));
-      renderer.setSize(pw, ph, false);
       const g = make(def, it, 'plan');
       satinForPlan(g);
+      // a model that is allowed to reach past its footprint (a boom stand) is framed whole
+      let w = it.w, d = it.d;
+      if (REG[def.model].frame === 'model') {
+        g.updateMatrixWorld(true);
+        const bb = new T.Box3().setFromObject(g);
+        w = Math.max(w, 2 * Math.max(-bb.min.x, bb.max.x) + 1);
+        d = Math.max(d, 2 * Math.max(-bb.min.z, bb.max.z) + 1);
+      }
+      const big = Math.max(w, d);
+      const k = Math.max(maxPx < 400 ? 0.5 : 3, Math.min(14, maxPx / big));
+      const pw = Math.max(16, Math.round(w * k)), ph = Math.max(16, Math.round(d * k));
+      renderer.setSize(pw, ph, false);
       scene.add(g);
       // shadows sized to the item
-      const ext = Math.max(it.w, it.d) * 0.75 + (it.h || def.h || 10);
+      const ext = big * 0.75 + (it.h || def.h || 10);
       const sc = sun.shadow.camera;
       sc.left = sc.bottom = -ext;
       sc.right = sc.top = ext;
       sc.near = 1;
       sc.far = 1200;
       sc.updateProjectionMatrix();
-      catcher.scale.set(it.w * 1.2, it.d * 1.2, 1);
+      catcher.scale.set(w * 1.2, d * 1.2, 1);
       catcher.material.opacity = 0.24;
       // light from almost overhead, so tall parts (cymbals, booms) give tight contact shadows
       sun.position.set(-0.06, 1, 0.08).multiplyScalar(400);
       sun.intensity = 0.45;
       pr.key.intensity = 0.95;
-      cam.left = -it.w / 2;
-      cam.right = it.w / 2;
-      cam.top = it.d / 2;
-      cam.bottom = -it.d / 2;
+      cam.left = -w / 2;
+      cam.right = w / 2;
+      cam.top = d / 2;
+      cam.bottom = -d / 2;
       cam.position.set(0, 2000, 0);
       cam.lookAt(0, 0, 0);
       cam.updateProjectionMatrix();
@@ -724,12 +733,17 @@
       for (let a = 0; a < 8; a++) x.drawImage(sil, Math.round(Math.cos((a * PI) / 4) * r), Math.round(Math.sin((a * PI) / 4) * r));
       x.drawImage(renderer.domElement, 0, 0);
       url = c.toDataURL('image/png');
+      if (w !== it.w || d !== it.d) planFrames.set(url, [w, d]);
     } catch (e) {
       console.warn('plan render failed', e);
     }
     if (!okUrl(url)) return null;
     planCache.set(key, url);
-    if (planCache.size > 400) planCache.delete(planCache.keys().next().value);
+    if (planCache.size > 400) {
+      const oldest = planCache.keys().next().value;
+      planFrames.delete(planCache.get(oldest));
+      planCache.delete(oldest);
+    }
     return url;
   }
 
@@ -777,8 +791,8 @@
       cam.position.copy(sph.center).addScaledVector(dir, sph.radius * 6);
       cam.lookAt(sph.center);
       cam.zoom = 1.08;
-      if (desk) {
-        // wide, low things: fill the tile with what the camera actually sees
+      if (desk || REG[def.model].frame === 'model') {
+        // wide, low things and tall, thin stands: fill the tile with what the camera actually sees
         cam.updateMatrixWorld(true);
         const seen = new T.Box2(), p = new T.Vector3();
         for (let i = 0; i < 8; i++) {
@@ -854,5 +868,5 @@
   }
   lazyThumbs();
 
-  SP.models = { define, make, measure, planImage, thumbImage, environment, photosReady, has: (n) => !!REG[n], util: U, shared, registry: REG };
+  SP.models = { define, make, measure, planImage, frameOf: (url) => planFrames.get(url), thumbImage, environment, photosReady, has: (n) => !!REG[n], util: U, shared, registry: REG };
 })();

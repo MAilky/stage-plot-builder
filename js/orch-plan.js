@@ -880,7 +880,7 @@
     'Short RB': { base: 'round', boom: true, h: 32, reach: 16 },
     'Tall Stand': { base: 'tripod', boom: true, h: 110, reach: 30 },
   };
-  const HEAD = { 'DPA 4011': 'inst', 'DPA 2011': 'inst', 'DPA 4041': 'ldc', 'DPA 4006': 'inst', 'AKG 414': 'ldc', 'SM58': 'dyn', 'SM57': 'dyn', 'M88': 'dyn', 'M201': 'inst', 'AKG 391': 'inst', 'KSM137': 'inst', 'KM184': 'inst', 'AKG C451': 'inst' };
+  const HEAD = { 'DPA 4011': 'cond', 'DPA 2011': 'cond', 'DPA 4041': 'ldc', 'DPA 4006': 'cond', 'AKG 414': 'ldc', 'SM58': 'dyn', 'SM57': 'inst', 'M88': 'dyn', 'M201': 'cond', 'AKG 391': 'cond', 'KSM137': 'cond', 'KM184': 'cond', 'AKG C451': 'cond' };
 
   const pad = (k) => (k < 10 ? '0' + k : '' + k);
   const list2 = (nos) => (nos.length === 1 ? '' + nos[0] : nos.length === 2 ? nos[0] + ' + ' + nos[1] : nos[0] + ' - ' + nos[nos.length - 1]);

@@ -462,10 +462,12 @@
       sk.rotation.y = PI;
       g.add(sk);
       // the mic itself
-      if (S.micPart) {
-        const mc = S.micPart('dyn');
-        mc.position.set(...micP);
-        mc.rotation.x = 1.25;
+      if (S.micBody) {
+        // held upright in both hands, the ball tipped toward the singer
+        const mc = S.micBody('dyn');
+        const aim = new T.Vector3(0, 0.85, -0.53).normalize();
+        mc.quaternion.setFromUnitVectors(new T.Vector3(0, -1, 0), aim);
+        mc.position.set(0, micP[1] - 1.2, micP[2] + 0.9).addScaledVector(aim, 4.2);
         g.add(mc);
       }
     },

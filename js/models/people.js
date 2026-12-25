@@ -325,21 +325,15 @@
     S.registry.chair.build(c, colour ? { color: parseInt(String(colour).slice(1), 16) } : {}, 18, 32, 20);
   }
 
-  // handheld dynamic mic, head at the origin, handle running along -y
+  // handheld vocal mic, the tip of its grille at the origin, handle running along -y
   function handMic(k) {
     const g = new T.Group();
-    const body = std(0x2b2d31, 0.35, 0.75, { key: 'micBody' });
-    const grille = std(0xb9bec6, 0.32, 0.9, { key: 'micGrille' });
-    const ball = add(g, new T.SphereGeometry(1.05 * k, 28, 20), grille, 0, -0.95 * k, 0);
-    ball.scale.y = 1.05;
-    for (let i = -2; i <= 2; i++) {
-      const r = Math.sqrt(1 - (i / 3) ** 2) * 1.06 * k;
-      const t = add(g, new T.TorusGeometry(r, 0.035 * k, 6, 28), body, 0, -0.95 * k + i * 0.35 * k, 0);
-      t.rotation.x = PI / 2;
+    if (S.micBody) {
+      const mc = S.micBody('dyn');
+      mc.rotation.x = PI;
+      g.add(mc);
     }
-    cyl(g, 0.82 * k, 0.82 * k, 0.35 * k, std(0x8a8f97, 0.3, 0.9, { key: 'micBand' }), 0, -2.05 * k, 0, 28);
-    cyl(g, 0.76 * k, 0.5 * k, 5 * k, body, 0, -7 * k, 0, 28);
-    cyl(g, 0.5 * k, 0.5 * k, 0.45 * k, grille, 0, -7.45 * k, 0, 20);
+    g.scale.setScalar(k);
     return g;
   }
 
