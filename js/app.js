@@ -1450,7 +1450,8 @@
       cats.forEach((cat) => {
         const list = all.filter((d) => d.cat === cat && hit(d));
         const make = cat === PERF_CAT && perfSearch(q);
-        if (list.length || make) html += `<div class="lib-sec">${esc(cat)}</div>` + list.map(row).join('') + (make ? createRow : '');
+        const rk = cat === RACK_CAT && rackSearch(q);
+        if (list.length || make || rk) html += `<div class="lib-sec">${esc(cat)}</div>` + (rk ? rackRow : '') + list.map(row).join('') + (make ? createRow : '');
       });
       if (!cats.includes(PERF_CAT) && perfSearch(q) && !riserMode) html += `<div class="lib-sec">${esc(PERF_CAT)}</div>` + createRow;
     } else {
@@ -1466,6 +1467,7 @@
         html = groups.map((g, i) => `<details class="lib-group"${folded && i ? '' : ' open'}><summary>${esc(g)}</summary>${list.filter((d) => (d.sub || 'Other') === g).map(row).join('')}</details>`).join('');
       } else html = list.map(row).join('');
       if (orch && libCat === ORCH_CAT) html = orchRows() + html;
+      if (libCat === RACK_CAT) html = rackRow + html;
     }
     $('libList').innerHTML = html || '<p class="empty" style="padding:12px">No equipment matches that search.</p>';
   }
@@ -1481,6 +1483,10 @@
   const ORCH_WORDS = 'orchestra orchestral symphony quartet trio quintet ensemble strings chamber choir concert band brass big film pit pops'.split(' ');
   const orchSearch = (q) => q.length >= 3 && q.split(/\s+/).every((w) => ORCH_WORDS.some((x) => x.startsWith(w)));
   const createRow = `<div class="lib-row lib-create" role="button" tabindex="0" title="Choose sex, hair, clothes, instrument and pose"><span class="th"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="7" r="4"/><path d="M2.5 21c0-4.4 3.4-7.5 7.5-7.5s7.5 3.1 7.5 7.5"/><path d="M19 7v6M16 10h6"/></svg></span><span class="tx"><span class="nm">Create performer…</span><span class="sz">Look, instrument and pose</span></span></div>`;
+  const rackRow = `<div class="lib-row lib-create" role="button" tabindex="0" data-rackb="1" title="Pick outboard, amps, radio and patching, then drag them into order"><span class="th"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="1.5"/><path d="M4 8h16M4 13.5h16M7 5.2h1M10 5.2h1M7 10.7h1M10 10.7h1M14 16h4v3h-4z"/></svg></span><span class="tx"><span class="nm">Rack builder…</span><span class="sz">Fill a rack and put it in order</span></span></div>`;
+  const RACK_CAT = 'Racks & Cases';
+  const RACK_WORDS = 'rack racks builder outboard preamp preamps compressor compressors gate gates equaliser equalizer eq reverb effects processor processors amp amps amplifier amplifiers radio receiver receivers iem patch panel drawer power conditioner 500 series neve avalon lake dbx bricasti lexicon eventide manley warm ssl api drawmer behringer d&b l-acoustics shure sennheiser powersoft 1176 1073 160a distressor'.split(' ');
+  const rackSearch = (q) => q.length >= 2 && q.split(/\s+/).every((w) => RACK_WORDS.some((x) => x.startsWith(w)));
   // searching for any kind of player offers to make one
   const PERF_WORDS = 'create performer person people man men woman women non-binary wheelchair seated standing singer vocalist guitarist bassist drummer keyboardist pianist percussionist violinist cellist trumpeter trombonist saxophonist accordionist piper conductor dj dancer crew presenter musician player artist guitar bass keys drums violin cello trumpet trombone sax mandolin banjo resonator accordion bagpipes dulcimer hurdy'.split(' ');
   const perfSearch = (q) => q.length >= 2 && q.split(/\s+/).every((w) => PERF_WORDS.some((x) => x.startsWith(w)));
@@ -1515,6 +1521,7 @@
     }
     const t = e.target.closest('.lib-row');
     if (t && t.dataset.orch) return orch.open({ preset: t.dataset.orch, tab: t.dataset.orchTab });
+    if (t && t.dataset.rackb) return openRackBuilder(null);
     if (t && t.classList.contains('lib-create')) return createPerformer();
     if (t) addFromLibrary(t.dataset.ref);
   });
@@ -1522,6 +1529,7 @@
     if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('lib-create')) {
       e.preventDefault();
       if (e.target.dataset.orch) orch.open({ preset: e.target.dataset.orch, tab: e.target.dataset.orchTab });
+      else if (e.target.dataset.rackb) openRackBuilder(null);
       else createPerformer();
     }
   });
@@ -1800,7 +1808,7 @@
     const isText = it.ref === 'text' || it.ref === 'area' || def.editText;
     const nCh = state.channels.filter((c) => c.itemId === it.id).length;
     const fromFront = state.stage.d - it.y;
-    const sizeBody = `${fixedSize(it) ? `<p class="muted" style="font-size:12px;margin:0 0 6px">Real size: ${fmtLen(it.w)} × ${fmtLen(it.d)}. Drum kits are a set size, so they can't be stretched.</p>` : `
+    const sizeBody = `${fixedSize(it) ? `<p class="muted" style="font-size:12px;margin:0 0 6px">Real size: ${fmtLen(it.w)} × ${fmtLen(it.d)}. ${it.rack ? 'It follows what is in the rack.' : 'Drum kits are a set size, so they can\'t be stretched.'}</p>` : `
       <div class="row">${numField('pW', 'Width', it.w, { min: 0.01 })}${numField('pD', 'Depth', it.d, { min: 0.01 })}</div>
       <div class="row">${numField('pH', 'Height', it.h, { min: 0 })}<span></span></div>
       <label class="check"><input type="checkbox" id="pAspect" ${it.aspect ? 'checked' : ''}/> Lock proportions when resizing</label>
@@ -1873,7 +1881,7 @@
   // Drum kits are a set, real size (Mike, 17 Dec): no stretching
   function fixedSize(it) {
     const def = getDef(it.ref);
-    return !!(def.kitSetup || (def.model === 'drumkit' && it.mo && it.mo.fixed));
+    return !!(def.kitSetup || (def.model === 'drumkit' && it.mo && it.mo.fixed) || (it.rack && it.rack.type === 'custom'));
   }
   function kitOpts(it) {
     const def = getDef(it.ref);
@@ -2547,10 +2555,10 @@
   const AMP_MODELS = [
     ['db-d80', 'd&b D80 (4 channels, 2U)', 4, 2],
     ['db-d40', 'd&b D40 (4 channels, 2U)', 4, 2],
-    ['db-d20', 'd&b D20 (4 channels, 1U)', 4, 1],
+    ['db-d20', 'd&b D20 (4 channels, 2U)', 4, 2],
     ['la-la12x', 'L-Acoustics LA12X (4 channels, 2U)', 4, 2],
     ['la-la8', 'L-Acoustics LA8 (4 channels, 2U)', 4, 2],
-    ['la-la4x', 'L-Acoustics LA4X (4 channels, 1U)', 4, 1],
+    ['la-la4x', 'L-Acoustics LA4X (4 channels, 2U)', 4, 2],
     ['la-la716', 'L-Acoustics LA7.16 (16 channels, 2U)', 16, 2],
     ['ps-x8', 'Powersoft X8 (8 channels, 1U)', 8, 1],
     ['ps-x4', 'Powersoft X4 (4 channels, 1U)', 4, 1],
@@ -2563,6 +2571,10 @@
 
   // Turn a rack's gear list into faces for each bay, top to bottom.
   function rackBuild(r) {
+    if (r.type === 'custom') {
+      const b = SP.rackBuilder.build(r);
+      return { total: b.total, cap: b.cap, bays: b.bays, over: b.over, mixes: 0, rxCh: 0, ampCh: 0, w: b.w, d: b.d, h: b.h, mo: b.mo };
+    }
     let units = [];
     if (r.type === 'amp') {
       const a = AMP_MODELS.find((x) => x[0] === r.model) || AMP_MODELS[0];
@@ -2605,20 +2617,22 @@
       mo: { open: true, faces: per[0], faces2: per[1], sleeve, castors: !sleeve, units: cap, bays },
     };
   }
-  const rackTitle = (r) => (r.type === 'amp' ? 'Amp rack' : r.type === 'rf' ? 'RF rack' : 'IEM rack');
+  const rackTitle = (r) => (r.type === 'custom' ? 'Rack' : r.type === 'amp' ? 'Amp rack' : r.type === 'rf' ? 'RF rack' : 'IEM rack');
   function rackLabel(r, b) {
+    if (r.type === 'custom') return r.name || `RACK ${b.cap}U`;
     if (r.type === 'amp') return `AMPS ×${r.amps}`;
     if (r.type === 'rf') return `RF ${b.rxCh} ch`;
     return `IEM ${b.mixes}-way`;
   }
   function applyRack(it, r) {
     const b = rackBuild(r);
+    const oldName = it.rack && it.rack.name;
     it.rack = r;
     it.w = b.w;
     it.d = b.d;
     it.h = b.h;
     it.mo = { ...(it.mo || {}), ...b.mo };
-    if (!it.label || it.label === getDef(it.ref).name || /^(IEM \d|RF \d|AMPS ×)/.test(it.label)) it.label = rackLabel(r, b);
+    if (!it.label || it.label === getDef(it.ref).name || it.label === oldName || /^(IEM \d|RF \d|AMPS ×|RACK \d+U$)/.test(it.label)) it.label = rackLabel(r, b);
     return b;
   }
   const mwBounds = () => { const mw = monWorld(); return { x1: mw.x - mw.w / 2, y1: mw.y - mw.d / 2, x2: mw.x + mw.w / 2, y2: mw.y + mw.d / 2 }; };
@@ -2735,7 +2749,7 @@
       const b = rackBuild(r);
       const caseRow = `<div class="row"><label class="fld"><span class="lbl">Case height</span><select data-rk="units">${opt(Array.from({ length: 24 }, (_, i) => [i + 1, `${i + 1}U${i + 1 <= 6 ? ' (sleeve)' : ''}`]), r.units)}</select></label>
         <label class="fld"><span class="lbl">Width</span><select data-rk="wide">${opt([[1, 'Single wide'], [2, 'Double wide']], r.wide)}</select></label></div>`;
-      const used = `<p class="rk-sum${b.over ? ' bad' : ''}">${b.total}U of gear in ${b.bays === 2 ? 'two ' + b.cap + 'U bays' : 'a ' + b.cap + 'U case'}${b.over ? '. That is too much: make the case taller or double wide.' : '.'}${r.type === 'iem' ? ` Covers ${b.mixes} in-ear mix${b.mixes === 1 ? '' : 'es'} (you have ${needIem()}).` : r.type === 'rf' ? ` ${b.rxCh} radio mic channel${b.rxCh === 1 ? '' : 's'}.` : ` ${b.ampCh} amp channels (your wedges and fills need ${needAmpCh()}).`}</p>`;
+      const used = `<p class="rk-sum${b.over ? ' bad' : ''}">${b.total}U of equipment in ${b.bays === 2 ? 'two ' + b.cap + 'U bays' : 'a ' + b.cap + 'U case'}${b.over ? '. That is too much: make the case taller or double wide.' : '.'}${r.type === 'iem' ? ` Covers ${b.mixes} in-ear mix${b.mixes === 1 ? '' : 'es'} (you have ${needIem()}).` : r.type === 'rf' ? ` ${b.rxCh} radio mic channel${b.rxCh === 1 ? '' : 's'}.` : ` ${b.ampCh} amp channels (your wedges and fills need ${needAmpCh()}).`}</p>`;
       if (r.type === 'amp') {
         $('buildBody').innerHTML = `${caseRow}
           <div class="row one"><label class="fld"><span class="lbl">Amplifier</span><select data-rk="model">${opt(AMP_MODELS.map((a) => [a[0], a[1]]), r.model)}</select></label></div>
@@ -2743,14 +2757,14 @@
           <label class="check"><input type="checkbox" data-rk="power" ${r.power ? 'checked' : ''}/> Power distro (1U)</label>${used}`;
       } else {
         $('buildBody').innerHTML = `${caseRow}
-          <table class="list rk-gear"><thead><tr><th>Gear</th><th>How many</th><th></th></tr></thead><tbody>
+          <table class="list rk-gear"><thead><tr><th>Equipment</th><th>How many</th><th></th></tr></thead><tbody>
           ${r.gear.map(([id, q], i) => `<tr><td><select data-gi="${i}">${gearOpts(id)}</select></td><td><input type="number" min="1" max="24" data-gq="${i}" value="${q}"/></td><td><button class="icon-btn" data-gdel="${i}" title="Remove">×</button></td></tr>`).join('')}
           </tbody></table>
-          <div class="btn-row"><button data-gadd="1">+ Add gear</button></div>${used}`;
+          <div class="btn-row"><button data-gadd="1">+ Add equipment</button></div>${used}`;
       }
     };
     $('buildTitle').textContent = (it ? 'Edit the ' : 'Add an ') + { iem: 'IEM rack', rf: 'RF rack', amp: 'amp rack' }[r.type];
-    $('buildIntro').textContent = r.type === 'amp' ? 'Pick the amps and the case. The rack goes in monitor world.' : 'Pick the case, then add the gear that goes in it. Half-rack units sit two to a shelf. The rack goes in monitor world.';
+    $('buildIntro').textContent = r.type === 'amp' ? 'Pick the amps and the case. The rack goes in monitor world.' : 'Pick the case, then add the equipment that goes in it. Half-rack units sit two to a shelf. The rack goes in monitor world.';
     $('buildBody').onchange = (e) => {
       const t = e.target;
       if (t.dataset.rk) r[t.dataset.rk] = t.type === 'checkbox' ? t.checked : /units|wide|amps/.test(t.dataset.rk) ? +t.value : t.value;
@@ -2774,13 +2788,40 @@
       if (!it) freeSpot(item, mwBounds());
       sel = new Set([item.id]);
       commit();
-      if (b.over) toast('The gear needs more room than the case has. Open the rack again to change it.');
+      if (b.over) toast('The equipment needs more room than the case has. Open the rack again to change it.');
     };
     draw();
     d.showModal();
   }
+  // The rack builder (Mike, 25 Dec): outboard, amps, radio and patching in any order.
+  function openRackBuilder(it) {
+    SP.rackBuilder.open(it ? it.rack : null, (r) => {
+      let item = it;
+      if (!item) {
+        const x = snapV(view.x + wrap.clientWidth / view.s / 2), y = snapV(view.y + wrap.clientHeight / view.s / 2);
+        item = makeItem('rack-custom', x, y);
+        applyRack(item, r);
+        freeSpot(item);
+      } else applyRack(item, r);
+      sel = new Set([item.id]);
+      commit();
+    });
+  }
+  function customRackPanel(it) {
+    const r = it.rack;
+    const b = rackBuild(r);
+    const count = new Map();
+    r.bays.slice(0, b.bays).forEach((list) => list.forEach((ref) => {
+      const u = SP.rackUnits.byId(ref);
+      if (u) count.set(u.name, (count.get(u.name) || 0) + 1);
+    }));
+    return `<h3>${esc(r.name || 'Rack')}</h3>
+      <p class="muted" style="font-size:12px;margin:0 0 6px">${b.cap}U ${b.bays === 2 ? 'double wide' : b.cap <= 6 ? 'sleeve' : 'case'}, ${b.total}U used.<br/>${[...count].map(([n, q]) => `${q > 1 ? q + ' × ' : ''}${esc(n)}`).join('<br/>') || 'Empty.'}</p>
+      <div class="btn-row"><button data-act="rackEdit" class="primary">Edit rack…</button></div>`;
+  }
   function rackPanel(it) {
     const r = it.rack;
+    if (r.type === 'custom') return customRackPanel(it);
     const b = rackBuild(r);
     const lines = r.type === 'amp' ? [`${r.amps} × ${(AMP_MODELS.find((a) => a[0] === r.model) || AMP_MODELS[0])[1]}`, r.power ? 'Power distro' : ''] : r.gear.map(([id, q]) => `${q} × ${(gearById(id) || [, , id])[2]}`);
     return `<h3>${rackTitle(r)}</h3>
@@ -3254,7 +3295,7 @@
       case 'barrierExtL': barrierExtend('left'); return;
       case 'barrierLinkEnd': { const it = items[0]; if (it && it.run) { const n = barrierAppendPiece(it.run, barrierOpts().type); sel = new Set([n.id]); toast('Linked on at this end.'); } break; }
       case 'barrierLinkStart': { const it = items[0]; if (it && it.run) { const n = barrierPrependPiece(it.run, barrierOpts().type); sel = new Set([n.id]); toast('Linked on before this end.'); } break; }
-      case 'rackEdit': { const it = items[0]; if (it && it.rack) rackDialog(it.rack.type || 'iem', it); return; }
+      case 'rackEdit': { const it = items[0]; if (it && it.rack) { if (it.rack.type === 'custom') openRackBuilder(it); else rackDialog(it.rack.type || 'iem', it); } return; }
       case 'monDeskAdd': deskDialog(); return;
       case 'sortInputs': {
         const pos = (c) => { const it = c.itemId && getItem(c.itemId); return it ? it.x : 1e9; };

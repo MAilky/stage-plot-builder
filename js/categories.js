@@ -68,7 +68,7 @@
     'Stage Monitors': [[/wedge|db-m|drumfill/, 'Wedges'], [/sidefill/, 'Side fills'], [/iem|in-ear|personal-monitor/, 'In-ear monitors'], [/.*/, 'Other']],
     'Lighting & Rigging': [[/truss|tbar|batten/, 'Truss & rigging'], [/par|profile|fresnel|followspot|blinder|moving|strobe/, 'Lights'], [/hazer|fogger|fan|mirrorball|lx-desk/, 'Effects & control'], [/.*/, 'Other']],
     'Video & Conference': [[/screen|led-wall|projector|projection/, 'Screens & projection'], [/tv|confidence|playback/, 'Displays & playback'], [/camera/, 'Cameras'], [/laptop|tablet/, 'Laptops & tablets'], [/.*/, 'Other']],
-    'Racks & Cases': [[/rack/, 'Racks'], [/case|trunk|flight/, 'Cases & trunks'], [/.*/, 'Outboard gear']],
+    'Racks & Cases': [[/rack/, 'Racks'], [/case|trunk|flight/, 'Cases & trunks'], [/.*/, 'Outboard']],
     'Safety & Text': [[/cable/, 'Cables & ramps'], [/extinguisher|first-aid|exit|sandbag/, 'Safety'], [/.*/, 'Markers & text']],
     'Stage Furniture': [[/chair|stool|sofa/, 'Seating'], [/table|lectern|podium/, 'Tables & lecterns'], [/stand/, 'Stands'], [/.*/, 'Floor & decor']],
     'Staging & Risers': [[/stair|steps/, 'Steps & stairs'], [/thrust|catwalk|front-/, 'Thrusts & catwalks'], [/gobo|backdrop|wings|shield|legs|baffle/, 'Backdrops & panels'], [/litedeck|riser|deck|platform/, 'Decks & risers'], [/.*/, 'Other']],

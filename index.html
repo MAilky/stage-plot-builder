@@ -180,6 +180,29 @@
     <div class="dlg-actions"><button data-close>Cancel</button><button id="buildOk" class="primary">OK</button></div>
   </dialog>
 
+  <dialog id="dlgRack" class="dlg dlg-rack" data-view="add">
+    <div class="rkb-head"><h2 id="rkbTitle">Rack builder</h2><button type="button" class="icon-btn" data-rkb="close" aria-label="Close">×</button></div>
+    <div class="rkb-tabs"><button type="button" data-tab="rack" id="rkbTabRack">Rack</button><button type="button" data-tab="add" class="on">Add equipment</button></div>
+    <div class="rkb-main">
+      <section class="rkb-left">
+        <div class="rkb-opts">
+          <label class="fld"><span class="lbl">Name</span><input type="text" id="rkbName" maxlength="40" placeholder="FOH drive rack" autocomplete="off"/></label>
+          <label class="fld"><span class="lbl">Height</span><select id="rkbU"></select></label>
+          <label class="fld"><span class="lbl">Width</span><select id="rkbWide"><option value="1">Single</option><option value="2">Double</option></select></label>
+        </div>
+        <div class="rkb-rack" id="rkbRack"><div class="rkb-bays" id="rkbBays"></div></div>
+        <p class="rk-sum" id="rkbSum"></p>
+      </section>
+      <section class="rkb-cat">
+        <input type="search" id="rkbSearch" placeholder="Search by model, maker or type" autocomplete="off"/>
+        <div class="rkb-chips" id="rkbGroups"></div>
+        <div class="rkb-list" id="rkbList"></div>
+        <p class="rkb-note" id="rkbNote" aria-live="polite"></p>
+      </section>
+    </div>
+    <div class="dlg-actions"><button type="button" data-rkb="clear">Empty the rack</button><span class="rkb-space"></span><button type="button" data-rkb="close">Cancel</button><button type="button" id="rkbOk" class="primary">Add to plot</button></div>
+  </dialog>
+
   <dialog id="dlgOrch" class="dlg dlg-orch">
     <div class="oc-head"><h2 id="ocTitle">Add an orchestra or ensemble</h2><button type="button" class="icon-btn" data-oc="close" aria-label="Close">×</button></div>
     <div class="oc-main">
@@ -415,6 +438,9 @@
   <script src="js/orch-ui.js"></script>
   <script src="js/orch-place.js"></script>
   <script src="js/creator.js"></script>
+  <script src="js/rack/paint.js"></script>
+  <script src="js/rack/units.js"></script>
+  <script src="js/rack/builder.js"></script>
   <script src="js/app.js"></script>
   <script src="js/export.js"></script>
   <script src="js/dressing3d.js"></script>

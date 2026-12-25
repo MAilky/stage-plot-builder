@@ -9,6 +9,7 @@
 (function () {
   const S = window.SP && window.SP.models;
   if (!S) return;
+  const SP = () => window.SP;
   const T = window.THREE;
   const { mm, std, MAT, tex, add, box, boxB, cyl, rod, sphere, torus, plane, paintedPlate, paintedFace, M } = S.util;
   const PI = Math.PI;
@@ -191,6 +192,45 @@
     });
   }
 
+  // Builder racks: the painted front of each unit (js/rack/units.js), with its
+  // knobs, faders and handles standing proud of the panel.
+  const PPI = 40;
+  function unitFront(g, ref, x, yTop, z) {
+    const face = SP().rackFace && SP().rackFace(ref, PPI);
+    if (!face) return;
+    const unit = SP().rackUnits.byId(ref);
+    const w = face.w, h = unit.u * 1.75 - 0.06;
+    const cy = yTop - (unit.u * 1.75) / 2;
+    box(g, w, h, 0.25, std(0x17181b, 0.5, 0.4, { key: 'rkplate' }), x, cy, z);
+    const m = paintedFace(g, w, h, `rkf|${ref}`, PPI, (c, cw, ch) => c.drawImage(face.canvas, 0, 0, cw, ch), x, cy, z + 0.14, { glow: 0.22, rough: 0.45, metal: 0.2 });
+    // parts that stand out: the cap keeps the painted picture on its top
+    face.knobs.forEach((k) => {
+      const kx = x - w / 2 + k.x, ky = cy + h / 2 - (k.y * h) / face.h;
+      const side = std(new T.Color(k.col || '#202024').getHex(), 0.4, 0.45, { key: 'rk' + k.col });
+      if (k.handle) {
+        const len = k.len || 1;
+        [-1, 1].forEach((s) => box(g, k.r * 1.2, k.r * 1.4, 1.1, side, kx, ky + (s * len) / 2 - s * k.r, z + 0.7));
+        box(g, k.r * 1.6, len, k.r * 1.6, side, kx, ky, z + 1.35);
+        return;
+      }
+      if (k.slider) { box(g, k.r * 2, 0.2, 0.45, side, kx, ky, z + 0.38); return; }
+      const depth = k.wheel ? 0.7 : Math.min(0.75, 0.2 + k.r * 0.9);
+      const tube = add(g, new T.CylinderGeometry(k.r * 0.93, k.r, depth, 20, 1, true), side, kx, ky, z + 0.14 + depth / 2);
+      tube.rotation.x = PI / 2;
+      const cap = new T.CircleGeometry(k.r * 0.93, 20);
+      const uv = cap.attributes.uv, pos = cap.attributes.position;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (k.x + pos.getX(i)) / w, 1 - (k.y - pos.getY(i)) / face.h);
+      add(g, cap, m.material, kx, ky, z + 0.14 + depth);
+    });
+  }
+  function customRows(g, x, yTop, z, rows) {
+    let y = yTop;
+    (rows || []).forEach((row) => {
+      row.refs.forEach((ref, i) => unitFront(g, ref, row.half ? x + (i ? 4.75 : -4.75) : x, y, z));
+      y -= row.u * 1.75;
+    });
+  }
+
   S.define('rackcase', {
     build(g, o, w, h, d) {
       const bays = o.bays || 1;
@@ -210,7 +250,8 @@
           const x = -w / 2 + 1 + inner / 2 + b * (inner + 1.2);
           plane(g, inner, H - 2, std(0x050505, 1, 0, { key: 'void' }), x, y0 + H / 2, z - 0.4);
           [-1, 1].forEach((s) => box(g, 0.9, H - 2, 0.4, std(0x1a1a1a, 0.5, 0.5, { key: 'rail' }), x + s * 9.75, y0 + H / 2, z));
-          if (o.faces) rackFaces(g, x, y0 + H - 1, z + 0.1, (b ? o.faces2 : o.faces) || [], o.seed || 0);
+          if (o.custom) customRows(g, x, y0 + H - 1, z + 0.1, o.custom[b]);
+          else if (o.faces) rackFaces(g, x, y0 + H - 1, z + 0.1, (b ? o.faces2 : o.faces) || [], o.seed || 0);
           else rackGear(g, x, y0 + 1, z + 0.1, Math.floor((H - 2) / 1.75), 101 + b * 7 + (o.seed || 0));
         }
       } else {

@@ -274,6 +274,8 @@
     { id: 'orch-player', name: 'Orchestra player', art: 'person', model: 'person', mo: {}, w: 30, d: 32, h: 52, noLabel: true },
     { id: 'orch-mic', name: 'Microphone on stand', art: 'mic', model: 'micstand', mo: {}, w: 22, d: 40, h: 62 },
     { id: 'orch-podium', name: 'Conductor’s podium', art: 'riser', model: 'podium', mo: { rail: true }, w: 30, d: 28, h: 8 },
+    // a rack filled in the rack builder (js/rack/builder.js)
+    { id: 'rack-custom', name: 'Rack', art: 'case', model: 'rackcase', mo: { open: true }, w: 23.6, d: 20, h: 24 },
     // players made in the "Create performer" window, each with the line they bring
     ...[
       ['viola', 'Violist', 'Viola', 'Condenser'], ['flute', 'Flautist', 'Flute', 'Condenser'], ['oboe', 'Oboist', 'Oboe', 'Condenser'], ['clarinet', 'Clarinettist', 'Clarinet', 'Condenser'],
