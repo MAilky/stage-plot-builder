@@ -82,7 +82,7 @@
       <label class="fld"><span class="lbl">Y-split</span><select data-opt="split" ${off ? 'disabled' : ''}>${opt(SPLIT_NAMES, o.split)}</select></label></div>
       ${o.split !== 'none' && !off ? `<div class="oc-checks">${DESTS.map((d) => `<label class="check"><input type="checkbox" data-dest="${d}" ${o.splitTo.includes(d) ? 'checked' : ''}/> ${d}</label>`).join('')}</div>` : ''}
       ${off ? '' : check('local', 'Playback lines at FOH (DX, FX, MFX, track drums, click)', o.local)}
-      <p class="muted" style="font-size:12px">The mics, stands and boxes land on the plan and every line goes on the channel list, ready to change. The lines list downloads as a spreadsheet from the Channel list panel.</p>`;
+      <p class="muted" style="font-size:12px">Violins, violas and cellos patch into boxes by the conductor, their cables running out between the desks. The mics, stands and boxes land on the plan and every line goes on the channel list, ready to change. The lines list downloads as a spreadsheet from the Channel list panel.</p>`;
   }
 
   function draw() {

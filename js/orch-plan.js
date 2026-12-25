@@ -1075,19 +1075,153 @@
 
   const BOX_COLOURS = ['#8b5a2b', '#d0312d', '#f07f1d', '#ffd21f', '#2e9e4f', '#1d8fd8', '#7d4cc2', '#8a8f96', '#d8d4cc', '#2a2a2e'];
 
-  // boxes of `size` lines by position, then racks of 56. Percussion goes on
-  // its own boxes (and on the second rack of a big show). Give the plan and
-  // each box is put on a clear patch of floor just behind its mics
+  // violins, violas and cellos patch into boxes by the conductor (Mike)
+  const STRINGS = { vn1: 1, vn2: 1, vn3: 1, va: 1, vc: 1 };
+
+  // those boxes' lines: whole sections to a box where they fit, from the
+  // violins' side across to the cellos'
+  function centreBoxes(mics, size, at) {
+    if (!mics.some((m) => STRINGS[m.sec])) return [];
+    if (mics.length <= size) return [mics.slice()];
+    const secs = new Map();
+    mics.filter((m) => STRINGS[m.sec]).forEach((m) => secs.set(m.sec, [...(secs.get(m.sec) || []), m]));
+    const side = (l) => sum(l.map((m) => Math.atan2(at(m).u, at(m).v))) / l.length;
+    const out = [];
+    // leave sockets for the conductor's mic and any main pair
+    const cap = Math.max(size - mics.filter((m) => !STRINGS[m.sec]).length, Math.ceil(size / 2));
+    [...secs.values()].sort((a, b) => side(a) - side(b)).forEach((l) => {
+      for (let i = 0; i < l.length; i += size) {
+        const part = l.slice(i, i + size), last = out[out.length - 1];
+        if (last && last.length + part.length <= cap) last.push(...part);
+        else out.push(part);
+      }
+    });
+    // the conductor's mic and any main pair take spare sockets nearest the
+    // middle; with none spare they patch with everyone else
+    mics.filter((m) => !STRINGS[m.sec]).forEach((m) => {
+      const gap = (l) => Math.abs(out.indexOf(l) - (out.length - 1) / 2);
+      const room = out.filter((l) => l.length < size).sort((a, b) => gap(a) - gap(b))[0];
+      if (room) room.push(m);
+    });
+    return out;
+  }
+
+  // distance from (px, py) to the line from a to b
+  function segDist(px, py, a, b) {
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const t = clamp(((px - a[0]) * dx + (py - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+    return Math.hypot(px - a[0] - t * dx, py - a[1] - t * dy);
+  }
+
+  // cables from a box by the conductor run out diagonally between the desks.
+  // Each mic gets run = the turns from its box to it: the cheapest way out on
+  // a grid round the podium, straight where it can be and clear of people
+  function fanRuns(plan, boxes, at) {
+    const inWay = plan.list.filter((e) => (e.kind === 'player' || e.kind === 'stand') && e.sec !== 'cond').map((e) => [e.u, e.v, e.kind === 'player' ? 13 : 8]);
+    const lanes = {};
+    boxes.filter((bx) => bx.centre).forEach((bx) => {
+      bx.lines.forEach((m) => {
+        const b = [bx.u, bx.v], p = [at(m).u, at(m).v];
+        const near = inWay.filter(([u, v]) => Math.hypot(u - p[0], v - p[1]) > 6);
+        // how much a straight piece of cable treads on people
+        const trod = (q, r) => {
+          const n = Math.max(1, Math.ceil(Math.hypot(r[0] - q[0], r[1] - q[1]) / 5));
+          let c = 0;
+          for (let i = 1; i <= n; i++) {
+            const x = q[0] + ((r[0] - q[0]) * i) / n, y = q[1] + ((r[1] - q[1]) * i) / n;
+            near.forEach(([u, v, rr]) => {
+              const d = 4 + rr - Math.hypot(x - u, y - v);
+              if (d > 0) c += d * d;
+            });
+          }
+          return (c * Math.hypot(r[0] - q[0], r[1] - q[1])) / n / 8;
+        };
+        const phi = Math.atan2(p[0], p[1]) * DEG;
+        const first = Math.hypot(b[0], b[1]) + 14, last = Math.max(first, Math.hypot(p[0], p[1]) - 8);
+        const steps = Math.max(1, Math.ceil((last - first) / 9));
+        const radius = (i) => first + ((last - first) * i) / steps;
+        const turn = range(61).map((j) => phi + (j - 30) * 1.5);
+        let row = turn.map((t) => {
+          const q = polar(first, t);
+          return { c: trod(b, q) + Math.abs(t - phi) * 0.5, path: [q] };
+        });
+        for (let i = 1; i <= steps; i++) {
+          const r = radius(i);
+          row = turn.map((t, j) => {
+            const q = polar(r, t);
+            let best = null;
+            for (let k = Math.max(0, j - 3); k <= Math.min(turn.length - 1, j + 3); k++) {
+              const from = row[k].path[row[k].path.length - 1];
+              const c = row[k].c + trod(from, q) + Math.hypot(q[0] - from[0], q[1] - from[1]) + (j - k) * (j - k) * 0.6;
+              if (!best || c < best.c) best = { c, k };
+            }
+            return { c: best.c, path: [...row[best.k].path, q] };
+          });
+        }
+        const end = row.map((e) => {
+          const from = e.path[e.path.length - 1];
+          return { e, c: e.c + trod(from, p) + Math.hypot(p[0] - from[0], p[1] - from[1]) };
+        }).sort((x, y) => x.c - y.c)[0].e;
+        // pull it straight wherever that treads on no one new
+        const pts = [b, ...end.path, p];
+        const run = [];
+        for (let i = 0; i < pts.length - 1;) {
+          let j = pts.length - 1, walked = 0;
+          for (; j > i + 1; j--) {
+            walked = 0;
+            for (let k = i; k < j; k++) walked += trod(pts[k], pts[k + 1]);
+            if (trod(pts[i], pts[j]) <= walked + 4) break;
+          }
+          if (j < pts.length - 1) run.push(pts[j]);
+          i = j;
+        }
+        // cables leaving the same way lie side by side
+        const way = run.length ? Math.round((Math.atan2(run[0][0], run[0][1]) * DEG) / 4) : null;
+        if (way !== null) {
+          const n = (lanes[way] = (lanes[way] || 0) + 1) - 1;
+          const side = (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 2.4;
+          run.forEach((q) => {
+            const a = Math.atan2(q[0], q[1]);
+            q[0] += Math.cos(a) * side;
+            q[1] -= Math.sin(a) * side;
+          });
+        }
+        m.run = run;
+      });
+    });
+  }
+
+  // boxes of `size` lines by position, then racks of 56. Strings patch by the
+  // conductor, percussion on its own boxes (and on the second rack of a big
+  // show). Give the plan and each box is put on a clear patch of floor
   function patch(list, size = 12, plan = null) {
     const at = (m) => (m.clip ? m.clip : m);
     const back = (m) => m.sec === 'perc' || m.sec === 'timp' || m.sec === 'kit';
     const angle = (m) => Math.atan2(at(m).u, at(m).v + 60);
-    const groups = [list.filter((m) => !back(m)), list.filter(back)];
-    const boxes = [];
+    list.forEach((m) => delete m.run);
+    const front = list.filter((m) => !back(m));
+    const strung = !!plan && front.some((m) => STRINGS[m.sec]);
+    // a chamber group that fits one box has just the one, in the middle
+    const mid = !strung ? [] : plan.kind === 'ens' && front.length <= size ? front : front.filter((m) => STRINGS[m.sec] || m.sec === 'cond' || m.sec === 'main');
+    const boxes = centreBoxes(mid, size, at).map((lines) => ({ lines: lines.sort((a, b) => list.indexOf(a) - list.indexOf(b)), back: false, centre: true }));
+    // a stray bass mic or two takes a spare socket there, not a box of its own
+    const spare = front.filter((m) => !boxes.some((b) => b.lines.includes(m)));
+    if (spare.length <= 3 && boxes.reduce((t, b) => t + size - b.lines.length, 0) >= spare.length) {
+      const side = (l) => sum(l.map(angle)) / l.length;
+      spare.forEach((m) => {
+        const b = boxes.filter((x) => x.lines.length < size).sort((p, q) => Math.abs(side(p.lines) - angle(m)) - Math.abs(side(q.lines) - angle(m)))[0];
+        b.lines.push(m);
+        b.lines.sort((p, q) => list.indexOf(p) - list.indexOf(q));
+      });
+    }
+    const centred = new Set(boxes.flatMap((b) => b.lines));
+    const groups = [front.filter((m) => !centred.has(m)), list.filter(back)];
     groups.forEach((g) => {
       const sorted = g.slice().sort((a, b) => angle(a) - angle(b) || at(a).v - at(b).v);
-      for (let i = 0; i < sorted.length; i += size) {
-        const lines = sorted.slice(i, i + size);
+      // as few boxes as hold them, filled evenly
+      const k = Math.ceil(sorted.length / size);
+      for (let i = 0; i < k; i++) {
+        const lines = sorted.slice(Math.round((i * sorted.length) / k), Math.round(((i + 1) * sorted.length) / k));
         lines.sort((a, b) => list.indexOf(a) - list.indexOf(b));
         boxes.push({ lines, back: g === groups[1] });
       }
@@ -1095,7 +1229,7 @@
     // a short last group joins the one before if it fits
     for (let i = boxes.length - 1; i > 0; i--) {
       const a = boxes[i - 1], b = boxes[i];
-      if (a.back === b.back && a.lines.length + b.lines.length <= size) {
+      if (a.back === b.back && !a.centre === !b.centre && a.lines.length + b.lines.length <= size) {
         a.lines.push(...b.lines);
         boxes.splice(i, 1);
       }
@@ -1113,11 +1247,16 @@
       bx.colour = BOX_COLOURS[i % BOX_COLOURS.length];
       bx.rack = String.fromCharCode(65 + rack);
       bx.lines.forEach((m, k) => Object.assign(m, { box: i, socket: k + 1, rack: bx.rack }));
+      if (bx.centre) return;
       // the box sits just behind the middle of its mics
       const us = bx.lines.map((m) => at(m).u), vs = bx.lines.map((m) => at(m).v);
       bx.u = sum(us) / us.length;
       bx.v = Math.max(...vs) + 22;
     });
+    // the centre boxes go side by side, just upstage of the podium
+    const mids = boxes.filter((b) => b.centre);
+    const v0 = plan && plan.list.some((e) => e.sec === 'cond') ? 44 : 14;
+    mids.forEach((b, i) => Object.assign(b, { u: (i - (mids.length - 1) / 2) * 26, v: v0 }));
     // keep boxes clear of the players and their kit, and of each other
     const taken = plan ? footprints(plan, 1) : [];
     list.forEach((m) => {
@@ -1128,6 +1267,7 @@
       [b.u, b.v] = clearSpot(taken, b.u, b.v, 22, 16);
       taken.push(aabb(b.u, b.v, 22, 16, 0));
     });
+    if (plan) fanRuns(plan, boxes, at);
     return boxes;
   }
 
@@ -1280,6 +1420,12 @@
     plan.list.forEach((e) => {
       if (e.kind === 'riser') s += rect(x(e.u), y(e.v), e.w, e.d, e.rot, 'fill="#8884" stroke="#777" stroke-width="1.5"');
     });
+    (opts.boxes || []).forEach((b) => b.lines.forEach((m) => {
+      if (!m.run) return;
+      const p = m.clip || m;
+      const pts = [[p.u, p.v], ...m.run.slice().reverse(), [b.u, b.v]].map(([u, v]) => `${r1(x(u))},${r1(y(v))}`);
+      s += `<polyline points="${pts.join(' ')}" fill="none" stroke="${b.colour}" stroke-width="2.4" stroke-linejoin="round"/>`;
+    }));
     plan.list.forEach((e) => {
       if (e.kind === 'stand') {
         if (!o.stands) return;

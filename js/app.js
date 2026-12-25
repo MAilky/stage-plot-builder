@@ -3670,7 +3670,20 @@
     const y = cost(lanes[0]) <= cost(lanes[1]) ? lanes[0] : lanes[1];
     return [a, { x: a.x, y }, { x: b.x, y }, b];
   }
-  const ptsLen = (pts) => pts.slice(1).reduce((t, p, i) => t + Math.abs(p.x - pts[i].x) + Math.abs(p.y - pts[i].y), 0);
+  // an orchestra's string lines fan out between the desks (c.run, from
+  // js/orch-plan.js); the turns go with the box and the mic if either is moved
+  function fanPts(run, src, box) {
+    const way = [run.box, ...run.via, run.src];
+    const along = [0];
+    for (let i = 1; i < way.length; i++) along.push(along[i - 1] + Math.hypot(way[i][0] - way[i - 1][0], way[i][1] - way[i - 1][1]));
+    const all = along[along.length - 1] || 1;
+    const via = run.via.map(([x, y], i) => {
+      const t = along[i + 1] / all;
+      return { x: x + (box.x - run.box[0]) * (1 - t) + (src.x - run.src[0]) * t, y: y + (box.y - run.box[1]) * (1 - t) + (src.y - run.src[1]) * t };
+    });
+    return [src, ...via.reverse(), box];
+  }
+  const ptsLen = (pts) => pts.slice(1).reduce((t, p, i) => t + Math.hypot(p.x - pts[i].x, p.y - pts[i].y), 0);
   // real cable length in inches: the run plus spare plus a tail at each end;
   // a drop off the front or side of the deck adds the height difference
   function runLen(a, b, pts) {
@@ -3723,7 +3736,7 @@
       const to = box || dest;
       if (!to) { inputs.push({ c, ch: i + 1, name: c.name, src, box: null, manual, patch, pts: null, len: 0, cable: null }); return; }
       // a mic to its local box is a short direct run; straight to monitor world goes round the edge
-      const pts = box ? [src, { x: to.x, y: src.y }, to] : routePts(src, to);
+      const pts = box && c.run ? fanPts(c.run, src, box) : box ? [src, { x: to.x, y: src.y }, to] : routePts(src, to);
       const len = runLen(src, to, pts);
       inputs.push({ c, ch: i + 1, name: c.name, src, box, manual, patch, pts, len, cable: pickSize(len) });
     });
@@ -3792,7 +3805,11 @@
     const lab = e.labels || 'boxes';
     const all = lab === 'all';
     let s = '<g class="cables" pointer-events="none">';
-    plan.inputs.forEach((r) => (s += line(r, '#8a8a92', Math.max(hair * 1.5, 0.8), '3 2', all && r.cable ? r.cable.label : '')));
+    // the fanned string lines are solid, in their box's colour
+    plan.inputs.forEach((r) => {
+      const fan = r.c.run && r.box && r.box.colour;
+      s += line(r, fan || '#8a8a92', Math.max(hair * 1.5, fan ? 1 : 0.8), fan ? '' : '3 2', all && r.cable ? r.cable.label : '');
+    });
     plan.sends.forEach((r) => (s += line(r, '#4a4a52', Math.max(hair * 1.5, 0.8), '5 2', all ? r.cable.label : '')));
     plan.looms.filter((r) => r.on).forEach((r) => (s += line(r, '#111113', Math.max(hair * 5, 3), '', lab !== 'none' && r.cable ? r.cable.label : '', true, r.box.colour && r.box.colour.toLowerCase() !== '#1a1a1c' ? r.box.colour : '')));
     s += '</g>';

@@ -424,7 +424,11 @@
       });
       for (let i = 0; i < keep.length - 1; i++) seg(keep[i], keep[i + 1], r, m);
     };
-    plan.inputs.forEach((r) => run(r.pts, 0.45, M.input));
+    const boxMat = {};
+    plan.inputs.forEach((r) => {
+      const col = r.c.run && r.box && r.box.colour;
+      run(r.pts, col ? 0.55 : 0.45, col ? (boxMat[col] = boxMat[col] || mat(new T.Color(col))) : M.input);
+    });
     plan.sends.forEach((r) => run(r.pts, 0.55, M.send));
     // stage box links: black multi with the box colour running down the middle (Mike, 23 Dec)
     plan.looms.filter((r) => r.on).forEach((r) => {

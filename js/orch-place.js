@@ -238,6 +238,13 @@
           if (m.pair) standFor(m, m.pair, i);
         }
         const sec = O.SEC[m.sec];
+        // a string line's run between the desks, with where its box and mic were
+        let run = null;
+        const item = m.run && state.items.find((i) => i.id === itemId), box = item && e.boxes.find((b) => b.id === boxIds[m.box]);
+        if (box) {
+          const tenth = (v) => Math.round(v * 10) / 10;
+          run = { box: [box.x, box.y], src: [item.x, item.y], via: m.run.map(([u, v]) => at(u, v)).map((p) => [tenth(p.x), tenth(p.y)]) };
+        }
         state.channels.push({
           id: app.uid('c'),
           itemId,
@@ -251,6 +258,7 @@
           box: m.box === undefined ? null : boxIds[m.box],
           socket: m.socket || null,
           rack: m.rack || null,
+          ...(run ? { run } : {}),
         });
       });
       if (o.local) O.LOCAL.forEach((name) => state.channels.push({ id: app.uid('c'), itemId: null, name, mic: '', stand: '', notes: '', group: 'FOH local', orch: oid, local: true }));
