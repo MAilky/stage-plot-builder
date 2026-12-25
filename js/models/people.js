@@ -565,8 +565,8 @@
     if (!op) return figure(c);
     const f = op.fiddle('bass');
     const held = hold(g, f.g, V(0, 0, 0), V(5.6 * k, 0, 9.6 * k), [-0.13, -0.45, -0.03], 0.93 * k);
-    c.spec.armL = { palm: held.at(1.3, 62.5, -0.2), dir: held.dir(-0.25, 0.1, 1), nrm: held.dir(-1, 0, 0.4), pole: V(0.9, -0.75, -0.25), grip: 'fret' };
-    c.spec.armR = { palm: held.at(-1.6, 40, 6), dir: held.dir(0.6, -0.75, -0.25), nrm: held.dir(0.45, -0.1, -0.9), pole: V(-1, -0.45, -0.35), grip: 'pick' };
+    c.spec.armL = { palm: held.at(1.3, 62.5, 1.2), dir: held.dir(-0.25, 0.1, 1), nrm: held.dir(-1, 0, 0.4), pole: V(0.9, -0.75, -0.25), grip: 'fret' };
+    c.spec.armR = { palm: held.at(-1.6, 39, 10.6), dir: held.dir(0.6, -0.75, -0.25), nrm: held.dir(0.45, -0.1, -0.9), pole: V(-1, -0.45, -0.35), grip: 'pick' };
     c.spec.look = 0.3;
     c.spec.cock = -0.08;
     c.spec.nod = 0.08;
@@ -587,7 +587,7 @@
     const q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(side, n, up));
     const held = hold(g, f.g, V(0, 1.2, 0.6), jaw, q, k);
     c.spec.armL = { palm: held.at(-0.85 * s, 17.4 * s, -0.5), dir: held.dir(0.15, 0.25, 1), nrm: held.dir(1, 0, 0.45), pole: V(0.3, -1, 0.1), grip: 'fret' };
-    const contact = held.at(0.1, 7.6 * s, 2.3 * s);
+    const contact = held.at(0.1, 7.6 * s, 2.45 * s);
     const across = held.dir(1, 0.05, 0.06);
     const frog = contact.clone().addScaledVector(across, 13.5 * k);
     const tip = contact.clone().addScaledVector(across, -14 * k);
@@ -616,7 +616,7 @@
     }
     const held = hold(g, f.g, V(0, 0, 0), V(-1.2 * k, 0, z0 + (c.stance === 'wheels' ? 18.5 : 16.5) * k), [-0.33, 0.1, -0.13], k * 0.97);
     c.spec.armL = { palm: held.at(1.5, 43.5, 0.3), dir: held.dir(-0.3, 0.1, 1), nrm: held.dir(-1, 0, 0.35), pole: V(0.9, -0.7, 0.1), grip: 'fret' };
-    const contact = held.at(0, 22.5, 5.4);
+    const contact = held.at(0, 23.5, 6.75);
     const across = held.dir(-1, 0, 0.1);
     const frog = contact.clone().addScaledVector(across, 13 * k);
     const tip = contact.clone().addScaledVector(across, -14 * k);

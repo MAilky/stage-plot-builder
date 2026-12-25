@@ -36,25 +36,6 @@
 
   /* ---------------------------------------------- body outlines (2D) */
 
-  // Violin-family outline: upper bout, C-bout waist, lower bout. W = lower bout width, L = body length.
-  function fiddleShape(W, L) {
-    // traced in fractions of half the lower-bout width (x) and of the body length (y), right side from the tail up;
-    // the four corners are kept sharp, as on a real violin
-    const lower = [[0.55, 0.02], [0.88, 0.1], [1.0, 0.24], [0.97, 0.33], [0.86, 0.4]];
-    const cBout = [[0.7, 0.42], [0.62, 0.48], [0.62, 0.54], [0.69, 0.6], [0.8, 0.625]];
-    const upper = [[0.81, 0.69], [0.79, 0.79], [0.67, 0.9], [0.4, 0.98], [0, 1]];
-    const P = (pts, sx) => pts.map(([x, y]) => new T.Vector2(sx * x * (W / 2), y * L));
-    const s = new T.Shape();
-    s.moveTo(0, 0);
-    s.splineThru(P(lower, 1));
-    s.splineThru(P(cBout, 1));
-    s.splineThru(P(upper, 1));
-    const back = (pts) => pts.slice().reverse();
-    s.splineThru(P(back(upper).slice(1).concat([[0.8, 0.625]]), -1));
-    s.splineThru(P(back(cBout).slice(1).concat([[0.86, 0.4]]), -1));
-    s.splineThru(P(back(lower).slice(1).concat([[0, 0]]), -1));
-    return s;
-  }
   function pearShape(W, L) {
     const s = new T.Shape();
     s.moveTo(0, 0);
@@ -90,40 +71,8 @@
 
   /* --------------------------------------------------- violin family */
 
-  const FIDDLE = {
-    violin: { L: 23.2, B: 14, W: 8.1, t: 1.6, neck: 5.1 },
-    viola: { L: 26.5, B: 16, W: 9.4, t: 1.8, neck: 5.8 },
-    cello: { L: 48, B: 30, W: 17.5, t: 5, neck: 11, pin: 8 },
-    bass: { L: 73, B: 44, W: 27, t: 8, neck: 18, pin: 8 },
-  };
-  function fiddle(kind) {
-    const sp = FIDDLE[kind];
-    const g = new T.Group();
-    const y0 = sp.pin || 0;
-    const body = slab(g, fiddleShape(sp.W, sp.B), sp.t, varnish(kind === 'bass' ? 0x5a2a10 : 0x8a3c12, kind === 'bass' ? 'bass' : 'violin'));
-    body.position.y = y0;
-    // f-holes, fingerboard, neck, pegbox and scroll, tailpiece, bridge
-    [-1, 1].forEach((sx) => box(g, sp.W * 0.03, sp.B * 0.2, 0.05, std(0x080402, 0.9), sx * sp.W * 0.2, y0 + sp.B * 0.44, sp.t / 2 + 0.3));
-    const fbL = sp.L - sp.B - sp.neck * 0.35 + sp.B * 0.35;
-    const fb = box(g, sp.W * 0.17, fbL, 0.35, ebonyM(), 0, y0 + sp.B * 0.62 + fbL / 2, sp.t / 2 + 0.6);
-    fb.rotation.x = -0.015;
-    // the neck carries the fingerboard, proud of the belly
-    const nz = sp.t / 2 + 0.43 - sp.t * 0.175;
-    box(g, sp.W * 0.13, sp.neck, sp.t * 0.35, varnish(), 0, y0 + sp.B + sp.neck / 2 - 0.1, nz);
-    box(g, sp.W * 0.12, sp.neck * 0.55, sp.t * 0.35, varnish(), 0, y0 + sp.L - sp.neck * 0.45, nz - sp.t * 0.1);
-    torus(g, sp.W * 0.07, sp.W * 0.035, varnish(), 0, y0 + sp.L - sp.W * 0.05, nz - sp.t * 0.1, 0, 16);
-    box(g, sp.W * 0.2, sp.B * 0.25, 0.25, ebonyM(), 0, y0 + sp.B * 0.13, sp.t / 2 + 0.4);
-    box(g, sp.W * 0.3, sp.W * 0.12, 0.12, std(0xe2c79a, 0.6), 0, y0 + sp.B * 0.38, sp.t / 2 + 0.6).rotation.x = PI / 2;
-    for (let i = 0; i < 4; i++) box(g, 0.04, sp.L - sp.B * 0.25, 0.04, std(0xcfcfcf, 0.3, 1, { key: 'str' }), (i - 1.5) * sp.W * 0.035, y0 + sp.B * 0.25 + (sp.L - sp.B * 0.25) / 2, sp.t / 2 + 0.9);
-    if (sp.pin) cyl(g, 0.25, 0.15, y0, MAT.chrome(), 0, 0, 0, 8);
-    // chin rest on the small ones
-    if (!sp.pin) {
-      const cr = add(g, new T.CylinderGeometry(sp.W * 0.17, sp.W * 0.19, 0.45, 32), ebonyM(), -sp.W * 0.16, sp.B * 0.08, sp.t / 2 + 0.25);
-      cr.rotation.x = PI / 2;
-      cr.scale.set(1, 1, 0.62);
-    }
-    return { g, sp, total: y0 + sp.L };
-  }
+  // built in js/models/violins.js
+  const fiddle = (kind) => S.bowed.make(kind);
 
   S.define('fiddle', {
     build(g, o, w, h, d, pose) {
