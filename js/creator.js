@@ -61,7 +61,7 @@
       glasses: !!L.glasses, earrings: !!L.earrings, headphones: !!L.headphones, hat: L.hat || '', hatCol: L.hatCol || '#18181b',
       top: L.top, topCol: L.topCol, bottom: L.bottom, botCol: L.botCol, shoes: L.shoes || 'trainers', shoeCol: L.shoeCol || '',
       underCol: L.underCol || '#e9e6e0', tie: L.tie === true ? 'tie' : L.tie || '', tieCol: L.tieCol || '#7a1420', lanyard: L.lanyard || '',
-      eyes: L.eyes || '#4a2e1c', who: o.who || '',
+      eyes: L.eyes || '#4a2e1c', who: o.who || '', noRig: r.noRig, kbTop: o.kbTop,
     };
   }
   // where a brand new performer starts

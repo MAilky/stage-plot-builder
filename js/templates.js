@@ -2,6 +2,9 @@
  * Starting templates. Positions are in feet from the stage's upstage-left
  * corner (top-left of the plot). The front of the stage is at the bottom.
  * `add(libraryId, xFt, yFt, extra)` places an item centred at that point.
+ * People are left out when "With people" is unticked. `add.drummer(kit)`,
+ * `add.keys(keyboard)` and `add.percussion(congas)` put a player on equipment
+ * already placed, and `add.holds(instrument, ...)` puts it in a player's hands.
  */
 (function () {
   const SP = (window.SP = window.SP || {});
@@ -21,7 +24,7 @@
       stage: { w: 32, d: 24 },
       build(add) {
         add('riser-drum', 16, 6);
-        add('kit-5', 16, 6, { showLabel: false });
+        add.drummer(add('kit-5', 16, 6, { showLabel: false }));
         add('drumfill', 21, 4.5);
         add('cab-412', 7, 7, { label: 'Gtr amp' });
         add('bass-810', 25, 7, { label: 'Bass amp' });
@@ -49,9 +52,9 @@
       stage: { w: 36, d: 26 },
       build(add) {
         add('rl-drum-riser-skirt', 18, 6);
-        add('rl-kit-ludwig', 18, 6, { showLabel: false });
+        add.drummer(add('rl-kit-ludwig', 18, 6, { showLabel: false }));
         add('rl-litedeck-84', 6, 5);
-        add('rl-nord-double', 6, 5, { label: 'Keys' });
+        add.keys(add('rl-nord-double', 6, 5, { label: 'Keys', rot: 180 }));
         add('rl-halfstack', 11.5, 9.5, { label: 'Gtr amp' });
         add('rl-lespaul', 14, 11.5, { label: 'Spare gtr' });
         add('rl-svt-rig', 27, 9.5, { label: 'Bass amp' });
@@ -61,6 +64,9 @@
         add('rl-km260', 18, 19.5, { label: 'Lead vox' });
         add('rl-km210', 26, 18.5, { label: 'Bass / BV' });
         add('rl-km210', 6, 9.5, { label: 'Keys BV' });
+        add('p-guitar', 10, 16.3, { label: 'Gtr / BV' });
+        add('p-vocal', 18, 17.7, { label: 'Lead vocal' });
+        add('p-bass', 26, 16.3, { label: 'Bass / BV' });
         add('rl-db-m2', 10, 23.2);
         add('rl-db-m2', 16.5, 23.2);
         add('rl-db-m2', 19.5, 23.2);
@@ -82,11 +88,11 @@
       desc: 'Two seated players with acoustic guitars and vocals.',
       stage: { w: 20, d: 12 },
       build(add) {
-        add('p-seated', 7, 6, { label: 'Player 1' });
-        add('gtr-acoustic', 5.2, 6.5, { rot: 0 });
+        const gtr1 = add('gtr-acoustic', 5.2, 6.5, { rot: 0 });
+        add.holds(gtr1, 'g-acoustic-guitarist-seated-male-female', 7, 6, { label: 'Player 1', mo: { sex: 'm', hair: 'short', beard: 'short', top: 'shirt', topCol: '#2f4d74' } });
         add('mic-boom', 7, 8.5, { label: 'Vox 1' });
-        add('p-seated', 13, 6, { label: 'Player 2' });
-        add('gtr-acoustic', 14.8, 6.5);
+        const gtr2 = add('gtr-acoustic', 14.8, 6.5);
+        add.holds(gtr2, 'g-acoustic-guitarist-seated-male-female', 13, 6, { label: 'Player 2' });
         add('mic-boom', 13, 8.5, { label: 'Vox 2', flip: true });
         add('wedge-12', 7, 10.8);
         add('wedge-12', 13, 10.8);
@@ -117,10 +123,9 @@
       stage: { w: 36, d: 24 },
       build(add) {
         add('riser-drum', 18, 5);
-        add('kit-4', 18, 5);
+        add.drummer(add('kit-4', 18, 5));
         add('shield-5', 18, 9.6);
-        add('kb-88', 7, 10, { label: 'Keys' });
-        add('p-keys', 7, 8.6);
+        add.keys(add('kb-88', 7, 10, { label: 'Keys', rot: 180 }));
         add('combo-212', 26, 6, { label: 'Gtr amp' });
         add('p-guitar', 27, 12);
         add('p-bass', 22, 12);
@@ -148,11 +153,12 @@
         add('truss-10', 20, 1.5);
         add('truss-10', 30, 1.5);
         add('riser-rolling', 20, 9, { label: 'Drums' });
-        add('kit-5', 20, 9);
+        add.drummer(add('kit-5', 20, 9));
         add('riser-rolling', 9, 11, { w: 8, d: 6, label: 'Keys' });
-        add('kb-88', 9, 11.5);
+        add.keys(add('kb-88', 9, 11.5, { rot: 180 }));
         add('riser-rolling', 31, 11, { w: 8, d: 6, label: 'Perc' });
-        add('congas-3', 31, 11);
+        add.percussion(add('congas-3', 31, 11));
+        add('p-vocal', 20, 25.3, { label: 'Lead vocal' });
         add('sub-218', -3, 26, { label: 'Sub L' });
         add('sub-218', 43, 26, { label: 'Sub R' });
         add('line-array', -3, 22, { label: 'PA L' });

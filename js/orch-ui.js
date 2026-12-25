@@ -58,11 +58,10 @@
     const o = cfg.opt;
     return `<h4>On the stage</h4>
       <div class="oc-checks">
-      ${check('players', 'Players', o.players)}
       ${check('chairs', 'Chairs', o.chairs || o.players, o.players)}
       ${check('stands', 'Music stands', o.stands)}
       ${check('lamps', 'Stand lights', o.lamps, !o.stands)}
-      ${cfg.kind === 'ens' ? '' : check('conductor', 'Conductor and podium', o.conductor)}
+      ${cfg.kind === 'ens' ? '' : check('conductor', o.players ? 'Conductor and podium' : 'Conductor’s podium', o.conductor)}
       ${cfg.kind === 'ens' ? '' : check('hotspot', 'Conductor’s monitor', o.hotspot, !o.conductor)}
       ${check('labels', 'Section names', o.labels)}
       ${check('colours', 'Section colours', o.colours)}
@@ -87,6 +86,7 @@
 
   function draw() {
     $('ocForm').innerHTML = `<div class="row one"><label class="fld"><span class="lbl">Start from</span><select id="ocPreset">${presetOptions()}</select></label></div>
+      <div class="oc-people">${check('players', 'With people', cfg.opt.players)}<span>${cfg.opt.players ? 'Untick for seating, stands and mics on their own' : 'No players: seating, stands, mics and big instruments'}</span></div>
       <div class="oc-tabs" role="tablist">${[['line', 'Line-up'], ['stage', 'Seating and risers'], ['mics', 'Mics and patching']].map(([k, n]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
       <div class="oc-body">${tab === 'line' ? lineTab() : tab === 'stage' ? stageTab() : micsTab()}</div>`;
     sketch();
@@ -106,7 +106,7 @@
       const lines = mics.length + (cfg.opt.local && cfg.opt.mics !== 'none' ? O.LOCAL.length : 0);
       const size = (w, d) => `${ctx.fmt(Math.ceil(w / 12) * 12)} × ${ctx.fmt(Math.ceil(d / 12) * 12)}`;
       $('ocSum').innerHTML = [
-        `${people} player${people === 1 ? '' : 's'}${cfg.opt.conductor && cfg.kind !== 'ens' ? ' and a conductor' : ''}`,
+        cfg.opt.players ? `${people} player${people === 1 ? '' : 's'}${cfg.opt.conductor && cfg.kind !== 'ens' ? ' and a conductor' : ''}` : `${people} place${people === 1 ? '' : 's'}, no people`,
         fit.fits ? 'fits your stage' : `<b>needs ${size(fit.needW, fit.needD)}</b> (yours is ${size(stage.w, stage.d)})`,
         lines ? `${lines} line${lines === 1 ? '' : 's'}${boxes.length ? ` on ${boxes.length} stage box${boxes.length === 1 ? '' : 'es'}` : ''}` : 'no mics',
       ].join(' · ');
@@ -156,7 +156,10 @@
       } else if (t.dataset.opt) {
         const k = t.dataset.opt;
         cfg.opt[k] = t.type === 'checkbox' ? t.checked : k === 'boxSize' ? +t.value : t.value;
-        if (k === 'players' && t.checked) cfg.opt.chairs = true;
+        if (k === 'players') {
+          if (t.checked) cfg.opt.chairs = true;
+          window.SP.peoplePref.set(t.checked);
+        }
         draw();
       } else if (t.dataset.ht) {
         cfg.opt.ht[t.dataset.ht] = +t.value;
@@ -180,7 +183,10 @@
     }
     cfg = null;
     if (o.cfg) cfg = clone(o.cfg);
-    else setPreset(o.preset || 'symphony');
+    else {
+      setPreset(o.preset || 'symphony');
+      cfg.opt.players = window.SP.peoplePref.get();
+    }
     tab = o.tab || 'line';
     $('ocTitle').textContent = o.editing ? 'Change the ' + (cfg.name || 'orchestra').toLowerCase() : 'Add an orchestra or ensemble';
     $('ocOk').textContent = o.editing ? 'Rebuild it' : 'Add to stage';

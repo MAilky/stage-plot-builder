@@ -1344,8 +1344,10 @@
     const before = { ...(getDef(it.ref).mo || {}), ...(it.mo || {}) };
     SP.creator.open(before, {
       editing: true,
-      onDone(cfg) {
-        const r = F.resolve(cfg);
+      onDone(choice) {
+        const cfg = { ...choice }, r = F.resolve(cfg);
+        // a different instrument brings its own rig again
+        if (r.inst !== F.resolve(before).inst) delete cfg.noRig;
         // a label that was never typed follows the new choice
         const auto = !it.label || it.label === getDef(it.ref).name || it.label === F.labelFor(F.resolve(before)) || it.label === before.who;
         it.ref = F.refFor(r);
@@ -4026,21 +4028,61 @@
   $('btnFit').onclick = fitView;
 
   // New / templates
-  function buildTemplate(t) {
+  // "With people": one choice for templates and orchestras, remembered
+  const PEOPLE_KEY = 'spb.people';
+  SP.peoplePref = {
+    get() { try { return localStorage.getItem(PEOPLE_KEY) !== '0'; } catch (e) { return true; } },
+    set(on) { try { localStorage.setItem(PEOPLE_KEY, on ? '1' : '0'); } catch (e) { /* private browsing */ } },
+  };
+
+  // a player for a kit, keyboard or congas a template has placed: they play the
+  // one that is there instead of bringing their own. `at` is in the item's own frame.
+  function playerFor(it, ref, at, label, size, mo = {}, rot = it.rot || 0) {
+    const a = ((it.rot || 0) * Math.PI) / 180, [x, y] = at;
+    makeItem(ref, it.x + x * Math.cos(a) - y * Math.sin(a), it.y + x * Math.sin(a) + y * Math.cos(a), {
+      mo: { ...(getDef(ref).mo || {}), ...mo, noRig: true }, w: size[0], d: size[1], h: size[2], rot, label, showLabel: false,
+    });
+  }
+
+  function buildTemplate(t, people = SP.peoplePref.get()) {
     const fresh = defaultState();
     fresh.settings = { ...fresh.settings, units: state.settings.units };
     fresh.info = { ...state.info, notes: '', date: today() };
     state = fresh;
     state.stage.w = t.stage.w * 12;
     state.stage.d = t.stage.d * 12;
-    t.build((ref, x, y, extra = {}) => {
+    const add = (ref, x, y, extra = {}) => {
+      if (!people && isPerson({ ref })) return null;
       const over = { ...extra };
       if (over.w) over.w *= 12;
       if (over.d) over.d *= 12;
       const it = makeItem(ref, x * 12, y * 12, over);
       if (extra.label) state.mixes.forEach((m) => m.itemId === it.id && (m.name = extra.label));
       return it;
-    });
+    };
+    add.drummer = (kit) => {
+      if (!people) return;
+      const g = SP.models && SP.models.make(getDef(kit.ref), kit, '3d');
+      const th = (g && g.userData.throne) || { x: 0, z: -20, s: 1 };
+      playerFor(kit, 'g-drummer-2-styles', [th.x, th.z], 'Drummer', [26, 30, 54 * (th.s || 1)]);
+    };
+    // the keys face the player, who stands upstage of them (turn the keyboard 180)
+    add.keys = (kb) => {
+      if (!people) return;
+      const top = getDef(kb.ref).model === 'keyboard2' ? 35.8 : kb.h;
+      playerFor(kb, 'p-keys', [0, kb.d / 2 + 2.9], 'Keys player', [28, 24, 68], { kbTop: top }, (kb.rot + 180) % 360);
+    };
+    add.percussion = (drums) => {
+      if (people) playerFor(drums, 'g-percussionist-female-male-2', [0, -11], 'Percussionist', [30, 28, 68]);
+    };
+    // a player who holds the instrument: it comes off its stand, channels and all
+    add.holds = (instrument, ref, x, y, extra) => {
+      const who = add(ref, x, y, extra);
+      if (!who) return;
+      state.channels.forEach((c) => c.itemId === instrument.id && (c.itemId = who.id));
+      state.items = state.items.filter((i) => i !== instrument);
+    };
+    t.build(add);
     sel.clear();
   }
   function renderTemplates() {
@@ -4055,12 +4097,20 @@
       })
       .join('');
   }
-  $('btnNew').onclick = () => {
+  function previewTemplates() {
     const saved = JSON.stringify(state);
     renderTemplates();
     state = JSON.parse(saved);
+  }
+  $('btnNew').onclick = () => {
+    $('tplPeople').checked = SP.peoplePref.get();
+    previewTemplates();
     $('dlgNew').showModal();
   };
+  $('tplPeople').addEventListener('change', (e) => {
+    SP.peoplePref.set(e.target.checked);
+    previewTemplates();
+  });
   $('tplList').addEventListener('click', (e) => {
     const b = e.target.closest('[data-tpl]');
     if (!b) return;

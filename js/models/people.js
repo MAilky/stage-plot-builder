@@ -130,8 +130,10 @@
     choir: { stand: [24, 20], sit: [24, 30], wheels: [28, 36] },
   };
   const nominalH = (inst, stance) => (inst === 'conductor' && stance === 'stand' ? 76 : inst === 'upright' ? 72 : inst === 'drums' ? 54 : stance === 'sit' ? 52 : stance === 'wheels' ? 56 : 68);
+  // a player on a kit, keyboard or congas already on the plot takes up only their own space
+  const ALONE = { drums: [26, 30], keys: [28, 24], perc: [30, 28] };
   const size = (c) => {
-    const f = (FOOT[c.inst] || FOOT.none)[c.stance] || Object.values(FOOT[c.inst] || FOOT.none)[0];
+    const f = (c.noRig && ALONE[c.inst]) || (FOOT[c.inst] || FOOT.none)[c.stance] || Object.values(FOOT[c.inst] || FOOT.none)[0];
     const tall = c.height === 's' ? 0.94 : c.height === 't' ? 1.06 : 1;
     return { w: f[0], d: f[1], h: nominalH(c.inst, c.stance) * tall };
   };
@@ -178,7 +180,7 @@
     const moves = movesFor(inst, stance);
     const move = moves.includes(o.move) ? o.move : moves[0] || 'relaxed';
     const type = inst === 'electric' ? (GUITARS.some((g) => g[0] === o.type) ? o.type : 'strat') : inst === 'bass' ? (BASSES.some((g) => g[0] === o.type) ? o.type : 'pbass') : o.type;
-    return { inst, stance, move, sex, build, type, look };
+    return { inst, stance, move, sex, build, type, look, noRig: !!o.noRig };
   }
 
   const bodyKey = (sex, build) => (sex === 'f' && build === 'big' ? 'f-plus' : sex + '-' + build);
@@ -631,7 +633,7 @@
   POSES.keys = (c) => {
     const { k, g } = c;
     const sitting = c.stance !== 'stand';
-    const top = (c.stance === 'stand' ? 38 : c.stance === 'sit' ? 29 : 33) * k;
+    const top = c.kbTop || (c.stance === 'stand' ? 38 : c.stance === 'sit' ? 29 : 33) * k;
     if (c.stance === 'sit' && S.registry.bench) {
       const b = new T.Group();
       b.position.z = -4 * k;
@@ -643,12 +645,14 @@
     // the player stands back from the keys, which face them
     c.spec.hips.z += -5 * k;
     for (const leg of ['legL', 'legR']) c.spec[leg].foot.z -= 5 * k;
-    const kb = new T.Group();
-    kb.position.z = 9 * k;
-    kb.rotation.y = PI;
-    kb.scale.setScalar(k);
-    g.add(kb);
-    if (S.registry.keyboard) S.registry.keyboard.build(kb, { keys: 88, nord: true }, 50, top / k, 13);
+    if (!c.noRig && S.registry.keyboard) {
+      const kb = new T.Group();
+      kb.position.z = 9 * k;
+      kb.rotation.y = PI;
+      kb.scale.setScalar(k);
+      g.add(kb);
+      S.registry.keyboard.build(kb, { keys: 88, nord: true }, 50, top / k, 13);
+    }
     const keyZ = 9 * k - 4.2 * k;
     for (const [side, sx] of [['armL', 1], ['armR', -1]]) c.spec[side] = { palm: V(sx * 7.4 * k, top + 0.45 * k, keyZ + 0.6 * k), dir: V(-sx * 0.1, -0.18, 1), nrm: V(0, -1, -0.18), pole: V(sx * 0.6, -0.55, -0.75), grip: 'keys' };
     c.spec.lean = sitting ? 0.06 : 0.09;
@@ -660,10 +664,13 @@
   POSES.drums = (c) => {
     const { k, g } = c;
     if (!S.registry.drumkit) return POSES.sticks(c);
-    const kit = new T.Group();
-    g.add(kit);
-    S.registry.drumkit.build(kit, { toms: 2, finish: 'black' }, 86 * k, 48, 70 * k);
-    const throne = kit.userData.throne || g.userData.throne || { x: 0, z: -20 * k, s: k };
+    let throne = { x: 0, z: 0, s: k };
+    if (!c.noRig) {
+      const kit = new T.Group();
+      g.add(kit);
+      S.registry.drumkit.build(kit, { toms: 2, finish: 'black' }, 86 * k, 48, 70 * k);
+      throne = kit.userData.throne || g.userData.throne || { x: 0, z: -20 * k, s: k };
+    }
     const s = throne.s;
     const seat = new T.Group();
     seat.position.set(throne.x, 0, throne.z);
@@ -703,7 +710,7 @@
   POSES.perc = (c) => {
     const { k, g } = c;
     const cz = c.spec.hips.z + (c.stance === 'wheels' ? 17 : 11) * k;
-    if (S.registry.congas) {
+    if (S.registry.congas && !c.noRig) {
       const drums = new T.Group();
       drums.position.z = cz;
       drums.scale.setScalar(k);
@@ -1140,7 +1147,7 @@
     const B = P.body(bodyKey(r.sex, r.build), k, r.inst === 'vocal' || r.inst === 'choir', r.look.face);
     const astride = ['cello', 'drums', 'sticks', 'harp', 'bassoon'].includes(r.inst);
     const look = r.stance === 'stand' ? r.look : { ...r.look, seated: true, astride };
-    const c = { g: inner, k, B, look, sex: r.sex, build: r.build, inst: r.inst, stance: r.stance, move: r.move, type: r.type, chairCol: o.chairCol };
+    const c = { g: inner, k, B, look, sex: r.sex, build: r.build, inst: r.inst, stance: r.stance, move: r.move, type: r.type, chairCol: o.chairCol, noRig: r.noRig, kbTop: o.kbTop };
     c.spec = base(c);
     // chairs and wheelchairs for poses that don't bring their own seat
     const ownSeat = ['cello', 'keys', 'drums', 'sticks', 'hurdy', 'dulcimer', 'harp', 'pianist'].includes(r.inst);

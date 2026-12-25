@@ -311,7 +311,7 @@
         app.fitView();
         const bits = [];
         if (!risersOnly) {
-          if (count.players) bits.push(`${count.players} players`);
+          if (count.players) bits.push(cfg.opt.players ? `${count.players} players` : `${count.players} places, no people`);
           if (count.mics) bits.push(`${count.mics} channels${count.boxes ? ` on ${count.boxes} stage box${count.boxes > 1 ? 'es' : ''}` : ''}`);
           if (count.leads) bits.push(`${count.leads} Y leads needed`);
         }
