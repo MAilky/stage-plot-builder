@@ -93,6 +93,18 @@
     }
   }
 
+  // staggered rows of grille holes: an even number of rows 8px apart or less,
+  // so a repeating 128px tile has no seam
+  function holes(g, w, h, radius) {
+    const rows = 18;
+    for (let r = 0; r <= rows; r++)
+      for (let x = (r % 2) * 4; x < w + 8; x += 8) {
+        g.beginPath();
+        g.arc(x, (r * h) / rows, radius, 0, PI * 2);
+        g.fill();
+      }
+  }
+
   const TEX = {
     tolex: () =>
       canvasTex('tolex', 256, 256, (g, w, h) => {
@@ -126,13 +138,7 @@
         g.fillStyle = '#4a4a4d';
         g.fillRect(0, 0, w, h);
         g.fillStyle = '#0a0a0a';
-        const s = 8;
-        for (let y = 0; y < h + s; y += s * 0.87)
-          for (let x = ((y / (s * 0.87)) % 2) * (s / 2); x < w + s; x += s) {
-            g.beginPath();
-            g.arc(x, y, 2.6, 0, PI * 2);
-            g.fill();
-          }
+        holes(g, w, h, 2.6);
       }, [10, 10]),
     // the same hole pattern as an alpha map (white = steel, black = hole)
     perfA: () =>
@@ -140,13 +146,7 @@
         g.fillStyle = '#ffffff';
         g.fillRect(0, 0, w, h);
         g.fillStyle = '#000000';
-        const s = 8;
-        for (let y = 0; y < h + s; y += s * 0.87)
-          for (let x = ((y / (s * 0.87)) % 2) * (s / 2); x < w + s; x += s) {
-            g.beginPath();
-            g.arc(x, y, 3, 0, PI * 2);
-            g.fill();
-          }
+        holes(g, w, h, 3);
       }, [10, 10]),
     blackDeck: () =>
       canvasTex('deck', 512, 256, (g, w, h) => {

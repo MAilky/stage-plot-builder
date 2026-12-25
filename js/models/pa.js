@@ -37,10 +37,11 @@
         c.fillStyle = '#ffffff';
         c.fillRect(0, 0, cw, ch);
         c.fillStyle = '#000000';
-        for (let y = 0, row = 0; y < ch + 8; y += 7, row++) {
+        // an even number of rows, so the repeating tile has no seam
+        for (let row = 0; row <= 18; row++) {
           for (let x = (row % 2) * 4; x < cw + 8; x += 8) {
             c.beginPath();
-            c.arc(x, y, 2.4, 0, PI * 2);
+            c.arc(x, (row * ch) / 18, 2.4, 0, PI * 2);
             c.fill();
           }
         }
