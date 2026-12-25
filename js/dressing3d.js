@@ -381,7 +381,9 @@
   // as small cases. The patch bay is a split rack item on the plot.
   function addCables(T, root, state) {
     const app = SP.app;
-    if (!app || !app.engOn || !app.engOn()) return;
+    // the boxes and their runs when shown; XLRs you laid yourself always
+    const on = app && app.engOn && app.engOn(), laid = state.eng && state.eng.xlr && state.eng.xlr.length;
+    if (!on && !laid) return;
     let plan;
     try { plan = app.cablePlan(); } catch (e) { return; }
     const g = new T.Group();
@@ -425,22 +427,24 @@
       for (let i = 0; i < keep.length - 1; i++) seg(keep[i], keep[i + 1], r, m);
     };
     const boxMat = {};
-    plan.inputs.forEach((r) => {
-      const col = r.c.run && r.box && r.box.colour;
-      run(r.pts, col ? 0.55 : 0.45, col ? (boxMat[col] = boxMat[col] || mat(new T.Color(col))) : M.input);
+    // laid XLRs, in the box colour when they go into a coloured box
+    (plan.hand || []).forEach((h) => {
+      const col = h.box && h.box.colour;
+      run(h.pts, 0.42, col ? (boxMat[col] = boxMat[col] || mat(new T.Color(col))) : M.loom, 0.1);
     });
-    plan.sends.forEach((r) => run(r.pts, 0.55, M.send));
-    // stage box links: black multi with the box colour running down the middle (Mike, 23 Dec)
-    plan.looms.filter((r) => r.on).forEach((r) => {
-      run(r.pts, 1.1, M.loom);
-      if (r.box.colour) run(r.pts, 0.42, mat(new T.Color(r.box.colour)), 1.55);
-    });
-    plan.boxes.forEach((b) => {
-      const h = app.floorHeightAt(b);
-      const m = new T.Mesh(new T.BoxGeometry(20, 9, 14), mat(b.colour ? new T.Color(b.colour) : 0x1a1a1c));
-      m.position.set(b.x, h + 4.5, b.y);
-      g.add(m);
-    });
+    if (on) {
+      plan.inputs.forEach((r) => {
+        const col = r.c.run && r.box && r.box.colour;
+        run(r.pts, col ? 0.55 : 0.45, col ? (boxMat[col] = boxMat[col] || mat(new T.Color(col))) : M.input);
+      });
+      plan.sends.forEach((r) => run(r.pts, 0.55, M.send));
+      // stage box links: black multi with the box colour running down the middle (Mike, 23 Dec)
+      plan.looms.filter((r) => r.on).forEach((r) => {
+        run(r.pts, 1.1, M.loom);
+        if (r.box.colour) run(r.pts, 0.42, mat(new T.Color(r.box.colour)), 1.55);
+      });
+    }
+    // (the boxes themselves are models: SP.app.boxItems in view3d.js)
     root.add(g);
   }
 

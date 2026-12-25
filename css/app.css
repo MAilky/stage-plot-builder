@@ -669,3 +669,21 @@ details.fold > summary:hover h3 { color: #141416; }
 .mk-cols { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 8px; }
 .mk-cols input[type="color"] { width: 34px; height: 30px; padding: 2px; }
 .mk-cols button { width: 30px; height: 30px; padding: 0; }
+
+/* stage box colour swatches (js/swatches.js) */
+.swatch-pop { position: fixed; z-index: 60; padding: 10px; background: #fff; color: var(--ink, #111113); border: 1px solid var(--line, #d6d6db); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.22); }
+.swatch-pop .sw-grid { display: grid; grid-template-columns: repeat(6, 32px); gap: 6px; }
+.swatch-pop .sw { width: 32px; height: 32px; min-width: 0; padding: 0; border: 2px solid #111; border-radius: 7px; box-shadow: inset 0 0 0 2px #fff; cursor: pointer; }
+.swatch-pop .sw.on { box-shadow: inset 0 0 0 2px #fff, 0 0 0 3px var(--accent, #111113); }
+.swatch-pop .sw-label { margin: 9px 0 6px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted, #6b6b73); }
+.swatch-pop .sw-custom { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding: 7px 10px; border: 1px solid var(--line, #d6d6db); border-radius: 999px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.swatch-pop .sw-custom input { width: 30px; height: 22px; padding: 0; border: 0; background: none; cursor: pointer; }
+/* laid XLRs in the Audio I/O list, and their bar on the plot */
+.link-btn { border: 0; background: none; padding: 0; min-width: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+#runBar { top: auto; bottom: 74px; }
+#placeBar:not([hidden]) ~ #runBar { display: none; }
+.canvas-wrap.is3d #runBar { display: none; }
+@media (max-width: 700px) {
+  /* like the floating toolbar, never over the side panel */
+  .workbench:not(.bar-hidden):not(.drawer-closed) #runBar { display: none; }
+}

@@ -72,7 +72,7 @@
           const count = chans.filter((c) => c.boxKey === b.key && c.keep).length;
           return `<tr data-bk="${b.key}" class="${b.keep ? '' : 'off'}">
             <td><input type="checkbox" data-bf="keep" ${b.keep ? 'checked' : ''} title="Use this box"/></td>
-            <td><input type="color" data-bf="colour" value="${toHex(b.colour)}"/></td>
+            <td><input type="color" data-swatches data-bf="colour" value="${toHex(b.colour)}"/></td>
             <td><input data-bf="name" value="${esc(b.name)}"/></td>
             <td><input data-bf="area" value="${esc(b.area)}" placeholder="Where it lives"/></td>
             <td class="num">${count}</td>

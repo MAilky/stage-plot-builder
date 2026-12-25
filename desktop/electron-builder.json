@@ -1,7 +1,7 @@
 {
   "appId": "com.mikeplattaudio.stageplotbuilder",
   "productName": "Stage Plot Builder",
-  "copyright": "Copyright © Mike Platt Audio Limited",
+  "copyright": "Copyright © Mike Platt Audio LTD",
   "asar": true,
   "directories": { "output": "dist", "buildResources": "build" },
   "files": [
