@@ -72,6 +72,16 @@
   I('pedalboard-m', 'Pedalboard (medium)', 'pedalboard', 24, 13, 4, { o: { pedals: 5 } });
   I('pedalboard-l', 'Pedalboard (large)', 'pedalboard', 32, 16, 4, { o: { pedals: 7 } });
   I('modeller', 'Floor amp modeller', 'pedalboard', 21, 11, 4, { o: { pedals: 4 }, inputs: [['Gtr Modeller L', 'DI', ''], ['Gtr Modeller R', 'DI', '']] });
+  I('modeller-profiler-stage', 'Profiler Stage', 'pedalboard', 18.5, 10.2, 3.35, { inputs: [['Gtr Modeller L', 'DI', ''], ['Gtr Modeller R', 'DI', '']] });
+  I('modeller-profiler-player', 'Profiler Player', 'pedalboard', 5.7, 6.5, 2.7, { inputs: [['Gtr Modeller L', 'DI', ''], ['Gtr Modeller R', 'DI', '']] });
+  I('modeller-profiler-3u', 'Profiler Rack (3U in a case)', 'pedalboard', 21, 13, 8.6, { inputs: [['Gtr Modeller L', 'DI', ''], ['Gtr Modeller R', 'DI', '']] });
+  I('modeller-qc', 'Quad Cortex', 'pedalboard', 11.4, 7.5, 1.9, { inputs: [['Gtr Modeller L', 'DI', ''], ['Gtr Modeller R', 'DI', '']] });
+  I('modeller-helix', 'Helix Floor', 'pedalboard', 22, 11.8, 3.35, { inputs: [['Gtr Modeller L', 'DI', ''], ['Gtr Modeller R', 'DI', '']] });
+  I('modeller-hx', 'HX Stomp', 'pedalboard', 7, 5, 2.6, { inputs: [['Gtr Modeller L', 'DI', ''], ['Gtr Modeller R', 'DI', '']] });
+  I('modeller-gt1000', 'GT-1000', 'pedalboard', 18.2, 9.8, 2.75, { inputs: [['Gtr Modeller L', 'DI', ''], ['Gtr Modeller R', 'DI', '']] });
+  I('modeller-tmpro', 'Tone Master Pro', 'pedalboard', 14.6, 10.3, 3.8, { inputs: [['Gtr Modeller L', 'DI', ''], ['Gtr Modeller R', 'DI', '']] });
+  I('modeller-tonex', 'TONEX Pedal', 'pedalboard', 6.9, 5.6, 2.2, { inputs: [['Gtr Modeller L', 'DI', ''], ['Gtr Modeller R', 'DI', '']] });
+  I('modeller-am4', 'AM4 modeller', 'pedalboard', 10, 6.3, 3, { inputs: [['Gtr Modeller L', 'DI', ''], ['Gtr Modeller R', 'DI', '']] });
 
   C('Bass');
   I('bass', 'Bass guitar', 'bass', 13.5, 46, 3);

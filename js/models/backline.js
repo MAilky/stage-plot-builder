@@ -1,6 +1,6 @@
 /*
  * Backline odds and ends: guitar stands and racks, pedalboards and pedals,
- * floor modellers and sample pads, electronic kits, drum rugs and shields,
+ * sample pads, electronic kits, drum rugs and shields,
  * DI boxes, power, stage boxes, cable ramps, in-ear packs, handheld mics,
  * music stands, column PAs and fills.
  *   Pedalboards: aluminium frame with a sloped deck, sizes as listed (e.g. 24 × 13").
@@ -101,9 +101,9 @@
   S.define('pedalboard', {
     build(g, o, w, h, d) {
       if (o.kind === 'single') return pedal(g, 0, 0, 0, w, d, PEDAL_COLS[(o.seed || 1) % PEDAL_COLS.length], o.seed || 1);
-      if (o.kind === 'modeller' || o.kind === 'pad' || o.kind === 'mpc') {
+      if (o.kind === 'pad' || o.kind === 'mpc') {
         const body = std(o.kind === 'pad' ? 0x2a2b2e : 0x151515, 0.45, 0.3, { key: 'floorUnit' + o.kind });
-        const hh = Math.min(h, o.kind === 'modeller' ? 3.6 : 3);
+        const hh = Math.min(h, 3);
         const sh = new T.Shape();
         sh.moveTo(-d / 2, 0); sh.lineTo(d / 2, 0); sh.lineTo(d / 2, hh * 0.5); sh.lineTo(-d / 2, hh); sh.lineTo(-d / 2, 0);
         S.util.profileX(g, sh.getPoints().map((p) => [p.x, p.y]), w, body, 0.2);
@@ -111,23 +111,14 @@
         top.position.y = hh * 0.75;
         top.rotation.x = Math.atan2(hh * 0.5, d);
         g.add(top);
-        if (o.kind === 'modeller') {
-          box(top, w * 0.3, 0.1, d * 0.22, std(0x0e2a44, 0.2, 0, { emissive: 0x2a6fb0, emissiveIntensity: 0.6, key: 'scr' }), 0, 0.1, -d * 0.25);
-          for (let i = 0; i < 12; i++) {
-            const x = -w / 2 + 2 + (i % 6) * ((w - 4) / 5), z = i < 6 ? -d * 0.05 : d * 0.3;
-            cyl(top, 0.55, 0.6, 0.5, MAT.chrome(), x, 0, z, 14);
-            torus(top, 0.75, 0.08, std(PEDAL_COLS[i % 8], 0.3, 0, { emissive: PEDAL_COLS[i % 8], emissiveIntensity: 0.7, key: 'ring' + i }), x, 0.1, z);
-          }
-        } else {
-          const cols = o.kind === 'pad' ? 3 : 4, rows = o.kind === 'pad' ? 3 : 4;
-          const pw = (w * (o.kind === 'pad' ? 0.85 : 0.55)) / cols;
-          const ox = o.kind === 'pad' ? 0 : w * 0.18;
-          for (let i = 0; i < cols * rows; i++) {
-            const x = ox - (pw * cols) / 2 + pw * ((i % cols) + 0.5), z = -d * 0.32 + (pw * 0.95) * Math.floor(i / cols) + pw * 0.5;
-            rbox(top, pw * 0.9, 0.5, pw * 0.85, 0.2, std(o.kind === 'pad' ? 0x3a3c40 : 0x5a5d62, 0.85, 0, { key: 'padRub' + o.kind }), x, 0.2, z);
-          }
-          if (o.kind === 'mpc') box(top, w * 0.3, 0.1, d * 0.2, std(0x0e2a44, 0.2, 0, { emissive: 0x2a6fb0, emissiveIntensity: 0.6, key: 'scr' }), -w * 0.28, 0.1, -d * 0.25);
+        const cols = o.kind === 'pad' ? 3 : 4, rows = o.kind === 'pad' ? 3 : 4;
+        const pw = (w * (o.kind === 'pad' ? 0.85 : 0.55)) / cols;
+        const ox = o.kind === 'pad' ? 0 : w * 0.18;
+        for (let i = 0; i < cols * rows; i++) {
+          const x = ox - (pw * cols) / 2 + pw * ((i % cols) + 0.5), z = -d * 0.32 + (pw * 0.95) * Math.floor(i / cols) + pw * 0.5;
+          rbox(top, pw * 0.9, 0.5, pw * 0.85, 0.2, std(o.kind === 'pad' ? 0x3a3c40 : 0x5a5d62, 0.85, 0, { key: 'padRub' + o.kind }), x, 0.2, z);
         }
+        if (o.kind === 'mpc') box(top, w * 0.3, 0.1, d * 0.2, std(0x0e2a44, 0.2, 0, { emissive: 0x2a6fb0, emissiveIntensity: 0.6, key: 'scr' }), -w * 0.28, 0.1, -d * 0.25);
         return;
       }
       // aluminium board with sloped deck and loop carpet, pedals in two rows

@@ -435,7 +435,8 @@
   use('g-guitar-rack-multi', 'guitarrack', { n: 6 });
   ['pedalboard-s', 'pedalboard-m', 'pedalboard-l', 'g-pedalboard'].forEach((id) => use(id, 'pedalboard'));
   use('g-single-effects-pedal', 'pedalboard', { kind: 'single', seed: 3 });
-  use('modeller', 'pedalboard', { kind: 'modeller' });
+  use('modeller', 'modeller', { unit: 'generic' });
+  [['profiler-stage', 'stage'], ['profiler-player', 'player'], ['profiler-3u', 'rack'], ['qc', 'qc'], ['helix', 'helix'], ['hx', 'hx'], ['gt1000', 'gt1000'], ['tmpro', 'tmpro'], ['tonex', 'tonex'], ['am4', 'am4']].forEach(([id, unit]) => use('modeller-' + id, 'modeller', { unit }));
   ['sample-pad', 'g-percussion-pad-electronic'].forEach((id) => use(id, 'pedalboard', { kind: 'pad' }));
   ['g-drum-machine', 'g-sampler'].forEach((id) => use(id, 'pedalboard', { kind: 'mpc' }));
   // drums
