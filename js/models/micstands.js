@@ -22,18 +22,26 @@
   const castIron = () => std(0x171717, 0.3, 0.6, { key: 'ms-cast' });
 
   // wire mesh for mic grilles
+  // woven wire mesh: diagonal steel wires over a dark inside
   function meshMat() {
     return M('ms|mesh', () => {
       const t = canvasTex('micMesh', 256, 256, (g, w, h) => {
-        g.fillStyle = '#c9c9c9';
+        g.fillStyle = '#35373b';
         g.fillRect(0, 0, w, h);
-        g.fillStyle = '#2a2a2a';
-        const n = 16, s = w / n;
-        for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) g.fillRect(i * s + s * 0.18, j * s + s * 0.18, s * 0.64, s * 0.64);
+        g.strokeStyle = '#e6e8ea';
+        g.lineWidth = 7;
+        for (let i = -w; i <= w * 2; i += 32) {
+          g.beginPath();
+          g.moveTo(i, 0);
+          g.lineTo(i + w, h);
+          g.moveTo(i, 0);
+          g.lineTo(i - w, h);
+          g.stroke();
+        }
       });
       t.wrapS = t.wrapT = T.RepeatWrapping;
-      t.repeat.set(9, 5);
-      return new T.MeshStandardMaterial({ color: 0xdddddd, map: t, bumpMap: t, bumpScale: 0.4, roughness: 0.4, metalness: 0.55 });
+      t.repeat.set(3, 2);
+      return new T.MeshStandardMaterial({ color: 0xe0e2e4, map: t, bumpMap: t, bumpScale: 1.2, roughness: 0.36, metalness: 0.62 });
     });
   }
 
@@ -115,6 +123,10 @@
       ball.castShadow = true;
       const ring = add(body, new T.TorusGeometry(0.87, 0.06, 8, 40), MAT.chrome(), 0, -2.98, 0);
       ring.rotation.x = PI / 2;
+      // the band round the middle of the ball, and the on/off switch
+      add(body, new T.TorusGeometry(0.995, 0.045, 6, 40), std(0x9ea2a8, 0.35, 0.85, { key: 'ms-band' }), 0, -3.82, 0).rotation.x = PI / 2;
+      add(body, new T.BoxGeometry(0.34, 0.85, 0.14), plastic(), 0, -1.35, 0.76);
+      add(body, new T.BoxGeometry(0.18, 0.3, 0.1), MAT.chrome(), 0, -1.5, 0.84);
     }
     // XLR end
     const tail = kind === 'cond' ? 2.6 : kind === 'inst' ? 2.35 : 2.4;
@@ -283,4 +295,5 @@
   });
 
   S.micPart = mic;
+  S.micMesh = meshMat;
 })();

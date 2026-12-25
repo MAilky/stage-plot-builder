@@ -248,36 +248,86 @@
     },
   });
 
+  // A camcorder on a fluid-head tripod: lens with rings and hood, side screen,
+  // viewfinder, top handle with its gun mic, and the pan handle
   S.define('camera', {
     build(g, o, w, h, d) {
-      const m = std(0x222222, 0.4, 0.4);
-      const topY = h - 8;
+      const legs = std(0x202124, 0.35, 0.6, { key: 'camLegs' }), blk = std(0x141416, 0.45, 0.3, { key: 'camBlk' });
+      const body = std(0x2a2b2f, 0.42, 0.4, { key: 'camBody' }), glass = std(0x0b1220, 0.04, 0.6, { key: 'camGlass' });
+      const topY = h - 11.5, R = Math.min(w, d) * 0.46;
       for (let i = 0; i < 3; i++) {
-        const a = (i / 3) * PI * 2 + PI / 2;
-        rod(g, [Math.cos(a) * w * 0.45, 0.5, Math.sin(a) * w * 0.45], [0, topY, 0], 0.45, m);
+        const a = (i / 3) * PI * 2 + PI / 2, c = Math.cos(a), sn = Math.sin(a);
+        const k = 0.45, mid = [c * R * (1 - k), 0.5 + (topY - 0.5) * k, sn * R * (1 - k)];
+        rod(g, [c * R, 0.5, sn * R], mid, 0.42, MAT.chrome(), 10);
+        rod(g, mid, [c * 1.4, topY, sn * 1.4], 0.62, legs, 10);
+        cyl(g, 0.55, 0.7, 0.7, MAT.rubber(), c * R, 0, sn * R, 10);
+        rod(g, [c * R * 0.62, topY * 0.36, sn * R * 0.62], [0, topY * 0.36, 0], 0.18, blk, 6);
+        cyl(g, 0.8, 0.8, 1.1, blk, mid[0], mid[1] - 0.55, mid[2], 12);
       }
-      cyl(g, 2, 2, 2, std(0x111111, 0.5), 0, topY, 0, 16);
-      const body = new T.Group();
-      body.position.set(0, topY + 2, 0);
-      g.add(body);
-      boxB(body, 5, 6, 12, std(0x1b1b1d, 0.4, 0.3), 0, 0, 0);
-      const lens = cyl(body, 2.2, 2.4, 8, std(0x0d0d0d, 0.3, 0.3), 0, 3, 8, 24);
-      lens.rotation.x = PI / 2;
-      lens.position.set(0, 3, 9);
-      boxB(body, 4, 3, 3, std(0x0d0d0d, 0.4), 0, 6, -3); // viewfinder
-      rod(g, [0, topY + 1, -2], [0, topY - 2, -16], 0.4, m); // pan bar
+      cyl(g, 0.55, 0.55, topY * 0.64, legs, 0, topY * 0.36, 0, 12);
+      cyl(g, 1.9, 1.5, 1.6, blk, 0, topY - 0.6, 0, 24); // bowl
+      cyl(g, 1.5, 1.8, 1.6, legs, 0, topY + 1, 0, 24); // fluid head
+      rbox(g, 3.6, 0.6, 5.4, 0.15, blk, 0, topY + 2.9, 0); // quick-release plate
+      rod(g, [-1.6, topY + 1.8, -1], [-3.4, topY - 1.6, -10.5], 0.3, legs, 8); // pan handle
+      rod(g, [-3, topY - 0.9, -8.8], [-3.6, topY - 2, -12], 0.55, MAT.rubber(), 10);
+      const cam = new T.Group();
+      cam.position.set(0, topY + 3.2, 0);
+      g.add(cam);
+      rbox(cam, 4.6, 5.4, 10, 1, body, 0, 2.7, -1);
+      // lens: barrel, focus and zoom rings, hood and front glass
+      const barrel = (r, len, z, m) => {
+        const c = cyl(cam, r, r, len, m, 0, 0, 0, 28);
+        c.rotation.x = PI / 2;
+        c.position.set(0, 2.9, z);
+        return c;
+      };
+      barrel(1.85, 3.4, 5.6, blk);
+      barrel(2.02, 1.1, 6.1, std(0x0c0c0d, 0.8, 0.1, { key: 'camRing' }));
+      barrel(1.95, 0.5, 4.7, std(0x0c0c0d, 0.8, 0.1, { key: 'camRing' }));
+      rbox(cam, 5, 4.2, 2.4, 0.3, blk, 0, 2.9, 8.4); // matte-box style hood
+      const front = add(cam, new T.CircleGeometry(1.55, 28), glass, 0, 2.9, 9.66);
+      front.renderOrder = 1;
+      add(cam, new T.TorusGeometry(1.65, 0.14, 8, 32), MAT.chrome(), 0, 2.9, 9.66);
+      // flip-out screen on the left, viewfinder, battery and top handle
+      box(cam, 0.35, 2.8, 4.4, blk, -2.7, 3.1, -0.6);
+      plane(cam, 3.9, 2.3, std(0x1d4f8a, 0.15, 0, { emissive: 0x2866a8, emissiveIntensity: 0.55, key: 'camScr' }), -2.89, 3.1, -0.6).rotation.y = -PI / 2;
+      rod(cam, [-1.5, 4.6, -5.6], [-1.5, 4.6, -8.4], 0.8, blk, 12);
+      rod(cam, [-1.5, 4.6, -8.4], [-1.5, 4.6, -9.1], 1.05, MAT.rubber(), 14);
+      box(cam, 2.8, 3, 1.4, std(0x101011, 0.6, 0.2, { key: 'camBatt' }), 0.6, 2.4, -6.7);
+      rod(cam, [0, 5.4, -3.6], [0, 7, -3.6], 0.4, blk, 8);
+      rod(cam, [0, 5.4, 2.4], [0, 7, 2.4], 0.4, blk, 8);
+      rod(cam, [0, 7, -4.4], [0, 7, 3.6], 0.55, blk, 10);
+      rod(cam, [0, 8.3, 0.2], [0, 8.3, 7.4], 0.5, std(0x0d0d0e, 0.95, 0, { key: 'camFoam', map: S.util.tex('coated') }), 12);
+      rod(cam, [0, 7.2, 3], [0, 8.1, 3], 0.25, blk, 6);
+      box(cam, 0.3, 0.7, 0.7, std(0xd8261e, 0.4, 0, { emissive: 0xc01810, emissiveIntensity: 0.6, key: 'camTally' }), 1.4, 5.6, 3.4);
     },
   });
 
+  // Short-throw style projector: recessed lens with its ring, side vents,
+  // keys and a lens-shift dial on top, on three feet
   S.define('projector', {
     build(g, o, w, h, d) {
-      if (o.truss) {
-        const T2 = S.registry.truss;
-        if (T2) T2.build(g, {}, w, h, d);
-      }
-      rbox(g, w, Math.min(h, 6), d, 0.8, std(0xe8e8e6, 0.5, 0.1, { key: 'projBody' }), 0, Math.min(h, 6) / 2, 0);
-      const lens = cyl(g, 1.4, 1.6, 1.5, std(0x0b0b0b, 0.3, 0.4), w * 0.25, Math.min(h, 6) / 2, d / 2 + 0.6, 24);
+      const hh = Math.min(h, 6), by = 0.5, bh = hh - by;
+      const skin = std(0xe8e8e6, 0.42, 0.1, { key: 'projBody' }), slot = std(0x2b2c2f, 0.7, 0.2, { key: 'projSlot' });
+      rbox(g, w, bh, d, 0.9, skin, 0, by + bh / 2, 0);
+      [[-0.38, -0.36], [0.38, -0.36], [0, 0.38]].forEach(([x, z]) => cyl(g, 0.55, 0.65, by, MAT.rubber(), w * x, 0, d * z, 12));
+      const lx = w * 0.2, ly = by + bh * 0.52, r = Math.min(bh * 0.38, 2);
+      const bez = cyl(g, r + 0.45, r + 0.45, 0.5, slot, 0, 0, 0, 32);
+      bez.rotation.x = PI / 2;
+      bez.position.set(lx, ly, d / 2 + 0.05);
+      add(g, new T.TorusGeometry(r, 0.22, 10, 36), MAT.chrome(), lx, ly, d / 2 + 0.34);
+      const lens = add(g, new T.SphereGeometry(r * 0.86, 24, 12, 0, PI * 2, 0, PI / 2), std(0x0a1830, 0.03, 0.7, { key: 'projLens' }), lx, ly, d / 2 + 0.2);
       lens.rotation.x = PI / 2;
+      lens.scale.y = 0.35;
+      // intake slats on the front left and along both sides
+      for (let i = 0; i < 7; i++) box(g, w * 0.3, 0.16, 0.12, slot, -w * 0.24, by + bh * 0.24 + i * bh * 0.085, d / 2 + 0.02);
+      [-1, 1].forEach((sx) => {
+        for (let i = 0; i < 9; i++) box(g, 0.12, bh * 0.5, 0.32, slot, sx * (w / 2 + 0.02), by + bh * 0.48, -d * 0.32 + i * d * 0.072);
+      });
+      // keys and the dial on top
+      for (let i = 0; i < 6; i++) cyl(g, 0.32, 0.32, 0.12, slot, -w * 0.3 + (i % 3) * 1.1, hh - 0.04, -d * 0.18 + Math.floor(i / 3) * 1.1, 12);
+      cyl(g, 1.3, 1.3, 0.18, slot, w * 0.18, hh - 0.06, d * 0.08, 28);
+      cyl(g, 0.7, 0.7, 0.16, skin, w * 0.18, hh + 0.06, d * 0.08, 20);
     },
   });
 
@@ -299,29 +349,35 @@
       const tile = 19.7; // 500 mm panels
       const wallH = Math.min(h, Math.round(h / tile) * tile || tile);
       const t = canvasTex('ledTile', 256, 256, (c, cw, ch) => {
-        c.fillStyle = '#0a0a0c';
+        c.fillStyle = '#0e0f13';
         c.fillRect(0, 0, cw, ch);
         for (let y = 4; y < ch; y += 8) for (let x = 4; x < cw; x += 8) {
-          c.fillStyle = '#1b1d24';
+          c.fillStyle = '#343946';
           c.fillRect(x, y, 3, 3);
         }
+        // the panel joins
         c.strokeStyle = '#000';
-        c.lineWidth = 3;
+        c.lineWidth = 5;
         c.strokeRect(0, 0, cw, ch);
+        c.strokeStyle = '#3a3d46';
+        c.lineWidth = 2;
+        c.strokeRect(4, 4, cw - 8, ch - 8);
       }, [Math.max(1, Math.round(w / tile)), Math.max(1, Math.round(wallH / tile))]);
       const face = M('ledFace|' + w + '|' + wallH, () => new T.MeshStandardMaterial({ map: t, roughness: 0.5, metalness: 0.2 }));
       // copy texture repeat per size
       face.map = t.clone();
       face.map.needsUpdate = true;
       face.map.repeat.set(Math.max(1, Math.round(w / tile)), Math.max(1, Math.round(wallH / tile)));
-      boxB(g, w, wallH, 4, std(0x1a1a1c, 0.5, 0.4), 0, h - wallH, -d / 2 + 2);
-      plane(g, w, wallH, face, 0, h - wallH / 2, -d / 2 + 4.05);
-      // ground support: two-tier frame behind
+      // the screen faces the audience from the front of the footprint
+      const zw = d / 2 - 2.1;
+      boxB(g, w, wallH, 4, std(0x1a1a1c, 0.5, 0.4), 0, h - wallH, zw);
+      plane(g, w, wallH, face, 0, h - wallH / 2, zw + 2.05);
+      // ground support: two-tier frame behind it
       const m = MAT.satin();
       for (let x = -w / 2 + 6; x <= w / 2 - 6; x += Math.max(24, (w - 12) / 6)) {
-        rod(g, [x, 0, -d / 2 + 2], [x, h, -d / 2 + 0.5], 0.8, m);
-        rod(g, [x, 0.8, -d / 2 + 2], [x, 0.8, d / 2], 0.8, m);
-        rod(g, [x, h * 0.5, -d / 2 + 2], [x, 0.8, d / 2 - 2], 0.6, m);
+        rod(g, [x, 0, zw - 2.6], [x, h - 1, zw - 2.6], 0.8, m);
+        rod(g, [x, 0.8, zw], [x, 0.8, -d / 2 + 0.8], 0.8, m);
+        rod(g, [x, h * 0.5, zw - 2.6], [x, 0.8, -d / 2 + 1], 0.6, m);
       }
     },
   });

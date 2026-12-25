@@ -14,7 +14,7 @@
   const S = window.SP && window.SP.models;
   if (!S) return;
   const T = window.THREE;
-  const { mm, std, MAT, tex, add, box, boxB, cyl, rod, profileX, plane, paintedPlate, paintedFace, canvasTex, M } = S.util;
+  const { mm, std, MAT, tex, add, box, boxB, cyl, rod, rbox, profileX, plane, paintedPlate, paintedFace, canvasTex, M } = S.util;
   const PI = Math.PI;
 
   const perf = () => M('perfGrille', () => new T.MeshStandardMaterial({ map: tex('perf'), roughness: 0.6, metalness: 0.5 }));
@@ -27,6 +27,70 @@
       a.needsUpdate = true;
       return new T.MeshStandardMaterial({ color: 0x3a3a3d, roughness: 0.45, metalness: 0.55, alphaMap: a, transparent: true, side: T.DoubleSide, depthWrite: false });
     });
+  // the lighter pressed-steel grille of the generic cabinets, so it reads as
+  // a grille rather than a black face
+  // w and h are the grille's size in inches, so the holes stay round
+  const perfPro = (w, h) =>
+    M('perfPro' + Math.round(w) + 'x' + Math.round(h), () => {
+      // smaller holes than the see-through line-array grille (white = steel)
+      const a = canvasTex('perfProA', 128, 128, (c, cw, ch) => {
+        c.fillStyle = '#ffffff';
+        c.fillRect(0, 0, cw, ch);
+        c.fillStyle = '#000000';
+        for (let y = 0, row = 0; y < ch + 8; y += 7, row++) {
+          for (let x = (row % 2) * 4; x < cw + 8; x += 8) {
+            c.beginPath();
+            c.arc(x, y, 2.4, 0, PI * 2);
+            c.fill();
+          }
+        }
+      }).clone();
+      a.wrapS = a.wrapT = T.RepeatWrapping;
+      a.repeat.set(w / 3, h / 3);
+      a.needsUpdate = true;
+      return new T.MeshStandardMaterial({ color: 0x90959c, roughness: 0.34, metalness: 0.72, alphaMap: a, transparent: true, side: T.DoubleSide, depthWrite: false });
+    });
+  // a small blank maker's plate with its power light, facing +z
+  function plate0(g, w, x, y, z) {
+    box(g, w, w * 0.3, 0.12, std(0xc4c8ce, 0.32, 0.85, { key: 'badgePlate' }), x, y, z);
+    add(g, new T.SphereGeometry(0.16, 10, 6), std(0x3bd56a, 0.3, 0, { emissive: 0x2cc45c, emissiveIntensity: 0.9, key: 'pwrLed' }), x + w * 0.75, y, z);
+  }
+  // a powered cabinet's amp panel on the back, facing -z
+  function ampPanel(g, w, h, y, z) {
+    const m = paintedFace(g, w, h, 'ampPanel|' + Math.round(w) + 'x' + Math.round(h), 24, (c, cw, ch) => {
+      c.fillStyle = '#8a8e94';
+      c.fillRect(0, 0, cw, ch);
+      c.fillStyle = '#2a2b2f';
+      c.fillRect(cw * 0.04, ch * 0.04, cw * 0.92, ch * 0.92);
+      const dot = (x, y, r, col) => {
+        c.fillStyle = col;
+        c.beginPath();
+        c.arc(cw * x, ch * y, cw * r, 0, PI * 2);
+        c.fill();
+      };
+      [0.27, 0.73].forEach((x) => {
+        dot(x, 0.2, 0.14, '#b9bdc3');
+        dot(x, 0.2, 0.1, '#0c0c0e');
+        [-0.04, 0, 0.04].forEach((dx) => dot(x + dx, 0.2 + (dx ? 0 : 0.03), 0.014, '#cfd2d6'));
+      });
+      [0.22, 0.5, 0.78].forEach((x) => {
+        dot(x, 0.44, 0.09, '#111113');
+        c.fillStyle = '#e9ebee';
+        c.fillRect(cw * x - 2, ch * 0.44 - cw * 0.08, 4, cw * 0.05);
+      });
+      c.fillStyle = '#e9ebee';
+      c.font = `${Math.round(ch * 0.045)}px sans-serif`;
+      c.textAlign = 'center';
+      c.fillText('INPUT', cw / 2, ch * 0.09);
+      c.fillText('LEVEL', cw / 2, ch * 0.57);
+      c.fillStyle = '#0d0d0f';
+      c.fillRect(cw * 0.3, ch * 0.66, cw * 0.4, ch * 0.12);
+      for (let i = 0; i < 6; i++) c.fillRect(cw * 0.12, ch * (0.82 + i * 0.022), cw * 0.76, ch * 0.01);
+    }, 0, y, z, { rough: 0.45, metal: 0.4 });
+    m.rotation.y = PI;
+    return m;
+  }
+
   // a speaker cone facing local -z, rim at z = 0
   function cone(g, r, x, y) {
     const paper = std(0x161616, 0.9, 0, { key: 'conePaper' });
@@ -55,7 +119,7 @@
    * The cabinet's own front face should sit 1.1" behind z (see cab()).
    * parts: [{ cone: r, x, y } | { horn: [w, h], x, y } | { slot: [w, h], x, y }]
    */
-  function front(g, w, h, cx, cy, z, parts) {
+  function front(g, w, h, cx, cy, z, parts, grille) {
     const f = new T.Group();
     f.position.set(cx, cy, z - 1.05);
     f.rotation.y = PI;
@@ -67,7 +131,7 @@
       else if (p.horn) horn(f, p.horn[0], p.horn[1], -p.x, p.y);
       else if (p.slot) box(f, p.slot[0], p.slot[1], 0.5, std(0x1e1e1e, 0.5, 0.2, { key: 'horn' }), -p.x, p.y, -0.25);
     });
-    const gp = add(f, new T.PlaneGeometry(w, h), perfSee(Math.max(4, Math.round(w / 2.2))), 0, 0, -1.0);
+    const gp = add(f, new T.PlaneGeometry(w, h), grille || perfSee(Math.max(4, Math.round(w / 2.2))), 0, 0, -1.0);
     gp.rotation.y = PI;
     gp.renderOrder = 2;
     const frame = std(0x151515, 0.5, 0.4, { key: 'grilleFrame' });
@@ -118,7 +182,9 @@
         cone(drv, r, -gw / 2 + r + gw * 0.08, 0);
         horn(drv, gw * 0.3, gl * 0.55, gw * 0.24, 0);
       }
-      const gp = add(face, new T.PlaneGeometry(gw, gl), perfSee(Math.round(gw / 2.2)), 0, 0, gz);
+      const plain = !o.twin && !o.coax;
+      const gp = add(face, new T.PlaneGeometry(gw, gl), plain ? perfPro(gw, gl) : perfSee(Math.round(gw / 2.2)), 0, 0, gz);
+      if (plain) plate0(g, 2.4, 0, h * 0.08 + 0.3, d / 2 + 0.12);
       gp.rotation.y = PI; // face -z side (upstage)
       gp.renderOrder = 2;
       const frame = std(0x151515, 0.5, 0.4, { key: 'grilleFrame' });
@@ -167,13 +233,23 @@
     sg.position.y = y;
     g.add(sg);
     const c = kind === 'ks28' || kind === 'sb18' ? LA_BROWN : DB_BLACK;
-    cab(sg, w, H, D, paint(c), 0, 0.6);
-    const gw = w - 1.4, gh = H - 1.4;
-    const n = cones || (kind === 'gen' ? 1 : 2);
+    const gen = kind === 'gen';
+    cab(sg, w, H, D, gen ? mould() : paint(c), 0, 0.6);
+    const port = gen ? Math.min(4, H * 0.17) : 0;
+    const gw = w - 1.4, gh = H - 1.4 - port;
+    const n = cones || (gen ? 1 : 2);
     const r = Math.min(gh * 0.44, gw / n / 2 - 1);
     const parts = [];
     for (let i = 0; i < n; i++) parts.push({ cone: r, x: -gw / 2 + (gw / n) * (i + 0.5), y: 0 });
-    front(sg, gw, gh, 0, H / 2, D / 2, parts);
+    front(sg, gw, gh, 0, H / 2 + port / 2, D / 2, parts, gen ? perfPro(gw, gh) : null);
+    if (gen) {
+      // port slot along the bottom, the plate, and the pole socket on top
+      box(sg, gw, port - 0.6, 0.3, std(0x0c0c0d, 0.9, 0, { key: 'portSlot' }), 0, port / 2 + 0.4, D / 2 - 1.0);
+      for (let i = 1; i < 4; i++) box(sg, 0.5, port - 0.6, 0.5, mould(), -gw / 2 + (gw / 4) * i, port / 2 + 0.4, D / 2 - 0.9);
+      plate0(sg, Math.min(3.4, w * 0.13), 0, port + 1.6, D / 2 + 0.02);
+      cyl(sg, 1.5, 1.6, 0.3, MAT.satin(), 0, H - 0.05, -0.5, 24);
+      cyl(sg, 0.72, 0.72, 0.08, std(0x050505, 0.9, 0, { key: 'poleHole' }), 0, H + 0.25, -0.5, 20);
+    }
     [-1, 1].forEach((sx) => {
       box(sg, 0.3, 2, 8, std(0x0a0a0a, 0.7), sx * (w / 2 + 0.05), H * 0.6, 0);
       box(sg, 0.25, 0.5, 6.5, MAT.satin(), sx * (w / 2 + 0.15), H * 0.6 + 0.6, 0);
@@ -360,37 +436,129 @@
   });
 
 
-  // Two-way box on a pole or on the floor (generic tops and side fills).
+  // the moulded, lightly textured finish of the generic cabinets
+  function mould() {
+    return std(0x2d2e33, 0.56, 0.16, { key: 'spkMould', map: tex('tolex') });
+  }
+  // a trapezoid cabinet (narrower at the back), y bottom at 0, front face 1.1"
+  // behind d / 2 ready for the grille
+  function trapCab(g, w, h, d, mat) {
+    const zf = d / 2 - 1.1, zb = -d / 2, hf = w / 2 - 0.35, hb = (w / 2) * 0.72 - 0.35;
+    const sh = new T.Shape();
+    // shape y is -z (the extrusion is turned upright below)
+    sh.moveTo(-hf, -zf);
+    sh.lineTo(hf, -zf);
+    sh.lineTo(hf, -(zf - d * 0.22));
+    sh.lineTo(hb, -(zb + 0.35));
+    sh.lineTo(-hb, -(zb + 0.35));
+    sh.lineTo(-hf, -(zf - d * 0.22));
+    sh.lineTo(-hf, -zf);
+    const geo = new T.ExtrudeGeometry(sh, { depth: h - 0.7, bevelEnabled: true, bevelThickness: 0.35, bevelSize: 0.35, bevelSegments: 3 });
+    geo.rotateX(-PI / 2);
+    geo.translate(0, 0.35, 0);
+    return add(g, geo, mat);
+  }
+  // a speaker stand: three legs braced to a collar, two-stage mast to the cabinet
+  function tripod(g, top) {
+    const m = MAT.satin(), grip = std(0x101011, 0.55, 0.2, { key: 'tripodGrip' });
+    const R = 21, hub = Math.min(24, top * 0.5), low = Math.min(9, hub * 0.4);
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * PI * 2 + PI / 2, c = Math.cos(a), sn = Math.sin(a);
+      rod(g, [c * R, 0.7, sn * R], [c * 1.1, hub, sn * 1.1], 0.62, m, 10);
+      const k = 0.5, rk = R + (1.1 - R) * k, yk = 0.7 + (hub - 0.7) * k;
+      rod(g, [c * rk, yk, sn * rk], [c * 1, low, sn * 1], 0.38, m, 8);
+      cyl(g, 0.82, 0.98, 0.9, MAT.rubber(), c * R, 0, sn * R, 12);
+    }
+    cyl(g, 1.3, 1.3, 2.2, grip, 0, hub - 1.1, 0, 20);
+    cyl(g, 1.15, 1.15, 1.8, grip, 0, low - 0.9, 0, 20);
+    const mid = Math.max(hub + 4, top * 0.62);
+    cyl(g, 0.82, 0.82, mid - low + 1, m, 0, low - 1, 0, 16);
+    cyl(g, 1.05, 1.05, 1.8, grip, 0, mid - 0.9, 0, 18);
+    rod(g, [1, mid, 0], [2.6, mid, 0], 0.32, grip, 8);
+    cyl(g, 0.62, 0.62, top - mid + 0.4, MAT.chrome(), 0, mid, 0, 14);
+  }
+  // one two-way powered cabinet standing on y = 0: woofer below, horn above
+  function twoWay(g, w, h, d, opts = {}) {
+    trapCab(g, w, h, d, mould());
+    const gw = w - 1.1, gh = h - 1.1;
+    const r = Math.min(gw * 0.42, gh * 0.3);
+    front(g, gw, gh, 0, h / 2, d / 2, [
+      { cone: r, x: 0, y: -gh / 2 + r + gh * 0.07 },
+      { horn: [gw * 0.62, Math.max(2, Math.min(gh * 0.22, gh - 2 * r - gh * 0.16))], x: 0, y: gh / 2 - gh * 0.17 },
+    ], perfPro(gw, gh));
+    plate0(g, Math.min(3, w * 0.17), 0, Math.max(1.4, gh * 0.05), d / 2 + 0.02);
+    // recessed grips on the angled sides and one on top
+    const zb = -d / 2, zs = d / 2 - 1.1 - d * 0.22, hf = w / 2, hb = (w / 2) * 0.72;
+    const ang = Math.atan2(hf - hb, zs - zb), zc = (zs + zb) / 2, xc = (hf + hb) / 2;
+    [-1, 1].forEach((sx) => {
+      const grip = new T.Group();
+      grip.position.set(sx * (xc + 0.02), h * 0.62, zc);
+      grip.rotation.y = sx * ang;
+      g.add(grip);
+      box(grip, 0.3, 1.9, Math.min(5, d * 0.34), std(0x070707, 0.8, 0, { key: 'gripCup' }), 0, 0, 0);
+      box(grip, 0.3, 0.5, Math.min(4, d * 0.28), MAT.satin(), sx * 0.1, 0.45, 0);
+    });
+    box(g, w * 0.32, 0.14, 1.7, std(0x070707, 0.8, 0, { key: 'gripCup' }), 0, h + 0.02, -d * 0.12);
+    box(g, w * 0.26, 0.3, 0.55, MAT.satin(), 0, h + 0.12, -d * 0.12);
+    if (opts.panel !== false) ampPanel(g, Math.min(w * 0.55, 8), Math.min(h * 0.45, 11), Math.max(h * 0.32, 5), -d / 2 - 0.02);
+  }
+
+  // Two-way box on a stand or on the floor (generic tops and side fills).
   S.define('speaker', {
     build(g, o, w, h, d) {
       const pole = o.pole ? Math.max(0, h - o.boxH) : 0;
-      const bh = h - pole;
-      if (pole) {
-        const m = MAT.satin();
-        for (let i = 0; i < 3; i++) {
-          const a = (i / 3) * PI * 2 + PI / 2;
-          rod(g, [Math.cos(a) * 20, 0.4, Math.sin(a) * 20], [0, 22, 0], 0.5, m);
-        }
-        cyl(g, 0.7, 0.7, pole, m, 0, 0, 0, 12);
-      }
-      const bg = new T.Group();
-      bg.position.y = pole;
-      g.add(bg);
       const bw = Math.min(w, o.boxW || w), bd = Math.min(d, o.boxD || d);
-      cab(bg, bw, bh, bd, paint(0x232323), 0, Math.min(1, bw / 12));
-      // two-way: woofer low, horn above
-      const gw = bw - 1.2, gh = bh - 1.2;
-      const r = Math.min(gw * 0.42, gh * 0.3);
-      front(bg, gw, gh, 0, bh / 2, bd / 2, [
-        { cone: r, x: 0, y: -gh / 2 + r + gh * 0.06 },
-        { horn: [gw * 0.62, Math.min(gh * 0.22, gh - 2 * r - gh * 0.16)], x: 0, y: gh / 2 - gh * 0.17 },
-      ]);
-      // handles on the sides and a pole cup underneath
-      [-1, 1].forEach((sx) => {
-        box(bg, 0.3, 1.6, 4.5, std(0x0a0a0a, 0.7), sx * (bw / 2 + 0.02), bh * 0.7, -0.5);
-        box(bg, 0.25, 0.45, 3.6, MAT.satin(), sx * (bw / 2 + 0.12), bh * 0.7 + 0.35, -0.5);
-      });
-      if (pole) cyl(bg, 1.1, 1.1, 1.2, MAT.satin(), 0, -1.1, -0.5, 14);
+      if (pole) {
+        tripod(g, pole);
+        const bg = new T.Group();
+        bg.position.y = pole;
+        g.add(bg);
+        twoWay(bg, bw, h - pole, bd);
+        cyl(bg, 1.1, 1.1, 1.2, MAT.satin(), 0, -1.1, 0, 14);
+        return;
+      }
+      // a tall one is a side fill: a top standing on its own bass cabinet
+      if (h >= 48) {
+        const sh = Math.round(h * 0.4);
+        sub(g, 'gen', w, sh, d, 0, w > 26 ? 2 : 1);
+        const top = new T.Group();
+        top.position.y = sh + 0.2;
+        g.add(top);
+        twoWay(top, Math.min(w, 22), h - sh - 0.2, Math.min(d, 18));
+        return;
+      }
+      twoWay(g, bw, h, bd);
+    },
+  });
+
+  // Column PA: a bass module carrying a slim column of small drivers, or a
+  // two-way top on a pole above a sub
+  S.define('columnpa', {
+    build(g, o, w, h, d) {
+      const skin = o.white ? std(0xe6e6e3, 0.45, 0.05, { key: 'colpaW' }) : mould();
+      const sh = Math.min(24, h * 0.3);
+      sub(g, 'gen', w, sh, d, 0, 1);
+      if (o.pole) {
+        const tw = Math.min(w * 0.7, 16), td = Math.min(d * 0.6, 14), th = Math.min(26, h * 0.32);
+        cyl(g, 0.72, 0.72, h - th - sh, MAT.satin(), 0, sh, -0.5, 14);
+        cyl(g, 1.05, 1.05, 2, std(0x101011, 0.55, 0.2, { key: 'tripodGrip' }), 0, sh + (h - th - sh) * 0.55, -0.5, 16);
+        const top = new T.Group();
+        top.position.set(0, h - th, -0.5);
+        g.add(top);
+        twoWay(top, tw, th, td);
+        return;
+      }
+      const cw = Math.max(3.6, Math.min(w * 0.36, 5.2)), cd = Math.max(3.6, Math.min(d * 0.34, 5));
+      const z = -d * 0.08;
+      const mid = sh + (h - sh) * 0.4;
+      // a plain lower spacer, then the driver column
+      rbox(g, cw * 0.8, mid - sh, cd * 0.8, 0.6, skin, 0, (sh + mid) / 2, z);
+      const top = h - mid;
+      rbox(g, cw, top, cd - 1.1, 0.5, skin, 0, mid + top / 2, z - 0.55);
+      const n = Math.max(2, Math.floor((top - 2) / (cw * 0.86)));
+      const parts = [];
+      for (let i = 0; i < n; i++) parts.push({ cone: cw * 0.34, x: 0, y: -(top - 1) / 2 + ((top - 1) / n) * (i + 0.5) });
+      front(g, cw - 0.6, top - 1, 0, mid + top / 2, z + cd / 2, parts, perfPro(cw - 0.6, top - 1));
     },
   });
 

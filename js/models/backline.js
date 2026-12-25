@@ -142,13 +142,20 @@
       plane(deck, w - 0.4, d - 0.4, std(0x1a1a1a, 1, 0, { key: 'carpet' }), 0, 0.02, -d / 2).rotation.x = -PI / 2;
       const r = rng(Math.round(w * 7 + d));
       const rows = d > 11 ? 2 : 1;
+      const patch = std(0x0f0f10, 0.6, 0.1, { key: 'patchLead' });
       for (let row = 0; row < rows; row++) {
-        let x = -w / 2 + 0.8;
+        let x = -w / 2 + 0.8, prev = null;
+        const z = rows === 1 ? -d / 2 : row === 0 ? -d * 0.27 : -d * 0.73;
         while (x < w / 2 - 3) {
           const pw = 2.6 + r() * 2.2, pd = 4.4 + r() * 1.2;
           if (x + pw > w / 2 - 0.6) break;
-          const z = rows === 1 ? -d / 2 : row === 0 ? -d * 0.28 - d * 0.5 + d * 0.5 : -d * 0.72 - 0;
-          pedal(deck, x + pw / 2, 0, rows === 1 ? -d / 2 : row === 0 ? -d * 0.27 : -d * 0.73, pw, pd, PEDAL_COLS[Math.floor(r() * PEDAL_COLS.length)], Math.floor(r() * 99));
+          pedal(deck, x + pw / 2, 0, z, pw, pd, PEDAL_COLS[Math.floor(r() * PEDAL_COLS.length)], Math.floor(r() * 99));
+          // right-angle plugs and a short patch lead to the pedal before
+          if (prev != null) {
+            const curve = new T.CatmullRomCurve3([new T.Vector3(prev, 1.2, z - 0.6), new T.Vector3((prev + x) / 2, 1.75, z - 0.2), new T.Vector3(x, 1.2, z - 0.6)]);
+            add(deck, new T.TubeGeometry(curve, 10, 0.14, 6), patch);
+          }
+          prev = x + pw;
           x += pw + 0.5;
         }
       }
@@ -236,21 +243,62 @@
 
   /* ------------------------------------------------ DI, power, boxes */
 
+  // A steel DI box: the folded shell overhangs the ends to guard the sockets,
+  // 1/4" jacks in one end, the XLR out in the other (no maker marks)
   S.define('dibox', {
     build(g, o, w, h, d) {
-      const col = o.color || (o.stereo ? 0x1d3f8f : 0x2b5aa8);
-      const body = std(col, 0.35, 0.6, { key: 'di' + col });
-      rbox(g, w, h, d, 0.25, body, 0, h / 2, 0);
-      // end plates with connectors (inputs at the back, XLR out at the front)
-      const ch = o.stereo ? 2 : 1;
+      const col = o.color || (o.stereo ? 0x1d3568 : 0x1f468e);
+      const shell = std(col, 0.34, 0.55, { key: 'di' + col });
+      const inner = std(0x17181b, 0.5, 0.5, { key: 'diEnd' });
+      const hole = std(0x050505, 0.9, 0, { key: 'diHole' });
+      const t = 0.16, lip = Math.min(0.55, d * 0.09);
+      boxB(g, w, t, d, shell, 0, 0.12, 0);
+      rbox(g, w, t * 2, d, 0.1, shell, 0, h - t, 0);
+      [-1, 1].forEach((sx) => boxB(g, t, h - 0.3, d, shell, sx * (w / 2 - t / 2), 0.12, 0));
+      [-1, 1].forEach((sz) => boxB(g, w - t * 2, h - t * 3 - 0.12, 0.12, inner, 0, 0.12 + t, sz * (d / 2 - lip)));
+      [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => cyl(g, 0.22, 0.24, 0.14, MAT.rubber(), sx * (w / 2 - 0.6), 0, sz * (d / 2 - 0.7), 10)));
+      const ch = o.stereo ? 2 : 1, cw = (w - t * 2) / ch, cy = (h - 0.2) / 2 + 0.05;
+      const ez = d / 2 - lip + 0.07;
+      const ringZ = (r, tube, x, y, z, m) => add(g, new T.TorusGeometry(r, tube, 8, 24), m, x, y, z);
       for (let i = 0; i < ch; i++) {
-        const x = ch === 1 ? 0 : (i - 0.5) * w * 0.5;
-        cyl(g, 0.45, 0.45, 0.35, std(0x0b0b0b, 0.5, 0.4), x, h / 2, d / 2 + 0.05).rotation.x = PI / 2;
-        cyl(g, 0.32, 0.32, 0.3, MAT.chrome(), x - 0.8, h / 2, -d / 2 - 0.25).rotation.x = PI / 2;
-        cyl(g, 0.32, 0.32, 0.3, MAT.chrome(), x + 0.8, h / 2, -d / 2 - 0.25).rotation.x = PI / 2;
-        box(g, 0.25, 0.4, 0.2, std(0x111111, 0.5), x, h + 0.05, d * 0.2); // ground lift switch
-        box(g, 0.25, 0.4, 0.2, std(0x111111, 0.5), x + 0.6, h + 0.05, d * 0.2);
+        const x = -w / 2 + t + cw * (i + 0.5);
+        const jr = Math.min(0.42, h * 0.22, cw * 0.14);
+        // input and thru jacks on the front
+        [-0.24, 0.2].forEach((dx) => {
+          ringZ(jr, jr * 0.28, x + dx * cw, cy, ez, MAT.chrome());
+          add(g, new T.CircleGeometry(jr * 0.8, 16), hole, x + dx * cw, cy, ez + 0.02);
+        });
+        cyl(g, 0.11, 0.11, 0.25, MAT.chrome(), x + cw * 0.41, cy - 0.125, ez, 8);
+        // XLR out on the back
+        const xr = Math.min(0.62, h * 0.32, cw * 0.2), z = -ez;
+        ringZ(xr, xr * 0.22, x - cw * 0.16, cy, z - 0.02, MAT.chrome());
+        const face = add(g, new T.CircleGeometry(xr * 0.82, 20), hole, x - cw * 0.16, cy, z - 0.03);
+        face.rotation.y = PI;
+        [[-0.3, 0.12], [0.3, 0.12], [0, -0.3]].forEach(([px, py]) => rod(g, [x - cw * 0.16 + px * xr, cy + py * xr, z - 0.04], [x - cw * 0.16 + px * xr, cy + py * xr, z - 0.3], 0.06, MAT.chrome(), 6));
+        // lift and pad switches beside it
+        [0.14, 0.32].forEach((dx) => box(g, 0.16, 0.36, 0.3, MAT.chrome(), x + dx * cw, cy, z - 0.14));
       }
+      // label on top and its four screws
+      const lw = w - 0.7, ld = d - 0.9;
+      paintedPlate(g, lw, ld, 'diLabel' + ch + '|' + lw.toFixed(1) + 'x' + ld.toFixed(1), 64, (c, W, H) => {
+        c.fillStyle = '#' + new T.Color(col).getHexString();
+        c.fillRect(0, 0, W, H);
+        c.fillStyle = '#eceef1';
+        c.fillRect(W * 0.08, H * 0.24, W * 0.84, H * 0.4);
+        c.fillStyle = '#c8261e';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.font = `800 ${Math.round(Math.min(H * 0.24, W * 0.32))}px sans-serif`;
+        c.fillText(ch === 2 ? 'DI  ×2' : 'DI', W / 2, H * 0.39);
+        c.fillStyle = '#1b2230';
+        c.font = `700 ${Math.round(Math.min(H * 0.075, W * 0.085))}px sans-serif`;
+        c.fillText('ACTIVE DIRECT BOX', W / 2, H * 0.56);
+        c.fillStyle = '#eceef1';
+        c.font = `700 ${Math.round(Math.min(H * 0.065, W * 0.075))}px sans-serif`;
+        c.fillText('BALANCED OUT', W / 2, H * 0.11);
+        c.fillText('INPUT  ·  THRU', W / 2, H * 0.85);
+      }, 0, h + 0.012, 0, { rough: 0.4, metal: 0.3 });
+      [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => cyl(g, 0.16, 0.16, 0.08, MAT.chrome(), sx * (w / 2 - 0.4), h, sz * (d / 2 - 0.45), 10)));
     },
   });
 
@@ -360,32 +408,89 @@
 
   /* -------------------------------------------------- monitors etc */
 
-  // In-ear bodypack (receiver) with its antenna
+  // In-ear bodypack receiver with its antenna, and the earphones on their lead
   S.define('bodypack', {
     build(g, o, w, h, d) {
-      rbox(g, w * 0.8, Math.min(1, h), d * 0.75, 0.3, std(0x2a2b2e, 0.4, 0.5, { key: 'bodypack' }), 0, 0.5, 0);
-      box(g, w * 0.4, 0.1, d * 0.18, std(0x0e2a44, 0.2, 0, { emissive: 0x3a8fd0, emissiveIntensity: 0.6, key: 'scr' }), 0, 1, -d * 0.1);
-      rod(g, [w * 0.25, 0.8, -d * 0.35], [w * 0.25, 0.8, -d * 0.5 - 2], 0.12, std(0x111111, 0.6));
-      // earphone lead coiled beside it
-      const pts = [];
-      for (let i = 0; i <= 30; i++) pts.push(new T.Vector3(-w * 0.1 + Math.cos(i * 0.6) * w * 0.25, 0.2, d * 0.45 + Math.sin(i * 0.6) * d * 0.12 + i * 0.03));
-      add(g, new T.TubeGeometry(new T.CatmullRomCurve3(pts), 60, 0.08, 6), std(0x111111, 0.6, 0, { key: 'cable' }));
+      const skin = std(0x2b2d31, 0.38, 0.55, { key: 'bodypack' }), blk = std(0x111113, 0.55, 0.2, { key: 'bpBlk' });
+      const pw = w * 0.52, pd = d * 0.52, px = -w * 0.2, pz = -d * 0.04, ph = Math.min(1, h);
+      rbox(g, pw, ph, pd, 0.28, skin, px, ph / 2, pz);
+      const top = ph + 0.01;
+      paintedPlate(g, pw * 0.7, pd * 0.32, 'bpScreen', 96, (c, cw, ch) => {
+        c.fillStyle = '#0d2b47';
+        c.fillRect(0, 0, cw, ch);
+        c.fillStyle = '#8fd4ff';
+        c.font = `700 ${Math.round(ch * 0.42)}px sans-serif`;
+        c.textAlign = 'left';
+        c.fillText('606.150', cw * 0.08, ch * 0.5);
+        c.fillRect(cw * 0.08, ch * 0.68, cw * 0.55, ch * 0.14);
+      }, px, top, pz - pd * 0.18, { rough: 0.15 });
+      [-0.22, 0.04].forEach((dx) => cyl(g, 0.22, 0.22, 0.14, blk, px + pw * dx, ph - 0.04, pz + pd * 0.24, 12));
+      // knob and antenna out of the top end
+      const zt = pz - pd / 2, za = Math.max(-d * 0.48, zt - 2.4);
+      cyl(g, 0.34, 0.34, 0.5, blk, px - pw * 0.24, ph / 2 - 0.25, zt - 0.22, 14).rotation.x = PI / 2;
+      rod(g, [px + pw * 0.3, ph / 2, zt], [px + pw * 0.3, ph / 2, zt - 0.4], 0.2, blk, 8);
+      rod(g, [px + pw * 0.3, ph / 2, zt - 0.4], [px + pw * 0.34, ph / 2, za], 0.09, blk, 6);
+      // lead from the socket, one loose coil, then the two earpieces
+      const cord = std(0x111111, 0.6, 0, { key: 'cable' });
+      const x0 = px - pw * 0.05, pts = [new T.Vector3(x0, ph / 2, zt), new T.Vector3(x0 + w * 0.04, ph / 2, zt - 0.5)];
+      pts.push(new T.Vector3(w * 0.22, 0.14, zt));
+      for (let i = 0; i <= 14; i++) {
+        const a = -PI * 0.4 + (i / 14) * PI * 2.1;
+        pts.push(new T.Vector3(w * 0.23 + Math.cos(a) * w * 0.19, 0.1 + i * 0.006, d * 0.22 + Math.sin(a) * d * 0.14));
+      }
+      const end = new T.Vector3(w * 0.02, 0.12, d * 0.34);
+      pts.push(end);
+      add(g, new T.TubeGeometry(new T.CatmullRomCurve3(pts), 110, 0.065, 6), cord);
+      [-1, 1].forEach((sx) => {
+        const ear = [end.x + sx * w * 0.14 - w * 0.06, 0.28, d * 0.43];
+        add(g, new T.TubeGeometry(new T.CatmullRomCurve3([end, new T.Vector3((end.x + ear[0]) / 2, 0.1, d * 0.4), new T.Vector3(...ear)]), 16, 0.055, 6), cord);
+        const bud = sphere(g, 0.34, std(0x3b3e44, 0.25, 0.4, { key: 'iemBud' }), ear[0], ear[1], ear[2], 14);
+        bud.scale.set(1.15, 0.75, 0.95);
+        cyl(g, 0.12, 0.16, 0.34, std(0xd9dcdf, 0.5, 0, { key: 'iemTip' }), ear[0] + sx * 0.3, ear[1] - 0.17, ear[2] + 0.05, 10).rotation.z = sx * PI / 2.4;
+      });
     },
   });
 
-  // Personal monitor mixer on a mic stand
+  // Personal monitor mixer on a stand: sixteen channel keys, level and tone knobs
   S.define('personalmix', {
     build(g, o, w, h, d) {
       const m = MAT.satin();
       cyl(g, 5.3, 5.5, 0.9, std(0x151515, 0.35, 0.5, { key: 'castBase' }), 0, 0, 0, 40);
       cyl(g, 0.45, 0.45, h - 6, m, 0, 0.9, 0, 12);
+      cyl(g, 0.75, 0.75, 1.4, std(0x101011, 0.55, 0.2, { key: 'tripodGrip' }), 0, h * 0.55, 0, 16);
+      cyl(g, 0.8, 0.8, 1.2, std(0x101011, 0.55, 0.2, { key: 'tripodGrip' }), 0, h - 6.2, 0, 16);
       const head = new T.Group();
-      head.position.set(0, h - 5, 0);
+      head.position.set(0, h - 4.6, 0);
       head.rotation.x = 0.7;
       g.add(head);
-      rbox(head, w, 1.8, d * 0.7, 0.3, std(0x1b1c1e, 0.4, 0.4, { key: 'pmix' }), 0, 0, 0);
-      for (let i = 0; i < 16; i++) cyl(head, 0.3, 0.3, 0.4, std(i % 4 === 0 ? 0xd62a1f : 0x111111, 0.4, 0, { key: 'pbtn' + (i % 4 === 0) }), -w / 2 + 1 + (i % 8) * ((w - 2) / 7), 0.9, -1 + Math.floor(i / 8) * 1.6, 8);
-      cyl(head, 1.2, 1.2, 0.8, std(0x111111, 0.4), w * 0.3, 0.9, d * 0.2, 20);
+      const hd = d * 0.82, top = 0.9;
+      rbox(head, w, 1.8, hd, 0.3, std(0x222327, 0.4, 0.45, { key: 'pmix' }), 0, 0, 0);
+      const X = (i) => -w / 2 + 0.95 + (i % 8) * ((w - 1.9) / 7), Z = (i) => hd * 0.14 + Math.floor(i / 8) * hd * 0.2;
+      paintedPlate(head, w - 0.5, hd - 0.4, 'pmixFace|' + w.toFixed(1) + 'x' + hd.toFixed(1), 48, (c, cw, ch, px) => {
+        c.fillStyle = '#1b1c20';
+        c.fillRect(0, 0, cw, ch);
+        const cx = (x) => (x + (w - 0.5) / 2) * px, cz = (z) => (z + (hd - 0.4) / 2) * px;
+        c.fillStyle = '#e8eaee';
+        c.textAlign = 'center';
+        c.font = `700 ${Math.round(px * 0.34)}px sans-serif`;
+        for (let i = 0; i < 16; i++) c.fillText(String(i + 1), cx(X(i)), cz(Z(i) - hd * 0.075));
+        ['VOL', 'PAN', 'BASS', 'MID', 'TREB'].forEach((t, i) => c.fillText(t, cx(i ? -w * 0.12 + (i - 1) * w * 0.16 : -w * 0.34), cz(-hd * 0.34)));
+        c.fillStyle = '#123456';
+        c.fillRect(cx(-w * 0.2), cz(-hd * 0.12), w * 0.4 * px, hd * 0.12 * px);
+        c.fillStyle = '#9fd0ff';
+        c.fillText('MIX 1', cx(0), cz(-hd * 0.035));
+      }, 0, top + 0.012, 0, { rough: 0.5 });
+      for (let i = 0; i < 16; i++) {
+        const on = i % 5 === 0;
+        rbox(head, (w - 1.9) / 9, 0.24, hd * 0.1, 0.08, on ? std(0x39d268, 0.4, 0, { emissive: 0x1f9b45, emissiveIntensity: 0.7, key: 'pmOn' }) : std(0x3c3f45, 0.6, 0.1, { key: 'pmKey' }), X(i), top + 0.08, Z(i));
+      }
+      const kn = std(0x0e0e10, 0.45, 0.3, { key: 'pmKnob' });
+      cyl(head, 0.85, 0.95, 0.75, kn, -w * 0.34, top, -hd * 0.19, 24);
+      box(head, 0.12, 0.04, 0.6, std(0xf2f2f2, 0.5), -w * 0.34, top + 0.77, -hd * 0.19 - 0.3);
+      for (let i = 0; i < 4; i++) {
+        cyl(head, 0.46, 0.52, 0.55, kn, -w * 0.12 + i * w * 0.16, top, -hd * 0.22, 18);
+        box(head, 0.08, 0.04, 0.34, std(0xf2f2f2, 0.5), -w * 0.12 + i * w * 0.16, top + 0.57, -hd * 0.22 - 0.16);
+      }
     },
   });
 
@@ -439,30 +544,72 @@
         cap.rotation.z = PI / 2;
         return;
       }
-      // rim clamp
-      const cl = rbox(g, 0.7, 0.9, 1.0, 0.15, blk, 0, 0.45, -d * 0.3);
-      cl.castShadow = true;
-      cyl(g, 0.22, 0.22, 0.4, MAT.chrome(), 0.45, 0.45, -d * 0.3, 16).rotation.z = PI / 2;
-      // gooseneck: a ribbed curve up and over
-      const curve = new T.CatmullRomCurve3([new T.Vector3(0, 0.9, -d * 0.3), new T.Vector3(0, 2.9, -d * 0.12), new T.Vector3(0, 3.1, d * 0.12), new T.Vector3(0, 2.6, d * 0.32)]);
-      add(g, new T.TubeGeometry(curve, 40, 0.16, 10, false), std(0x222222, 0.5, 0.6, { key: 'gooseneck' }));
-      // capsule pointing down at the head, with a mesh grille end
+      // two-jaw rim clamp with its thumb screw (the small footprint takes a
+      // smaller clamp and neck)
+      const k = Math.min(1, w / 4.6, d / 4.6);
+      if (k < 1) {
+        const small = new T.Group();
+        small.scale.setScalar(k);
+        g.add(small);
+        g = small;
+        d /= k;
+      }
+      const zc = -d * 0.3;
+      rbox(g, 0.8, 0.28, 1.1, 0.12, blk, 0, 0.14, zc);
+      rbox(g, 0.8, 0.28, 0.9, 0.12, blk, 0, 0.78, zc - 0.05);
+      rbox(g, 0.55, 0.9, 0.3, 0.1, blk, 0, 0.45, zc - 0.55);
+      cyl(g, 0.3, 0.3, 0.22, MAT.chrome(), 0, 0.92, zc + 0.15, 16);
+      cyl(g, 0.1, 0.1, 0.5, MAT.chrome(), 0, 0.5, zc + 0.15, 8);
+      // fine gooseneck up and over to the capsule, and the lead away
+      const neck = new T.CatmullRomCurve3([new T.Vector3(0, 0.9, zc - 0.3), new T.Vector3(0, 2.4, zc + 0.1), new T.Vector3(0, 2.9, d * 0.06), new T.Vector3(0, 2.45, d * 0.22)]);
+      add(g, new T.TubeGeometry(neck, 40, 0.1, 8, false), std(0x222224, 0.4, 0.7, { key: 'gooseneck' }));
+      const lead = new T.CatmullRomCurve3([new T.Vector3(0, 0.5, zc - 0.7), new T.Vector3(0.9, 0.15, zc - 0.9), new T.Vector3(1.6, 0.1, zc + 0.6), new T.Vector3(1.1, 0.1, zc + 1.6)]);
+      add(g, new T.TubeGeometry(lead, 30, 0.07, 6, false), std(0x111111, 0.6, 0, { key: 'cableBlk' }));
       const cap = new T.Group();
-      cap.position.set(0, 2.6, d * 0.32);
-      cap.rotation.x = 1.15;
+      cap.position.set(0, 2.45, d * 0.22);
+      cap.rotation.x = 1.0;
       g.add(cap);
-      add(cap, new T.CylinderGeometry(0.45, 0.36, 3.0, 28), blk, 0, -1.5, 0);
-      add(cap, new T.CylinderGeometry(0.45, 0.45, 0.8, 28), std(0x8a8a8a, 0.4, 0.7, { key: 'smGrille' }), 0, -3.4, 0);
+      add(cap, new T.CylinderGeometry(0.2, 0.2, 0.7, 18), blk, 0, -0.35, 0);
+      add(cap, new T.CapsuleGeometry(0.36, 0.55, 6, 18), std(0x17181a, 0.95, 0, { key: 'foam', map: S.util.tex('coated') }), 0, -1.0, 0);
     },
   });
 
-  // Large-diaphragm condenser in a spider shock mount (on a boom stand or on its own)
+  // Large-diaphragm condenser (U87 style, no maker marks) in a spider shock mount
   function ldc(g) {
-    const body = add(g, new T.CylinderGeometry(1.1, 1.1, 5.5, 24), std(0xb9bcbf, 0.3, 0.85, { key: 'ldcBody' }), 0, 0, 0);
-    const head = add(g, new T.SphereGeometry(1.15, 24, 16), std(0xcfd2d5, 0.45, 0.9, { key: 'ldcGrille' }), 0, 2.9, 0);
-    head.scale.y = 1.35;
-    torus(g, 2.2, 0.15, std(0x111111, 0.5), 0, -0.8, 0, PI / 2);
-    torus(g, 2.2, 0.15, std(0x111111, 0.5), 0, 1.4, 0, PI / 2);
+    const nickel = std(0xc3c5c6, 0.34, 0.86, { key: 'ldcBody' });
+    const flat = (m, z = 0.84) => {
+      m.scale.z = z;
+      return m;
+    };
+    const body = flat(add(g, new T.LatheGeometry([[0.001, -2.9], [0.55, -2.9], [0.66, -2.68], [0.98, -1.75], [1.12, -0.6], [1.15, 1.3], [0.001, 1.3]].map(([r, y]) => new T.Vector2(r, y)), 36), nickel, 0, 0, 0));
+    // the flattened mesh basket with its seam and the band round the bottom
+    flat(add(g, new T.LatheGeometry([[0.001, 1.3], [1.12, 1.3], [1.15, 1.55], [1.12, 3.45], [0.99, 3.95], [0.7, 4.2], [0.001, 4.28]].map(([r, y]) => new T.Vector2(r, y)), 36), S.micMesh ? S.micMesh() : std(0x9ea2a8, 0.45, 0.8, { key: 'ldcGrille' }), 0, 0, 0), 0.82);
+    const band = add(g, new T.TorusGeometry(1.15, 0.08, 8, 40), nickel, 0, 1.33, 0);
+    band.rotation.x = PI / 2;
+    band.scale.y = 0.84;
+    const seam = add(g, new T.BoxGeometry(0.07, 2.9, 0.07), nickel, 1.12, 2.7, 0);
+    seam.rotation.z = 0.02;
+    add(g, seam.geometry.clone(), nickel, -1.12, 2.7, 0).rotation.z = -0.02;
+    // pattern switch on the front
+    box(g, 0.34, 0.5, 0.08, std(0x1b1c1e, 0.5, 0.3, { key: 'ldcSwitch' }), 0, 0.55, 0.97);
+    // the spider: two rings, four posts and the elastics to an inner cradle
+    const frame = std(0x1b1c1e, 0.35, 0.7, { key: 'ldcMount' }), cord = std(0x111113, 0.7, 0.1, { key: 'ldcCord' });
+    const R = 2.15;
+    [-2.2, 0.35].forEach((y) => torus(g, R, 0.13, frame, 0, y, 0, PI / 2));
+    torus(g, 1.3, 0.11, frame, 0, -0.95, 0, PI / 2);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * PI * 2 + PI / 4;
+      rod(g, [Math.cos(a) * R, -2.2, Math.sin(a) * R], [Math.cos(a) * R, 0.35, Math.sin(a) * R], 0.11, frame, 8);
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * PI * 2, b = ((i + 0.5) / 8) * PI * 2;
+      const inner = [Math.cos(b) * 1.3, -0.95, Math.sin(b) * 1.3];
+      rod(g, [Math.cos(a) * R, 0.35, Math.sin(a) * R], inner, 0.05, cord, 5);
+      rod(g, inner, [Math.cos(a + PI / 4) * R, -2.2, Math.sin(a + PI / 4) * R], 0.05, cord, 5);
+    }
+    // swivel joint at the back of the mount
+    rod(g, [0, 0.35, -R], [0, 0.9, -R - 0.55], 0.16, frame, 8);
+    sphere(g, 0.3, frame, 0, 0.9, -R - 0.55, 12);
     return body;
   }
   S.ldcPart = () => {
@@ -485,29 +632,6 @@
   });
 
   // Music stand: tripod base, desk tilted toward the player at -z
-  // Column PA: slim column on a sub base, or a speaker on a pole over a sub
-  S.define('columnpa', {
-    build(g, o, w, h, d) {
-      const body = std(o.white ? 0xe9e9e6 : 0x1c1c1d, 0.5, 0.15, { key: 'colpa' + !!o.white });
-      const sub = Math.min(26, h * 0.32);
-      if (o.pole) {
-        // sub, pole, two-way top
-        boxB(g, w, sub, d, body, 0, 0, 0);
-        plane(g, w - 1.4, sub - 1.4, std(0x2a2a2c, 0.7, 0.4, { map: S.util.tex('perf'), key: 'colgr' }), 0, sub / 2, d / 2 + 0.05);
-        cyl(g, 0.7, 0.7, h - sub - 22, MAT.satin(), 0, sub, 0, 12);
-        const tw = w * 0.65, td = d * 0.6;
-        boxB(g, tw, 22, td, body, 0, h - 22, 0);
-        plane(g, tw - 1.2, 21, std(0x2a2a2c, 0.7, 0.4, { map: S.util.tex('perf'), key: 'colgr' }), 0, h - 11, td / 2 + 0.05);
-        return;
-      }
-      boxB(g, w, sub, d, body, 0, 0, 0);
-      plane(g, w - 1.4, sub - 4, std(0x2a2a2c, 0.7, 0.4, { map: S.util.tex('perf'), key: 'colgr' }), 0, sub / 2 + 1, d / 2 + 0.05);
-      const cw = Math.min(w * 0.42, 5), cd = Math.min(d * 0.45, 5.5);
-      rbox(g, cw, h - sub - 1, cd, 0.8, body, 0, sub + (h - sub) / 2, -d * 0.05);
-      plane(g, cw - 0.8, h - sub - 3, std(0x2a2a2c, 0.7, 0.4, { map: S.util.tex('perf'), key: 'colgr' }), 0, sub + (h - sub) / 2, -d * 0.05 + cd / 2 + 0.03);
-    },
-  });
-
   // Drum fill: a sub with a two-way box on top
   S.define('drumfill', {
     build(g, o, w, h, d) {

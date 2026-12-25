@@ -597,7 +597,8 @@
   });
   /* ---- lighting and rigging (js/models/lighting.js) ---- */
   // blinders and the fog machine take truer footprints; saved plots are refitted on load
-  [['blinder-2', 18, 10, 11], ['blinder-4', 18, 15, 18], ['fogger', 10, 22, 10]].forEach(([id, w, d, h]) => {
+  // (and a speaker stand's legs spread about 3 ft, so it takes that footprint)
+  [['blinder-2', 18, 10, 11], ['blinder-4', 18, 15, 18], ['fogger', 10, 22, 10], ['g-speaker-on-stand', 38, 42, 84]].forEach(([id, w, d, h]) => {
     const def = byId[id];
     if (!def) return;
     def.was = [def.w, def.d, def.h];
