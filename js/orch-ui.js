@@ -81,7 +81,6 @@
       <div class="row"><label class="fld"><span class="lbl">Stage boxes</span><select data-opt="boxSize" ${off ? 'disabled' : ''}>${opt([[0, 'None'], [8, '8-way'], [12, '12-way'], [16, '16-way']], o.boxSize)}</select></label>
       <label class="fld"><span class="lbl">Y-split</span><select data-opt="split" ${off ? 'disabled' : ''}>${opt(SPLIT_NAMES, o.split)}</select></label></div>
       ${o.split !== 'none' && !off ? `<div class="oc-checks">${DESTS.map((d) => `<label class="check"><input type="checkbox" data-dest="${d}" ${o.splitTo.includes(d) ? 'checked' : ''}/> ${d}</label>`).join('')}</div>` : ''}
-      ${off ? '' : check('local', 'Playback lines at FOH (DX, FX, MFX, track drums, click)', o.local)}
       <p class="muted" style="font-size:12px">${unticked ? '“With microphones” is unticked, so there are no mics or mic stands and only DI lines are patched.' : 'Violins, violas and cellos patch into boxes by the conductor, their cables running out between the desks. The mics, stands and boxes land on the plan and every line goes on the channel list, ready to change. The lines list downloads as a spreadsheet from the Channel list panel.'}</p>`;
   }
 
@@ -105,7 +104,7 @@
       const fit = O.fit(plan.bounds, stage);
       $('ocPreview').innerHTML = O.preview(plan, stage, { boxes });
       const people = O.headcount(cfg.n);
-      const lines = mics.length + (cfg.opt.local && cfg.opt.mics !== 'none' ? O.LOCAL.length : 0);
+      const lines = mics.length;
       const size = (w, d) => `${ctx.fmt(Math.ceil(w / 12) * 12)} × ${ctx.fmt(Math.ceil(d / 12) * 12)}`;
       $('ocSum').innerHTML = [
         cfg.opt.players ? `${people} player${people === 1 ? '' : 's'}${cfg.opt.conductor && cfg.kind !== 'ens' ? ' and a conductor' : ''}` : `${people} place${people === 1 ? '' : 's'}, no people`,

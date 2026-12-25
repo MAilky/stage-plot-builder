@@ -68,7 +68,7 @@
     cond: ['Conductor', 'Conductor', '#333333', 'conductor'],
   };
   // channel list order, the way engineers build one
-  const ORDER = ['vn1', 'vn2', 'vn3', 'va', 'vc', 'db', 'cond', 'fl', 'ob', 'cl', 'bn', 'sax', 'hn', 'syn', 'pf', 'cel', 'hp', 'tpt', 'cnt', 'flug', 'thn', 'bar', 'euph', 'tbn', 'tba', 'perc', 'timp', 'kit', 'gtr', 'bgtr', 'ch', 'solo', 'main', 'local'];
+  const ORDER = ['vn1', 'vn2', 'vn3', 'va', 'vc', 'db', 'cond', 'fl', 'ob', 'cl', 'bn', 'sax', 'hn', 'syn', 'pf', 'cel', 'hp', 'tpt', 'cnt', 'flug', 'thn', 'bar', 'euph', 'tbn', 'tba', 'perc', 'timp', 'kit', 'gtr', 'bgtr', 'ch', 'solo', 'main'];
   const STANDING = { upright: 1, mallets: 1, choir: 1, vocal: 1, conductor: 1 };
   // width and depth a player takes up with their seat and instrument
   const SIZE = { violin: [30, 32], viola: [32, 32], cello: [34, 38], upright: [38, 36], flute: [34, 28], oboe: [26, 30], clarinet: [26, 30], bassoon: [28, 30], sax: [28, 28], horn: [28, 30], trumpet: [26, 36], trombone: [30, 46], tuba: [32, 34], euph: [30, 32], baritone: [30, 32], thorn: [28, 30], mallets: [30, 24], drums: [86, 70], harp: [40, 44], pianist: [28, 32], keys: [54, 36], electric: [42, 32], bass: [50, 34], choir: [22, 18], vocal: [28, 26], conductor: [34, 34] };
@@ -82,7 +82,7 @@
     P('classical', 'Orchestras', 'Classical orchestra', 'orch', { vn1: 8, vn2: 6, va: 4, vc: 4, db: 2, fl: 2, ob: 2, cl: 2, bn: 2, hn: 2, tpt: 2, timp: 2 }),
     P('chamber', 'Orchestras', 'Chamber orchestra', 'orch', { vn1: 6, vn2: 5, va: 4, vc: 3, db: 1, fl: 1, ob: 2, bn: 2, hn: 2 }),
     P('strings', 'Orchestras', 'String orchestra', 'orch', { vn1: 8, vn2: 7, va: 5, vc: 4, db: 2 }),
-    P('film', 'Orchestras', 'Film concert orchestra', 'orch', { vn1: 10, vn2: 8, va: 6, vc: 6, db: 4, fl: 3, ob: 3, cl: 3, bn: 3, hn: 4, tpt: 3, tbn: 3, tba: 1, timp: 4, perc: 4, kit: 1, pf: 1, cel: 1, syn: 1 }, { brass: 'side', local: true }),
+    P('film', 'Orchestras', 'Film concert orchestra', 'orch', { vn1: 10, vn2: 8, va: 6, vc: 6, db: 4, fl: 3, ob: 3, cl: 3, bn: 3, hn: 4, tpt: 3, tbn: 3, tba: 1, timp: 4, perc: 4, kit: 1, pf: 1, cel: 1, syn: 1 }, { brass: 'side' }),
     P('show', 'Orchestras', 'Show orchestra', 'orch', { vn1: 10, vn2: 8, va: 6, vc: 4, db: 2, fl: 2, ob: 2, cl: 2, bn: 2, hn: 4, tpt: 3, tbn: 3, tba: 1, timp: 2, perc: 2, kit: 1, hp: 1, pf: 1, cel: 1, syn: 1, gtr: 1 }, { brass: 'side' }),
     P('pops', 'Orchestras', 'Pops orchestra with band', 'orch', { vn1: 8, vn2: 6, va: 4, vc: 4, db: 1, fl: 1, ob: 1, cl: 2, bn: 1, hn: 2, tpt: 3, tbn: 3, perc: 1, kit: 1, syn: 1, gtr: 1, bgtr: 1 }, { brass: 'side' }),
     P('pit', 'Orchestras', 'Theatre pit orchestra', 'orch', { vn1: 2, vn2: 1, va: 1, vc: 1, fl: 1, cl: 1, sax: 1, hn: 1, tpt: 2, tbn: 1, perc: 1, kit: 1, syn: 2, gtr: 1, bgtr: 1 }, { brass: 'side', risers: false }),
@@ -103,7 +103,7 @@
     conductor: true, order: 'standard', brass: 'behind',
     players: true, chairs: true, stands: true, lamps: false, labels: true, colours: true,
     risers: true, ht: { ww: 12, br1: 12, br2: 24, perc: 24, choir: 8 },
-    withMics: true, mics: 'close', boxSize: 12, split: 'none', splitTo: ['Front of house', 'Monitors'], local: false, hotspot: true,
+    withMics: true, mics: 'close', boxSize: 12, split: 'none', splitTo: ['Front of house', 'Monitors'], hotspot: true,
   };
 
   // the config a preset gives, ready to edit
@@ -1070,9 +1070,6 @@
     return (cfg.opt || {}).withMics === false ? out.filter((m) => m.di) : out;
   }
 
-  // lines that come from the FOH desk itself for a film show
-  const LOCAL = ['DX L', 'DX R', 'FX L', 'FX R', 'MFX L', 'MFX R', 'Track Drums L', 'Track Drums R', 'Click'];
-
   /* ------------------------------------------------------------ patching */
 
   const BOX_COLOURS = ['#8b5a2b', '#d0312d', '#f07f1d', '#ffd21f', '#2e9e4f', '#1d8fd8', '#7d4cc2', '#8a8f96', '#d8d4cc', '#2a2a2e'];
@@ -1288,8 +1285,8 @@
   /*
    * The lines list as sheets for SP.xlsxWrite, laid out like an engineer's:
    * a sheet to a rack (Ch, Patch, Desc, Mic, Stand and the mic and stand
-   * totals), the desk's local inputs, the outputs and a pull list.
-   * rows: [{ name, mic, stand, rack, patch, colour, local }] in channel order;
+   * totals), the outputs and a pull list.
+   * rows: [{ name, mic, stand, rack, patch, colour }] in channel order;
    * outputs: [{ desc, patch }]; extras: [[item, quantity]]
    */
   function lineSheets(title, rows, outputs = [], extras = []) {
@@ -1297,10 +1294,9 @@
     const head = (v) => ({ v, b: true, box: true });
     const cell = (v, x = {}) => ({ v: v === undefined ? '' : v, ...B, ...x });
     const top = (rack) => [[{ v: 'Show', b: true }, title], [{ v: 'FOH Desk:', b: true }, null, rack ? 'Rack ' + rack : ''], [{ v: 'ID:', b: true }]];
-    const stageRows = rows.filter((r) => !r.local);
-    const racks = [...new Set(stageRows.map((r) => r.rack || 'A'))].sort();
+    const racks = [...new Set(rows.map((r) => r.rack || 'A'))].sort();
     const sheets = racks.map((rack) => {
-      const list = stageRows.filter((r) => (r.rack || 'A') === rack);
+      const list = rows.filter((r) => (r.rack || 'A') === rack);
       const mics = tally(list.map((r) => r.mic));
       const stands = tally(list.map((r) => r.stand));
       const n = Math.max(list.length, mics.length, stands.length);
@@ -1325,14 +1321,6 @@
         rows: [...top(rack), ['Ch', 'Patch', 'Desc', 'Mic', 'Stand', 'Mic Totals', '', 'Stand Totals', ''].map(head), ...body],
       };
     });
-    const local = rows.filter((r) => r.local);
-    if (local.length) {
-      sheets.push({
-        name: 'Local Inputs',
-        widths: [6, 22, 14],
-        rows: [...top(''), ['Ch', 'Desc', 'Location'].map(head), ...local.map((r, i) => [cell(i + 1, { align: 'center' }), cell(r.name), cell('FOH')])],
-      });
-    }
     if (outputs.length) {
       const cards = [];
       for (let i = 0; i < Math.ceil(outputs.length / 8); i++) cards.push(i < 4 ? `Analogue ${i + 1}` : `AES ${i - 3}`);
@@ -1347,7 +1335,7 @@
       });
       sheets.push({ name: 'Outputs', widths: [13, 8, 9, 30], rows: [...top('A'), ['Card', 'Output', 'Patch', 'Desc'].map(head), ...body], merges });
     }
-    const pull = [...tally(stageRows.map((r) => r.mic)).map(([k, q]) => [k, q]), ...tally(stageRows.map((r) => r.stand)).map(([k, q]) => [k + ' stand', q]), ...extras];
+    const pull = [...tally(rows.map((r) => r.mic)).map(([k, q]) => [k, q]), ...tally(rows.map((r) => r.stand)).map(([k, q]) => [k + ' stand', q]), ...extras];
     if (pull.length) sheets.push({ name: 'Pull list', widths: [32, 8], rows: [['Item', 'Qty'].map(head), ...pull.map(([k, q]) => [cell(k), cell(q, { align: 'center' })])] });
     return sheets;
   }
@@ -1470,7 +1458,7 @@
   }
 
   SP.orch = {
-    SEC, ORDER, PRESETS, DEFAULTS, ORDERS, STAND, HEAD, LOCAL, BOX_COLOURS, SIZE,
+    SEC, ORDER, PRESETS, DEFAULTS, ORDERS, STAND, HEAD, BOX_COLOURS, SIZE,
     fromPreset, parseLine, formatLine, headcount, layout, fit, lookFor, mics, patch, labels, preview, lineSheets, tally,
     faceTo, off, fwd, rgt,
   };

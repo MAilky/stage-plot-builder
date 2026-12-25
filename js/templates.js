@@ -69,7 +69,7 @@
     {
       id: 'realrock',
       name: 'Rock band full setup',
-      desc: 'Drum and keys risers, amps, side fills, flown PA, sub stacks and a monitor world.',
+      desc: 'Drum and keys risers, amps, side fills, flown PA, sub stacks, monitor and lighting worlds.',
       stage: { w: 36, d: 26 },
       build(add) {
         add('rl-drum-riser-skirt', 18, 6);
@@ -91,30 +91,35 @@
         add('ac-quad', 12, 7.6);
         add('ac-quad', 24, 7.6);
         add('ac-quad', 27.2, 7.6);
-        add.player('p-guitar', 'rl-lespaul', 10, 15.8, { label: 'Gtr / BV' });
-        add('pedalboard-l', 9.3, 17.4, { showLabel: false });
-        add('rl-km210', 10.6, 18.4, { label: 'Gtr / BV' });
-        add('p-vocal', 18, 17, { label: 'Lead vocal' });
-        add('rl-km260', 17.8, 17.6, { label: 'Lead vox' });
-        add.player('p-bass', 'rl-pbass', 26, 15.8, { label: 'Bass / BV' });
-        add('pedalboard-m', 26.7, 17.4, { showLabel: false });
-        add('rl-km210', 25.4, 18.4, { label: 'Bass / BV' });
+        // front line: pedalboard, then the mic stand, three across (Mike's layout, 25 Dec)
+        add.player('p-guitar', 'rl-lespaul', 10, 17.8, { label: 'Gtr / BV' }, 15.8);
+        add('pedalboard-l', 10, 19, { showLabel: false });
+        add('rl-km210', 10, 20.5, { label: 'Gtr / BV' });
+        add('p-vocal', 18, 19.9, { label: 'Lead vocal' });
+        add('rl-km260', 18, 20.5, { label: 'Lead vox' });
+        add.player('p-bass', 'rl-pbass', 26, 17.8, { label: 'Bass / BV' }, 15.8);
+        add('pedalboard-m', 26, 19, { showLabel: false });
+        add('rl-km210', 26, 20.5, { label: 'Bass / BV' });
         add('rl-db-m2', 10, 23.2);
         add('rl-db-m2', 16.5, 23.2);
         add('rl-db-m2', 19.5, 23.2);
         add('rl-db-m2', 26, 23.2);
-        // side fills: two ARCS II on two KS28s each side, pointing across the stage
-        add('rl-sidefill-arcs', 1.8, 15, { rot: 270, label: 'Side fill' });
-        add('rl-sidefill-arcs', 34.2, 15, { rot: 90, label: 'Side fill' });
-        add('rl-kara-flown', -3.5, 24.5, { label: 'PA L' });
-        add('rl-kara-flown', 39.5, 24.5, { label: 'PA R' });
-        add('rl-substack', -3.5, 27.8, { label: 'Subs L' });
-        add('rl-substack', 39.5, 27.8, { label: 'Subs R' });
-        // monitor world, downstage left
-        add.world('monitor', 44, 17, 11, 10);
-        add('rl-sd12', 42.8, 17, { rot: 270, label: 'Monitors' });
-        add('p-crew', 45.7, 17, { rot: 90, label: 'Monitor eng', showLabel: false });
-        add('rl-rack12-double', 46.8, 20.4, { label: 'Mon rack' });
+        // side fills in the front corners: two ARCS II on two KS28s, pointing across
+        add('rl-sidefill-arcs', 1, 23.5, { rot: 270, label: 'Side fill' });
+        add('rl-sidefill-arcs', 35, 23.5, { rot: 90, label: 'Side fill' });
+        // the PA flies over its sub stacks
+        add('rl-kara-flown', -3.5, 27.6, { label: 'PA L' });
+        add('rl-kara-flown', 39.5, 27.6, { label: 'PA R' });
+        add('rl-substack', -3.5, 27.6, { label: 'Subs L' });
+        add('rl-substack', 39.5, 27.6, { label: 'Subs R' });
+        // black cloth upstage
+        add.drape({ mat: 'black' });
+        // monitor world downstage left, lighting world downstage right
+        add.world('monitor', 41.5, 21, 11, 10);
+        add.world('lighting', -4, 20, 8, 12);
+        add('rl-sd12', 38.5, 21.5, { rot: 270, label: 'Monitors' });
+        add('p-crew', 41.5, 22, { rot: 90, label: 'Monitor eng', showLabel: false });
+        add('rl-rack12-double', 45.5, 21.5, { rot: 90, label: 'Mon rack' });
         add('ac-quad', 41.2, 20.6);
       },
     },
@@ -141,14 +146,16 @@
       desc: 'DJ riser with players, mixer and big side fills.',
       stage: { w: 24, d: 16 },
       build(add) {
-        add('riser-8x8', 12, 8);
-        add('dj-table', 12, 8.6, { showLabel: false });
-        sideBySide(add, ['rl-cdj3000', 'rl-djm-a9', 'rl-cdj3000'], 12, 8.6);
+        // Mike's layout (25 Dec): the booth at the front edge of the riser
+        add('riser-8x8', 12, 6);
+        add('dj-table', 12, 8.5, { showLabel: false });
+        sideBySide(add, ['rl-cdj3000', 'rl-djm-a9', 'rl-cdj3000'], 12, 8.5);
         add('p-dj', 12, 6.7);
-        // side fills: the "Texas headphones", two SB18s with three Kara arced at the DJ
-        add('rl-dj-texas', 9.2, 5.6, { rot: front(9.2, 5.6, 12, 6.8), label: 'DJ fill' });
-        add('rl-dj-texas', 14.8, 5.6, { rot: front(14.8, 5.6, 12, 6.8), label: 'DJ fill' });
-        add('ac-quad', 14.2, 4.4);
+        // side fills: the "Texas headphones", two SB18s with three Kara arced at
+        // the DJ, tight against each side of the riser
+        add('rl-dj-texas', 7, 6.5, { rot: 270, label: 'DJ fill' });
+        add('rl-dj-texas', 17, 6.5, { rot: 90, label: 'DJ fill' });
+        add('ac-quad', 14.2, 2.4);
       },
     },
     {

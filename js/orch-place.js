@@ -270,7 +270,6 @@
           ...(run ? { run } : {}),
         });
       });
-      if (o.local) O.LOCAL.forEach((name) => state.channels.push({ id: app.uid('c'), itemId: null, name, mic: '', stand: '', notes: '', group: 'FOH local', orch: oid, local: true }));
 
       // the Y split: a patch bay in the rack, or just the count of Y leads
       const dests = (o.splitTo || []).length;
@@ -359,7 +358,7 @@
         const r = patchOf.get(c.id);
         const box = r && r.box;
         const patch = box ? box.name + (/^[A-Z]{1,2}$/.test(box.name) ? '' : '-') + r.patch : '';
-        return { name: c.name, mic: c.mic, stand: c.stand, patch, colour: box && box.colour ? box.colour : c.colour || '', rack: c.rack || 'A', local: !!c.local };
+        return { name: c.name, mic: c.mic, stand: c.stand, patch, colour: box && box.colour ? box.colour : c.colour || '', rack: c.rack || 'A' };
       });
     }
 

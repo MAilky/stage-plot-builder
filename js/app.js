@@ -4177,6 +4177,9 @@
       delete state.eng.mainVia;
       if (!state.items.some((i) => i.patch)) makeItem('patch-split', old.x, old.y);
     }
+    // the orchestra builder used to add one show's desk lines; drop the ones
+    // nobody has written a note on
+    state.channels = (state.channels || []).filter((c) => !(c.local && !c.notes && /^((DX|FX|MFX|Track Drums) [LR]|Click)$/.test(c.name)));
     // set-up drum kits are drawn real size, so a saved one takes the current kit's footprint
     state.items.forEach((it) => {
       const def = getDef(it.ref);
@@ -4248,10 +4251,11 @@
       if (extra.label) state.mixes.forEach((m) => m.itemId === it.id && (m.name = extra.label));
       return it;
     };
-    // a guitarist or bassist; without performers the instrument waits on its stand
-    add.player = (ref, instrument, x, y, extra) => {
+    // a guitarist or bassist; without performers the instrument waits on its
+    // stand, at standY if the player would stand somewhere else
+    add.player = (ref, instrument, x, y, extra, standY = y) => {
       if (people) return add(ref, x, y, extra);
-      const it = add(instrument, x, y, { label: getDef(ref).mo.inst === 'bass' ? 'Bass' : 'Guitar' });
+      const it = add(instrument, x, standY, { label: getDef(ref).mo.inst === 'bass' ? 'Bass' : 'Guitar' });
       state.channels = state.channels.filter((c) => c.itemId !== it.id);
       return it;
     };
