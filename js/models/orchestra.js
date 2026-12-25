@@ -379,6 +379,7 @@
   });
 
   S.define('small', {
+    frame: 'model', // a triangle or cowbell stand is wider than its footprint: draw it whole
     build(g, o, w, h, d) {
       const kind = o.kind || 'harmonica';
       if (kind === 'harmonica') {

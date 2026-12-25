@@ -8,7 +8,8 @@
  * a performer, or their instrument on its stand when performers are off.
  * `add.holds(instrument, ...)` puts an instrument in a player's hands.
  * `add.world`, `add.drape` and `add.rig` set off-stage areas, the backdrop and
- * lighting trusses.
+ * lighting trusses. `add.box(channels, x, y)` adds an Audio I/O stage box and
+ * `add.spare` places kit that isn't patched or labelled.
  * Vocal mic stands reach the singer's mouth by themselves (js/app.js).
  */
 (function () {
@@ -47,7 +48,7 @@
         add('cab-412', 7, 7.5, { label: 'Gtr amp' });
         add('bass-810', 25, 7.5, { label: 'Bass amp' });
         // power and stage boxes behind the drum riser and the amps
-        add('stagebox-16', 14, 1, { label: 'Stage box' });
+        add.box(16, 14, 1);
         add('ac-quad', 17.5, 1);
         add('ac-quad', 7, 6);
         add('ac-quad', 25, 6);
@@ -86,7 +87,7 @@
         add('rl-lespaul', 9.8, 9.3, { label: 'Spare gtr' });
         add('rl-pbass', 29.8, 9.3, { label: 'Spare bass' });
         // power and stage boxes behind the drum riser and the amps
-        add('stagebox-32', 16.5, 1, { label: 'Stage box' });
+        add.box(32, 16.5, 1);
         add('ac-quad', 19.5, 1);
         add('ac-quad', 12, 7.6);
         add('ac-quad', 24, 7.6);
@@ -169,7 +170,7 @@
         add('shield-5', 18, 7.9, { showLabel: false });
         add.keys(add('kb-88', 5.5, 13.5, { label: 'Keys', rot: 180 }));
         add('combo-212', 28, 8, { label: 'Gtr amp' });
-        add('stagebox-16', 17, 0.8, { label: 'Stage box' });
+        add.box(16, 17, 0.8);
         add('ac-quad', 20.5, 0.8);
         add('ac-quad', 28, 6.8);
         add.player('p-guitar', 'rl-lespaul', 30, 14.5);
@@ -222,9 +223,9 @@
         add('rl-svt-rig', 41.6, 14, { label: 'Bass amp' });
         add('rl-pbass', 44, 14.2, { label: 'Spare bass' });
         // power and stage boxes behind the risers
-        add('stagebox-32', 28, 4, { label: 'Stage box' });
+        add.box(32, 28, 4);
         add('distro', 32.5, 4);
-        add('stagebox-8', 11, 5.8);
+        add.box(8, 11, 5.8);
         add('ac-quad', 19.5, 11.2);
         add('ac-quad', 34.5, 4.5);
         add('ac-quad', 41, 11.2);
@@ -250,15 +251,16 @@
           add('rl-ks28', x, 43.6, { showLabel: i === 0, label: 'Subs' });
         }
         [16, 25, 35, 44].forEach((x) => add('rl-frontfill', x, 39.5, { showLabel: false }));
-        // backstage: the next act's backline waiting on rolling risers
+        // backstage: the next act's backline waiting on rolling risers, not patched
+        add('text', 30, -16.2, { o: { text: 'Next band, set up and waiting' }, w: 22, d: 1.6 });
         deck(16, -10, 8, 8, 'Next band');
-        add('rl-halfstack', 14.5, -10.6);
-        add('rl-svt-rig', 17.6, -10.6);
+        add.spare('rl-halfstack', 14.5, -10.6);
+        add.spare('rl-svt-rig', 17.6, -10.6);
         deck(30, -10, 8, 8, 'Next band drums');
-        add('rl-kit-sonor', 30, -10, { showLabel: false });
+        add.spare('rl-kit-sonor', 30, -10);
         deck(44, -10, 8, 8, 'Next band keys');
-        add('rl-nord-stage-88', 44, -9.5, { rot: 180 });
-        add('rl-twin', 44, -12);
+        add.spare('rl-nord-stage-88', 44, -9.5, { rot: 180 });
+        add.spare('rl-twin', 44, -12);
         add('rl-rack12-double', -12, 4, { label: 'Cases' });
         add('distro', -15, 9);
         // monitor world: desks one behind another, facing the stage

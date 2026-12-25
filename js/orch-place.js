@@ -221,7 +221,8 @@
         e.boxes.push(box);
         return box.id;
       });
-      if (boxes.length) e.show = true;
+      // an orchestra's lines fan out between the desks, so its runs show
+      if (boxes.length) { e.show = true; e.runs = true; }
 
       const standFor = (m, spot, i) => {
         const s = O.STAND[String(m.stand).replace(/\s*x\d+$/i, '')];

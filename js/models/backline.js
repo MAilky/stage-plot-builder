@@ -508,6 +508,8 @@
         rod(g, [sx * (w / 2 + 0.6), h * 0.3, d * 0.25], [sx * (w / 2 + 0.6), h * 0.7, d * 0.25], 0.3, MAT.chrome());
       });
       cyl(g, 1, 1, 2, std(0x111111, 0.6), 0, h / 2, -d / 2 - 1).rotation.x = PI / 2; // multicore tail
+      // the box colour from Audio I/O, as a tape band on top
+      if (o.stripe) boxB(g, w - 1.5, 0.2, 2.2, std(new T.Color(o.stripe).getHex(), 0.6, 0, { key: 'sbTape|' + o.stripe }), 0, h, d / 4);
     },
   });
 
@@ -655,6 +657,7 @@
 
   // Clip-on instrument mic (small capsule on a gooseneck from a rim clamp) or a headset mic.
   S.define('smallmic', {
+    frame: 'model', // the headset boom reaches past the footprint: draw it whole
     build(g, o, w, h, d) {
       const blk = std(0x161616, 0.45, 0.3, { key: 'smBlk' });
       if (o.headset) {

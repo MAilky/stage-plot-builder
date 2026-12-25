@@ -171,6 +171,11 @@ button.ghost:hover { background: var(--accent-soft); border-color: transparent; 
 .help-pop[hidden] { display: none; }
 .help-pop p { margin: 0 14px 10px; }
 .help-pop .keys { color: var(--muted); font-size: 12px; }
+.help-pop { max-width: calc(100% - 28px); max-height: calc(100% - 32px); overflow-y: auto; }
+.help-body { display: flex; flex-direction: column; }
+.help-pop .help-h { font-weight: 700; margin-bottom: 4px; }
+/* touch screens read their own part first */
+@media (pointer: coarse) { .help-touch { order: -1; } }
 
 /* Panel content */
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
@@ -211,6 +216,21 @@ table.list td.act button { padding: 0 4px; border: 0; background: none; color: v
 table.list td.act button:hover { color: var(--ink); }
 table.list tr.hl td { background: var(--accent-soft); }
 .src { font-size: 11px; color: var(--muted); display: block; padding-left: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
+/* input list: source, mic and stand on one line, what it is and the arrows below,
+   so nothing is squeezed (the Mic and Stand boxes used to be cut off) */
+table.ch-list, .ch-list thead, .ch-list tbody { display: block; }
+.ch-list tr { display: grid; grid-template-columns: 22px minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+table.ch-list th, table.ch-list td { border-bottom: 0; min-width: 0; }
+.ch-list tr { border-bottom: 1px solid #ececef; }
+.ch-list thead tr { border-bottom-color: var(--line); }
+table.ch-list td input { width: 100%; padding: 3px; font-size: 11.5px; }
+.ch-list td.num { grid-row: 1 / span 2; }
+.ch-list td.meta { grid-column: 2 / span 2; grid-row: 2; display: flex; align-items: center; gap: 4px; }
+.ch-list td.meta .src { max-width: none; min-width: 0; padding-left: 3px; }
+.ch-list td.meta .ch-grp { margin-left: 2px; flex: none; }
+table.ch-list td.act { grid-column: 4; grid-row: 2; justify-self: end; width: auto; }
+.ch-list tr.hl td { background: transparent; }
+.ch-list tr.hl { background: var(--accent-soft); }
 
 .logo-prev { max-width: 100%; max-height: 80px; display: block; margin: 6px 0; border: 1px solid var(--line); border-radius: 6px; }
 
@@ -316,6 +336,23 @@ select[data-chbox] { min-width: 5.2em; }
   }
   .workbench.bar-hidden .edge-tab { display: block; }
   .inspector { max-width: calc(100vw - 24px); }
+  /* the floating toolbar must never cover the side panel: put it away while the
+     panel is open, and keep it clear of the icon rail when only that shows */
+  .workbench:not(.bar-hidden):not(.drawer-closed) .dock { display: none; }
+  .workbench:not(.bar-hidden).drawer-closed .dock { left: calc(50% + 38px); }
+  .dock .zoom-label { display: none; }
+}
+/* narrow phones pinch to zoom, so only Fit stays beside undo and Plan / 3D */
+@media (max-width: 420px) { .dock #btnZoomOut, .dock #btnZoomIn { display: none; } }
+/* short windows: smaller icons so About is never cut off the bottom of the rail */
+@media (max-height: 720px) {
+  .rail { padding: 4px 6px; gap: 2px; }
+  .rail button { padding: 5px 2px 4px; font-size: 10px; gap: 2px; }
+  .rail button svg { width: 20px; height: 20px; }
+}
+@media (max-height: 560px) {
+  .rail { overflow-y: auto; }
+  .rail .import-pop { position: fixed; left: 86px; bottom: 12px; }
 }
 #canvas, #canvas * { touch-action: none; }
 

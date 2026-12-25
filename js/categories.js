@@ -20,6 +20,40 @@
   };
   // the DJ ones are second copies of the drawn units (25 Dec)
   const HIDE = new Set(['pulpit', 'altar', 'choir-3', 'font', 'rl-turntable', 'g-turntable-direct-drive', 'g-cd-media-player-cdj-style', 'g-dj-mixer-2-4-ch', 'g-dj-setup-3-styles']);
+  // Old second copies, taken off the lists on 25 Dec (Mike). Each has a newer item beside it.
+  // They stay defined, so saved plots and templates that use them still open.
+  const OLD_COPIES = new Set([
+    'g-kick-drum', 'g-snare', 'g-rack-tom-1', 'g-rack-tom-2', 'g-floor-tom', 'g-hi-hat', 'g-crash-cymbal', 'g-ride-cymbal', 'g-drum-mat-rug',
+    'full-stack', 'half-stack', 'g-guitar-half-stack-head-4x12', 'g-guitar-combo-amp-uk-style', 'g-guitar-combo-amp-us-style', 'g-bass-cab-8x10-vertical',
+    'g-marimba', 'vibes', 'g-tubular-bells-chimes', 'g-timpani-single-sizes-1-4', 'g-harp', 'g-upright-double-bass',
+    'g-cajon', 'g-conga-double', 'congas-2', 'congas-3', 'g-gong',
+    'gtr-electric-2', 'g-electric-bass', 'g-twelve-string-guitar', 'g-pedalboard', 'g-guitar-stand-single', 'g-guitar-rack-multi', 'g-guitar-on-stand-single-double-triple-rack',
+    'g-baby-grand', 'g-grand-piano-concert', 'g-rotary-speaker-cabinet', 'g-key-stand-single', 'g-keyboard-on-single-stand', 'g-piano-bench', 'g-tonewheel-organ-console-b3-style',
+    'mic-boom', 'mic-straight', 'mic-short', 'g-straight-stand-vocal', 'g-boom-center-vocal-dynamic-tripod', 'g-boom-center-instrument',
+    'g-boom-left-instrument', 'g-boom-right-instrument', 'g-boom-left-short', 'g-boom-right-short', 'g-boom-left-vocal', 'g-boom-right-vocal',
+    'g-boom-overhead-drums', 'g-boom-overhead-fiddle', 'g-hand-held-mic-wireless',
+    'g-di-box-mono', 'g-di-box-stereo', 'g-subwoofer-18in', 'g-wedge-monitor', 'g-in-ear-monitors-wireless',
+    'g-truss-square', 'g-cooling-fan', 'g-led-wall', 'g-projection-screen-3-widths', 'g-projector-on-stage',
+    'g-podium-with-without-mic', 'g-table-rectangle', 'g-table-round', 'g-equipment-rack',
+    'g-drum-shield-1-2-3-panels', 'g-wings-left-right', 'g-riser-8x4', 'riser-8x4', 'riser-8x8', 'riser-4x4', 'riser-drum', 'riser-rolling', 'g-stairs', 'stairs-2', 'stairs-3',
+  ]);
+  // Names that promised choices the item does not have, or that a hidden copy said better (25 Dec)
+  const NAMES = {
+    'g-choral-riser-2-3-6-8-sections': 'Choral riser (3 tiers)',
+    'g-legs-3-4-5-6-pairs-grand': 'Wing drape (black leg)',
+    'g-projector-on-truss-1-2-3': 'Projector on truss',
+    'g-big-band-stand-with-without-chair': 'Big band stand',
+    'g-power-drop-120v-2-4-outlet': 'Power drop 120V',
+    'g-power-drop-230v-2-4-outlet': 'Power drop 230V',
+    'g-boom-center-vocal-dynamic-round-base': 'Vocal mic on round-base boom stand',
+    'g-boom-center-vocal-condenser': 'Condenser mic on boom stand',
+    'rl-km260': 'Vocal mic on 260 straight stand (round base)',
+    'kb-bench': 'Piano / keyboard bench',
+    'upright-bass': 'Double bass (upright)',
+    lectern: 'Lectern / podium',
+    bass: 'Bass guitar (electric)',
+    chimes: 'Tubular bells (chimes)',
+  };
   // Sub-sections inside each list, in the order they show (Mike, 23 Dec). First match wins.
   const SUBS = {
     Amplifiers: [[/kb-amp|keyboard/i, 'Keyboard amps'], [/bass|svt/i, 'Bass amps'], [/.*/, 'Guitar amps']],
@@ -103,13 +137,15 @@
       it.sub = hit ? hit[1] : 'Other';
     }
     if (/^(stagebox-|g-stage-box|patch-split)/.test(it.id)) it.noList = true;
+    if (OLD_COPIES.has(it.id)) it.noList = it.old = true;
+    if (NAMES[it.id]) it.name = NAMES[it.id];
     keep.push(it);
   });
   // Tidy-up (22 Dec): the catalogue pass added a second copy of many basics
   // (Violin twice, Chair twice...). Show one of each name; the others still
   // open in saved plots. A real-product item (rl-) wins, then the original.
   const norm = (n) => n.toLowerCase().replace(/×/g, 'x').replace(/[^a-z0-9]+/g, ' ').trim();
-  const rank = (id) => (/^rl-/.test(id) ? 0 : /^g-/.test(id) ? 2 : 1);
+  const rank = (id) => (OLD_COPIES.has(id) ? 3 : /^rl-/.test(id) ? 0 : /^g-/.test(id) ? 2 : 1);
   const best = {};
   keep.forEach((it) => {
     const k = norm(it.name);

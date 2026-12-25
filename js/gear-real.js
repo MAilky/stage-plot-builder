@@ -33,7 +33,7 @@
   ];
 
   C('Staging & Risers');
-  R('litedeck-84', 'LiteDeck riser 8×4 ft (Prolyte), 16" high', 'litedeck', 96, 48, 16, {}, { art: 'riser', free: true, o: {} });
+  R('litedeck-84', 'LiteDeck riser 8×4 ft, 16" high', 'litedeck', 96, 48, 16, {}, { art: 'riser', free: true, o: {} });
   R('litedeck-84-24', 'LiteDeck riser 8×4 ft, 24" high', 'litedeck', 96, 48, 24, {}, { art: 'riser', free: true, o: {} });
   R('litedeck-44', 'LiteDeck riser 4×4 ft', 'litedeck', 48, 48, 16, { unitL: 48 }, { art: 'riser', free: true, o: {} });
   R('drum-riser', 'Drum riser 8×8 ft (2 × LiteDeck 8×4 on legs)', 'litedeck', 96, 96, 20, {}, { art: 'riser', free: true, o: { label: 'DRUMS' } });
@@ -91,10 +91,10 @@
   R('kit-double', 'Drum kit, double pedal, blue (5-pc)', 'drumkit', 84, 72, 60, { toms: 2, finish: 'blue', double: true }, { art: 'drumkit', o: { toms: 2 }, inputs: KIT(2) });
 
   C('Percussion');
-  R('congas', 'Congas pair, 11" + 11¾" (LP Classic style)', 'congas', 26, 14, 30, { n: 2 }, { art: 'congas', o: { n: 2 }, ...IN(['Conga L', 'Dynamic', 'Short boom'], ['Conga H', 'Dynamic', 'Short boom']) });
+  R('congas', 'Congas pair, 11" + 11¾" (Classic style)', 'congas', 26, 14, 30, { n: 2 }, { art: 'congas', o: { n: 2 }, ...IN(['Conga L', 'Dynamic', 'Short boom'], ['Conga H', 'Dynamic', 'Short boom']) });
   R('congas3', 'Congas three, 11" + 11¾" + 12½"', 'congas', 40, 16, 30, { n: 3 }, { art: 'congas', o: { n: 3 }, ...IN(['Congas L', 'Dynamic', 'Short boom'], ['Congas R', 'Dynamic', 'Short boom']) });
   R('bongos', 'Bongos on stand', 'bongos', 16, 18, 30, {}, { art: 'bongos', ...IN(['Bongos', 'Dynamic', 'Short boom']) });
-  R('vibes', 'Vibraphone 3 oct (Musser M55 style)', 'vibes', 56, 30, 34, { oct: 3 }, { art: 'mallets', o: { bars: 37 }, ...IN(['Vibes L', 'Condenser', 'Tall boom'], ['Vibes R', 'Condenser', 'Tall boom']) });
+  R('vibes', 'Vibraphone 3 oct (M55 style)', 'vibes', 56, 30, 34, { oct: 3 }, { art: 'mallets', o: { bars: 37 }, ...IN(['Vibes L', 'Condenser', 'Tall boom'], ['Vibes R', 'Condenser', 'Tall boom']) });
   R('marimba', 'Marimba 5 oct', 'marimba', 102, 40, 36, { oct: 5 }, { art: 'mallets', o: { bars: 61 }, ...IN(['Marimba L', 'Condenser', 'Tall boom'], ['Marimba R', 'Condenser', 'Tall boom']) });
   R('cajon', 'Cajón', 'cajon', 12, 12, 19, {}, { art: 'cajon', ...IN(['Cajón', 'Dynamic', 'Short boom']) });
   R('djembe', 'Djembe', 'djembe', 14, 14, 24, {}, { art: 'djembe', ...IN(['Djembe', 'Dynamic', 'Short boom']) });

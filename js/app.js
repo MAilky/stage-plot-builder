@@ -114,6 +114,7 @@
 
   let saveTimer = null;
   function commit(opts = {}) {
+    autoMixNames();
     undoStack.push(lastSnapshot);
     if (undoStack.length > 150) undoStack.shift();
     redoStack = [];
@@ -293,6 +294,22 @@
     rotateAbout(unlocked.map((i) => ({ it: i, x: i.x, y: i.y, rot: i.rot })), delta, (b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2);
   }
 
+  // Where the size lines go: the width line clear of the drape and video wall
+  // names, the depth line down the side with less beside it, outside any
+  // off-stage area there
+  function dimSpots() {
+    const st = state.stage;
+    const out = [0, 0]; // how far areas beside the deck reach past it, left and right
+    worlds().forEach((w) => {
+      if (w.y + w.d / 2 <= 1 || w.y - w.d / 2 >= st.d - 1) return; // upstage or out front
+      if (w.x - w.w / 2 < -1) out[0] = Math.max(out[0], -(w.x - w.w / 2));
+      if (w.x + w.w / 2 > st.w + 1) out[1] = Math.max(out[1], w.x + w.w / 2 - st.w);
+    });
+    const left = out[0] < out[1];
+    const named = state.set && (state.set.drape || state.set.wall);
+    return { y: named ? -22 : -14, x: left ? -(out[0] + 14) : st.w + out[1] + 14, left };
+  }
+
   function worldBounds(pad = 36) {
     const st = state.stage;
     let b = { x1: 0, y1: 0, x2: st.w, y2: st.d + 30 };
@@ -315,8 +332,10 @@
       b.y2 = Math.max(b.y2, w.y + w.d / 2);
     });
     if (state.settings.showDims) {
-      b.y1 = Math.min(b.y1, -28);
-      b.x2 = Math.max(b.x2, st.w + 28);
+      const d = dimSpots();
+      b.y1 = Math.min(b.y1, d.y - 14);
+      b.x1 = Math.min(b.x1, d.x - 14);
+      b.x2 = Math.max(b.x2, d.x + 14);
     }
     return { x1: b.x1 - pad, y1: b.y1 - pad, x2: b.x2 + pad, y2: b.y2 + pad };
   }
@@ -587,13 +606,16 @@
     const fsz = Math.max(s.labelSize, Math.min(st.w / 40, 14));
     if (!hide.front) out += `<text x="${f(st.w / 2)}" y="${f(st.d + fsz * 1.6)}" font-family="Helvetica, Arial, sans-serif" font-size="${f(fsz)}" font-weight="bold" letter-spacing="${f(fsz * 0.15)}" text-anchor="middle" dominant-baseline="central" fill="#111">FRONT OF STAGE · AUDIENCE</text>`;
     if (s.showDims && !hide.dims) {
-      const y = -14, x = st.w + 14, tk = 4;
+      const { x, y, left } = dimSpots(), tk = 4;
       const dl = (x1, y1, x2, y2) => `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="#555" stroke-width="${f(hair)}"/>`;
       out += dl(0, y, st.w, y) + dl(0, y - tk, 0, y + tk) + dl(st.w, y - tk, st.w, y + tk);
       out += `<rect x="${f(st.w / 2 - 30)}" y="${f(y - 6)}" width="60" height="12" fill="#fff"/>`;
       out += `<text x="${f(st.w / 2)}" y="${f(y)}" font-family="Helvetica, Arial, sans-serif" font-size="8" text-anchor="middle" dominant-baseline="central" fill="#333">${esc(fmtLen(st.w))}</text>`;
+      // set out past an off-stage area: lead lines from the deck's corners to it
+      const edge = left ? 0 : st.w;
+      if (Math.abs(x - edge) > 15) out += [0, st.d].map((v) => `<line x1="${f(edge)}" y1="${f(v)}" x2="${f(x)}" y2="${f(v)}" stroke="#aaa" stroke-width="${f(hair)}" stroke-dasharray="3 3"/>`).join('');
       out += dl(x, 0, x, st.d) + dl(x - tk, 0, x + tk, 0) + dl(x - tk, st.d, x + tk, st.d);
-      out += `<g transform="translate(${f(x)} ${f(st.d / 2)}) rotate(90)"><rect x="-30" y="-6" width="60" height="12" fill="#fff"/><text x="0" y="0" font-family="Helvetica, Arial, sans-serif" font-size="8" text-anchor="middle" dominant-baseline="central" fill="#333">${esc(fmtLen(st.d))}</text></g>`;
+      out += `<g transform="translate(${f(x)} ${f(st.d / 2)}) rotate(${left ? -90 : 90})"><rect x="-30" y="-6" width="60" height="12" fill="#fff"/><text x="0" y="0" font-family="Helvetica, Arial, sans-serif" font-size="8" text-anchor="middle" dominant-baseline="central" fill="#333">${esc(fmtLen(st.d))}</text></g>`;
     }
     const shown = (it) => !(hide.staging && isStaging(it)) && !(hide.people && isPerson(it));
     state.items.filter(shown).forEach((it) => {
@@ -1379,9 +1401,13 @@
       `<div class="lib-row" draggable="true" data-ref="${esc(d.id)}" title="${esc(d.name)} · ${sizeLabel(d)} · click or drag onto the stage"><span class="th${d.model === 'person' ? ' tall' : ''}">${thumb(d)}</span><span class="tx"><span class="nm">${esc(d.name)}</span><span class="sz">${sizeLabel(d)}</span></span>${d.custom ? `<button class="del" data-del="${esc(d.id)}" title="Remove from library">×</button>` : ''}<button class="add" tabindex="-1" aria-hidden="true">+</button></div>`;
     let html = '';
     if (q) {
-      if (orch && orchSearch(q)) html += riserMode ? riserRow() : orchRows();
+      if (orch && orchSearch(q) && !riserMode) html += orchRows();
+      // every word typed, in any order; accents and the times sign do not matter
+      const fold = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/×/g, 'x').toLowerCase();
+      const words = fold(q).split(/\s+/);
+      const hit = (d) => { const hay = fold(`${d.name} ${d.cat}`); return words.every((w) => hay.includes(w)) || fold(d.sub || '').includes(fold(q)); };
       cats.forEach((cat) => {
-        const list = all.filter((d) => d.cat === cat && (d.name + ' ' + d.cat).toLowerCase().includes(q));
+        const list = all.filter((d) => d.cat === cat && hit(d));
         const make = cat === PERF_CAT && perfSearch(q);
         if (list.length || make) html += `<div class="lib-sec">${esc(cat)}</div>` + list.map(row).join('') + (make ? createRow : '');
       });
@@ -1399,16 +1425,18 @@
         html = groups.map((g, i) => `<details class="lib-group"${folded && i ? '' : ' open'}><summary>${esc(g)}</summary>${list.filter((d) => (d.sub || 'Other') === g).map(row).join('')}</details>`).join('');
       } else html = list.map(row).join('');
       if (orch && libCat === ORCH_CAT) html = orchRows() + html;
-      if (orch && riserMode) html = riserRow() + html;
     }
     $('libList').innerHTML = html || '<p class="empty" style="padding:12px">No equipment matches that search.</p>';
   }
 
   const PERF_CAT = 'Performers / Artists';
   const ORCH_CAT = 'Classical';
-  const orchRow = (preset, name, hint, tab = '') => `<div class="lib-row lib-create" role="button" tabindex="0" data-orch="${preset}" data-orch-tab="${tab}" title="${hint}"><span class="th"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="20" r="2"/><path d="M6.3 18.2A6.4 6.4 0 0 1 17.7 18.2M3.2 15.4a10.5 10.5 0 0 1 17.6 0M1.6 11a15 15 0 0 1 20.8 0" fill="none"/></svg></span><span class="tx"><span class="nm">${name}</span><span class="sz">${hint}</span></span></div>`;
+  // an orchestra seen from above: two curved rows of seats facing the conductor's podium
+  const ORCH_ICON = '<g fill="currentColor" stroke="none">' +
+    [[5.8, 18], [9.4, 14.1], [14.6, 14.1], [18.2, 18], [1.6, 14.9], [4.6, 10.3], [9.3, 7.7], [14.7, 7.7], [19.4, 10.3], [22.4, 14.9]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6"/>`).join('') +
+    '<rect x="9.6" y="19.4" width="4.8" height="3" rx=".7"/></g>';
+  const orchRow = (preset, name, hint, tab = '') => `<div class="lib-row lib-create" role="button" tabindex="0" data-orch="${preset}" data-orch-tab="${tab}" title="${hint}"><span class="th"><svg viewBox="0 0 24 24" aria-hidden="true">${ORCH_ICON}</svg></span><span class="tx"><span class="nm">${name}</span><span class="sz">${hint}</span></span></div>`;
   const orchRows = () => orchRow('symphony', 'Add orchestra…', 'Players, stands, risers and mics') + orchRow('quartet', 'Add quartet or ensemble…', 'String, wind, brass or piano group') + orchRow('concert', 'Add band or choir…', 'Concert, brass and big band, choir');
-  const riserRow = () => orchRow('symphony', 'Add orchestral risers…', 'Decks to suit an orchestra or band', 'stage');
   const ORCH_WORDS = 'orchestra orchestral symphony quartet trio quintet ensemble strings chamber choir concert band brass big film pit pops'.split(' ');
   const orchSearch = (q) => q.length >= 3 && q.split(/\s+/).every((w) => ORCH_WORDS.some((x) => x.startsWith(w)));
   const createRow = `<div class="lib-row lib-create" role="button" tabindex="0" title="Choose sex, hair, clothes, instrument and pose"><span class="th"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="7" r="4"/><path d="M2.5 21c0-4.4 3.4-7.5 7.5-7.5s7.5 3.1 7.5 7.5"/><path d="M19 7v6M16 10h6"/></svg></span><span class="tx"><span class="nm">Create performer…</span><span class="sz">Look, instrument and pose</span></span></div>`;
@@ -2283,14 +2311,15 @@
         const it = c.itemId ? getItem(c.itemId) : null;
         const hl = it && sel.has(it.id) ? ' class="hl"' : '';
         return `<tr data-ch="${c.id}"${hl}><td class="num">${i + 1}</td>
-        <td><input data-f="name" value="${esc(c.name)}"/>${c.group ? `<span class="ch-grp">${esc(c.group)}</span>` : ''}${it ? `<span class="src" data-pick="${it.id}">${esc(it.label || getDef(it.ref).name)}</span>` : ''}</td>
-        <td><input data-f="mic" value="${esc(c.mic)}" placeholder="Mic / DI"/></td>
-        <td><input data-f="stand" value="${esc(c.stand)}" placeholder="Stand"/></td>
+        <td><input data-f="name" value="${esc(c.name)}" title="${esc(c.name)}"/></td>
+        <td><input data-f="mic" value="${esc(c.mic)}" title="${esc(c.mic)}" placeholder="Mic / DI"/></td>
+        <td><input data-f="stand" value="${esc(c.stand)}" title="${esc(c.stand)}" placeholder="Stand"/></td>
+        <td class="meta">${c.group ? `<span class="ch-grp">${esc(c.group)}</span>` : ''}${it ? `<span class="src" data-pick="${it.id}">${esc(it.label || getDef(it.ref).name)}</span>` : ''}</td>
         <td class="act"><button data-mv="-1" title="Move up">↑</button><button data-mv="1" title="Move down">↓</button><button data-rm title="Remove">×</button></td></tr>`;
       })
       .join('');
     return `<div class="h3-row"><h3>Input list · ${state.channels.length} channel${state.channels.length === 1 ? '' : 's'}</h3>${state.channels.length ? '<button class="clear-all" data-act="clearChans">Clear all</button>' : ''}</div>
-      ${state.channels.length ? `<table class="list"><thead><tr><th>#</th><th>Source</th><th>Mic/DI</th><th>Stand</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="empty">Inputs appear here when you add mics, drums, amps, keys or DIs. You can also add them by hand.</p>'}
+      ${state.channels.length ? `<table class="list ch-list"><thead><tr><th>#</th><th>Source</th><th>Mic/DI</th><th>Stand</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="empty">Inputs appear here when you add mics, drums, amps, keys or DIs. You can also add them by hand.</p>'}
       <div class="btn-row"><button data-act="addinput">+ Add input</button><button data-act="sortInputs" title="Order by position on stage, left to right">Order left → right</button><button data-act="csvInputs">Download CSV</button>${orch && state.channels.length ? '<button data-act="xlsxLines" title="A lines list with the patch, mics, stands and totals">Lines list (Excel)</button>' : ''}</div>`;
   }
 
@@ -2344,13 +2373,14 @@
     ['other', 'Other speaker', () => true],
   ];
   const monKindOf = (d) => (MON_KINDS.find(([, , t]) => t(d)) || MON_KINDS[4])[0];
-  const monModels = (kind) => SP.library.filter((d) => d.mon && (kind === 'other' ? !['wedge', 'iem', 'sidefill', 'drumfill'].includes(monKindOf(d)) : monKindOf(d) === kind));
+  // `using` is a mix's present model: it stays in the list even if it is an old copy
+  const monModels = (kind, using) => SP.library.filter((d) => d.mon && (!d.old || d.id === using) && (kind === 'other' ? !['wedge', 'iem', 'sidefill', 'drumfill'].includes(monKindOf(d)) : monKindOf(d) === kind));
   const MON_SPOTS = ['DSR', 'DSC', 'DSL', 'MSR', 'MSC', 'MSL', 'USR', 'USC', 'USL', 'Drums', 'Keys', 'Off SR', 'Off SL'];
   const ampChannels = (m) => (m.kind === 'iem' ? 0 : (m.amp === 'bi' ? 2 : 1) * (m.pair ? 2 : 1));
 
   function mixForm(m) {
     const kinds = MON_KINDS.map(([v, n]) => `<option value="${v}"${m.kind === v ? ' selected' : ''}>${n}</option>`).join('');
-    const models = monModels(m.kind).map((d) => `<option value="${esc(d.id)}"${m.model === d.id ? ' selected' : ''}>${esc(d.name)}</option>`).join('');
+    const models = monModels(m.kind, m.model).map((d) => `<option value="${esc(d.id)}"${m.model === d.id ? ' selected' : ''}>${esc(d.name)}</option>`).join('');
     const iem = m.kind === 'iem';
     return `<div class="row"><label class="fld"><span class="lbl">Mix</span><input id="mxNum" value="Mix ${m.num}" disabled/></label>${textField('mxName', 'Name (who it is for)', m.name, 'e.g. Lead vocal')}</div>
       <div class="row"><label class="fld"><span class="lbl">Location</span><input id="mxLoc" list="mxSpots" value="${esc(m.loc || '')}" placeholder="e.g. DSC, Drums, Keys"/><datalist id="mxSpots">${MON_SPOTS.map((s) => `<option value="${s}">`).join('')}</datalist></label>
@@ -3014,6 +3044,7 @@
       case 'sChannels': s.showChannels = t.checked; break;
       case 'sDims': s.showDims = t.checked; break;
       case 'eShow': eng().show = t.checked; break;
+      case 'eRuns': eng().runs = t.checked; break;
       case 'setDrape': setd().drape = t.checked; break;
       case 'setWall': setd().wall = t.checked; break;
       case 'setMat': setd().mat = t.value; break;
@@ -3101,6 +3132,43 @@
     e.preventDefault();
     doAction(act.dataset.act, items, act);
   });
+
+  // A mix nobody has named says who it is for (the nearest player), or else where
+  // it is on stage, never the speaker's model. Typed and imported names stay.
+  function mixWho(it, facing) {
+    const rad = ((it.rot || 0) * Math.PI) / 180;
+    const score = (o) => {
+      const dx = o.x - it.x, dy = o.y - it.y;
+      // a wedge serves whoever its speaker points at, not someone behind it
+      return Math.hypot(dx, dy) * (facing && dx * Math.sin(rad) - dy * Math.cos(rad) < 0 ? 2.5 : 1);
+    };
+    const named = (o) => o.label && !/^(man|woman|non-binary|person|performer)$/i.test(o.label.trim()) && !/\b(eng|tech|engineer|crew)\b/i.test(o.label);
+    const nearest = (list) => list.filter((o) => named(o) && score(o) < 120).sort((a, b) => score(a) - score(b))[0];
+    const who = nearest(state.items.filter((o) => isPerson(o) && o.ref !== 'p-crew'))
+      || nearest(state.items.filter((o) => getDef(o.ref).model === 'micstand' && o.label !== getDef(o.ref).name));
+    return who ? who.label.replace(/\s*mic$/i, '') : '';
+  }
+  function autoMixNames() {
+    const used = {};
+    const st = state.stage;
+    state.mixes.forEach((m) => {
+      const it = m.itemId && getItem(m.itemId);
+      if (!it || m.edited) return;
+      const def = getDef(it.ref);
+      if (!(m.auto || !m.name || m.name === def.name)) return;
+      if (it.label && it.label !== def.name) { m.name = it.label; delete m.auto; return; }
+      const kind = /drum ?fill/i.test(def.name) ? 'drumfill' : /side ?fill/i.test(def.name) ? 'sidefill' : monKindOf(def);
+      let base = 'Drum fill';
+      if (kind === 'sidefill') base = 'Side fill ' + (it.x < st.w / 2 ? 'SR' : 'SL');
+      else if (kind !== 'drumfill') {
+        const zone = (it.y > (st.d * 2) / 3 ? 'DS' : it.y < st.d / 3 ? 'US' : 'MS') + (it.x < st.w / 3 ? 'R' : it.x > (st.w * 2) / 3 ? 'L' : 'C');
+        base = `${mixWho(it, kind !== 'iem') || zone} ${kind === 'iem' ? 'IEM' : kind === 'wedge' ? 'wedge' : 'monitor'}`;
+      }
+      used[base] = (used[base] || 0) + 1;
+      m.name = used[base] > 1 ? `${base} ${used[base]}` : base;
+      m.auto = true;
+    });
+  }
 
   function syncMixName(it) {
     if (!it) return;
@@ -3776,6 +3844,7 @@
         b.y = y;
       });
       e.boxes = boxes;
+      e.runs = true;
     }
     state.channels = chans;
     commit();
@@ -3995,13 +4064,16 @@
     const lab = e.labels || 'boxes';
     const all = lab === 'all';
     let s = '<g class="cables" pointer-events="none">';
+    // templates show their stage boxes without the cable runs; the runs are
+    // always there in the Audio I/O section
+    const runs = e.runs !== false || (interactive && tab === 'engineer');
     // the fanned string lines are solid, in their box's colour
-    plan.inputs.forEach((r) => {
+    if (runs) plan.inputs.forEach((r) => {
       const fan = r.c.run && r.box && r.box.colour;
       s += line(r, fan || '#8a8a92', Math.max(hair * 1.5, fan ? 1 : 0.8), fan ? '' : '3 2', all && r.cable ? r.cable.label : '');
     });
-    plan.sends.forEach((r) => (s += line(r, '#4a4a52', Math.max(hair * 1.5, 0.8), '5 2', all ? r.cable.label : '')));
-    plan.looms.filter((r) => r.on).forEach((r) => (s += line(r, '#111113', Math.max(hair * 5, 3), '', lab !== 'none' && r.cable ? r.cable.label : '', true, r.box.colour && r.box.colour.toLowerCase() !== '#1a1a1c' ? r.box.colour : '')));
+    if (runs) plan.sends.forEach((r) => (s += line(r, '#4a4a52', Math.max(hair * 1.5, 0.8), '5 2', all ? r.cable.label : '')));
+    if (runs) plan.looms.filter((r) => r.on).forEach((r) => (s += line(r, '#111113', Math.max(hair * 5, 3), '', lab !== 'none' && r.cable ? r.cable.label : '', true, r.box.colour && r.box.colour.toLowerCase() !== '#1a1a1c' ? r.box.colour : '')));
     s += '</g>';
     // corner handles to drag a run somewhere else (engineer section only)
     if (interactive && tab === 'engineer') {
@@ -4079,7 +4151,8 @@
       <details class="eng-settings"><summary>Run settings</summary>
         <div class="row one"><label class="fld"><span class="lbl">Long runs go</span><select id="eRoute"><option value="edge"${e.route === 'edge' ? ' selected' : ''}>To the upstage or downstage edge, along, back in</option><option value="direct"${e.route === 'direct' ? ' selected' : ''}>Straight across, then up or down</option></select></label></div>
         <div class="row"><label class="fld"><span class="lbl">Spare on every run</span><select id="eSpare">${[0, 5, 10, 15, 20, 25].map((v) => `<option value="${v}"${e.spare === v ? ' selected' : ''}>${v}%</option>`).join('')}</select></label>${numField('eEnds', 'Tails (both ends)', e.ends, { min: 0 })}</div>
-        <label class="check"><input type="checkbox" id="eShow" ${e.show ? 'checked' : ''}/> Show boxes and cable runs on the plot (also in exports)</label>
+        <label class="check"><input type="checkbox" id="eShow" ${e.show ? 'checked' : ''}/> Show stage boxes on the plot (also in exports)</label>
+        <label class="check"><input type="checkbox" id="eRuns" ${e.runs !== false ? 'checked' : ''} ${e.show ? '' : 'disabled'}/> Show their cable runs too</label>
         <div class="row one"><label class="fld"><span class="lbl">Length labels</span><select id="eLabels">${[['boxes', 'Stage box links only'], ['all', 'Every run'], ['none', 'None']].map(([v, n]) => `<option value="${v}"${e.labels === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
         <p class="muted" style="font-size:12px;margin:4px 0 0">Height differences between the deck, the wings and the floor are added to every run.</p>
       </details>`;
@@ -4209,6 +4282,7 @@
       const [w, d, h] = def.was;
       if (it.w === w && it.d === d && (it.h === h || it.h == null)) Object.assign(it, { w: def.w, d: def.d, h: def.h });
     });
+    autoMixNames();
     sel.clear();
     $('plotTitle').value = state.title || '';
     renderLibrary();
@@ -4272,6 +4346,20 @@
       if (people) return add(ref, x, y, extra);
       const it = add(instrument, x, standY, { label: getDef(ref).mo.inst === 'bass' ? 'Bass' : 'Guitar' });
       state.channels = state.channels.filter((c) => c.itemId !== it.id);
+      return it;
+    };
+    // a real Audio I/O stage box (feet), shown without its cable runs
+    add.box = (ch, x, y) => {
+      const e = eng();
+      e.boxes.push({ id: uid('sb'), name: 'SB' + (e.boxes.length + 1), ch, x: x * 12, y: y * 12 });
+      e.runs = false;
+    };
+    // kit that is only waiting (the next act backstage): drawn, not patched or named
+    add.spare = (ref, x, y, extra) => {
+      const it = add(ref, x, y, { showLabel: false, ...extra });
+      if (!it) return null;
+      state.channels = state.channels.filter((c) => c.itemId !== it.id);
+      state.mixes = state.mixes.filter((m) => m.itemId !== it.id);
       return it;
     };
     add.drummer = (kit) => {
@@ -4623,6 +4711,17 @@
     cablePlan: () => inUnits('engineer', cablePlan),
     floorHeightAt,
     engOn: () => !!(state.eng && state.eng.show),
+    // Audio I/O stage boxes, as items the 3D view can stand on the deck
+    boxItems: () => {
+      const e = state.eng;
+      if (!e || !e.show || !e.boxes) return [];
+      const drawn = state.items.filter((i) => getDef(i.ref).art === 'stagebox');
+      return e.boxes.filter((b) => !drawn.some((i) => Math.hypot(i.x - b.x, i.y - b.y) < 18)).map((b) => {
+        const ref = b.ch > 16 ? 'stagebox-32' : b.ch > 8 ? 'stagebox-16' : 'stagebox-8';
+        const def = getDef(ref);
+        return { id: 'eb-' + b.id, ref, x: b.x, y: b.y, w: def.w, d: def.d, h: def.h, rot: 0, elev: 0, o: { ...(def.o || {}) }, mo: { ch: b.ch, stripe: b.colour || '' } };
+      });
+    },
     get state() { return state; },
     sceneMarkup,
     itemArt,

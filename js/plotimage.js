@@ -283,7 +283,7 @@
     [/\b(vox|vocals?|vocal mic|bvs?|lead vox)\b/i, 'mic-straight'],
     [/\bdi\b/i, 'di'],
     [/\b(sat|stage\s*box|sub\s*snake)\b/i, 'stagebox-16'],
-    [/\b(riser)\b/i, 'riser-8x4'],
+    [/\b(riser)\b/i, 'rl-litedeck-84'],
     [/\b(playback|tracks|laptop|click)\b/i, 'playback'],
     [/\b(iem|in.?ears?)\b/i, 'iem'],
     [/\b(sax|saxophone)\b/i, 'sax'],
@@ -375,7 +375,7 @@
       const idOf = {};
       lib.forEach((i) => { if (!idOf[i.name]) idOf[i.name] = i.id; });
       const dl = $('gearNames');
-      if (!dl.options.length) dl.innerHTML = lib.map((i) => `<option value="${esc(i.name)}"></option>`).join('');
+      if (!dl.options.length) dl.innerHTML = lib.filter((i) => !i.old).map((i) => `<option value="${esc(i.name)}"></option>`).join('');
       let cands = o.cands;
       let hot = -1;
       $('prTitle').value = o.title || '';

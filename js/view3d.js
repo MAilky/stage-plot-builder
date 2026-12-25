@@ -144,15 +144,13 @@
     camera.lookAt(cam.tx, cam.ty, cam.tz);
   }
 
-  // slide the point the camera looks at along the ground, by a drag of dx, dy pixels
+  // slide the view by a drag of dx, dy pixels: the stage follows the pointer
   function slide(dx, dy) {
     const k = cam.r / 700;
     const cx = Math.cos(cam.theta), sx = Math.sin(cam.theta);
-    cam.tx -= (dx * cx - 0) * k;
-    cam.tz -= (-dx * sx) * k;
-    // move along the ground in the direction the camera looks
-    cam.tx -= dy * sx * k * -1;
-    cam.tz -= dy * cx * k * -1;
+    // on the ground, across the screen is (cos, -sin) and down it is (sin, cos)
+    cam.tx -= (dx * cx + dy * sx) * k;
+    cam.tz -= (dy * cx - dx * sx) * k;
   }
   const zoomBy = (factor) => (cam.r = Math.max(40, Math.min(20000, cam.r * factor)));
 
@@ -559,7 +557,8 @@
     // items, bottom of the list first, so platforms are known before what sits on them
     const platforms = [];
     app.fitMics();
-    state.items.forEach((it) => {
+    // the Audio I/O stage boxes stand on the deck like any other piece
+    state.items.concat(app.boxItems ? app.boxItems() : []).forEach((it) => {
       const def = app.getDef(it.ref);
       const style = def.img ? (def.free ? 'flat' : 'solid') : STYLE[def.art] || 'plate';
       let base = inStage(it.x, it.y) ? SP.stage.deckAt(st, it.y) : 0;
