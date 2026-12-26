@@ -49,14 +49,15 @@
   // where bay b's opening starts across, from the left of the front view
   const bayX = (sp, b) => sp.side + b * (RW + sp.mid);
 
-  // How a unit of this depth sits: fine, past the rear rails, tight, or too deep.
+  // How a unit of this depth sits: fine, past the other rails, tight, or too
+  // deep. back: it is on the rear rails, so it reaches forwards.
   const PLUGS = 80; // room behind a unit for its connectors
-  function fit(sp, mm) {
-    const rails = sp.railRear - sp.railFront;
+  function fit(sp, mm, back) {
+    const rails = sp.railRear - sp.railFront, far = back ? 'front' : 'rear';
     if (mm > sp.clear) return { level: 'bad', text: `${Math.round(mm - sp.clear)} mm too deep for this case` };
     if (mm > sp.clear - PLUGS) return { level: 'warn', text: 'no room for plugs behind it' };
-    if (mm > rails) return { level: 'warn', text: `${Math.round(mm - rails)} mm past the rear rails` };
-    return { level: 'ok', text: `${Math.round(rails - mm)} mm short of the rear rails` };
+    if (mm > rails) return { level: 'warn', text: `${Math.round(mm - rails)} mm past the ${far} rails` };
+    return { level: 'ok', text: `${Math.round(rails - mm)} mm short of the ${far} rails` };
   }
 
   /* -------------------------------------------------------- drawings */
@@ -178,7 +179,7 @@
   /*
    * The side of one bay with the side panel off: front on the left, how far
    * back each unit reaches, where the rails and doors are.
-   * items: [{ u, h, half, s, depth, name, about, fit, tone }]
+   * items: [{ u, h, half, s, back, turned, depth, name, about, fit, tone }]
    */
   function sideView(sp, items, colourKey, title) {
     const col = colourOf(colourKey);
@@ -217,43 +218,81 @@
       s += rect(x, yTop, 14, cap * U, 'url(#rkcZinc)');
       for (let k = 0; k < cap; k++) [6.35, 22.25, 38.1].forEach((dy) => (s += rect(x + 4.5, yTop + k * U + dy - 3.5, 5, 7, '#55595f')));
     });
-    // the units, deepest first so a shallow half-width one is not hidden
+    // the units, deepest first so a shallow half-width one is not hidden. A
+    // unit on the front rails reaches back from them; one on the rear rails
+    // reaches forwards. Turned round, its plugs are out at its own rail.
+    const reach = (it) => {
+      const d = Math.max(3, it.depth);
+      return it.back ? [railRear - d, railRear] : [railFront, railFront + d];
+    };
     items.slice().sort((a, b) => b.depth - a.depth).forEach((it) => {
       const y = yTop + it.u * U + 1, h = it.h * U - 2;
-      const d = Math.max(3, it.depth);
+      const [x1, x2] = reach(it);
+      const d = x2 - x1;
       const lvl = it.fit.level;
-      const fill = lvl === 'bad' ? '#7a1f1f' : '#3d4149';
+      const fill = lvl === 'bad' ? '#7a1f1f' : it.back ? '#3a4652' : '#3d4149';
       const edge = lvl === 'bad' ? '#ff6b5e' : lvl === 'warn' ? '#ffb020' : '#8a9099';
-      // the ears and face plate sit on the front rail; knobs stand proud of it
-      s += rect(railFront - 3.5, y, 3.5, h, it.tone || '#9aa0a8');
+      // which way out of the case its own rails face, and the face plate on them
+      const out = it.back ? 1 : -1, at = it.back ? railRear : railFront;
+      s += rect(it.back ? at : at - 3.5, y, 3.5, h, it.tone || '#9aa0a8');
       if (d > 8) {
-        s += rect(railFront, y, d, h, fill, `stroke="${edge}" stroke-width="${lvl === 'ok' ? 1.6 : 3}" ${it.half ? 'fill-opacity="0.72"' : ''}`);
-        s += rect(railFront, y + 2, d, 4, '#ffffff', 'opacity="0.08"');
-        for (let v = railFront + Math.max(14, d - 70); v < railFront + d - 14 && h > 30; v += 11) s += rect(v, y + h * 0.28, 4, h * 0.44, '#15161a', 'opacity="0.7"');
-        // the plugs behind it
-        if (lvl !== 'bad' && d > 30) s += `<rect x="${n1(railFront + d)}" y="${n1(y + h * 0.2)}" width="${PLUGS}" height="${n1(h * 0.6)}" fill="none" stroke="#6b7078" stroke-width="1" stroke-dasharray="5 4"/>`;
+        s += rect(x1, y, d, h, fill, `stroke="${edge}" stroke-width="${lvl === 'ok' ? 1.6 : 3}" ${it.half ? 'fill-opacity="0.72"' : ''}`);
+        s += rect(x1, y + 2, d, 4, '#ffffff', 'opacity="0.08"');
+        // cooling slots near its back panel
+        const near = it.turned ? at - out * 14 : at - out * (d - 14);
+        for (let k = 0; k < 6 && k * 11 < d - 28 && h > 30; k++) {
+          const v = it.turned ? near - out * k * 11 : near + out * k * 11;
+          s += rect(v - 2, y + h * 0.28, 4, h * 0.44, '#15161a', 'opacity="0.7"');
+        }
+        // the plugs: behind the back panel, or on the face for a rack that has
+        // its connectors there (rearIO); out past its own rail if that end is
+        if (lvl !== 'bad' && d > 30) {
+          const out2 = it.rearIO ? !it.turned : it.turned;
+          const px = out2 ? (it.back ? at + 3.5 : at - 3.5 - PLUGS) : (it.back ? x1 - PLUGS : x2);
+          s += `<rect x="${n1(px)}" y="${n1(y + h * 0.2)}" width="${PLUGS}" height="${n1(h * 0.6)}" fill="none" stroke="#6b7078" stroke-width="1" stroke-dasharray="5 4"/>`;
+        }
       }
-      if (it.knobs && h > 16) s += rect(railFront - 17, y + h * 0.3, 13, h * 0.4, '#202226', 'rx="3"');
+      // the connector face of a rearIO rack, wherever that end is
+      if (it.rearIO && d > 30) s += rect(it.turned ? (it.back ? x1 : x2 - 6) : (it.back ? x2 - 6 : x1), y + 1, 6, h - 2, '#8f9bd0');
+      // knobs and buttons stand proud of the front panel
+      if (it.knobs && h > 16 && !it.turned) s += rect(it.back ? at + 3.5 : at - 17, y + h * 0.3, 13, h * 0.4, '#202226', 'rx="3"');
     });
-    // one label to a shelf, so two half-width units don't print over each other
+    // where a rear unit and a front one run into each other
+    const room = railRear - railFront;
+    const meet = (a, b) => a.u < b.u + b.h && b.u < a.u + a.h && (!a.half || !b.half || a.s === b.s);
+    items.filter((it) => it.back).forEach((r) => items.filter((f) => !f.back && meet(r, f) && f.depth + r.depth > room).forEach((fr) => {
+      const x1 = Math.max(reach(r)[0], reach(fr)[0]), x2 = Math.min(reach(r)[1], reach(fr)[1]);
+      const u1 = Math.max(r.u, fr.u), u2 = Math.min(r.u + r.h, fr.u + fr.h);
+      s += rect(x1, yTop + u1 * U + 1, x2 - x1, (u2 - u1) * U - 2, '#ff3b30', 'fill-opacity="0.45" stroke="#ff6b5e" stroke-width="3"');
+    }));
+    // one label to a shelf and side of the rails, so half-width units don't print over each other
     const shelves = new Map();
     items.forEach((it) => {
-      const k = it.u + ':' + it.h;
+      const k = it.u + ':' + it.h + ':' + (it.back ? 1 : 0);
       if (!shelves.has(k)) shelves.set(k, []);
       shelves.get(k).push(it);
     });
     shelves.forEach((list) => {
       list.sort((a, b) => a.s - b.s);
+      const back = list[0].back;
       const y = yTop + list[0].u * U + 1, h = list[0].h * U - 2;
       const size = Math.min(21, h * 0.5);
       const deep = list.reduce((a, b) => (b.depth > a.depth ? b : a));
-      const tail = ` · ${deep.about ? 'about ' : ''}${Math.round(deep.depth)} mm`;
+      const tail = ` · ${deep.about ? '~' : ''}${Math.round(deep.depth)} mm`;
       const names = list.map((it) => it.name.replace(/\s*\([^)]*\)/g, ''));
       let name = names.length > 1 && names.every((n) => n === names[0]) ? `${names.length} × ${names[0]}` : names.join(' + ');
-      // what fits between the front rail and the back of the case
-      const room = Math.max(12, Math.floor((D - railFront - 24) / (size * 0.53)) - tail.length);
-      if (name.length > room) name = name.slice(0, room - 1).trim() + '…';
-      s += `<text x="${n1(railFront + 9)}" y="${n1(y + h / 2 + size * 0.36)}" font-size="${n1(size)}" fill="#f2f3f5" style="paint-order:stroke" stroke="#000" stroke-width="3" stroke-opacity="0.6">${(name + tail).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`;
+      // a shelf with units on both rails splits its length between the two names
+      const facing = items.filter((o) => !o.back !== !back && meet(o, list[0]));
+      let from = back ? railFront - 30 : railFront + 9, to = back ? railRear - 9 : D - 24;
+      if (facing.length) {
+        const frontDepth = back ? Math.max(...facing.map((o) => o.depth)) : deep.depth;
+        const mid = railFront + Math.max(room * 0.42, Math.min(room * 0.58, frontDepth));
+        if (back) from = mid + 6;
+        else to = mid - 6;
+      }
+      const chars = Math.max(6, Math.floor((to - from) / (size * 0.53)) - tail.length);
+      if (name.length > chars) name = name.slice(0, chars - 1).trim() + '…';
+      s += `<text x="${n1(back ? to : from)}" y="${n1(y + h / 2 + size * 0.36)}" font-size="${n1(size)}" text-anchor="${back ? 'end' : 'start'}" fill="#f2f3f5" style="paint-order:stroke" stroke="#000" stroke-width="3" stroke-opacity="0.6">${(name + tail).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`;
     });
     // sizes
     const yd = TOP + oy + body + (shock ? sp.castor + 24 : 30);

@@ -43,7 +43,7 @@
     ua844: [172, P], axt630: [300, A], pa421b: [365, P], ad600: [400, A], sbrc: [300, A], 'chg-l6000': [370, A], ac3200: [240, A], ac41: [168, P], 'asa-ewd': [170, A], mat244: [398, P], spl2216: [351, P], csi16t: [398, P],
     'rx-ulxd4': [152, A], 'rx-emg4': [161, A], asa3000: [200, A], asa1: [200, A],
     // desk I/O racks and stage boxes
-    'io-sdrack': [371, P], 'io-d2': [248, P], 'io-drack': [179, P], 'io-sdmini': [350, A], 'io-sdnano': [350, A],
+    'io-sdrack': [371, P], 'io-d2': [248, P], 'io-mq': [253, P], 'io-dq': [253, P], 'io-drack': [179, P], 'io-sdmini': [350, A], 'io-sdnano': [350, A],
     'io-dm0': [355, P], 'io-dm32': [313, P], 'io-dm48': [313, P], 'io-dm64': [313, P], 'io-cdm32': [309, P], 'io-cdm48': [309, P], 'io-cdm64': [309, P],
     'io-dx168': [220, A], 'io-dx32': [290, P], 'io-gx4816': [255, P], 'io-ar2412': [220, A], 'io-ar84': [220, A],
     'io-rio3224': [368, P], 'io-rio1608': [362, P], 'io-tio1608': [364, P], 'io-ri8': [362, P], 'io-ro8': [359, P],

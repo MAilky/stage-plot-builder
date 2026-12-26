@@ -56,7 +56,8 @@
 
   const LIST = [];
   const GROUPS = ['Preamps & channel strips', 'Compressors & gates', 'Equalisers', 'Reverb & effects', 'System processors', 'Amplifiers', 'Radio & in-ears', 'Desk I/O racks', 'XLR splits & multipin', 'Mains distros', '500 series', 'Power & rack parts'];
-  const add = (id, group, name, u, draw, o = {}) => LIST.push({ id, group, name, u, half: !!o.half, find: o.find || '', draw: (p) => draw(frame(p, o.ref || 1200), p) });
+  // rearIO: its connectors are on the side that faces out of the back of the case
+  const add = (id, group, name, u, draw, o = {}) => LIST.push({ id, group, name, u, half: !!o.half, find: o.find || '', rearIO: !!o.rearIO, draw: (p) => draw(frame(p, o.ref || 1200), p) });
 
   const WHITE = '#eef0ee';
   const FAINT = 'rgba(232,234,232,0.72)';

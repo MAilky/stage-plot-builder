@@ -181,7 +181,7 @@
     'shelf-1u': { kind: 'shelf' }, 'shelf-2u': { kind: 'shelf' }, 'shelf-slide-1u': { kind: 'shelf', slides: true }, 'light-1u': { kind: 'light' }, 'fan-1u': { kind: 'fan' },
     r10: { kind: 'r10' },
     // desk I/O racks and stage boxes
-    'io-sdrack': { kind: 'sdrack' }, 'io-d2': { kind: 'stage', psu: 2, bnc: 4, optic: 2, fans: 2 }, 'io-drack': { kind: 'stage', psu: 2, bnc: 4, fans: 2 }, 'io-sdmini': { kind: 'stage', psu: 2, fans: 2 }, 'io-sdnano': { kind: 'stage', psu: 2 },
+    'io-sdrack': { kind: 'sdrack' }, 'io-d2': { kind: 'd2plain' }, 'io-mq': { kind: 'qplain' }, 'io-dq': { kind: 'qplain' }, 'io-drack': { kind: 'stage', psu: 2, bnc: 4, fans: 2 }, 'io-sdmini': { kind: 'sdminiback' }, 'io-sdnano': { kind: 'stage', psu: 2 },
     'io-dm0': { kind: 'stage', fans: 3 }, 'io-dm32': { kind: 'stage', fans: 3 }, 'io-dm48': { kind: 'stage', fans: 3 }, 'io-dm64': { kind: 'stage', fans: 3 }, 'io-cdm32': { kind: 'stage', fans: 2 }, 'io-cdm48': { kind: 'stage', fans: 2 }, 'io-cdm64': { kind: 'stage', fans: 2 },
     'io-dx168': { kind: 'stage', psu: 1 }, 'io-dx32': { kind: 'stage', fans: 2 }, 'io-gx4816': { kind: 'stage', fans: 2 }, 'io-ar2412': { kind: 'stage', psu: 1, fans: 1 }, 'io-ar84': { kind: 'stage', psu: 1 },
     'io-rio3224': { kind: 'stage', psu: 1, net: ['PRIMARY', 'SECONDARY'], fans: 2 }, 'io-rio1608': { kind: 'stage', psu: 1, net: ['PRIMARY', 'SECONDARY'], fans: 1 }, 'io-tio1608': { kind: 'stage', psu: 1, net: ['PRIMARY', 'SECONDARY'] }, 'io-ri8': { kind: 'stage', psu: 1, net: ['PRIMARY', 'SECONDARY'] }, 'io-ro8': { kind: 'stage', psu: 1, net: ['PRIMARY', 'SECONDARY'] },
@@ -210,12 +210,92 @@
     const x0 = half ? 0.25 : 0.87, x1 = w - x0;
     const kind = spec.kind || 'io';
     const y = h / 2 - 0.04;
+    // The plain sides of the DiGiCo-made racks, which face the front of the
+    // case (their connectors are drawn in io.js). Laid out from photos.
     if (kind === 'sdrack') {
-      // a plate of fans behind mesh, with the card cage screws down each side
-      p.rect(x0 + 0.5, 0.5, x1 - x0 - 1, h - 1, '#17181b', { r: 0.15, stroke: '#4a4d53', sw: 0.05 });
-      for (let k = 0; k < 2; k++) spread(x0 + 1.2, x1 - 1.2, 4).forEach((x) => fan(p, x, h * (k ? 0.67 : 0.27), Math.min(1.6, h * 0.11)));
-      spread(x0 + 1.2, x1 - 1.2, 8).forEach((x) => p.screw(x, h * 0.47, 0.09, '#9ea2a9'));
-      p.vents(x0 + 1.2, h * 0.87, x1 - x0 - 2.4, h * 0.06, { col: '#4c5058' });
+      p.rect(x0, 0.02, x1 - x0, h - 0.04, '#17181b', { r: 0.1 });
+      // the vented top, with the wiring and boards seen through the mesh
+      p.rect(x0 + 0.1, 0.1, x1 - x0 - 0.2, 5.1, '#1e1f23', { r: 0.1, stroke: '#3a3d43', sw: 0.03 });
+      [[2.04, 4.87], [5.96, 8.92], [9.9, 12.86], [13.95, 16.93]].forEach(([a0, b0], i) => {
+        p.rect(a0, 1.16, b0 - a0, 3.34, '#0a0b0c', { r: 0.2 });
+        if (i === 1 || i === 2) {
+          p.rect(a0 + 0.3, 1.4, b0 - a0 - 0.6, 1.7, '#1d8347');
+          for (let k = 0; k < 14; k++) p.rect(a0 + 0.5 + (k % 7) * 0.3, 1.65 + Math.floor(k / 7) * 0.8, 0.14, 0.34, '#c9b46a');
+          p.rect(a0 + 0.3, 3.1, b0 - a0 - 0.6, 1.2, '#aebbb9');
+          for (let k = 0; k < 16; k++) p.line(a0 + 0.42 + k * 0.14, 3.15, a0 + 0.42 + k * 0.14, 4.25, '#6c7876', 0.035);
+        } else {
+          p.rect(a0 + 0.55, 2.55, b0 - a0 - 1.1, 0.75, '#c9c2a2', { r: 0.06 });
+          ['#c8372c', '#e0a02c', '#2f62c0', '#2aa060', '#e7e7e2', '#7a3db8', '#c8372c', '#2f62c0'].forEach((col, k) => {
+            const x = a0 + 0.62 + k * 0.22;
+            p.line(x, 1.3, x + (k % 3 - 1) * 0.28, 2.6, col, 0.075);
+            p.line(x, 3.3, x + (k % 2 ? 0.3 : -0.25), 4.4, col, 0.075);
+          });
+        }
+        // the honeycomb mesh over it
+        for (let j = 0, yy = 1.28; yy < 4.42; j++, yy += 0.2) for (let x = a0 + 0.12 + (j % 2) * 0.115; x < b0 - 0.08; x += 0.23) p.circle(x, yy, 0.108, null, { stroke: '#232529', sw: 0.05 });
+      });
+      for (let x = 1.55; x < 17.6; x += 1.45) p.screw(x, 4.92, 0.07, '#7a7e85');
+      p.rect(x0, 5.25, x1 - x0, 0.09, '#050506');
+      // the fan on its raised plate
+      p.rect(3.48, 5.95, 11.96, 5.95, '#1d1e22', { r: 0.12, stroke: '#3e4148', sw: 0.035 });
+      [[3.8, 6.3], [15.1, 6.3], [3.8, 11.55], [15.1, 11.55]].forEach(([x, yy]) => p.screw(x, yy, 0.09, '#8a8e96'));
+      p.rect(7.2, 6.65, 4.55, 4.55, '#0a0b0c', { r: 0.55 });
+      fan(p, 9.47, 8.92, 2.0);
+      p.text('DO NOT RESTRICT AIRFLOW', 9.47, 12.3, 0.16, ink);
+      p.text('192 kHz', 9.5, 14.55, 0.95, '#eef0ee');
+      p.text('SD-Rack', 15.7, 16.35, 0.3, '#eef0ee');
+      serial(p, 2.9, 15.95, 'SD-Rack');
+      return;
+    }
+    if (kind === 'd2plain') {
+      p.rect(x0, 0.02, x1 - x0, h - 0.04, '#131417', { r: 0.1 });
+      // upright vent slots in groups along the top, under the seam and at the bottom
+      const slots = (yy, hh) => [[2.0, 4.6], [5.4, 8.0], [8.8, 11.4], [12.2, 14.8], [15.6, 17.2]].forEach(([a0, b0]) => { for (let x = a0; x < b0; x += 0.17) p.rect(x, yy, 0.075, hh, '#020203', { r: 0.03 }); });
+      slots(0.42, 0.8);
+      p.rect(x0, 1.46, x1 - x0, 0.07, '#050506');
+      slots(1.95, 1.05);
+      [1.6, 6.4, 12.6, 17.4].forEach((x) => p.screw(x, 1.75, 0.08, '#8a8e96'));
+      p.text('96 kHz', 9.5, 11.9, 0.95, '#eef0ee');
+      [['PSU 1', 11.2], ['PSU 2', 11.68]].forEach(([t, yy]) => { p.text(t, 16.4, yy, 0.13, ink); p.led(16.95, yy, '#ff3b30', 0.085); });
+      p.text('D2-Rack', 16.3, 13.55, 0.3, '#eef0ee');
+      slots(14.45, 0.85);
+      [1.6, 6.4, 12.6, 17.4].forEach((x) => p.screw(x, 14.1, 0.08, '#8a8e96'));
+      return;
+    }
+    if (kind === 'qplain') {
+      p.rect(x0, 0.02, x1 - x0, h - 0.04, '#222327', { r: 0.1 });
+      // a block of vents in each corner
+      [[1.9, 0.65], [11.3, 0.65], [1.9, 9.0], [11.3, 9.0]].forEach(([a0, yy]) => {
+        for (let r = 0; r < 3; r++) for (let x = a0 + (r % 2) * 0.18; x < a0 + 5; x += 0.36) p.rect(x, yy + r * 0.24, 0.26, 0.13, '#030304', { r: 0.065 });
+      });
+      for (let k = 0; k < 8; k++) p.circle(2.2 + k * 2.1, 2.25 + (k % 3) * 0.12, 0.05, '#0b0c0d');
+      p.text(unit.name.split(' ')[0], 9.5, 4.5, 0.75, '#e6e7e9');
+      [['PSU A', 13.7, '#2fe05a'], ['PSU B', 14.45, '#2fe05a'], ['LINK', 15.3, '#ff9d1f']].forEach(([t, x, col]) => { p.text(t, x, 5.95, 0.11, ink); p.led(x, 6.3, col, 0.1); });
+      serial(p, 2.3, 8.1, unit.name.split(' ')[0]);
+      return;
+    }
+    if (kind === 'sdminiback') {
+      const X = (v) => x0 + ((v - 80) * (x1 - x0)) / 1039, Y = (v) => ((v - 145) * h) / 435;
+      p.rect(x0, 0.03, x1 - x0, h - 0.06, '#141518', { r: 0.08 });
+      [[128, 160], [415, 645], [915, 1040]].forEach(([a0, b0]) => { for (let x = X(a0); x < X(b0); x += 0.15) p.rect(x, Y(205), 0.07, Y(256) - Y(205), '#020203', { r: 0.03 }); });
+      // two supplies, each with its switch and inlet
+      [[215, 282, 'PSU 1'], [718, 785, 'PSU 2']].forEach(([sw, inlet, t]) => {
+        p.rect(X(sw) - 0.5, Y(225) - 0.45, X(inlet) - X(sw) + 1.1, 0.9, '#08080a', { r: 0.08, stroke: '#4a4d53', sw: 0.03 });
+        p.rocker(X(sw), Y(225), 0.7, 0.62, '#141416');
+        iec(p, X(inlet), Y(225), '', false);
+        p.text(t, X(sw), Y(272), 0.14, ink);
+      });
+      // the latches that hold the supplies' leads
+      [365, 875].forEach((v) => {
+        p.rect(X(v) - 0.16, Y(188), 0.32, Y(280) - Y(188), '#0b0b0d', { r: 0.14, stroke: '#3a3d43', sw: 0.025 });
+        p.circle(X(v), Y(222), 0.11, '#2c2e33');
+      });
+      [[170, 320], [420, 578], [675, 830]].forEach(([a0, b0], i) => {
+        p.rect(X(a0), Y(360), X(b0) - X(a0), Y(442) - Y(360), null, { stroke: '#d9dbdf', sw: 0.02 });
+        (i === 1 ? ['WARNING', 'UNPLUG BOTH SUPPLY CORDS', 'TO DE-ENERGISE'] : ['WARNING', 'GROUND PIN MUST BE MAINTAINED', 'INPUT: 100-240VAC 47-63 Hz']).forEach((t, k) => p.text(t, (X(a0) + X(b0)) / 2, Y(376 + k * 26), 0.1, ink, { font: 'cond', max: X(b0) - X(a0) - 0.1 }));
+      });
+      serial(p, X(890), Y(505), 'SD-MINI RACK');
+      [[275, 343], [560, 343], [782, 343], [1058, 343], [275, 530], [560, 530], [782, 530], [1094, 188], [1094, 305]].forEach(([a0, b0]) => p.screw(X(a0), Y(b0), 0.09, '#aeb2b8'));
       return;
     }
     if (kind === 'blank') {
@@ -736,6 +816,28 @@
 
   const cache = new Map();
   // one painted back, like SP.rackFace for the fronts
+  // a unit turned round on its rails: its back panel, with the ears moved to that end
+  const turned = new Map();
+  SP.rackTurned = (ref, ppi = 24) => {
+    const key = ref + '@' + ppi;
+    let f = turned.get(key);
+    if (!f) {
+      const u = SP.rackUnits.byId(ref), rear = u && SP.rackRear(ref, ppi);
+      if (!rear) return null;
+      f = SP.rackPaint({
+        id: 'turned:' + ref, u: u.u, half: u.half,
+        draw: (p) => {
+          const lip = u.half ? 0.25 : 0.87;
+          [0, p.w - lip].forEach((x) => p.rect(x, 0.02, lip, p.h - 0.04, p.grad(0, 0, 0, p.h, [[0, '#2b2d31'], [1, '#161719']]), { r: 0.04 }));
+          p.ears({ line: false });
+          p.c.drawImage(rear.canvas, 0, 0, p.w, p.h);
+        },
+      }, ppi);
+      turned.set(key, f);
+      if (turned.size > 100) turned.delete(turned.keys().next().value);
+    }
+    return f;
+  };
   SP.rackRear = (ref, ppi = 24) => {
     const key = ref + '@' + ppi;
     let f = cache.get(key);

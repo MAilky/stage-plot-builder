@@ -2826,7 +2826,9 @@
     const count = new Map();
     r.bays.slice(0, b.bays).forEach((list) => list.forEach((e) => {
       const u = SP.rackUnits.byId(typeof e === 'string' ? e : e.r);
-      if (u) count.set(u.name, (count.get(u.name) || 0) + 1);
+      if (!u) return;
+      const name = e.b ? `${u.name} (rear rails)` : u.name;
+      count.set(name, (count.get(name) || 0) + 1);
     }));
     return `<h3>${esc(r.name || 'Rack')}</h3>
       <p class="muted" style="font-size:12px;margin:0 0 6px">${b.cap}U ${b.bays === 2 ? 'double wide' : b.mo.sleeve ? 'sleeve' : 'case'}, ${b.total}U used.<br/>${[...count].map(([n, q]) => `${q > 1 ? q + ' × ' : ''}${esc(n)}`).join('<br/>') || 'Empty.'}</p>

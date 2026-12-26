@@ -86,111 +86,484 @@
 
   /* ------------------------------------------------------ SD and D series */
 
-  add('io-sdrack', IO, 'SD-Rack I/O (56 in, 56 out)', 10, (F) => {
-    face(F, '#18191d');
-    const psu = (x) => {
-      card(F, x, 20, 318, 290, '#232429');
-      [[14, 34], [304, 34], [14, 296], [304, 296]].forEach(([a, b]) => screw(F, x + a, b, 6));
-      F.rect(x + 18, 56, 146, 170, '#0a0b0d', { r: 6 });
-      F.perf(x + 26, 66, 130, 150, '#34363c');
-      F.rocker(x + 244, 90, 34, 56, '#101114');
-      iec(F, x + 244, 182, false);
-      F.led(x + 196, 244, '#2fe05a', 5);
-      label(F, 'SD-Rack PSU', x + 159, 280, WHITE, 11);
-    };
-    psu(68); psu(814);
-    card(F, 406, 20, 388, 290, '#1f2026');
-    F.lcd(426, 48, 100, 62, { bg: '#4a4ab0', fg: '#eef0ff', lines: ['MADI', '96 kHz'], size: 15 });
-    [[556, 56], [594, 56], [556, 98], [594, 98]].forEach(([x, y]) => F.button(x, y, 28, 26, '#d8dadd'));
-    optic(F, 662, 82, 28); optic(F, 744, 82, 28);
-    label(F, 'A', 662, 128, WHITE, 10); label(F, 'B', 744, 128, WHITE, 10);
-    for (let i = 0; i < 4; i++) { bnc(F, 444 + i * 54, 184, 16); bnc(F, 444 + i * 54, 236, 16); }
-    label(F, 'MADI', 470, 156, FAINT, 7); label(F, 'SPLIT', 578, 156, FAINT, 7); label(F, 'CLOCK', 686, 156, FAINT, 7);
-    F.rect(690, 222, 46, 28, '#c9ccd1', { r: 3 }); F.rect(697, 228, 32, 14, '#111214');
-    label(F, 'SD-Rack MADI POD', 600, 282, WHITE, 11);
-    for (let i = 0; i < 14; i++) {
-      const x = 70 + i * 76, cx = x + 37;
-      const kind = i < 7 ? 'in' : i < 12 ? 'out' : 'aes';
-      card(F, x + 1, 326, 73, 758, kind === 'in' ? '#2b318a' : kind === 'out' ? '#24262b' : '#3a3d43');
-      thumb(F, cx, 344); thumb(F, cx, 1066);
-      if (kind === 'aes') [430, 566, 702, 838].forEach((y, j) => { xm(F, cx, y, 24); label(F, (j * 2 + 1) + '-' + (j * 2 + 2), cx, y - 42, WHITE, 9); });
-      else for (let n = 0; n < 8; n++) { const y = 396 + n * 80; (kind === 'in' ? xf : xm)(F, cx, y, 24); label(F, String(n + 1), cx - 28, y + 30, WHITE, 8); }
-      label(F, kind === 'in' ? 'MIC/LINE' : kind === 'out' ? 'LINE OUT' : 'AES/EBU', cx, 1036, WHITE, 8);
-    }
-  }, opt('digico sd rack stage rack io optocore madi'));
+  // The DiGiCo-made racks, laid out from front-on photos. The big ones (SD,
+  // D2, MQ, DQ) carry their connectors on the side their maker calls the back,
+  // so they mount with that side facing out of the back of the case (rearIO);
+  // the plain side they show at the front is drawn in rear.js.
+  const rearIO = (find) => ({ find, rearIO: true });
 
-  const rows8 = (F, y0, pitch, n, xs, fem, start, r, name) => {
-    for (let k = 0; k < n; k++) {
-      const y = y0 + k * pitch;
-      xs.forEach((x, i) => { (fem ? xf : xm)(F, x, y, r); F.text(String(start + k * 8 + i + 1), x + r + 18, y + 8, 14, WHITE); });
-      if (name) {
-        const mid = (xs[0] + xs[7]) / 2;
-        F.line(xs[0], y + r + 20, xs[7], y + r + 20, 'rgba(238,240,238,0.8)', 1.4);
-        F.rect(mid - 80, y + r + 13, 160, 14, '#141519');
-        label(F, name + ' ' + (start + k * 8 + 1) + '-' + (start + k * 8 + 8), mid, y + r + 20, WHITE, 8);
+  // text running up the panel
+  const vtext = (F, s, x, y, size, col, ang = -Math.PI / 2) => {
+    const c = F.p.c, ppi = c.getTransform().a, k = F.k;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.translate(x * k * ppi, y * k * ppi);
+    c.rotate(ang);
+    c.font = `bold ${size * k * ppi * 1.38}px Helvetica, Arial, sans-serif`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = col;
+    c.fillText(s, 0, 0);
+    c.restore();
+  };
+  // a knurled captive thumbscrew
+  const knurl = (F, x, y, r = 15) => {
+    F.circle(x + 2, y + 3, r, 'rgba(0,0,0,0.45)');
+    F.circle(x, y, r, '#8f939a');
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * TAU;
+      F.line(x + Math.cos(a) * r * 0.7, y + Math.sin(a) * r * 0.7, x + Math.cos(a) * r * 0.98, y + Math.sin(a) * r * 0.98, '#55585e', 1.3);
+    }
+    F.circle(x, y, r * 0.66, '#cdd0d5');
+    F.rect(x - r * 0.48, y - r * 0.13, r * 0.96, r * 0.26, '#4a4d53', { r: r * 0.1 });
+  };
+  const pan = (F, x, y, r = 6) => {
+    F.circle(x, y, r, '#c3c6cc', { stroke: '#4a4d52', sw: 1.2 });
+    F.line(x - r * 0.55, y, x + r * 0.55, y, '#3a3d42', 1.6);
+    F.line(x, y - r * 0.55, x, y + r * 0.55, '#3a3d42', 1.6);
+  };
+  // XLR sockets as fitted to these racks: silver ring, black insert, two screws
+  const jackF = (F, x, y, r = 25, latch = true) => {
+    F.circle(x, y, r * 1.08, '#0c0d0f');
+    F.circle(x, y, r, '#34363c', { stroke: '#a9adb4', sw: r * 0.1 });
+    F.circle(x, y, r * 0.74, '#09090b', { stroke: '#4a4d53', sw: 1 });
+    [[-0.3, -0.08], [0.3, -0.08], [0, 0.34]].forEach(([dx, dy]) => F.circle(x + dx * r, y + dy * r, r * 0.12, '#000000', { stroke: '#666a71', sw: 1 }));
+    if (latch) {
+      F.rect(x - r * 0.36, y - r * 1.2, r * 0.72, r * 0.36, '#d6d9de', { r: r * 0.1, stroke: '#6a6e75', sw: 0.8 });
+      F.line(x - r * 0.18, y - r * 1.02, x + r * 0.18, y - r * 1.02, '#6a6e75', 1);
+    }
+    pan(F, x - r * 0.92, y - r * 0.76, r * 0.17);
+    pan(F, x + r * 0.92, y + r * 0.76, r * 0.17);
+  };
+  const jackM = (F, x, y, r = 25) => {
+    F.circle(x, y, r * 1.08, '#0c0d0f');
+    F.circle(x, y, r, '#202227', { stroke: '#74787f', sw: r * 0.1 });
+    F.circle(x, y, r * 0.72, '#050506', { stroke: '#33363c', sw: 1.4 });
+    [[-0.3, -0.12], [0.3, -0.12], [0, 0.32]].forEach(([dx, dy]) => F.circle(x + dx * r, y + dy * r, r * 0.12, '#e0c577'));
+    pan(F, x - r * 0.92, y - r * 0.76, r * 0.17);
+    pan(F, x + r * 0.92, y + r * 0.76, r * 0.17);
+  };
+  // an optical loom socket with its dust cap screwed on and the cap's cord
+  const optoCon = (F, x, y, r = 34) => {
+    F.circle(x + 3, y + 5, r * 1.08, 'rgba(0,0,0,0.5)');
+    F.circle(x, y, r * 1.08, '#0a0a0c', { stroke: '#3c3f45', sw: 1.4 });
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * TAU;
+      F.circle(x + Math.cos(a) * r * 0.92, y + Math.sin(a) * r * 0.92, r * 0.09, '#24262b');
+    }
+    F.circle(x, y, r * 0.74, '#17181c', { stroke: '#4a4d53', sw: 1.6 });
+    F.circle(x, y, r * 0.3, '#0c0c0e', { stroke: '#2c2e33', sw: 1.4 });
+  };
+  const cord = (F, pts) => {
+    for (let i = 1; i < pts.length; i++) F.line(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], '#08080a', 4);
+    for (let i = 1; i < pts.length; i++) F.line(pts[i - 1][0], pts[i - 1][1] - 1, pts[i][0], pts[i][1] - 1, '#55585f', 1);
+  };
+  // the lock, arrows and lit screen of the set-up panel
+  const menuKeys = (F, x, y, lcd) => {
+    F.rect(x, y, 84, 100, '#c4c7cc', { r: 9 });
+    F.rect(x, y + 34, 112, 66, '#c4c7cc', { r: 9 });
+    [[x + 30, y + 21], [x + 63, y + 21], [x + 94, y + 52], [x + 94, y + 83]].forEach(([a, b]) => {
+      F.circle(a, b, 13, '#5d6066');
+      F.circle(a, b - 1, 10, '#e6e8eb', { stroke: '#8a8e95', sw: 1 });
+    });
+    F.lcd(x + 9, y + 47, 62, 40, { bg: '#5a54b8', fg: '#f0f0ff', lines: lcd, size: 10.5 });
+    ['◄', '►'].forEach((t, i) => F.text(t, x + 30 + i * 33, y - 9, 10, WHITE));
+    ['▲', '▼'].forEach((t, i) => F.text(t, x + 123, y + 52 + i * 31, 10, WHITE));
+    F.rect(x - 18, y + 14, 11, 10, null, { stroke: WHITE, sw: 1.6 });
+    F.line(x - 16, y + 14, x - 16, y + 7, WHITE, 1.6);
+    F.line(x - 16, y + 7, x - 9, y + 7, WHITE, 1.6);
+    F.text('PRESS', x - 14, y + 38, 6.5, WHITE);
+    F.text('HOLD', x - 14, y + 49, 6.5, WHITE);
+  };
+  // a spanner, for the SYSTEM SETTINGS legend
+  const spanner = (F, x, y, s = 1) => {
+    F.line(x - 14 * s, y + 5 * s, x + 6 * s, y - 2 * s, WHITE, 3 * s);
+    F.circle(x + 11 * s, y - 4 * s, 7 * s, null, { stroke: WHITE, sw: 2.6 * s });
+    F.circle(x - 16 * s, y + 6 * s, 3.5 * s, null, { stroke: WHITE, sw: 2 * s });
+  };
+  const bncAt = (F, x, y, r = 17) => {
+    F.circle(x + 2, y + 3, r, 'rgba(0,0,0,0.45)');
+    bnc(F, x, y, r);
+  };
+  const usbB = (F, x, y) => {
+    F.rect(x - 15, y - 17, 30, 34, '#cfd2d7', { r: 4, stroke: '#5c6066', sw: 1.4 });
+    F.rect(x - 9, y - 10, 18, 20, '#e9e7df', { r: 2 });
+    F.rect(x - 5, y - 5, 10, 10, '#3a3d42');
+  };
+  // a small warning panel with its lines of small print
+  const notice = (F, x, y, w, h, lines, size = 5.4) => {
+    F.rect(x, y, w, h, null, { stroke: 'rgba(238,240,238,0.85)', sw: 1.4 });
+    lines.forEach((s, i) => F.text(s, x + w / 2, y + ((i + 0.5) * h) / lines.length, size, WHITE, { max: w - 6 }));
+  };
+
+  add('io-sdrack', IO, 'SD-Rack I/O (56 in, 56 out)', 10, (F) => {
+    face(F, '#17181b');
+    F.rect(44, 4, 1112, F.H - 8, null, { stroke: '#41444b', sw: 3, r: 4 });
+    // the two power supplies, each with its mesh, mains switch and carry bar
+    const psu = (x) => {
+      card(F, x, 12, 352, 318, '#1d1e22');
+      [[14, 16], [338, 16], [14, 302], [338, 302]].forEach(([a, b]) => pan(F, x + a, b, 8));
+      notice(F, x + 73, 27, 238, 38, ['WARNING: TO REDUCE THE RISK OF FIRE OR ELECTRIC SHOCK', 'CAUTION: NO USER SERVICEABLE PARTS INSIDE']);
+      F.text('DO NOT RESTRICT AIRFLOW', x + 152, 79, 8.6, WHITE);
+      F.rect(x + 42, 90, 184, 172, '#08090a', { r: 5 });
+      F.rect(x + 78, 192, 34, 46, '#c7a92c', { r: 8 });
+      F.rect(x + 118, 205, 22, 34, '#d9bb35', { r: 6 });
+      F.rect(x + 150, 214, 40, 26, '#2b6f9e', { r: 4 });
+      for (let i = 0; i <= 14; i++) F.line(x + 42 + i * 13.1, 90, x + 42 + i * 13.1, 262, '#26282d', 3.6);
+      for (let i = 0; i <= 13; i++) F.line(x + 42, 90 + i * 13.2, x + 226, 90 + i * 13.2, '#26282d', 3.6);
+      F.rect(x + 224, 90, 62, 64, '#111215', { r: 5 });
+      F.rocker(x + 255, 122, 36, 50, '#141416');
+      F.rect(x + 226, 160, 60, 66, '#0c0d0f', { r: 6, stroke: '#3c3f45', sw: 1.6 });
+      iec(F, x + 256, 193, false);
+      notice(F, x + 290, 152, 58, 110, ['WARNING', 'THIS EQUIPMENT', 'MUST BE EARTHED', '', 'MAINS INPUT', '85-264VAC', '47-440Hz', '4A MAX'], 4.6);
+      // the black carry bar across the mesh
+      [x + 46, x + 276].forEach((bx) => F.circle(bx, 238, 13, '#0b0c0e', { stroke: '#2e3036', sw: 2 }));
+      F.rect(x + 40, 231, 248, 22, 'rgba(0,0,0,0.45)', { r: 11 });
+      F.rect(x + 36, 226, 252, 22, '#101114', { r: 11 });
+      F.line(x + 48, 231, x + 276, 231, '#5c5f66', 3);
+      F.text('SD-Rack PSU', x + 176, 307, 13, WHITE);
+      F.text('CE', x + 300, 307, 9, WHITE);
+    };
+    psu(50); psu(803);
+    // the MADI pod: menu keys, the optical pair, the coax sockets and USB
+    card(F, 406, 12, 390, 318, '#1b1c20');
+    [[420, 28], [782, 28], [420, 314], [782, 314]].forEach(([a, b]) => pan(F, a, b, 8));
+    menuKeys(F, 444, 60, ['ID32', 'Ms 192']);
+    spanner(F, 547, 42);
+    F.text('SYSTEM', 548, 64, 5.8, WHITE);
+    F.text('SETTINGS', 548, 75, 5.8, WHITE);
+    F.rect(569, 28, 200, 166, null, { stroke: WHITE, sw: 1.8, r: 14 });
+    F.text('OPTICAL', 612, 44, 11, WHITE);
+    notice(F, 578, 54, 90, 38, ['Class 1 Laser Product', 'Complies with 21 CFR', '1040.10 and 1040.11'], 4.6);
+    F.text('A', 590, 104, 18, WHITE); F.text('B', 684, 58, 18, WHITE);
+    optoCon(F, 632, 140, 40); optoCon(F, 728, 98, 40);
+    cord(F, [[736, 92], [760, 118], [770, 150], [788, 168], [806, 176]]);
+    cord(F, [[640, 134], [676, 118], [714, 150], [752, 170], [788, 168]]);
+    [[465, 'MADI MAIN'], [521, 'MADI AUX.'], [730, 'WORD CLOCK']].forEach(([x, t]) => {
+      F.text(t, x, 176, 6.2, WHITE, { max: 54 });
+      bncAt(F, x, 204); bncAt(F, x, 245);
+      F.text('OUT', x - 30, 218, 4.8, WHITE); F.text('IN', x - 30, 253, 4.8, WHITE);
+    });
+    [[582, 'MAIN'], [640, 'AUX.']].forEach(([x, t]) => {
+      F.text('MADI SPLIT', x, 206, 6, WHITE); F.text(t, x, 216, 6, WHITE);
+      bncAt(F, x, 245);
+      F.led(x - 24, 246, '#ff3b30', 3.6); F.text('GT', x - 24, 261, 5.4, WHITE);
+    });
+    usbB(F, 691, 250); F.text('USB', 691, 222, 7, WHITE);
+    F.text('96KHz →', 428, 272, 5.8, WHITE);
+    [[465, '1-28'], [521, '29-56'], [582, '1-28'], [640, '29-56']].forEach(([x, t]) => {
+      F.rect(x - 22, 265, 44, 14, '#c9ccd1');
+      F.text(t, x, 272, 6.5, '#111214');
+    });
+    F.text('SD-Rack Madi POD', 601, 307, 13, WHITE);
+    // fourteen cards: seven blue mic preamps, five DAC outs and two AES
+    for (let i = 0; i < 14; i++) {
+      const x = 48 + i * 78.65, cx = x + 39;
+      const kind = i < 7 ? 'in' : i < 12 ? 'out' : 'aes';
+      card(F, x + 1, 334, 76.6, 752, kind === 'in' ? '#2f3192' : kind === 'out' ? '#1a1b1f' : '#202126');
+      F.line(x + 2, 336, x + 2, 1084, 'rgba(255,255,255,0.16)', 1.2);
+      knurl(F, cx, 350, 17); knurl(F, cx, 1062, 17);
+      const rule = (y) => F.line(x + 6, y, x + 72, y, 'rgba(238,240,238,0.7)', 1.2);
+      if (kind === 'in') {
+        F.text('32', x + 20, 383, 17, WHITE); F.text('bit', x + 43, 388, 8, WHITE);
+        rule(398);
+        for (let n = 0; n < 8; n++) {
+          const y = 424 + n * 76.7;
+          jackF(F, cx + 3, y, 26);
+          F.text(String(n + 1), x + 9, y - 16, 9.5, WHITE);
+          F.led(x + 14, y + 27, '#ffd21f', 3.4); F.text('48', x + 8, y + 26, 4.6, WHITE, { align: 'right' });
+          F.led(x + 14, y + 38, '#2fe05a', 3.4);
+          if (n < 7) rule(y + 40);
+        }
+        F.text('SIGNAL', x + 40, 1004, 5.4, WHITE);
+        rule(1015);
+        F.text('SD MIC PREAMP', cx, 1025, 6, WHITE, { max: 70 }); F.text('MODULE', cx, 1037, 6, WHITE);
+      } else if (kind === 'out') {
+        F.text('SD DAC O/P', cx, 376, 6.6, WHITE, { max: 70 }); F.text('MODULE', cx, 387, 6.6, WHITE);
+        rule(397);
+        for (let n = 0; n < 8; n++) {
+          const y = 424 + n * 76.7;
+          jackM(F, cx + 3, y, 25);
+          F.text(String(n + 1), x + 10, y - 18, 9.5, WHITE);
+          if (n < 7) rule(y + 39);
+        }
+        F.led(x + 33, 989, '#ff3b30', 3.6); F.text('GT', x + 18, 989, 5.4, WHITE);
+        F.led(x + 33, 1003, '#b8e02f', 3.6); F.text('SPLIT', x + 52, 1003, 5.4, WHITE);
+        F.text('SD DAC O/P', cx, 1022, 6.6, WHITE, { max: 70 }); F.text('MODULE', cx, 1034, 6.6, WHITE);
+      } else {
+        F.text('SD AES O', cx, 376, 6.6, WHITE); F.text('MODULE', cx, 387, 6.6, WHITE);
+        rule(397);
+        [498, 653, 808, 963].forEach((y, j) => {
+          F.text(`${j * 2 + 1}-${j * 2 + 2}`, x + 18, y - 40, 8.4, WHITE);
+          F.text('OUT', x + 57, y - 34, 8.4, WHITE);
+          jackM(F, cx, y, 25);
+          if (j < 3) rule(y + 62);
+        });
+        F.led(x + 14, 991, '#ff3b30', 3.6); F.led(x + 14, 1005, '#2fe05a', 3.6);
+        F.text('SD AES O', cx, 1022, 6.6, WHITE); F.text('MODULE', cx, 1034, 6.6, WHITE);
       }
     }
-  };
+  }, rearIO('digico sd rack stage rack io optocore madi'));
+
   add('io-d2', IO, 'D2-Rack I/O (48 in, 16 out)', 9, (F) => {
-    face(F, '#141519');
-    slots(F, 92, 14, 1016, 28, 40);
-    F.text('D2-Rack', 1030, 68, 22, WHITE);
-    F.handle(112, 108, 690); F.handle(1090, 108, 690);
-    const xs = Array.from({ length: 8 }, (_, i) => 190 + i * 112);
-    rows8(F, 122, 105, 6, xs, true, 0, 25, 'MIC LINE IN');
-    rows8(F, 768, 100, 2, xs, false, 0, 25, 'LINE OUT');
-    [['PSU 1', 902], ['PSU 2', 936]].forEach(([t, y]) => { F.led(1114, y, '#ff3b30', 5); label(F, t, 1088, y, WHITE, 7); });
-    slots(F, 92, 952, 1016, 28, 40);
-  }, opt('digico d2 rack stage rack io'));
+    face(F, '#121316');
+    F.rect(44, 4, 1112, F.H - 8, null, { stroke: '#383b41', sw: 2.6, r: 4 });
+    // slanted vent slots along the top and bottom
+    const vent = (y0, h) => { for (let x = 262; x < 926; x += 12.4) F.line(x + h * 0.32, y0, x, y0 + h, '#030304', 5); };
+    vent(34, 46); vent(938, 34);
+    F.text('D2-Rack', 118, 62, 17, WHITE);
+    // the set-up panel
+    F.rect(58, 87, 162, 118, null, { stroke: WHITE, sw: 1.6, r: 10 });
+    [[104, 122], [136, 122], [172, 148], [172, 178]].forEach(([x, y]) => { F.circle(x, y, 12, '#55585e'); F.circle(x, y - 1, 9, '#e6e8eb'); });
+    F.lcd(96, 140, 52, 40, { bg: '#1f9fd6', fg: '#ffffff', lines: ['ID 32', '96K'], size: 9 });
+    ['◄', '►'].forEach((t, i) => F.text(t, 104 + i * 32, 101, 9, WHITE));
+    ['▲', '▼'].forEach((t, i) => F.text(t, 195, 148 + i * 30, 9, WHITE));
+    F.rect(67, 116, 11, 9, null, { stroke: WHITE, sw: 1.5 }); F.line(69, 116, 69, 110, WHITE, 1.5); F.line(69, 110, 75, 110, WHITE, 1.5);
+    F.text('PRESS', 76, 142, 5.4, WHITE); F.text('HOLD', 76, 152, 5.4, WHITE);
+    spanner(F, 196, 108);
+    F.text('SYSTEM SETTINGS', 139, 195, 6.6, WHITE);
+    // MADI main and aux, each with a blanked third hole
+    [[268, 'MADI MAIN'], [382, 'MADI AUX.']].forEach(([y, t]) => {
+      bncAt(F, 93, y, 20); bncAt(F, 137, y, 20);
+      F.circle(106, y + 54, 27, '#0b0c0e', { stroke: '#2e3036', sw: 2 });
+      F.text('IN', 167, y - 30, 6.4, WHITE); F.text('OUT', 193, y - 30, 6.4, WHITE);
+      [167, 193].forEach((x) => F.circle(x, y - 12, 7, null, { stroke: WHITE, sw: 1.2 }));
+      F.line(160, y - 2, 160, y + 46, WHITE, 1.2); F.line(160, y + 46, 180, y + 46, WHITE, 1.2);
+      F.text(t, 185, y + 34, 6.4, WHITE);
+    });
+    usbB(F, 92, 527); F.text('USB', 92, 500, 6.4, WHITE);
+    F.text('D2-RACK', 141, 668, 7.4, WHITE);
+    F.rect(79, 678, 120, 30, '#f2f2ee', { r: 2 }); F.text('SERIAL No:', 100, 690, 5, '#17181b');
+    notice(F, 65, 714, 146, 42, ['WARNING:', 'BOTH SUPPLY CORDS MUST BE UNPLUGGED', 'TO ENSURE COMPLETE DE-ENERGISATION'], 4.6);
+    notice(F, 65, 758, 146, 42, ['WARNING:', 'GROUNDING OF THE CENTER PIN OF THESE', 'PLUGS MUST BE MAINTAINED'], 4.6);
+    [[96, 1], [180, 2]].forEach(([x, n]) => {
+      F.text('PSU ' + n, x, 822, 7, WHITE);
+      F.rect(x - 28, 834, 56, 56, '#0b0c0e', { r: 5 });
+      F.rocker(x, 862, 30, 44, '#141416');
+      F.rect(x - 34, 902, 68, 64, '#0c0d0f', { r: 6, stroke: '#3c3f45', sw: 1.4 });
+      iec(F, x, 934, false);
+    });
+    // 48 mic inputs in six columns of eight, the second half boxed in pairs
+    const ys = [122, 226, 330, 434, 538, 642, 746, 847];
+    [287, 374, 462, 551, 641, 730].forEach((x, c) => {
+      ys.forEach((y, r) => {
+        if (c >= 3 && r % 2 === 0) F.rect(x - 38, y - 36, 76, ys[r + 1] - y + 72, null, { stroke: WHITE, sw: 1.6, r: 12 });
+        F.text(String(c * 8 + r + 1), x - 24, y - 27, 11, WHITE);
+        jackF(F, x + 4, y + 4, 23);
+      });
+      F.line(x, 885, x, 874, WHITE, 2);
+    });
+    [[287, 462], [551, 730]].forEach(([a, b]) => F.line(a, 885, b, 885, WHITE, 2));
+    [820, 908].forEach((x, c) => ys.forEach((y, r) => {
+      F.text(String(c * 8 + r + 1), x - 24, y - 27, 11, WHITE);
+      jackM(F, x + 4, y + 4, 23);
+    }));
+    F.line(820, 885, 908, 885, WHITE, 2);
+    F.text('MIC/LINE 1-24', 374, 903, 8.4, WHITE);
+    F.text('I/P 25-48', 641, 903, 8.4, WHITE);
+    F.text('LINE OUT 1-16', 864, 903, 8.4, WHITE);
+    F.text('DO NOT RESTRICT AIRFLOW', 596, 924, 8, WHITE);
+    // the two spare card slots
+    [954, 1056].forEach((x) => {
+      F.rect(x, 46, 94, 934, '#17181c', { r: 3, stroke: 'rgba(255,255,255,0.16)', sw: 1.4 });
+      F.line(x + 8, 92, x + 8, 934, 'rgba(0,0,0,0.6)', 3);
+      knurl(F, x + 52, 66, 17); knurl(F, x + 44, 956, 17);
+    });
+  }, rearIO('digico d2 rack stage rack io'));
 
   add('io-drack', IO, 'D-Rack I/O (32 in, 16 out)', 7, (F) => {
     face(F, '#0d0e11');
-    F.rect(92, 8, 1016, 522, '#17181c', { r: 8, stroke: 'rgba(255,255,255,0.12)', sw: 1.4 });
-    F.rect(92, 536, 1016, 228, '#131418', { r: 6 });
-    F.text('D-Rack', 1024, 44, 20, WHITE);
-    F.handle(134, 70, 470); F.handle(1066, 70, 470);
-    const xs = Array.from({ length: 8 }, (_, i) => 214 + i * 104);
-    rows8(F, 106, 114, 4, xs, true, 0, 27, 'MIC LINE IN');
-    rows8(F, 586, 100, 2, xs, false, 0, 26, 'LINE OUT');
-    [['LINK OK', 650, '#2fe05a'], ['PSU 1', 690, '#ff3b30'], ['PSU 2', 726, '#ff3b30']].forEach(([t, y, c]) => { F.led(168, y, c, 5); label(F, t, 128, y, WHITE, 7); });
+    // the upper box stands proud of the lower shelf
+    F.rect(96, 8, 1008, 520, '#1b1c21', { r: 8, stroke: 'rgba(255,255,255,0.14)', sw: 1.6 });
+    F.rect(96, 528, 1008, 14, 'rgba(0,0,0,0.55)');
+    F.rect(84, 546, 1032, 220, '#131418', { r: 6, stroke: 'rgba(255,255,255,0.07)', sw: 1.4 });
+    F.text('D-Rack', 1020, 46, 19, WHITE);
+    // the white carry handles
+    [132, 1068].forEach((x) => {
+      F.rect(x - 13, 82, 30, 390, 'rgba(0,0,0,0.45)', { r: 8 });
+      F.rect(x - 17, 76, 30, 390, '#e4e6e9', { r: 8, stroke: '#9a9ea5', sw: 1.6 });
+      F.line(x - 8, 92, x - 8, 450, '#ffffff', 3);
+      pan(F, x - 2, 92, 8); pan(F, x - 2, 450, 8);
+    });
+    const xs = Array.from({ length: 8 }, (_, i) => 214 + i * 103);
+    const bank = (y, start, fem, name) => {
+      xs.forEach((x, i) => {
+        (fem ? jackF : jackM)(F, x, y, 27);
+        F.text(String(start + i), x + 46, y + 14, 15, WHITE);
+      });
+      const ly = y + 44, a = xs[0] - 6, b = xs[7] + 46, mid = (a + b) / 2;
+      F.line(a, ly, mid - 74, ly, WHITE, 1.4); F.line(mid + 74, ly, b, ly, WHITE, 1.4);
+      F.circle(a, ly, 3, WHITE); F.circle(b, ly, 3, WHITE);
+      F.text(name, mid, ly, 8.4, WHITE);
+    };
+    for (let k = 0; k < 4; k++) bank(96 + k * 112, k * 8 + 1, true, `MIC LINE IN ${k * 8 + 1}-${k * 8 + 8}`);
+    bank(596, 1, false, 'LINE OUT 1-8');
+    // the fitted plate of extra outputs
+    F.rect(164, 662, 940, 96, '#1b1c21', { r: 4, stroke: 'rgba(255,255,255,0.12)', sw: 1.4 });
+    [173, 1094].forEach((x) => { pan(F, x, 672, 6); pan(F, x, 748, 6); });
+    bank(696, 9, false, 'LINE OUT 9-16');
+    [['LINK OK', 604, '#2fe05a'], ['PSU 1', 650, '#ff3b30'], ['PSU 2', 696, '#ff3b30']].forEach(([t, y, c]) => { F.text(t, 112, y, 7.4, WHITE); F.led(154, y, c, 5); });
   }, opt('digico d rack stage box io'));
 
   add('io-sdmini', IO, 'SD-MiNi Rack I/O (up to 32 x 32)', 4, (F) => {
-    face(F, '#16171b');
-    card(F, 66, 16, 330, 410, '#212329');
-    optic(F, 140, 90, 34); optic(F, 140, 196, 34);
-    label(F, 'A', 196, 90, WHITE, 14); label(F, 'B', 196, 196, WHITE, 14);
-    F.lcd(232, 56, 118, 62, { bg: '#6a6fd0', fg: '#0c0d20', lines: ['96 kHz', 'OPTO A'], size: 15 });
-    [[248, 150], [290, 150], [332, 150], [269, 188], [311, 188]].forEach(([x, y]) => F.button(x, y, 30, 24, '#d8dadd'));
-    for (let i = 0; i < 4; i++) { bnc(F, 120 + i * 64, 286, 17); bnc(F, 120 + i * 64, 346, 17); }
-    label(F, 'MADI MAIN  ·  MADI AUX  ·  CLOCK', 232, 252, FAINT, 6.5);
-    label(F, 'SD-Rack MADI POD', 232, 404, WHITE, 11);
-    slots(F, 424, 22, 500, 56, 34);
-    F.text('SD-MINI Rack', 1030, 48, 20, WHITE);
+    face(F, '#141519');
+    // the MADI pod, turned on its side
+    card(F, 58, 12, 340, 418, '#1d1e22');
+    [[70, 24], [386, 24], [70, 418], [386, 418]].forEach(([x, y]) => pan(F, x, y, 6));
+    F.rect(70, 34, 160, 158, null, { stroke: WHITE, sw: 1.5, r: 12 });
+    F.text('OPTICAL', 188, 52, 8.4, WHITE);
+    F.text('A', 86, 66, 14, WHITE); F.text('B', 150, 166, 14, WHITE);
+    optoCon(F, 110, 108, 34); optoCon(F, 188, 132, 34);
+    cord(F, [[118, 104], [130, 66], [150, 44], [172, 40]]);
+    menuKeys(F, 260, 68, ['ID 1', '48K']);
+    F.text('SYSTEM SETTINGS', 318, 44, 6, WHITE);
+    [[100, 'MADI MAIN'], [158, 'MADI AUX.'], [220, 'SPLIT MAIN'], [278, 'SPLIT AUX.'], [340, 'WORD CLOCK']].forEach(([x, t]) => {
+      F.text(t, x, 222, 5.6, WHITE, { max: 56 });
+      bncAt(F, x, 252, 16); bncAt(F, x, 298, 16);
+    });
+    F.text('OUT', 380, 252, 5.6, WHITE); F.text('IN', 380, 298, 5.6, WHITE);
+    usbB(F, 100, 356); F.text('USB', 100, 386, 6, WHITE);
+    F.rect(160, 340, 130, 30, null, { stroke: WHITE, sw: 1.2 }); F.text('SERIAL NUMBER', 225, 355, 5.4, WHITE);
+    F.text('SD-Rack Madi POD', 228, 402, 11.5, WHITE);
+    // vent strip and name above the four card slots
+    for (let x = 424; x < 900; x += 12.6) F.rect(x, 20, 6, 56, '#030304', { r: 3 });
+    F.text('SD-MINI Rack', 1012, 46, 15, WHITE);
     for (let k = 0; k < 4; k++) {
-      const y = 92 + k * 84;
-      card(F, 416, y, 716, 80, '#26282e');
-      thumb(F, 436, y + 40); thumb(F, 1112, y + 40);
-      for (let n = 0; n < 8; n++) { const x = 496 + n * 80; (k < 2 ? xm : xf)(F, x, y + 40, 25); F.text(String(n + 1), x + 34, y + 68, 9, WHITE); }
+      const y = 88 + k * 83, out = k < 2;
+      card(F, 408, y, 740, 80, '#1e1f24');
+      F.line(410, y + 2, 1146, y + 2, 'rgba(255,255,255,0.16)', 1.2);
+      knurl(F, 428, y + 40, 15); knurl(F, 1128, y + 40, 15);
+      vtext(F, out ? 'SD DAC O/P' : 'SD ADC I/P', 457, y + 40, 5.8, WHITE);
+      vtext(F, 'MODULE', 469, y + 40, 5.8, WHITE);
+      for (let n = 0; n < 8; n++) {
+        const x = 522 + n * 72;
+        (out ? jackM : jackF)(F, x, y + 38, 24, false);
+        if (!out) {
+          F.rect(x - 38, y + 27, 9, 24, '#d6d9de', { r: 3 });
+          F.led(x + 31, y + 56, '#ffd21f', 2.8);
+        }
+        F.text(String(n + 1), x - 26, y + 68, 8, WHITE);
+        F.line(x + 36, y + 6, x + 36, y + 74, 'rgba(238,240,238,0.5)', 1);
+      }
+      if (out) { F.led(1095, y + 48, '#ff3b30', 3); F.led(1095, y + 64, '#2fe05a', 3); vtext(F, 'SPLIT', 1108, y + 50, 4.6, WHITE); } else vtext(F, 'SIGNAL', 1100, y + 40, 5, WHITE);
+      F.text(String(out ? 4 - k : 4 - k), 402, y + 14, 7, WHITE);
     }
-    F.led(1066, 434, '#ff3b30', 4); F.led(1100, 434, '#ff3b30', 4);
+    for (let i = 0; i < 8; i++) F.rect(476 + i * 72, 423, 52, 9, '#030304', { r: 4 });
+    F.text('PSU 1', 1064, 422, 5, WHITE); F.text('PSU 2', 1100, 422, 5, WHITE);
+    F.led(1064, 433, '#ff3b30', 3.6); F.led(1100, 433, '#ff3b30', 3.6);
   }, opt('digico sd mini rack io'));
 
   add('io-sdnano', IO, 'SD-Nano Rack I/O (8 in, 8 out)', 2, (F) => {
-    face(F, '#16171b');
-    optic(F, 112, 74, 28); optic(F, 224, 74, 28);
-    label(F, 'A', 112, 118, WHITE, 11); label(F, 'B', 224, 118, WHITE, 11);
-    F.lcd(132, 142, 84, 44, { bg: '#6a6fd0', fg: '#0c0d20', lines: ['96K OK'], size: 16 });
-    [[84, 150], [84, 186], [250, 164]].forEach(([x, y]) => F.button(x, y, 28, 22, '#d8dadd'));
-    bnc(F, 310, 62, 15); bnc(F, 310, 112, 15); bnc(F, 362, 112, 15);
-    F.rect(300, 162, 40, 24, '#c9ccd1', { r: 3 });
-    F.text('SD-NANO Rack', 920, 20, 12, WHITE);
-    [[38, false], [128, true]].forEach(([y, fem]) => {
-      card(F, 420, y, 716, 82, '#26282e');
-      thumb(F, 442, y + 41); thumb(F, 1114, y + 41);
-      for (let n = 0; n < 8; n++) { const x = 500 + n * 78; (fem ? xf : xm)(F, x, y + 41, 25); F.text(String(n + 1), x + 33, y + 68, 9, WHITE); }
+    face(F, '#141519');
+    // optical pair, their cords, and the set-up keys between them
+    optoCon(F, 104, 58, 40); optoCon(F, 330, 58, 40);
+    cord(F, [[104, 58], [98, 100], [86, 140], [84, 176]]);
+    cord(F, [[330, 58], [300, 92], [272, 122], [262, 150]]);
+    F.text('└A', 141, 108, 11, WHITE); F.text('B┘', 296, 108, 11, WHITE);
+    [[194, 35], [224, 35], [256, 58], [256, 90]].forEach(([x, y]) => { F.circle(x, y, 12, '#55585e'); F.circle(x, y - 1, 9, '#e6e8eb'); });
+    ['◄', '►'].forEach((t, i) => F.text(t, 194 + i * 30, 15, 9, WHITE));
+    F.text('PRESS + HOLD', 206, 54, 5.4, WHITE);
+    F.lcd(182, 62, 50, 30, { bg: '#5a54b8', fg: '#f0f0ff', lines: ['▶I 48K', 'WMXO'], size: 8 });
+    spanner(F, 210, 102, 0.8);
+    F.text('SYSTEM SETTINGS', 208, 119, 5.4, WHITE);
+    F.text('OPTICAL', 244, 160, 11, WHITE);
+    F.text('SERIAL NUMBER', 146, 190, 5, WHITE); F.rect(116, 181, 60, 18, null, { stroke: WHITE, sw: 1 });
+    F.line(230, 184, 216, 204, WHITE, 1.4); F.line(216, 204, 244, 204, WHITE, 1.4); F.line(244, 204, 230, 184, WHITE, 1.4); F.circle(230, 197, 2.6, WHITE);
+    notice(F, 254, 184, 62, 24, ['Class 1 Laser Product', '21 CFR 1040.10'], 3.8);
+    usbB(F, 332, 170); F.text('USB', 332, 144, 6, WHITE);
+    bncAt(F, 378, 130, 16); bncAt(F, 378, 168, 16);
+    F.text('OUT', 358, 108, 5.6, WHITE); F.text('WORD', 384, 196, 5.6, WHITE); F.text('CLOCK', 384, 207, 5.6, WHITE);
+    // the two card slots: eight outs above, eight mic ins below
+    F.text('SD-NANO Rack', 966, 18, 15, WHITE);
+    F.text('2', 420, 24, 12, WHITE); F.text('1', 420, 207, 12, WHITE);
+    [[36, false], [116, true]].forEach(([y, fem]) => {
+      card(F, 408, y, 742, 80, '#1e1f24');
+      F.line(410, y + 2, 1148, y + 2, 'rgba(255,255,255,0.18)', 1.2);
+      knurl(F, 424, y + 42, 15); knurl(F, 1124, y + 42, 15);
+      vtext(F, fem ? 'SD ADC I/P' : 'SD DAC O/P', 448, y + 40, 5.6, WHITE);
+      vtext(F, 'MODULE', 460, y + 40, 5.6, WHITE);
+      for (let n = 0; n < 8; n++) {
+        const x = 505 + n * 75;
+        (fem ? jackF : jackM)(F, x, y + 40, 25, false);
+        if (fem) { F.rect(x - 38, y + 28, 9, 24, '#d6d9de', { r: 3 }); F.led(x + 32, y + 62, '#ffd21f', 2.8); }
+        F.text(String(n + 1), x - 29, y + 68, 8.4, WHITE);
+        F.line(x + 37, y + 4, x + 37, y + 76, 'rgba(238,240,238,0.5)', 1);
+      }
+      if (fem) vtext(F, 'SIGNAL', 1092, y + 40, 4.8, WHITE);
+      else { F.led(1086, y + 48, '#ff3b30', 3); F.led(1086, y + 66, '#2fe05a', 3); vtext(F, 'SPLIT', 1098, y + 50, 4.6, WHITE); }
     });
+    for (let i = 0; i < 7; i++) F.rect(466 + i * 82, 201, 62, 10, '#030304', { r: 4 });
+    F.text('PSU 1', 1050, 200, 5, WHITE); F.text('PSU 2', 1078, 200, 5, WHITE);
+    F.led(1050, 212, '#ff3b30', 3.6); F.led(1078, 212, '#ff3b30', 3.6);
   }, opt('digico sd nano rack io'));
+
+  // the 6U MQ (MADI) and DQ (Dante) racks share one panel
+  const qRack = (dante) => (F) => {
+    face(F, '#24252a');
+    F.rect(44, 4, 1112, F.H - 8, null, { stroke: '#4a4d53', sw: 2.6, r: 4 });
+    // set-up panel
+    F.rect(68, 18, 264, 204, null, { stroke: WHITE, sw: 1.5, r: 10 });
+    F.text('SYSTEM SETTINGS', 220, 34, 8.4, WHITE);
+    [[190, 80], [222, 80], [276, 122], [276, 160]].forEach(([x, y]) => { F.circle(x, y, 13, '#55585e'); F.circle(x, y - 1, 10, '#e6e8eb'); });
+    ['◄', '►'].forEach((t, i) => F.text(t, 190 + i * 32, 58, 9, WHITE));
+    ['▲', '▼'].forEach((t, i) => F.text(t, 298, 122 + i * 38, 9, WHITE));
+    F.lcd(176, 104, 78, 96, { bg: '#330709', fg: '#ffb0a0', lines: ['Overview', 'SR  48K', dante ? 'Link  OK' : 'MADI OK', 'PSU  A B'], size: 9 });
+    F.rect(128, 74, 12, 10, null, { stroke: WHITE, sw: 1.5 }); F.line(130, 74, 130, 68, WHITE, 1.5); F.line(130, 68, 136, 68, WHITE, 1.5);
+    F.text('PRESS', 112, 80, 5.4, WHITE); F.text('HOLD', 112, 92, 5.4, WHITE);
+    usbB(F, 116, 146); F.text('USB', 116, 118, 6.4, WHITE);
+    spanner(F, 108, 196);
+    // network panel: MADI on coax, or Dante on two etherCONs
+    F.rect(384, 30, 320, 192, null, { stroke: WHITE, sw: 1.5, r: 10 });
+    if (dante) {
+      [[478, 'Primary'], [610, 'Secondary']].forEach(([x, t]) => {
+        F.text(t, x, 58, 8.4, WHITE);
+        ethercon(F, x, 128, 34);
+        F.led(x + 46, 90, '#2fe05a', 4);
+      });
+      F.text('DANTE', 544, 204, 11, WHITE);
+    } else {
+      F.text('MADI', 544, 52, 10, WHITE);
+      F.text('MADI MAIN', 478, 76, 7.4, WHITE); F.text('MADI AUX', 610, 76, 7.4, WHITE);
+      [448, 508, 580, 640].forEach((x, i) => { F.text(i % 2 ? 'OUT' : 'IN', x, 98, 6, WHITE); bncAt(F, x, 142, 22); });
+      F.text('1-28  ◄─ 96KHz ─►  29-56', 544, 196, 6.6, WHITE);
+    }
+    // two power inlets with their switches
+    F.rect(722, 20, 420, 204, null, { stroke: WHITE, sw: 1.5, r: 8 });
+    [[790, 'PSU A'], [982, 'PSU B']].forEach(([x, t]) => {
+      F.text(t, x - 34, 46, 9, WHITE);
+      F.text('100-240V~ 50-60Hz', x + 46, 46, 5, WHITE);
+      F.rect(x - 46, 62, 76, 80, '#0c0d0f', { r: 7, stroke: '#565a61', sw: 1.6 });
+      iec(F, x - 8, 102, false);
+      F.rect(x + 40, 68, 48, 68, '#0b0c0e', { r: 5 });
+      F.rocker(x + 64, 102, 32, 56, '#141416');
+    });
+    notice(F, 736, 160, 188, 56, ['WARNING: BOTH SUPPLY CORDS', 'MUST BE UNPLUGGED TO ENSURE', 'COMPLETE DE-ENERGISATION'], 5.4);
+    notice(F, 940, 160, 188, 56, ['ATTENTION: LES DEUX CABLES', "D'ALIMENTATION DOIVENT ETRE", 'DEBRANCHES'], 5.4);
+    // four rows: twelve mic ins then six outs, with vent slots between rows
+    for (let k = 0; k < 4; k++) {
+      const y = 282 + k * 101;
+      for (let x = 96; x < 1110; x += 36) F.rect(x, y - 46, 26, 8, '#040405', { r: 4 });
+      for (let x = 114; x < 1100; x += 36) F.rect(x, y - 34, 26, 8, '#040405', { r: 4 });
+      for (let n = 0; n < 12; n++) {
+        const x = 100 + n * 52;
+        jackF(F, x, y + 8, 22);
+        F.text(String(k * 12 + n + 1), x + 21, y - 17, 9, WHITE);
+      }
+      for (let n = 0; n < 6; n++) {
+        const x = 746 + n * 68;
+        jackM(F, x, y + 8, 23);
+        F.text(String(k * 6 + n + 1), x + 24, y - 18, 9, WHITE);
+      }
+      F.rect(1054, y - 28, 82, 74, null, { stroke: WHITE, sw: 1.6, r: 10 });
+      F.text('AES', 1070, y + 39, 6.6, WHITE); F.text(`${k * 2 + 1}-${k * 2 + 2}`, 1120, y + 39, 6.6, WHITE);
+      F.led(1124, y + 26, '#3d8bff', 4);
+      F.line(80, y + 43, 688, y + 43, WHITE, 1.3); F.line(688, y + 36, 688, y + 50, WHITE, 1.3); F.text('MIC', 62, y + 43, 7, WHITE);
+      F.line(712, y + 43, 740, y + 43, WHITE, 1.3); F.line(712, y + 36, 712, y + 50, WHITE, 1.3); F.text('OUTPUT', 772, y + 43, 7, WHITE); F.line(806, y + 43, 1046, y + 43, WHITE, 1.3);
+    }
+    F.text(dante ? 'DQ-RACK' : 'MQ-RACK', 1064, 647, 14, WHITE);
+  };
+  add('io-mq', IO, 'MQ-Rack I/O (48 in, 24 out, MADI)', 6, qRack(false), rearIO('digico mq rack stage box io madi'));
+  add('io-dq', IO, 'DQ-Rack I/O (48 in, 24 out, Dante)', 6, qRack(true), rearIO('digico dq rack stage box io dante'));
 
   /* --------------------------------------------------------- MixRacks */
 

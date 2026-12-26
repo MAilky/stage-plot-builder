@@ -362,47 +362,56 @@
   /* --------------------------------------------------------------- units */
 
   const PPI = 40;
-  // one catalogue unit on the front rails: panel, the parts that stand proud of
-  // it, the chassis to its real depth and the back panel
-  function unitIn(g, ref, row, side, cx, railTop, zF) {
+  // one catalogue unit on its rails: panel, the parts that stand proud of it,
+  // the chassis to its real depth and the back panel. It is built facing
+  // forwards at the rail, then swung round if it is on the rear rails. Turned
+  // round, the back panel is at the rail and the front faces into the case.
+  function unitIn(g, ref, row, side, cx, railTop, zRail, back, turned) {
     const unit = SP().rackUnits && SP().rackUnits.byId(ref);
     const face = unit && SP().rackFace(ref, PPI);
     if (!face) return;
     const w = face.w, h = unit.u * U - 0.06;
-    const x = unit.half ? cx + (side ? 4.75 : -4.75) : cx;
-    const cy = railTop - row * U - (unit.u * U) / 2;
+    const u = new T.Group();
+    u.position.set(unit.half ? cx + (side ? 4.75 : -4.75) : cx, railTop - row * U - (unit.u * U) / 2, zRail);
+    if (back) u.rotation.y = PI;
+    g.add(u);
     const depth = mm(SP().rackDepth ? SP().rackDepth(ref).mm : 250);
     const lip = unit.half ? 0.25 : 0.87, cw = w - lip * 2, ch = unit.u * U - 0.12;
-    box(g, cw, ch, depth, CHASSIS(), x, cy, zF - depth / 2);
+    box(u, cw, ch, depth, CHASSIS(), 0, 0, -depth / 2);
     const rear = SP().rackRear && SP().rackRear(ref, 24);
-    if (rear) {
-      const src = rear.canvas;
-      const back = paintedFace(g, cw, ch, `rkr|${ref}`, 24, (c, W, H) => c.drawImage(src, (src.width * lip) / w, 0, (src.width * cw) / w, src.height, 0, 0, W, H), x, cy, zF - depth - 0.02, { glow: 0.12, rough: 0.45, metal: 0.3 });
-      back.rotation.y = PI;
+    const inner = turned ? face : rear;
+    if (inner) {
+      const src = inner.canvas;
+      // connectors set back inside the case (rearIO) are lit to read clearly
+      const io = turned && unit.rearIO;
+      const m = paintedFace(u, cw, ch, `${turned ? 'rkfi' : 'rkr'}|${ref}`, io ? 36 : 24, (c, W, H) => c.drawImage(src, (src.width * lip) / w, 0, (src.width * cw) / w, src.height, 0, 0, W, H), 0, 0, -depth - 0.02, { glow: io ? 0.42 : 0.12, rough: 0.45, metal: io ? 0.1 : 0.3 });
+      m.rotation.y = PI;
     }
-    const z = zF + 0.12;
-    box(g, w, h, 0.12, PLATE(), x, cy, zF + 0.06);
-    const m = paintedFace(g, w, h, `rkf|${ref}`, PPI, (c, W, H) => c.drawImage(face.canvas, 0, 0, W, H), x, cy, z + 0.005, { glow: 0.22, rough: 0.45, metal: 0.2 });
-    face.knobs.forEach((k) => {
-      const kx = x - w / 2 + k.x, ky = cy + h / 2 - (k.y * h) / face.h;
+    const z = 0.12;
+    box(u, w, h, 0.12, PLATE(), 0, 0, 0.06);
+    const outer = turned ? SP().rackTurned && SP().rackTurned(ref, PPI) : face;
+    if (!outer) return;
+    const m = paintedFace(u, w, h, `${turned ? 'rkt' : 'rkf'}|${ref}`, PPI, (c, W, H) => c.drawImage(outer.canvas, 0, 0, W, H), 0, 0, z + 0.005, { glow: 0.22, rough: 0.45, metal: 0.2 });
+    (turned ? [] : face.knobs).forEach((k) => {
+      const kx = -w / 2 + k.x, ky = h / 2 - (k.y * h) / face.h;
       const side2 = std(new T.Color(k.col || '#202024').getHex(), 0.4, 0.45, { key: 'rk' + k.col });
       if (k.handle) {
         const len = k.len || 1;
-        [-1, 1].forEach((s) => box(g, k.r * 1.2, k.r * 1.4, 1.1, side2, kx, ky + (s * len) / 2 - s * k.r, z + 0.55));
-        box(g, k.r * 1.6, len, k.r * 1.6, side2, kx, ky, z + 1.2);
+        [-1, 1].forEach((s) => box(u, k.r * 1.2, k.r * 1.4, 1.1, side2, kx, ky + (s * len) / 2 - s * k.r, z + 0.55));
+        box(u, k.r * 1.6, len, k.r * 1.6, side2, kx, ky, z + 1.2);
         return;
       }
-      if (k.slider) { box(g, k.r * 2, 0.2, 0.45, side2, kx, ky, z + 0.22); return; }
+      if (k.slider) { box(u, k.r * 2, 0.2, 0.45, side2, kx, ky, z + 0.22); return; }
       const deep = k.wheel ? 0.7 : Math.min(0.75, 0.2 + k.r * 0.9);
-      const tube = add(g, new T.CylinderGeometry(k.r * 0.93, k.r, deep, 20, 1, true), side2, kx, ky, z + deep / 2);
+      const tube = add(u, new T.CylinderGeometry(k.r * 0.93, k.r, deep, 20, 1, true), side2, kx, ky, z + deep / 2);
       tube.rotation.x = PI / 2;
       const cap = new T.CircleGeometry(k.r * 0.93, 20);
       const uv = cap.attributes.uv, pos = cap.attributes.position;
       for (let i = 0; i < uv.count; i++) uv.setXY(i, (k.x + pos.getX(i)) / w, 1 - (k.y - pos.getY(i)) / face.h);
-      add(g, cap, m.material, kx, ky, z + deep);
+      add(u, cap, m.material, kx, ky, z + deep);
     });
     // the rack screws
-    [1, -1].forEach((s) => [cy + h / 2 - 0.3, cy - h / 2 + 0.3].forEach((yy) => sphere(g, 0.13, ZINC(), x + s * (w / 2 - 0.3), yy, z, 8)));
+    [1, -1].forEach((s) => [h / 2 - 0.3, -h / 2 + 0.3].forEach((yy) => sphere(u, 0.13, ZINC(), s * (w / 2 - 0.3), yy, z, 8)));
   }
 
   // split panels of the plot's patch rack (a row of XLRs, or multipin outputs)
@@ -588,7 +597,7 @@
             box(g, 0.09, railH, mm(28), flange, cx + s * 9.5, mid, zR + mm(14) + 0.01);
           });
           // the equipment
-          if (o.custom) asItems(o.custom[b]).forEach((it) => unitIn(g, it.r, it.u, it.s, cx, railTop, zF));
+          if (o.custom) asItems(o.custom[b]).forEach((it) => unitIn(g, it.r, it.u, it.s, cx, railTop, it.b ? zR : zF, !!it.b, !!it.t));
           else if (o.faces) {
             const { rows, panels } = faceRows(b ? o.faces2 : o.faces);
             rows.forEach((it) => unitIn(g, it.r, it.u, it.s, cx, railTop, zF));

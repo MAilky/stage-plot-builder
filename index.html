@@ -192,9 +192,10 @@
           <label class="fld"><span class="lbl">Width</span><select id="rkbWide"><option value="1">Single</option><option value="2">Double</option></select></label>
           <label class="fld"><span class="lbl">Case</span><select id="rkbStyle"><option value="auto">Auto</option><option value="shock">Shock mounted, on castors</option><option value="sleeve">Sleeve rack</option></select></label>
         </div>
+        <div class="rkb-colour"><span class="lbl" id="rkbColourLbl">Case colour (outside)</span><div class="rkb-swatches" id="rkbColours" role="group" aria-labelledby="rkbColourLbl"></div><span class="rkb-colname" id="rkbColName"></span></div>
         <div class="rkb-bar">
-          <div class="rkb-views" role="tablist" aria-label="View of the rack"><button type="button" role="tab" data-view="front" class="on">Front</button><button type="button" role="tab" data-view="rear">Rear</button><button type="button" role="tab" data-view="side">Side</button><button type="button" role="tab" data-view="3d">3D</button></div>
-          <div class="rkb-swatches" id="rkbColours" role="group" aria-label="Case colour"></div>
+          <div class="rkb-seg"><span class="lbl">Racking</span><div class="rkb-views rkb-sides" role="group" aria-label="Rails to fit equipment on"><button type="button" data-side="0" class="on" aria-pressed="true">Front rails</button><button type="button" data-side="1" aria-pressed="false">Rear rails</button></div></div>
+          <div class="rkb-seg"><span class="lbl">View</span><div class="rkb-views" role="group" aria-label="View of the rack"><button type="button" data-view="front" aria-pressed="false">Front</button><button type="button" data-view="rear" aria-pressed="false">Rear</button><button type="button" data-view="side" aria-pressed="false">Side</button><button type="button" data-view="3d" aria-pressed="false">3D</button></div></div>
         </div>
         <div class="rkb-baypick" id="rkbBayPick" hidden><span>Adding to</span><button type="button" data-pickbay="0">Left bay</button><button type="button" data-pickbay="1">Right bay</button></div>
         <div class="rkb-rack" id="rkbRack"><div class="rkb-bays" id="rkbBays"></div></div>
