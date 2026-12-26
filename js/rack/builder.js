@@ -1,14 +1,19 @@
 /*
- * Rack builder: pick units from the catalogue (js/rack/units.js), put them in
- * a case, drag them into order. The same painted fronts are used here and on
- * the 3D rack. A rack is stored as
- *   { type: 'custom', name, units (0 = fit), wide: 1|2, bays: [[ref], [ref]] }
- * where ref is a unit id, or "r10:511.517…" for a 500 rack with its modules.
+ * Rack builder: pick units from the catalogue (js/rack/units.js), put them in a
+ * case and drag them to any U slot. Nothing moves up on its own. Views from the
+ * front, the back, the side and in 3D show how each unit sits and how deep it
+ * is (js/rack/case.js). A rack is stored as
+ *   { type: 'custom', name, units (0 = fit), wide: 1|2, style, colour,
+ *     bays: [[{ r, u, s }], [...]] }
+ * r is a unit id, or "r10:511.517…" for a 500 rack with its modules, u is the
+ * slot counted from the top and s the side of a half-width unit (0 left).
+ * Older saves listed bare ids stacked from the top; they are placed that way.
  */
 (function () {
   const SP = (window.SP = window.SP || {});
   const unit = (ref) => SP.rackUnits.byId(ref);
-  const MAX_U = 30;
+  const RC = () => SP.rackCase;
+  const MAX_U = 30, MAX_SLOT = 40;
 
   const faces = new Map();
   // one painted front, kept so plan, 3D and the pop-up do not repaint it
@@ -25,36 +30,101 @@
     return f;
   };
 
-  // half-width units sit two to a shelf
-  function rowsOf(list) {
-    const rows = [];
-    (list || []).forEach((ref, i) => {
+  /* ------------------------------------------------------------- places */
+
+  const hOf = (it) => unit(it.r).u;
+  const halfOf = (it) => !!unit(it.r).half;
+  const overlap = (a, b) => a.u < b.u + hOf(b) && b.u < a.u + hOf(a) && (!halfOf(a) || !halfOf(b) || a.s === b.s);
+  const hits = (list, it) => list.filter((o) => o !== it && overlap(o, it));
+  const sortBay = (list) => list.sort((a, b) => a.u - b.u || a.s - b.s);
+  const bottomOf = (list) => list.reduce((m, it) => Math.max(m, it.u + hOf(it)), 0);
+
+  // the first free place for a unit at or below slot `from`
+  function freeAt(list, ref, from = 0, side = 0) {
+    const half = !!unit(ref).half;
+    const sides = half ? (side === 1 ? [1, 0] : [0, 1]) : [0];
+    for (let u = Math.max(0, from); u < MAX_SLOT; u++) for (const s of sides) if (!hits(list, { r: ref, u, s }).length) return { u, s };
+    return null;
+  }
+
+  // old saves stacked bare ids from the top, half-width ones two to a shelf
+  function stack(list) {
+    const out = [];
+    let y = 0, open = null;
+    list.forEach((ref) => {
       const u = unit(ref);
-      if (!u) return;
-      const last = rows[rows.length - 1];
-      if (u.half && last && last.half && last.u === u.u && last.items.length === 1) last.items.push({ ref, i });
-      else rows.push({ u: u.u, half: !!u.half, items: [{ ref, i }] });
+      if (u.half && open && open.h === u.u) {
+        out.push({ r: ref, u: open.y, s: 1 });
+        open = null;
+        return;
+      }
+      out.push({ r: ref, u: y, s: 0 });
+      open = u.half ? { h: u.u, y } : null;
+      y += u.u;
     });
-    return rows;
+    return out;
   }
-  function layout(r) {
-    const bays = r.wide === 2 ? 2 : 1;
-    const rows = [0, 1].slice(0, bays).map((b) => rowsOf(r.bays[b]));
-    const used = rows.map((list) => list.reduce((s, x) => s + x.u, 0));
-    const need = Math.max(0, ...used);
+
+  // A clean copy with every unit on a free slot.
+  function tidy(r) {
+    const wide = r && r.wide === 2 ? 2 : 1;
+    const bays = [0, 1].map((b) => {
+      const list = ((r && r.bays && r.bays[b]) || []).filter((e) => e && unit(typeof e === 'string' ? e : e.r));
+      const placed = list.length && typeof list[0] === 'string' ? stack(list) : list.map((e) => ({ r: e.r, u: Math.max(0, Math.min(MAX_SLOT - 1, e.u | 0)), s: unit(e.r).half && e.s ? 1 : 0 }));
+      const ok = [];
+      sortBay(placed).forEach((it) => {
+        if (hits(ok, it).length) Object.assign(it, freeAt(ok, it.r, it.u, it.s) || {});
+        ok.push(it);
+      });
+      return sortBay(ok);
+    });
+    if (wide === 1 && bays[1].length) {
+      bays[1].forEach((it) => {
+        Object.assign(it, freeAt(bays[0], it.r, it.u, it.s) || { u: bottomOf(bays[0]) });
+        bays[0].push(it);
+      });
+      bays[1] = [];
+      sortBay(bays[0]);
+    }
+    return {
+      type: 'custom',
+      name: (r && r.name) || '',
+      units: (r && r.units) || 0,
+      wide,
+      style: r && (r.style === 'sleeve' || r.style === 'shock') ? r.style : 'auto',
+      colour: (r && r.colour) || 'black',
+      bays,
+    };
+  }
+
+  // sizes of a tidied rack
+  function measure(r) {
+    const n = r.wide === 2 ? 2 : 1;
+    const items = [0, 1].slice(0, n).map((b) => r.bays[b]);
+    const used = items.map((list) => {
+      const rows = new Set();
+      list.forEach((it) => { for (let k = 0; k < hOf(it); k++) rows.add(it.u + k); });
+      return rows.size;
+    });
+    const need = Math.max(0, ...items.map(bottomOf));
     const cap = Math.max(r.units || 2, need);
-    return { bays, rows, used, cap, over: !!r.units && need > r.units, total: used.reduce((a, b) => a + b, 0) };
+    return { rack: r, bays: n, items, used, need, cap, style: RC().styleFor(cap, r.style), over: !!r.units && need > r.units, total: used.reduce((a, b) => a + b, 0), count: items.reduce((a, l) => a + l.length, 0) };
   }
+  const layout = (r) => measure(tidy(r));
+  const caseOf = (l, rows = l.cap) => RC().spec(rows, l.bays, l.style);
+
+  // sizes in the app's inches, and the options for the 3D rack
   function build(r) {
     const l = layout(r);
-    const sleeve = l.cap <= 6;
-    const H = l.cap * 1.75;
+    const sp = caseOf(l);
+    const inch = (v) => Math.round((v / 25.4) * 100) / 100;
     return {
       ...l,
-      w: l.bays === 2 ? 45 : 23.6,
-      d: sleeve ? 20 : 26,
-      h: sleeve ? H + 1.6 : H + 6,
-      mo: { open: true, custom: l.rows.map((list) => list.map((row) => ({ u: row.u, half: row.half, refs: row.items.map((x) => x.ref) }))), sleeve, castors: !sleeve, units: l.cap, bays: l.bays },
+      sp,
+      w: inch(sp.W),
+      d: inch(sp.D),
+      h: inch(sp.H),
+      mo: { open: true, custom: l.items.map((list) => list.map(({ r: ref, u, s }) => ({ r: ref, u, s }))), sleeve: l.style === 'sleeve', castors: l.style === 'shock', units: l.cap, bays: l.bays, colour: l.rack.colour, label: l.rack.name },
     };
   }
 
@@ -63,21 +133,21 @@
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fold = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/×/g, 'x').toLowerCase();
+  const depthText = (ref) => {
+    const d = SP.rackDepth(ref);
+    return `${d.about ? 'about ' : ''}${d.mm} mm deep`;
+  };
 
   let st = null;
   let painter = null;
-
-  const clean = (r) => ({
-    type: 'custom',
-    name: (r && r.name) || '',
-    units: (r && r.units) || 0,
-    wide: r && r.wide === 2 ? 2 : 1,
-    bays: [0, 1].map((b) => ((r && r.bays && r.bays[b]) || []).filter((ref) => unit(ref))),
-  });
+  let seq = 0;
+  const keyed = (r) => { r.bays.forEach((list) => list.forEach((it) => (it.k = ++seq))); return r; };
 
   // canvases are painted as they scroll into view
   function paintCanvas(cv) {
-    const f = SP.rackFace(cv.dataset.face, +cv.dataset.ppi);
+    const rear = cv.dataset.rear !== undefined;
+    const ref = rear ? cv.dataset.rear : cv.dataset.face;
+    const f = rear ? SP.rackRear && SP.rackRear(ref, +cv.dataset.ppi) : SP.rackFace(ref, +cv.dataset.ppi);
     if (!f) return;
     cv.width = f.canvas.width;
     cv.height = f.canvas.height;
@@ -85,15 +155,15 @@
     cv.dataset.done = '1';
   }
   function watch(root) {
-    const list = root.querySelectorAll('canvas[data-face]:not([data-done])');
+    const list = root.querySelectorAll('canvas[data-face]:not([data-done]), canvas[data-rear]:not([data-done])');
     if (!painter) list.forEach(paintCanvas);
     else list.forEach((cv) => painter.observe(cv));
   }
   // the right shape before it is painted, so nothing jumps
-  const face = (ref, ppi) => {
+  const face = (ref, ppi, rear) => {
     const u = unit(ref);
     const w = u.half ? 9.5 : 19;
-    return `<canvas data-face="${esc(ref)}" data-ppi="${ppi}" width="${w * 10}" height="${u.u * 17.5}" aria-hidden="true"></canvas>`;
+    return `<canvas ${rear ? 'data-rear' : 'data-face'}="${esc(ref)}" data-ppi="${ppi}" width="${w * 10}" height="${u.u * 17.5}" aria-hidden="true"></canvas>`;
   };
 
   function drawCatalogue() {
@@ -108,7 +178,7 @@
     $('rkbGroups').innerHTML = ['All', ...SP.rackUnits.GROUPS].map((g) => `<button type="button" data-group="${esc(g)}" class="${!words.length && g === st.group ? 'on' : ''}">${esc(g)}</button>`).join('');
     const groups = SP.rackUnits.GROUPS.filter((g) => list.some((u) => u.group === g));
     $('rkbList').innerHTML = groups.map((g) => `<h4>${esc(g)}</h4>` + list.filter((u) => u.group === g).map((u) =>
-      `<button type="button" class="rkb-item" data-add="${esc(u.id)}" title="Add ${esc(u.name)}"><span class="rkb-thumb${u.half ? ' half' : ''}">${face(u.id, 16)}</span><span class="rkb-meta"><span class="nm">${esc(u.name)}</span><span class="sz">${u.u}U${u.half ? ', half width' : ''}</span></span><span class="plus" aria-hidden="true">+</span></button>`).join('')).join('') || '<p class="muted">Nothing matches that search.</p>';
+      `<button type="button" class="rkb-item" data-add="${esc(u.id)}" title="Add ${esc(u.name)}"><span class="rkb-thumb${u.half ? ' half' : ''}">${face(u.id, 16)}</span><span class="rkb-meta"><span class="nm">${esc(u.name)}</span><span class="sz">${u.u}U${u.half ? ', half width' : ''} · ${depthText(u.id)}</span></span><span class="plus" aria-hidden="true">+</span></button>`).join('')).join('') || '<p class="muted">Nothing matches that search.</p>';
     watch($('rkbList'));
   }
 
@@ -118,113 +188,341 @@
     return `<div class="rkb-mods">${slots.map((m, i) => `<label><span>Slot ${i + 1}</span><select data-slot="${i}">${Object.keys(M).map((k) => `<option value="${k}"${k === m ? ' selected' : ''}>${esc(M[k].name)}</option>`).join('')}</select></label>`).join('')}</div>`;
   }
 
-  function drawRack() {
-    const r = st.r;
-    const l = layout(r);
-    if (st.bay >= l.bays) st.bay = 0;
-    const unitHtml = (b, it) => {
-      const u = unit(it.ref);
-      const on = st.sel && st.sel.b === b && st.sel.i === it.i;
-      return `<div class="rkb-unit${u.half ? ' half' : ''}${on ? ' sel' : ''}" data-bay="${b}" data-i="${it.i}" tabindex="0" role="button" aria-label="${esc(u.name)}, ${u.u}U">${face(it.ref, 40)}<span class="rkb-grip" aria-hidden="true">⠿</span></div>`;
-    };
-    const tools = (b) => {
-      if (!st.sel || st.sel.b !== b) return '';
-      const ref = r.bays[b][st.sel.i];
-      const u = ref && unit(ref);
-      if (!u) return '';
-      return `<div class="rkb-tools"><span class="nm">${esc(u.name)}</span><button type="button" data-act="up" title="Move up">↑</button><button type="button" data-act="down" title="Move down">↓</button><button type="button" data-act="dup" title="Another one">Copy</button>${u.slots ? `<button type="button" data-act="mods" class="${st.mods ? 'on' : ''}">Modules</button>` : ''}<button type="button" data-act="del" class="danger">Remove</button></div>${u.slots && st.mods ? moduleForm(ref) : ''}`;
-    };
-    $('rkbBays').className = 'rkb-bays' + (l.bays === 2 ? ' two' : '');
-    $('rkbBays').innerHTML = l.rows.map((rows, b) => {
+  const find = (k) => {
+    for (let b = 0; b < 2; b++) {
+      const it = st.r.bays[b].find((x) => x.k === k);
+      if (it) return { b, it };
+    }
+    return null;
+  };
+  const selected = () => (st.sel ? find(st.sel) : null);
+
+  // rows the front view shows: a fitted case keeps two spare slots to drag into
+  const rowsShown = (l) => (st.r.units || st.view !== 'front' ? l.cap : Math.min(MAX_SLOT, l.cap + 2));
+
+  const pct = (v) => `${Math.round(v * 1000) / 1000}%`;
+  // where a unit goes inside its bay's layer (the back view is mirrored)
+  function place(el, it, rows) {
+    const half = halfOf(it);
+    const s = st.view === 'rear' ? 1 - it.s : it.s;
+    el.style.top = pct((it.u / rows) * 100);
+    el.style.height = pct((hOf(it) / rows) * 100);
+    el.style.left = half ? pct(s * 50) : '0';
+    el.style.width = half ? '50%' : '100%';
+  }
+
+  function drawEnd(l) {
+    const rear = st.view === 'rear';
+    const rows = rowsShown(l);
+    const sp = caseOf(l, rows);
+    const view = RC().endView(sp, st.r.colour);
+    st.sp = sp;
+    st.rows = rows;
+    const layers = view.bays.map((box, i) => {
+      const b = rear ? l.bays - 1 - i : i; // from the back the bays swap sides
+      const list = st.r.bays[b];
       let html = '';
-      rows.forEach((row) => {
-        html += `<div class="rkb-row">${row.items.map((it) => unitHtml(b, it)).join('')}${row.half && row.items.length === 1 ? '<div class="rkb-gap"></div>' : ''}</div>`;
-        if (row.items.some((it) => st.sel && st.sel.b === b && st.sel.i === it.i)) html += tools(b);
+      const taken = new Set();
+      list.forEach((it) => { for (let k = 0; k < hOf(it); k++) taken.add(it.u + k); });
+      for (let k = 0; k < rows; k++) {
+        const target = st.target && st.target.b === b && st.target.u === k;
+        if (taken.has(k) && !target) continue;
+        html += `<button type="button" class="rkb-slot${k >= l.cap ? ' spare' : ''}${target ? ' target' : ''}" data-bay="${b}" data-u="${k}" style="top:${pct((k / rows) * 100)};height:${pct(100 / rows)}" aria-label="Empty slot ${k + 1}${k >= l.cap ? ', spare' : ''}"${rear ? ' tabindex="-1"' : ''}><span>${k + 1}</span></button>`;
+      }
+      list.forEach((it) => {
+        const u = unit(it.r);
+        const d = SP.rackDepth(it.r);
+        const fit = RC().fit(sp, d.mm);
+        html += `<div class="rkb-unit${u.half ? ' half' : ''}${st.sel === it.k ? ' sel' : ''}" data-bay="${b}" data-k="${it.k}" tabindex="0" role="button" aria-label="${esc(u.name)}, ${u.u}U, slot ${it.u + 1}, ${depthText(it.r)}">${face(it.r, 40, rear)}${rear ? `<span class="rkb-depth ${fit.level}">${d.about ? '~' : ''}${d.mm} mm</span>` : ''}<span class="rkb-grip" aria-hidden="true">⠿</span></div>`;
       });
-      for (let k = l.used[b]; k < l.cap; k++) html += `<div class="rkb-empty" data-bay="${b}"><span>${k + 1}U</span></div>`;
-      return `<div class="rkb-bay${l.bays === 2 && b === st.bay ? ' active' : ''}" data-bay="${b}">${l.bays === 2 ? `<button type="button" class="rkb-bayname" data-pickbay="${b}">${b ? 'Right' : 'Left'} bay · ${l.used[b]}U${b === st.bay ? ' · adding here' : ''}</button>` : ''}<div class="rkb-frame">${html}</div></div>`;
+      const pos = `left:${pct((box.x / view.W) * 100)};top:${pct((box.y / view.H) * 100)};width:${pct((box.w / view.W) * 100)};height:${pct((box.h / view.H) * 100)}`;
+      return `<div class="rkb-layer" data-bay="${b}" style="${pos}">${html}</div>`;
     }).join('');
+    $('rkbBays').innerHTML = `<div class="rkb-case" style="max-width:${Math.round(view.W * 1.06)}px"><svg viewBox="0 0 ${view.W} ${view.H}" aria-hidden="true">${view.svg}</svg>${layers}${l.count ? '' : '<button type="button" class="rkb-addfirst primary" data-tab="add">+ Add equipment</button>'}</div>`;
+    $('rkbBays').querySelectorAll('.rkb-unit').forEach((el) => { const f = find(+el.dataset.k); if (f) place(el, f.it, rows); });
+  }
+
+  function drawSide(l) {
+    const sp = caseOf(l);
+    st.sp = sp;
+    $('rkbBays').innerHTML = l.items.map((list, b) => {
+      const items = list.map((it) => {
+        const u = unit(it.r);
+        const d = SP.rackDepth(it.r);
+        return { u: it.u, h: u.u, half: !!u.half, s: it.s, depth: d.mm, about: d.about, name: u.name, fit: RC().fit(sp, d.mm), knobs: !/rack parts/i.test(u.group) };
+      });
+      const v = RC().sideView(sp, items, st.r.colour, l.bays === 2 ? (b ? 'Right bay' : 'Left bay') : '');
+      return `<div class="rkb-side" style="max-width:${Math.round(v.W * 1.1)}px"><svg viewBox="0 0 ${v.W} ${v.H}" role="img" aria-label="Side view of the rack">${v.svg}</svg></div>`;
+    }).join('');
+  }
+
+  /* -------------------------------------------------------------- 3D */
+
+  function draw3d() {
+    const cv = $('rkb3d');
+    if (!cv || st.view !== '3d' || !SP.models || !SP.models.snapshot) return;
+    const b = build(st.r);
+    const box = $('rkbRack').getBoundingClientRect();
+    const scale = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(200, Math.round(box.width - 20)), h = Math.max(240, Math.round(box.height - 46));
+    const shot = SP.models.snapshot({ id: 'rack-preview', model: 'rackcase', mo: {} }, { w: b.w, d: b.d, h: b.h, mo: b.mo }, Math.round(w * scale), Math.round(h * scale), st.yaw, st.pitch);
+    cv.width = Math.round(w * scale);
+    cv.height = Math.round(h * scale);
+    cv.style.width = w + 'px';
+    cv.style.height = h + 'px';
+    const g = cv.getContext('2d');
+    g.clearRect(0, 0, cv.width, cv.height);
+    if (shot) g.drawImage(shot, 0, 0);
+  }
+
+  function selectionBar(l) {
+    const s = selected();
+    if (!s) return l.count ? `<p class="rkb-hint">${st.view === 'side' || st.view === '3d' ? 'Change units in the front or back view.' : 'Drag a unit to any slot, nothing else moves. Tap an empty slot to add there.'}</p>` : '';
+    const u = unit(s.it.r);
+    const fit = RC().fit(st.sp, SP.rackDepth(s.it.r).mm);
+    return `<div class="rkb-tools"><span class="nm">${esc(u.name)}<small class="${fit.level}">U${s.it.u + 1}${u.u > 1 ? '–' + (s.it.u + u.u) : ''} · ${depthText(s.it.r)} · ${fit.text}</small></span><button type="button" data-act="up" title="Move up a slot">↑</button><button type="button" data-act="down" title="Move down a slot">↓</button>${u.half ? '<button type="button" data-act="side" title="Other side of the shelf">⇆</button>' : ''}<button type="button" data-act="dup" title="Another one">Copy</button>${u.slots ? `<button type="button" data-act="mods" class="${st.mods ? 'on' : ''}">Modules</button>` : ''}<button type="button" data-act="del" class="danger">Remove</button></div>${u.slots && st.mods ? moduleForm(s.it.r) : ''}`;
+  }
+
+  function summary(l) {
+    if (!l.count) return 'Empty rack. Add equipment, then drag each unit to the slot you want.';
+    const sp = caseOf(l);
+    let deep = null, bad = 0, past = 0;
+    l.items.forEach((list) => list.forEach((it) => {
+      const d = SP.rackDepth(it.r);
+      const fit = RC().fit(sp, d.mm);
+      if (fit.level === 'bad') bad++;
+      else if (d.mm > sp.railRear - sp.railFront) past++;
+      if (!deep || d.mm > deep.mm) deep = { mm: d.mm, about: d.about, name: unit(it.r).name };
+    }));
+    const kind = sp.style === 'shock' ? 'shock-mounted case' : 'sleeve case';
+    let text = `${l.cap}U ${l.bays === 2 ? 'double-wide ' : ''}${kind}, ${Math.round(sp.W)} × ${sp.D} × ${Math.round(sp.H)} mm. ${l.total}U used. Deepest: ${deep.name}, ${deep.about ? 'about ' : ''}${deep.mm} mm.`;
+    if (l.over) text += ` It does not fit ${st.r.units}U, so the case is ${l.cap}U.`;
+    if (bad) text += ` ${bad} unit${bad > 1 ? 's are' : ' is'} too deep for this case.`;
+    else if (past) text += ` ${past} unit${past > 1 ? 's reach' : ' reaches'} past the rear rails.`;
+    return text;
+  }
+
+  function drawRack() {
+    const l = measure(st.r);
+    if (st.bay >= l.bays) st.bay = 0;
+    const d = $('dlgRack');
+    d.querySelectorAll('.rkb-views button').forEach((x) => { const on = x.dataset.view === st.view; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); });
+    $('rkbRack').classList.toggle('three', st.view === '3d');
+    if (st.view === 'side') drawSide(l);
+    else if (st.view === '3d') {
+      st.sp = caseOf(l);
+      $('rkbBays').innerHTML = '<div class="rkb-3d"><canvas id="rkb3d" role="img" aria-label="3D view of the rack. Drag to turn it."></canvas><p>Drag to turn it round.</p></div>';
+      requestAnimationFrame(draw3d);
+    } else drawEnd(l);
+    $('rkbSel').innerHTML = selectionBar(l);
     $('rkbSum').className = 'rk-sum' + (l.over ? ' bad' : '');
-    $('rkbSum').textContent = !l.total ? 'Empty rack. Tap equipment to add it, then drag it into order.'
-      : `${l.total}U of equipment in ${l.bays === 2 ? 'two ' + l.cap + 'U bays' : 'a ' + l.cap + 'U case'}.${l.over ? ` It does not fit ${r.units}U, so the case is ${l.cap}U.` : ''}`;
+    $('rkbSum').textContent = summary(l);
+    $('rkbBayPick').hidden = l.bays !== 2;
+    $('rkbBayPick').querySelectorAll('button').forEach((x) => x.classList.toggle('on', +x.dataset.pickbay === st.bay));
     watch($('rkbBays'));
-    $('rkbTabRack').textContent = `Rack (${r.bays[0].length + (l.bays === 2 ? r.bays[1].length : 0)})`;
+    $('rkbTabRack').textContent = `Rack (${l.count})`;
+  }
+
+  let flashT = 0;
+  function flash(msg) {
+    [$('rkbNote'), $('rkbToast')].forEach((n) => { n.textContent = msg; n.classList.add('show'); });
+    clearTimeout(flashT);
+    flashT = setTimeout(() => [$('rkbNote'), $('rkbToast')].forEach((n) => n.classList.remove('show')), 1600);
   }
 
   function add(ref) {
-    const list = st.r.bays[st.bay];
-    const at = st.sel && st.sel.b === st.bay ? st.sel.i + 1 : list.length;
-    list.splice(at, 0, ref);
-    if (st.sel && st.sel.b === st.bay) st.sel.i = at;
+    const u = unit(ref);
+    const sel = selected();
+    let b = st.bay, pos = null;
+    if (st.target) {
+      b = st.target.b;
+      const want = { r: ref, u: st.target.u, s: u.half ? st.target.s : 0 };
+      pos = hits(st.r.bays[b], want).length ? freeAt(st.r.bays[b], ref, want.u, want.s) : want;
+    } else {
+      const list = st.r.bays[b];
+      const from = sel && sel.b === b ? sel.it.u + hOf(sel.it) : 0;
+      pos = freeAt(list, ref, from);
+      if (pos && st.r.units && pos.u + u.u > st.r.units) pos = freeAt(list, ref, 0) || pos;
+    }
+    if (!pos || pos.u + u.u > MAX_SLOT) return flash('There is no room left in this rack');
+    const it = { r: ref, u: pos.u, s: pos.s || 0, k: ++seq };
+    st.r.bays[b].push(it);
+    sortBay(st.r.bays[b]);
+    st.bay = b;
+    if (sel) st.sel = it.k;
     st.mods = false;
+    const d = $('dlgRack');
+    if (st.target) { st.target = null; d.dataset.view = 'rack'; tabs(); }
     drawRack();
-    const el = $('rkbBays').querySelector(`.rkb-unit[data-bay="${st.bay}"][data-i="${at}"]`);
+    const el = $('rkbBays').querySelector(`.rkb-unit[data-k="${it.k}"]`);
     if (el) el.scrollIntoView({ block: 'nearest' });
-    flash(`${unit(ref).name} added`);
-  }
-  let flashT = 0;
-  function flash(msg) {
-    const n = $('rkbNote');
-    n.textContent = msg;
-    n.classList.add('show');
-    clearTimeout(flashT);
-    flashT = setTimeout(() => n.classList.remove('show'), 1400);
+    flash(`${u.name} added at U${it.u + 1}`);
   }
 
-  function move(from, to) {
-    const src = st.r.bays[from.b];
-    const [ref] = src.splice(from.i, 1);
-    let i = to.i;
-    if (to.b === from.b && i > from.i) i--;
-    st.r.bays[to.b].splice(i, 0, ref);
-    st.sel = { b: to.b, i };
-    st.bay = to.b;
-    drawRack();
+  /* ----------------------------------------------------------- moving */
+
+  // push whatever is in the way of `moved` up or down into free space
+  function push(list, moved, dir, limit) {
+    const placed = [moved];
+    const others = list.filter((x) => x !== moved).sort((a, b) => (dir > 0 ? a.u - b.u : b.u - a.u));
+    for (const o of others) {
+      const c = { ...o };
+      while (hits(placed, c).length) {
+        c.u += dir;
+        if (c.u < 0 || c.u + hOf(c) > limit) return null;
+      }
+      placed.push(c);
+    }
+    return sortBay(placed);
+  }
+
+  // Where everything goes if unit k is put down at slot u of bay b. Free
+  // slots stay free, two units of one size swap, anything else makes way.
+  function resolve(k, b, u, s, limit) {
+    const from = find(k);
+    if (!from) return null;
+    const src = from.it;
+    const h = hOf(src), half = halfOf(src);
+    if (u < 0 || u + h > limit) return null;
+    const next = st.r.bays.map((list) => list.filter((x) => x.k !== k));
+    const moved = { ...src, u, s: half ? s : 0 };
+    const list = next[b];
+    const over = hits(list, moved);
+    if (!over.length) {
+      list.push(moved);
+      sortBay(list);
+      return next;
+    }
+    const o = over[0];
+    if (over.length === 1 && hOf(o) === h && halfOf(o) === half && o.u === u) {
+      const other = { ...o, u: src.u, s: src.s };
+      const trial = next.map((x) => x.slice());
+      trial[b] = trial[b].filter((x) => x !== o).concat(moved);
+      if (!hits(trial[from.b], other).length) {
+        trial[from.b].push(other);
+        trial.forEach(sortBay);
+        return trial;
+      }
+    }
+    const pushed = push(list.concat(moved), moved, 1, limit) || push(list.concat(moved), moved, -1, limit) || (from.b === b ? reorder(list, src, moved, over) : null);
+    if (!pushed) return null;
+    next[b] = pushed;
+    return next;
+  }
+  // No room to shuffle along (a full case): the units between where it was
+  // and where it is going close up into the gap, so it can take their place.
+  function reorder(list, src, moved, over) {
+    const h = hOf(src);
+    const first = Math.min(...over.map((o) => o.u)), last = Math.max(...over.map((o) => o.u + hOf(o)));
+    let out;
+    if (src.u + h <= first) out = list.map((x) => (x.u >= src.u + h && x.u < last ? { ...x, u: x.u - h } : x)).concat({ ...moved, u: last - h });
+    else if (last <= src.u) out = list.map((x) => (x.u >= first && x.u < src.u ? { ...x, u: x.u + h } : x)).concat({ ...moved, u: first });
+    else return null;
+    return out.some((a) => a.u < 0 || hits(out, a).length) ? null : sortBay(out);
+  }
+  const limitFor = (l) => (st.r.units ? Math.max(st.r.units, l.need) : MAX_SLOT);
+
+  function nudge(dir) {
+    const s = selected();
+    if (!s) return;
+    const l = measure(st.r);
+    const h = hOf(s.it);
+    const target = s.it.u + dir;
+    const limit = limitFor(l);
+    if (target < 0 || target + h > limit) return;
+    const list = st.r.bays[s.b];
+    const over = list.filter((x) => x !== s.it && overlap(x, { ...s.it, u: target }));
+    // past the neighbour in one step: the two change places, nothing else moves
+    if (over.length === 1 && halfOf(over[0]) === halfOf(s.it)) {
+      const o = over[0];
+      const top = Math.min(o.u, s.it.u);
+      const me = { ...s.it, u: dir > 0 ? top + hOf(o) : top };
+      const other = { ...o, u: dir > 0 ? top : top + h };
+      const rest = list.filter((x) => x !== s.it && x !== o);
+      if (!hits(rest, me).length && !hits(rest.concat(me), other).length && Math.max(me.u + h, other.u + hOf(o)) <= limit) {
+        st.r.bays[s.b] = sortBay(rest.concat(me, other));
+        return;
+      }
+    }
+    const next = resolve(st.sel, s.b, target, s.it.s, limit);
+    if (next) st.r.bays = next;
   }
 
   function act(what) {
-    const s = st.sel;
+    const s = selected();
     if (!s) return;
     const list = st.r.bays[s.b];
     if (what === 'del') {
-      list.splice(s.i, 1);
+      st.r.bays[s.b] = list.filter((x) => x !== s.it);
       st.sel = null;
       st.mods = false;
     } else if (what === 'dup') {
-      list.splice(s.i + 1, 0, list[s.i]);
-      s.i++;
-    } else if (what === 'up' && s.i > 0) {
-      [list[s.i - 1], list[s.i]] = [list[s.i], list[s.i - 1]];
-      s.i--;
-    } else if (what === 'down' && s.i < list.length - 1) {
-      [list[s.i + 1], list[s.i]] = [list[s.i], list[s.i + 1]];
-      s.i++;
+      const pos = freeAt(list, s.it.r, s.it.u + hOf(s.it), s.it.s) || freeAt(list, s.it.r, 0, s.it.s);
+      if (!pos || pos.u + hOf(s.it) > MAX_SLOT) return flash('There is no room left in this rack');
+      const it = { r: s.it.r, u: pos.u, s: pos.s, k: ++seq };
+      list.push(it);
+      sortBay(list);
+      st.sel = it.k;
+    } else if (what === 'up') nudge(-1);
+    else if (what === 'down') nudge(1);
+    else if (what === 'side' && halfOf(s.it)) {
+      const next = resolve(st.sel, s.b, s.it.u, 1 - s.it.s, limitFor(measure(st.r)));
+      if (next) st.r.bays = next;
     } else if (what === 'mods') st.mods = !st.mods;
     drawRack();
+    const el = $('rkbBays').querySelector(`.rkb-unit[data-k="${st.sel}"]`);
+    if (el) el.scrollIntoView({ block: 'nearest' });
   }
 
   /* ---------------------------------------------------------- dragging */
 
   let drag = null;
-  function dropAt(x, y) {
-    const el = document.elementFromPoint(x, y);
-    if (!el) return null;
-    const u = el.closest('.rkb-unit');
-    if (u && u !== drag.el) {
-      const box = u.getBoundingClientRect();
-      const after = u.classList.contains('half') ? x > box.left + box.width / 2 : y > box.top + box.height / 2;
-      return { b: +u.dataset.bay, i: +u.dataset.i + (after ? 1 : 0), el: u, after };
+  const layerOf = (b) => $('rkbBays').querySelector(`.rkb-layer[data-bay="${b}"]`);
+  // which slot the dragged unit would take with the pointer here
+  function slotAt(x, y) {
+    const cx = x - drag.dx + drag.w / 2;
+    let best = null;
+    $('rkbBays').querySelectorAll('.rkb-layer').forEach((el) => {
+      const r = el.getBoundingClientRect();
+      const dist = cx < r.left ? r.left - cx : cx > r.right ? cx - r.right : 0;
+      if (!best || dist < best.dist) best = { el, r, dist };
+    });
+    if (!best) return null;
+    const { r, el } = best;
+    if (y < r.top - 60 || y > r.bottom + 60 || best.dist > 120) return null;
+    const f = find(drag.k);
+    const u = Math.max(0, Math.min(st.rows - hOf(f.it), Math.round((y - drag.dy - r.top) / (r.height / st.rows))));
+    let s = 0;
+    if (halfOf(f.it)) {
+      s = cx > r.left + r.width / 2 ? 1 : 0;
+      if (st.view === 'rear') s = 1 - s;
     }
-    const bay = el.closest('.rkb-bay');
-    if (bay && !u) {
-      const b = +bay.dataset.bay;
-      return { b, i: st.r.bays[b].length, el: el.closest('.rkb-empty') || bay, after: false };
-    }
-    return null;
+    return { b: +el.dataset.bay, u, s };
   }
-  function mark(t) {
-    $('rkbBays').querySelectorAll('.drop-before,.drop-after').forEach((n) => n.classList.remove('drop-before', 'drop-after'));
-    if (t && t.el) t.el.classList.add(t.after ? 'drop-after' : 'drop-before');
+  // show the rack as it would be after the drop
+  function preview(to) {
+    const next = to && resolve(drag.k, to.b, to.u, to.s, limitFor(measure(st.r)));
+    drag.next = next || null;
+    (next || st.r.bays).forEach((list, b) => list.forEach((it) => {
+      const el = $('rkbBays').querySelector(`.rkb-unit[data-k="${it.k}"]`);
+      if (!el) return;
+      const layer = layerOf(b);
+      if (layer && el.parentNode !== layer) layer.appendChild(el);
+      place(el, it, st.rows);
+    }));
+    let box = $('rkbBays').querySelector('.rkb-drop');
+    const layer = to && layerOf(to.b);
+    if (!layer) {
+      if (box) box.remove();
+      return;
+    }
+    if (!box) {
+      box = document.createElement('div');
+      box.className = 'rkb-drop';
+    }
+    layer.appendChild(box);
+    place(box, { r: find(drag.k).it.r, u: to.u, s: to.s }, st.rows);
+    box.classList.toggle('bad', !next);
   }
   function dragStart(e) {
     st.dragged = false;
@@ -233,15 +531,17 @@
     // a finger scrolls the rack; it drags by the grip
     if (e.pointerType !== 'mouse' && !e.target.closest('.rkb-grip')) return;
     e.preventDefault(); // no text selection while the mouse drags
-    drag = { el, b: +el.dataset.bay, i: +el.dataset.i, x: e.clientX, y: e.clientY, on: false, id: e.pointerId };
+    drag = { el, k: +el.dataset.k, x: e.clientX, y: e.clientY, on: false, id: e.pointerId };
   }
   function dragMove(e) {
     if (!drag || e.pointerId !== drag.id) return;
     if (!drag.on) {
       if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
       drag.on = true;
-      drag.el.classList.add('dragging');
       const box = drag.el.getBoundingClientRect();
+      drag.dx = drag.x - box.left;
+      drag.dy = drag.y - box.top;
+      drag.w = box.width;
       const ghost = document.createElement('canvas');
       const src = drag.el.querySelector('canvas');
       ghost.width = src.width;
@@ -249,19 +549,18 @@
       ghost.getContext('2d').drawImage(src, 0, 0);
       ghost.className = 'rkb-ghost';
       ghost.style.width = box.width + 'px';
+      ghost.style.height = box.height + 'px';
       $('dlgRack').appendChild(ghost);
       drag.ghost = ghost;
-      drag.dx = drag.x - box.left;
-      drag.dy = drag.y - box.top;
+      drag.el.classList.add('dragging');
       try { $('rkbBays').setPointerCapture(drag.id); } catch (err) { /* the pointer has gone */ }
       // keep scrolling while it is held near the top or bottom of the rack
       drag.timer = setInterval(() => {
         const sc = $('rkbRack').getBoundingClientRect();
-        const by = drag.cy < sc.top + 48 ? -12 : drag.cy > sc.bottom - 48 ? 12 : 0;
+        const by = drag.cy < sc.top + 40 ? -12 : drag.cy > sc.bottom - 40 ? 12 : 0;
         if (!by) return;
         $('rkbRack').scrollTop += by;
-        drag.to = dropAt(drag.cx, drag.cy);
-        mark(drag.to);
+        preview(slotAt(drag.cx, drag.cy));
       }, 30);
     }
     e.preventDefault();
@@ -269,8 +568,12 @@
     drag.cy = e.clientY;
     drag.ghost.style.left = e.clientX - drag.dx + 'px';
     drag.ghost.style.top = e.clientY - drag.dy + 'px';
-    drag.to = dropAt(e.clientX, e.clientY);
-    mark(drag.to);
+    const to = slotAt(e.clientX, e.clientY);
+    const key = to ? `${to.b}|${to.u}|${to.s}` : '';
+    if (key !== drag.key) {
+      drag.key = key;
+      preview(to);
+    }
   }
   function dragEnd(e) {
     if (!drag || (e && e.pointerId !== drag.id)) return;
@@ -279,13 +582,21 @@
     if (!d.on) return;
     clearInterval(d.timer);
     d.ghost.remove();
-    d.el.classList.remove('dragging');
-    mark(null);
     st.dragged = true; // the click that ends a drag is not a tap
-    if (d.to && e.type === 'pointerup') move(d, d.to);
+    if (e.type === 'pointerup' && d.next) {
+      st.r.bays = d.next;
+      st.sel = d.k;
+      st.bay = find(d.k).b;
+    }
+    drawRack();
   }
 
   /* ------------------------------------------------------------- setup */
+
+  function tabs() {
+    const d = $('dlgRack');
+    d.querySelectorAll('.rkb-tabs button').forEach((x) => x.classList.toggle('on', x.dataset.tab === d.dataset.view));
+  }
 
   let wired = false;
   function wire() {
@@ -303,20 +614,35 @@
       const b = e.target.closest('button');
       if (b) {
         if (b.dataset.rkb === 'close') return d.close();
-        if (b.dataset.rkb === 'clear') { st.r.bays = [[], []]; st.sel = null; st.mods = false; return drawRack(); }
-        if (b.dataset.tab) { d.dataset.view = b.dataset.tab; d.querySelectorAll('.rkb-tabs button').forEach((x) => x.classList.toggle('on', x === b)); return watch(d); }
+        if (b.dataset.rkb === 'clear') { st.r.bays = [[], []]; st.sel = null; st.target = null; st.mods = false; return drawRack(); }
+        if (b.dataset.tab) { d.dataset.view = b.dataset.tab; if (b.dataset.tab === 'rack') st.target = null; tabs(); drawRack(); return watch(d); }
+        if (b.dataset.view) { st.view = b.dataset.view; st.target = null; drawRack(); $('rkbRack').scrollTop = 0; return; }
         if (b.dataset.group) { st.group = b.dataset.group; st.q = ''; $('rkbSearch').value = ''; drawCatalogue(); $('rkbList').scrollTop = 0; return; }
         if (b.dataset.add) return add(b.dataset.add);
         if (b.dataset.act) return act(b.dataset.act);
-        if (b.dataset.pickbay !== undefined) { st.bay = +b.dataset.pickbay; st.sel = null; return drawRack(); }
+        if (b.dataset.pickbay !== undefined) { st.bay = +b.dataset.pickbay; st.sel = null; st.target = null; return drawRack(); }
+        if (b.dataset.colour) { st.r.colour = b.dataset.colour; drawColours(); return drawRack(); }
+        if (b.classList.contains('rkb-slot') && !st.dragged && st.view === 'front') {
+          // tap an empty slot: the next unit added goes there
+          const at = { b: +b.dataset.bay, u: +b.dataset.u, s: 0 };
+          const same = st.target && st.target.b === at.b && st.target.u === at.u;
+          st.target = same ? null : at;
+          st.sel = null;
+          st.bay = at.b;
+          const narrow = window.matchMedia('(max-width: 760px)').matches;
+          if (st.target && narrow) { d.dataset.view = 'add'; tabs(); }
+          drawRack();
+          if (st.target) flash(`Adding at U${at.u + 1}: pick a unit`);
+        }
         return;
       }
       const u = e.target.closest('.rkb-unit');
       if (u && !st.dragged) {
-        const b2 = +u.dataset.bay, i = +u.dataset.i;
-        const same = st.sel && st.sel.b === b2 && st.sel.i === i;
-        st.sel = same ? null : { b: b2, i };
-        st.bay = b2;
+        const k = +u.dataset.k;
+        st.sel = st.sel === k ? null : k;
+        st.target = null;
+        const f = selected();
+        if (f) st.bay = f.b;
         st.mods = false;
         drawRack();
       }
@@ -325,45 +651,75 @@
       const u = e.target.closest && e.target.closest('.rkb-unit');
       if (!u) return;
       st.dragged = false;
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); u.click(); } else if ((e.key === 'Delete' || e.key === 'Backspace') && st.sel) { e.preventDefault(); act('del'); }
+      const k = +u.dataset.k;
+      const again = () => { const el = $('rkbBays').querySelector(`.rkb-unit[data-k="${st.sel}"]`); if (el) el.focus(); };
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); u.click(); again(); } else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); st.sel = k; act('del'); } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); st.sel = k; act(e.key === 'ArrowUp' ? 'up' : 'down'); again(); } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        const f = find(k);
+        if (f && halfOf(f.it)) { e.preventDefault(); st.sel = k; act('side'); again(); }
+      }
     });
     d.addEventListener('change', (e) => {
       const t = e.target;
-      if (t.id === 'rkbU') { st.r.units = +t.value; drawRack(); } else if (t.id === 'rkbWide') {
+      if (t.id === 'rkbU') { st.r.units = +t.value; drawRack(); } else if (t.id === 'rkbStyle') { st.r.style = t.value; drawRack(); } else if (t.id === 'rkbWide') {
+        const was = st.r.wide;
         st.r.wide = +t.value;
-        if (st.r.wide === 1 && st.r.bays[1].length) { st.r.bays[0] = st.r.bays[0].concat(st.r.bays[1]); st.r.bays[1] = []; }
+        if (was === 2 && st.r.wide === 1) st.r = keyed(tidy(st.r));
         st.sel = null;
+        st.target = null;
         st.bay = 0;
         drawRack();
-      } else if (t.dataset.slot !== undefined && st.sel) {
-        const ref = st.r.bays[st.sel.b][st.sel.i];
-        const slots = unit(ref).slots.slice();
+      } else if (t.dataset.slot !== undefined) {
+        const s = selected();
+        if (!s) return;
+        const slots = unit(s.it.r).slots.slice();
         slots[+t.dataset.slot] = t.value;
-        st.r.bays[st.sel.b][st.sel.i] = ref.split(':')[0] + ':' + slots.join('.');
+        s.it.r = s.it.r.split(':')[0] + ':' + slots.join('.');
         drawRack();
       }
     });
     $('rkbName').addEventListener('input', (e) => { st.r.name = e.target.value.slice(0, 40); });
     $('rkbSearch').addEventListener('input', (e) => { st.q = e.target.value; drawCatalogue(); });
     const bays = $('rkbBays');
-    bays.addEventListener('pointerdown', dragStart);
+    // turning the 3D view
+    let turn = null;
+    bays.addEventListener('pointerdown', (e) => {
+      if (st.view === '3d' && e.target.closest('#rkb3d')) {
+        e.preventDefault();
+        turn = { x: e.clientX, y: e.clientY, yaw: st.yaw, pitch: st.pitch, id: e.pointerId, t: 0 };
+        return;
+      }
+      dragStart(e);
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!turn || e.pointerId !== turn.id) return;
+      st.yaw = turn.yaw - (e.clientX - turn.x) * 0.01;
+      st.pitch = Math.max(-0.1, Math.min(1.1, turn.pitch + (e.clientY - turn.y) * 0.006));
+      if (!turn.t) turn.t = requestAnimationFrame(() => { if (turn) turn.t = 0; draw3d(); });
+    });
+    window.addEventListener('pointerup', () => (turn = null));
+    window.addEventListener('pointercancel', () => (turn = null));
     window.addEventListener('pointermove', dragMove, { passive: false });
     window.addEventListener('pointerup', dragEnd);
     window.addEventListener('pointercancel', dragEnd);
-    d.addEventListener('close', () => { if (drag && drag.on) { clearInterval(drag.timer); drag.ghost.remove(); } drag = null; });
+    d.addEventListener('close', () => { if (drag && drag.on) { clearInterval(drag.timer); drag.ghost.remove(); } drag = null; turn = null; });
     $('rkbOk').addEventListener('click', () => {
-      const r = clean(st.r);
+      const r = tidy(st.r);
       r.name = r.name.trim();
       d.close();
       st.ok(r);
     });
   }
 
+  function drawColours() {
+    $('rkbColours').innerHTML = RC().COLOURS.map(([k, n, c]) => `<button type="button" data-colour="${k}" title="${n}" aria-label="${n} case" aria-pressed="${st.r.colour === k}" class="${st.r.colour === k ? 'on' : ''}" style="background:${c}"></button>`).join('');
+  }
+
   // rack = the one being edited, or null for a new one. ok(r) gets the result.
   function open(rack, ok) {
     wire();
     const d = $('dlgRack');
-    st = { r: clean(rack), ok, bay: 0, sel: null, group: (st && st.group) || 'All', q: '', mods: false };
+    const r = keyed(tidy(rack || { units: 12 }));
+    st = { r, ok, bay: 0, sel: null, target: null, view: 'front', yaw: 0.55, pitch: 0.28, group: (st && st.group) || 'All', q: '', mods: false };
     $('rkbTitle').textContent = rack ? 'Edit the rack' : 'Rack builder';
     $('rkbOk').textContent = rack ? 'Save rack' : 'Add to plot';
     $('rkbName').value = st.r.name;
@@ -371,12 +727,15 @@
     $('rkbU').innerHTML = `<option value="0">Fit the equipment</option>` + Array.from({ length: MAX_U }, (_, i) => `<option value="${i + 1}">${i + 1}U</option>`).join('');
     $('rkbU').value = String(st.r.units);
     $('rkbWide').value = String(st.r.wide);
-    d.dataset.view = rack ? 'rack' : 'add';
-    d.querySelectorAll('.rkb-tabs button').forEach((x) => x.classList.toggle('on', x.dataset.tab === d.dataset.view));
+    $('rkbStyle').value = st.r.style;
+    drawColours();
+    d.dataset.view = 'rack'; // the rack first, then the catalogue
+    tabs();
     d.showModal();
     drawRack();
+    $('rkbRack').scrollTop = 0;
     drawCatalogue();
   }
 
-  SP.rackBuilder = { open, build, layout, rowsOf };
+  SP.rackBuilder = { open, build, layout, tidy, freeAt };
 })();

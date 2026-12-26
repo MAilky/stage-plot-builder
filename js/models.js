@@ -837,6 +837,65 @@
     return url;
   }
 
+  // A picture of one item from any side, for the rack builder's 3D view: yaw 0
+  // looks from the front, pitch tips the camera down. Returns the renderer's
+  // canvas, to be copied straight away.
+  function snapshot(def, it, pxW, pxH, yaw = 0.55, pitch = 0.3) {
+    if (!REG[def.model]) return null;
+    try {
+      const { renderer, scene } = planRenderer();
+      scene.environment = environment(renderer);
+      renderer.setSize(pxW, pxH, false);
+      const g = make(def, it, '3d');
+      scene.add(g);
+      const bb = new T.Box3().setFromObject(g);
+      const mid = bb.getCenter(new T.Vector3()), size = bb.getSize(new T.Vector3());
+      const fov = 24, aspect = pxW / pxH;
+      const dir = new T.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+      const cam = new T.PerspectiveCamera(fov, aspect, 1, 4000);
+      cam.position.copy(mid).add(dir);
+      cam.lookAt(mid);
+      cam.updateMatrixWorld(true);
+      // far enough back that every corner of the case is in the picture
+      const tv = Math.tan((fov * PI) / 360), th = tv * aspect;
+      const right = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), up = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
+      let dist = 10;
+      const p = new T.Vector3();
+      for (let i = 0; i < 8; i++) {
+        p.set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).sub(mid);
+        dist = Math.max(dist, Math.abs(p.dot(right)) / th + p.dot(dir), Math.abs(p.dot(up)) / tv + p.dot(dir));
+      }
+      cam.position.copy(mid).addScaledVector(dir, dist * 1.04);
+      cam.lookAt(mid);
+      cam.updateProjectionMatrix();
+      const { sun, catcher } = pr;
+      const sc = sun.shadow.camera, ext = size.length() * 0.8;
+      sc.left = sc.bottom = -ext;
+      sc.right = sc.top = ext;
+      sc.near = 1;
+      sc.far = 1200;
+      sc.updateProjectionMatrix();
+      sun.target.position.set(mid.x, 0, mid.z);
+      sun.position.set(-0.35, 1, 0.45).multiplyScalar(400).add(sun.target.position);
+      sun.intensity = 1.3;
+      pr.key.intensity = 0;
+      catcher.visible = true;
+      catcher.scale.set(size.x * 2.2, size.z * 2.2, 1);
+      catcher.material.opacity = 0.3;
+      catcher.position.set(mid.x, Math.max(0.01, bb.min.y + 0.01), mid.z);
+      renderer.setClearColor(0x000000, 0);
+      renderer.render(scene, cam);
+      scene.remove(g);
+      sun.target.position.set(0, 0, 0);
+      sun.position.set(-0.35, 1, 0.45).multiplyScalar(400);
+      catcher.position.set(0, 0.01, 0);
+      return renderer.domElement;
+    } catch (e) {
+      console.warn('3D view failed', e);
+      return null;
+    }
+  }
+
   // If the 3D picture can't be made, show the outline drawing instead of a broken image.
   function fallbackThumb(img, def) {
     if (!SP.drawArt) return;
@@ -873,5 +932,5 @@
   }
   lazyThumbs();
 
-  SP.models = { define, make, measure, planImage, frameOf: (url) => planFrames.get(url), thumbImage, environment, photosReady, has: (n) => !!REG[n], util: U, shared, registry: REG };
+  SP.models = { define, make, measure, planImage, frameOf: (url) => planFrames.get(url), thumbImage, snapshot, environment, photosReady, has: (n) => !!REG[n], util: U, shared, registry: REG };
 })();

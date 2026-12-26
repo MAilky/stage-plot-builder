@@ -55,7 +55,7 @@
   }
 
   const LIST = [];
-  const GROUPS = ['Preamps & channel strips', 'Compressors & gates', 'Equalisers', 'Reverb & effects', 'System processors', 'Amplifiers', 'Radio & in-ears', '500 series', 'Power & rack parts'];
+  const GROUPS = ['Preamps & channel strips', 'Compressors & gates', 'Equalisers', 'Reverb & effects', 'System processors', 'Amplifiers', 'Radio & in-ears', 'Desk I/O racks', 'XLR splits & multipin', 'Mains distros', '500 series', 'Power & rack parts'];
   const add = (id, group, name, u, draw, o = {}) => LIST.push({ id, group, name, u, half: !!o.half, find: o.find || '', draw: (p) => draw(frame(p, o.ref || 1200), p) });
 
   const WHITE = '#eef0ee';
@@ -2085,14 +2085,14 @@
     F.rect(420, 90, 360, 48, '#0a0a0c', { r: 20 }); F.rect(440, 93, 320, 16, '#6b6f76', { r: 8 });
     F.circle(1080, 166, 19, '#c9ccd1', { stroke: '#3a3c40', sw: 3 }); F.line(1080, 154, 1080, 178, '#17181b', 4);
   }, { find: 'drawer storage lockable' });
-  add('power-1u', 'Power & rack parts', 'Power distro 1U', 1, (F) => {
+  add('power-1u', 'Mains distros', 'Power distro 1U', 1, (F) => {
     blackPanel(F);
     F.rocker(72, 52, 36, 56, '#c8282c'); label(F, 'MAINS', 72, 94, WHITE, 5);
     F.rect(150, 26, 130, 56, '#0a0a0c', { r: 4 }); F.text('231 V', 215, 54, 18, '#ff4438', { font: 'mono', bold: true });
     for (let i = 0; i < 8; i++) { const x = 350 + i * 92; F.rocker(x, 50, 24, 40, '#101114'); F.led(x, 18, '#2fe05a', 4.5); label(F, 'OUT ' + (i + 1), x, 90, FAINT, 5); }
     label(F, 'POWER DISTRIBUTION', 1100, 96, FAINT, 4.6);
   }, { find: 'power distribution distro conditioner sequencer pdu' });
-  add('power-cond', 'Power & rack parts', 'Power conditioner 1U', 1, (F) => {
+  add('power-cond', 'Mains distros', 'Power conditioner 1U', 1, (F) => {
     blackPanel(F, '#17181c');
     F.circle(80, 55, 24, '#0b0b0d', { stroke: '#4a4d52', sw: 3 }); F.led(80, 55, '#3aa0ff', 6); label(F, 'ON/OFF', 80, 94, FAINT, 5);
     F.rect(150, 30, 150, 50, '#06080a', { r: 4 }); F.text('230.4 V   4.2 A', 225, 55, 8, '#7fe7ff', { font: 'mono', bold: true });
@@ -2181,5 +2181,5 @@
     return { ...u, id, slots, draw: (p) => r10(slots)(frame(p, 1200), p) };
   };
 
-  SP.rackUnits = { LIST, GROUPS, MODULES, UPX, frame, byId };
+  SP.rackUnits = { LIST, GROUPS, MODULES, UPX, frame, byId, add };
 })();

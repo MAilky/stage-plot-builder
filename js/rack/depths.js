@@ -1,0 +1,67 @@
+/*
+ * How deep each rack unit is, in mm from the back of the rack ears.
+ * [mm, 1] = the maker's published figure, [mm, 0] = a typical figure for that
+ * chassis where no published depth was found (the builder says "about").
+ */
+(function () {
+  const SP = (window.SP = window.SP || {});
+  const P = 1; // published
+  const A = 0; // about
+  const D = {
+    // Rupert Neve Designs
+    'shelford-channel': [260, P], p5025: [235, A], 'diode-comp': [210, P], 'newton-channel': [206, P],
+    p5211: [235, A], p5045: [235, A], 'portico2-mbp': [235, A], mbt: [235, A], 'orbit-5057': [229, P],
+    'satellite-5059': [203, P], mbc: [235, P], optofet: [210, P], 'rmp-d8': [260, A], p5033: [241, A], r10: [191, P],
+    // AMS Neve
+    '1073spx': [310, P], '1073dpx': [356, P], '1073opx': [360, P], 'neve-8801': [300, A], 'neve-33609': [255, P], 'neve-2254': [255, A],
+    // Avalon
+    vt737: [305, P], vt747: [305, A], ad2044: [305, A],
+    // dbx
+    'dbx-266xs': [146, A], 'dbx-286s': [146, A], 'dbx-160a': [165, P], 'dbx-166xs': [146, A], 'dbx-1066': [165, A], 'dbx-160sl': [286, P], pa2: [146, P],
+    // compressors, EQs
+    'ua-1176': [311, P], wa2a: [184, A], kt2a: [130, P], wa76: [159, P], cl1b: [170, P], lca2b: [170, A], smc2b: [170, A], pe1c: [170, A], cl2a: [170, A],
+    buscomp: [277, P], fusion: [277, A], busplus: [277, A], api2500: [229, A], fatso: [216, A], el8x: [216, A],
+    d1968: [200, A], d1973: [315, P], d1978: [202, P], d1970: [270, P], d1976: [202, P], ds201: [200, A],
+    tg1: [200, A], rs124: [200, A], zener: [220, A], numu: [178, P], elop: [178, P], ha609: [255, A], tubesessor: [153, P],
+    herchild: [230, A], successor: [200, A], td4: [237, P], iron: [300, P], spl2230: [237, P],
+    mdx2600: [149, P], mdx4600: [200, A], b369: [159, P], 'warm-buscomp': [190, A], xpressor: [214, P], alpha: [260, A],
+    omnipressor: [226, P], comp2a: [220, A], comp54: [220, A], lin76: [152, P], wa1b: [184, P], creme: [250, P],
+    ngbus: [250, A], ngtube: [250, A], scl2: [152, P], provla3: [234, P], 'vt-737': [305, P], ta1vp: [128, P],
+    // reverb and system processors
+    m7: [305, A], h9000: [317, P], pcm96: [318, P], m350: [106, P],
+    lm44: [290, P], lm26: [290, A], lmx48: [404, P], lmx88: [404, P],
+    // amplifiers
+    'amp-d80': [531, P], 'amp-d40': [465, P], 'amp-d20': [460, P], 'amp-la12x': [455, P], 'amp-la8': [420, P], 'amp-la4x': [406, P],
+    'amp-la716': [510, P], 'amp-plm20000q': [424, A], 'amp-x8': [450, P], 'amp-x4': [450, A],
+    // radio and in-ears
+    'rx-ad4q': [333, P], 'rx-ad4d': [333, P], 'rx-ulxd4q': [274, P], 'rx-ulxd4d': [274, P], 'rx-emdx4': [373, P],
+    'iem-p10t': [343, P], 'iem-adtq': [343, A], 'iem-srg4': [150, A], spectera: [373, P], pa821b: [170, A], ua845: [200, A], axt600: [360, A],
+    // more radio and in-ears
+    'rx-slxd4dp': [152, A], 'rx-slxd4': [146, A], 'rx-slxd4qp': [152, P], 'rx-qlxd4': [152, A], 'rx-blx4r': [128, A],
+    'rx-em6000': [373, A], 'rx-em9046': [373, A], 'rx-emdx2': [189, P], 'rx-ewdem': [189, P], 'rx-em2050': [210, A], 'rx-mrk980': [300, A], 'rx-mrk960': [370, P],
+    'iem-p9t': [166, P], 'iem-p3t': [143, A], 'iem-adtd': [343, A], 'iem-sr2050': [210, A], 'tx-mtk982': [349, P], 'tx-mtk952': [300, A],
+    ua844: [172, P], axt630: [300, A], pa421b: [365, P], ad600: [400, A], sbrc: [300, A], 'chg-l6000': [370, A], ac3200: [240, A], ac41: [168, P], 'asa-ewd': [170, A], mat244: [250, A], spl2216: [351, P], csi16t: [349, P],
+    'rx-ulxd4': [152, A], 'rx-emg4': [161, A], asa3000: [200, A], asa1: [200, A],
+    // desk I/O racks and stage boxes
+    'io-sdrack': [371, P], 'io-d2': [248, P], 'io-drack': [179, P], 'io-sdmini': [350, A], 'io-sdnano': [350, A],
+    'io-dm0': [355, P], 'io-dm32': [313, P], 'io-dm48': [313, P], 'io-dm64': [313, P], 'io-cdm32': [309, P], 'io-cdm48': [309, P], 'io-cdm64': [309, P],
+    'io-dx168': [220, A], 'io-dx32': [290, P], 'io-gx4816': [255, P], 'io-ar2412': [220, A], 'io-ar84': [220, A],
+    'io-rio3224': [368, P], 'io-rio1608': [362, P], 'io-tio1608': [364, P], 'io-ri8': [362, P], 'io-ro8': [359, P],
+    'io-dl16': [210, A], 'io-dl32': [210, A], 'io-dl151': [330, A], 'io-dl251': [330, A], 'io-s16': [210, A], 'io-s32': [210, A], 'io-mini32': [220, A],
+    'io-stage16': [310, P], 'io-stage32': [310, P], 'io-stage48': [310, A], 'io-stage64': [310, P],
+    // splits, multipins and mains
+    'split-2u': [200, A], 'split-6u': [300, A], 'split-12u': [420, A], 'lk-5': [150, A],
+    'distro-strip': [90, A], 'distro-13a': [200, A], 'distro-true1': [150, A], 'distro-16a': [300, A], 'distro-32a': [330, A], 'distro-63a': [350, A],
+    // rack parts
+    'blank-1u': [2, P], 'blank-2u': [2, P], 'vent-1u': [2, P], 'vent-2u': [2, P], 'drawer-2u': [380, A], 'drawer-3u': [380, A],
+    'power-1u': [110, A], 'power-cond': [230, A], 'patch-xlr-12': [80, A], 'patch-xlr-24': [80, A], 'net-switch': [250, A], 'charger-shelf': [300, A],
+  };
+  SP.rackDepths = D;
+  SP.rackDepth = (ref) => {
+    const id = String(ref).split(':')[0];
+    const d = D[id];
+    if (d) return { mm: d[0], about: !d[1] };
+    const u = SP.rackUnits && SP.rackUnits.byId(ref);
+    return { mm: u && u.depth ? u.depth : 250, about: true };
+  };
+})();

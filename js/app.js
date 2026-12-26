@@ -2510,8 +2510,8 @@
 
   // ---- IEM, RF and amp racks (Mike, 23 Dec) --------------------------------------
   // A rack is built in a pop-up: pick the case (1U to 24U, single or double
-  // wide), then the gear in it. Sizes come from the makers' published specs:
-  // full-width units are 1U; "half rack" units sit two to a 1U shelf.
+  // wide), then the gear in it. The units are the rack builder's own (so their
+  // fronts, backs and depths match) and "half rack" ones sit two to a shelf.
   // [id, group, name, face, channels per unit, half width, rack units]
   const RACK_GEAR = [
     ['sh-adtq', 'Shure in-ears', 'Shure Axient Digital PSM ADTQ (4 mixes)', 'iem', 4, false, 1],
@@ -2526,17 +2526,17 @@
     ['sh-pa821b', 'IEM antenna combiners', 'Shure PA821B combiner (8 into 1)', 'combiner', 8, false, 1],
     ['sh-pa421b', 'IEM antenna combiners', 'Shure PA421B combiner (4 into 1)', 'combiner', 4, false, 1],
     ['se-ac3200', 'IEM antenna combiners', 'Sennheiser AC 3200-II combiner (8 into 1)', 'combiner', 8, false, 1],
-    ['se-ac41', 'IEM antenna combiners', 'Sennheiser AC 41 combiner (4 into 1)', 'combiner', 4, false, 1],
+    ['se-ac41', 'IEM antenna combiners', 'Sennheiser AC 41 combiner (4 into 1, half rack)', 'combiner', 4, true, 1],
     ['sh-ad4q', 'Shure radio mic receivers', 'Shure Axient Digital AD4Q (4 channels)', 'rx', 4, false, 1],
     ['sh-ad4d', 'Shure radio mic receivers', 'Shure Axient Digital AD4D (2 channels)', 'rx', 2, false, 1],
     ['sh-ulxd4q', 'Shure radio mic receivers', 'Shure ULX-D ULXD4Q (4 channels)', 'rx', 4, false, 1],
     ['sh-ulxd4d', 'Shure radio mic receivers', 'Shure ULX-D ULXD4D (2 channels)', 'rx', 2, false, 1],
     ['sh-ulxd4', 'Shure radio mic receivers', 'Shure ULX-D ULXD4 (1 channel, half rack)', 'rx', 1, true, 1],
-    ['sh-slxd4d', 'Shure radio mic receivers', 'Shure SLX-D SLXD4D (2 channels)', 'rx', 2, false, 1],
+    ['sh-slxd4d', 'Shure radio mic receivers', 'Shure SLX-D SLXD4D (2 channels, half rack)', 'rx', 2, true, 1],
     ['sh-qlxd4', 'Shure radio mic receivers', 'Shure QLX-D QLXD4 (1 channel, half rack)', 'rx', 1, true, 1],
     ['se-em6000', 'Sennheiser radio mic receivers', 'Sennheiser Digital 6000 EM 6000 (2 channels)', 'rx', 2, false, 1],
     ['se-emdx4', 'Sennheiser radio mic receivers', 'Sennheiser EW-DX EM 4 Dante (4 channels)', 'rx', 4, false, 1],
-    ['se-emdx2', 'Sennheiser radio mic receivers', 'Sennheiser EW-DX EM 2 (2 channels)', 'rx', 2, false, 1],
+    ['se-emdx2', 'Sennheiser radio mic receivers', 'Sennheiser EW-DX EM 2 (2 channels, half rack)', 'rx', 2, true, 1],
     ['se-emg4', 'Sennheiser radio mic receivers', 'Sennheiser ew 300/500 G4 EM (1 channel, half rack)', 'rx', 1, true, 1],
     ['sh-ua845', 'Antenna distribution', 'Shure UA845UWB antenna distribution', 'split', 5, false, 1],
     ['se-asa3000', 'Antenna distribution', 'Sennheiser ASA 3000 antenna splitter', 'split', 8, false, 1],
@@ -2544,7 +2544,7 @@
     ['sh-axt600', 'Spectrum and control', 'Shure AXT600 spectrum manager', 'scan', 0, false, 1],
     ['g-switch', 'Spectrum and control', 'Network switch (1U)', 'switch', 0, false, 1],
     ['g-power', 'Power and other', 'Power distro (1U)', 'power', 0, false, 1],
-    ['g-charger', 'Power and other', 'Battery charger shelf (1U)', 'charger', 0, false, 1],
+    ['g-charger', 'Power and other', 'Battery charger shelf (2U)', 'charger', 0, false, 2],
     ['g-drawer', 'Power and other', 'Rack drawer (2U)', 'drawer', 0, false, 2],
     ['g-blank', 'Power and other', 'Blank or vent panel (1U)', 'blank', 0, false, 1],
   ];
@@ -2565,58 +2565,69 @@
     ['lg-plm20000q', 'Lab.gruppen PLM 20000Q (4 channels, 2U)', 4, 2],
   ];
   AMP_MODELS.forEach((a) => { a[1] = neutral(a[1]); });
+  // the rack builder unit each piece of preset equipment is
+  const GEAR_REF = {
+    'sh-adtq': 'iem-adtq', 'sh-adtd': 'iem-adtd', 'sh-p10t': 'iem-p10t', 'sh-p9t': 'iem-p9t', 'sh-p3tr': 'iem-p3t', 'se-spectera': 'spectera', 'se-sr2050': 'iem-sr2050', 'se-srg4': 'iem-srg4', 'se-srg3': 'iem-srg4',
+    'sh-pa821b': 'pa821b', 'sh-pa421b': 'pa421b', 'se-ac3200': 'ac3200', 'se-ac41': 'ac41', 'sh-ad4q': 'rx-ad4q', 'sh-ad4d': 'rx-ad4d', 'sh-ulxd4q': 'rx-ulxd4q', 'sh-ulxd4d': 'rx-ulxd4d', 'sh-ulxd4': 'rx-ulxd4', 'sh-slxd4d': 'rx-slxd4dp', 'sh-qlxd4': 'rx-qlxd4',
+    'se-em6000': 'rx-em6000', 'se-emdx4': 'rx-emdx4', 'se-emdx2': 'rx-emdx2', 'se-emg4': 'rx-emg4', 'sh-ua845': 'ua845', 'se-asa3000': 'asa3000', 'se-asa1': 'asa1', 'sh-axt600': 'axt600',
+    'g-switch': 'net-switch', 'g-power': 'power-1u', 'g-charger': 'charger-shelf', 'g-drawer': 'drawer-2u', 'g-blank': 'blank-1u',
+    'db-d80': 'amp-d80', 'db-d40': 'amp-d40', 'db-d20': 'amp-d20', 'la-la12x': 'amp-la12x', 'la-la8': 'amp-la8', 'la-la4x': 'amp-la4x', 'la-la716': 'amp-la716', 'ps-x8': 'amp-x8', 'ps-x4': 'amp-x4', 'lg-plm20000q': 'amp-plm20000q',
+  };
   const needAmpCh = () => state.mixes.reduce((s, m) => s + ampChannels(m), 0);
   const needIem = () => state.mixes.filter((m) => m.kind === 'iem').length;
   const RACK_ORDER = { combiner: 0, split: 0, iem: 1, spectera: 1, rx: 1, amp: 1, scan: 2, switch: 2, charger: 3, drawer: 4, blank: 5, power: 6 };
 
-  // Turn a rack's gear list into faces for each bay, top to bottom.
+  // Lay a rack's equipment list out in its case, top to bottom.
   function rackBuild(r) {
     if (r.type === 'custom') {
       const b = SP.rackBuilder.build(r);
       return { total: b.total, cap: b.cap, bays: b.bays, over: b.over, mixes: 0, rxCh: 0, ampCh: 0, w: b.w, d: b.d, h: b.h, mo: b.mo };
     }
-    let units = [];
+    const list = [];
     if (r.type === 'amp') {
       const a = AMP_MODELS.find((x) => x[0] === r.model) || AMP_MODELS[0];
-      for (let i = 0; i < r.amps; i++) units.push({ kind: 'amp', u: a[3], n: a[2], o: 1 });
-      if (r.power) units.push({ kind: 'power', u: 1, o: 6 });
+      for (let i = 0; i < r.amps; i++) list.push({ ref: GEAR_REF[a[0]], kind: 'amp', n: a[2], o: 1 });
+      if (r.power) list.push({ ref: 'power-1u', kind: 'power', n: 0, o: 6 });
     } else {
-      const halves = [];
       (r.gear || []).forEach(([id, qty]) => {
         const g = gearById(id);
         if (!g) return;
-        for (let i = 0; i < qty; i++) {
-          if (g[5]) halves.push({ kind: g[3], n: g[4] });
-          else units.push({ kind: g[3], u: g[6], n: g[4], o: RACK_ORDER[g[3]] ?? 3 });
-        }
+        for (let i = 0; i < qty; i++) list.push({ ref: GEAR_REF[id], kind: g[3], n: g[4], o: RACK_ORDER[g[3]] ?? 3 });
       });
-      for (let i = 0; i < halves.length; i += 2) units.push({ kind: halves[i].kind, u: 1, half: halves.slice(i, i + 2).length, n: 1, o: RACK_ORDER[halves[i].kind] ?? 1 });
-      units.sort((a, b) => a.o - b.o);
     }
+    list.sort((a, b) => a.o - b.o);
     const cap = r.units;
     const bays = r.wide === 2 ? 2 : 1;
-    const per = [[], []];
+    const rows = [[], []];
     const used = [0, 0];
-    units.forEach((f) => {
-      const b = bays === 2 && used[0] + f.u > cap ? 1 : 0;
-      per[b].push(f);
-      used[b] += f.u;
+    let shelf = null; // one half-width unit with room beside it
+    list.forEach((f) => {
+      const u = SP.rackUnits.byId(f.ref);
+      if (!u) return;
+      if (u.half && shelf && shelf.h === u.u) {
+        rows[shelf.bay].push({ r: f.ref, u: shelf.u, s: 1 });
+        shelf = null;
+        return;
+      }
+      const bay = bays === 2 && used[0] + u.u > cap ? 1 : 0;
+      rows[bay].push({ r: f.ref, u: used[bay], s: 0 });
+      shelf = u.half ? { bay, u: used[bay], h: u.u } : null;
+      used[bay] += u.u;
     });
-    const total = units.reduce((s, f) => s + f.u, 0);
     const over = used[0] > cap || used[1] > cap;
-    const sleeve = cap <= 6;
-    const H = cap * 1.75;
-    const mixes = units.filter((f) => f.kind === 'iem' || f.kind === 'spectera').reduce((s, f) => s + (f.half ? f.half : f.n), 0);
-    const rxCh = units.filter((f) => f.kind === 'rx').reduce((s, f) => s + (f.half ? f.half : f.n), 0);
-    const ampCh = units.filter((f) => f.kind === 'amp').reduce((s, f) => s + f.n, 0);
+    // a case too small for its equipment is drawn tall enough to show it all
+    const tall = Math.max(cap, used[0], used[1]);
+    const sp = SP.rackCase.spec(tall, bays, SP.rackCase.styleFor(cap));
+    const sleeve = sp.style === 'sleeve';
+    const sum = (...kinds) => list.reduce((s, f) => s + (kinds.includes(f.kind) ? f.n : 0), 0);
     return {
-      total, cap, bays, over, mixes, rxCh, ampCh,
-      w: bays === 2 ? 45 : 23.6,
-      d: sleeve ? 20 : 26,
-      h: sleeve ? H + 1.6 : H + 6,
-      mo: { open: true, faces: per[0], faces2: per[1], sleeve, castors: !sleeve, units: cap, bays },
+      total: used[0] + used[1], cap, bays, over, mixes: sum('iem', 'spectera'), rxCh: sum('rx'), ampCh: sum('amp'),
+      ...caseSize(sp),
+      mo: { open: true, custom: rows.slice(0, bays), sleeve, castors: !sleeve, units: tall, bays, colour: r.colour || 'black' },
     };
   }
+  // a case's outside size in inches
+  const caseSize = (sp) => ({ w: Math.round((sp.W / 25.4) * 100) / 100, d: Math.round((sp.D / 25.4) * 100) / 100, h: Math.round((sp.H / 25.4) * 100) / 100 });
   const rackTitle = (r) => (r.type === 'custom' ? 'Rack' : r.type === 'amp' ? 'Amp rack' : r.type === 'rf' ? 'RF rack' : 'IEM rack');
   function rackLabel(r, b) {
     if (r.type === 'custom') return r.name || `RACK ${b.cap}U`;
@@ -2632,6 +2643,8 @@
     it.d = b.d;
     it.h = b.h;
     it.mo = { ...(it.mo || {}), ...b.mo };
+    delete it.mo.faces; // saves from before racks listed their units
+    delete it.mo.faces2;
     if (!it.label || it.label === getDef(it.ref).name || it.label === oldName || /^(IEM \d|RF \d|AMPS ×|RACK \d+U$)/.test(it.label)) it.label = rackLabel(r, b);
     return b;
   }
@@ -2811,12 +2824,12 @@
     const r = it.rack;
     const b = rackBuild(r);
     const count = new Map();
-    r.bays.slice(0, b.bays).forEach((list) => list.forEach((ref) => {
-      const u = SP.rackUnits.byId(ref);
+    r.bays.slice(0, b.bays).forEach((list) => list.forEach((e) => {
+      const u = SP.rackUnits.byId(typeof e === 'string' ? e : e.r);
       if (u) count.set(u.name, (count.get(u.name) || 0) + 1);
     }));
     return `<h3>${esc(r.name || 'Rack')}</h3>
-      <p class="muted" style="font-size:12px;margin:0 0 6px">${b.cap}U ${b.bays === 2 ? 'double wide' : b.cap <= 6 ? 'sleeve' : 'case'}, ${b.total}U used.<br/>${[...count].map(([n, q]) => `${q > 1 ? q + ' × ' : ''}${esc(n)}`).join('<br/>') || 'Empty.'}</p>
+      <p class="muted" style="font-size:12px;margin:0 0 6px">${b.cap}U ${b.bays === 2 ? 'double wide' : b.mo.sleeve ? 'sleeve' : 'case'}, ${b.total}U used.<br/>${[...count].map(([n, q]) => `${q > 1 ? q + ' × ' : ''}${esc(n)}`).join('<br/>') || 'Empty.'}</p>
       <div class="btn-row"><button data-act="rackEdit" class="primary">Edit rack…</button></div>`;
   }
   function rackPanel(it) {
@@ -2847,7 +2860,7 @@
     const used = faces.reduce((t, f) => t + f.u, 0);
     const cap = Math.max(12, used);
     while (faces.reduce((t, f) => t + f.u, 0) < cap) faces.push({ kind: 'blank', u: 1 });
-    return { cap, used, w: 23.6, d: 26, h: cap * 1.75 + 6, mo: { open: true, faces, faces2: [], sleeve: false, castors: true, units: cap, bays: 1 } };
+    return { cap, used, ...caseSize(SP.rackCase.spec(cap, 1, 'shock')), mo: { open: true, faces, faces2: [], sleeve: false, castors: true, units: cap, bays: 1 } };
   }
   const patchLabel = (p) => `PATCH ${p.ways}${p.split > 1 ? ' · ' + p.split + '-WAY SPLIT' : ''}`;
   function applyPatch(it, p) {
@@ -4689,6 +4702,11 @@
       if (!def || !def.was || (it.mo && it.mo.inst)) return;
       const [w, d, h] = def.was;
       if (it.w === w && it.d === d && (it.h === h || it.h == null)) Object.assign(it, { w: def.w, d: def.d, h: def.h });
+    });
+    // racks and patch bays take the current unit faces and case sizes
+    state.items.forEach((it) => {
+      if (it.rack) applyRack(it, it.rack);
+      else if (it.patch) applyPatch(it, it.patch);
     });
     autoMixNames();
     sel.clear();

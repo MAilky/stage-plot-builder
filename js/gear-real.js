@@ -204,11 +204,12 @@
   desk('w-lv1', 'Waves LV1 Classic', 17, 'LV1');
 
   C('Cases & Furniture');
-  R('rack12-double', 'Rack case 12U double-wide, on castors (lid off)', 'rackcase', 45, 24, 27, { bays: 2, open: true }, { art: 'case', free: true, o: { label: '12U ×2' } });
-  R('rack12', 'Rack case 12U, double door', 'rackcase', mm(535), mm(590), mm(585), { castors: false }, { art: 'case', free: true, o: { label: '12U' } });
-  R('rack16', 'Rack case 16U on castors (lid off)', 'rackcase', 23, 26, 34, { open: true, seed: 3 }, { art: 'case', free: true, o: { label: '16U' } });
-  R('amprack', 'Amp rack 8U double-wide, on castors (lid off)', 'rackcase', 45, 26, 20, { bays: 2, open: true, seed: 9 }, { art: 'case', free: true, o: { label: 'AMPS' } });
-  R('trunk4', 'Trunk case 4 ft on castors', 'trunk', 48, 24, 30, {}, { art: 'case', free: true, o: { label: 'TRUNK' } });
+  // sizes from 5 Star's rack and trunk drawings (js/rack/case.js); `was` refits saved plots
+  R('rack12-double', 'Rack case 12U double-wide, on castors (lid off)', 'rackcase', mm(1126), mm(798), mm(813), { bays: 2, open: true }, { art: 'case', free: true, o: { label: '12U ×2' }, was: [45, 24, 27] });
+  R('rack12', 'Rack case 12U, double door', 'rackcase', mm(540), mm(500), mm(575), { castors: false }, { art: 'case', free: true, o: { label: '12U' }, was: [mm(535), mm(590), mm(585)] });
+  R('rack16', 'Rack case 16U on castors (lid off)', 'rackcase', mm(598), mm(798), mm(991), { open: true, seed: 3 }, { art: 'case', free: true, o: { label: '16U' }, was: [23, 26, 34] });
+  R('amprack', 'Amp rack 8U double-wide, on castors (lid off)', 'rackcase', mm(1126), mm(798), mm(636), { bays: 2, open: true, seed: 9 }, { art: 'case', free: true, o: { label: 'AMPS' }, was: [45, 26, 20] });
+  R('trunk4', 'Trunk case 4 ft on castors', 'trunk', mm(1204), mm(604), mm(726), {}, { art: 'case', free: true, o: { label: 'TRUNK' }, was: [48, 24, 30] });
   R('trunk-cable', 'Cable trunk 3 ft on castors', 'trunk', 36, 24, 28, {}, { art: 'case', free: true, o: { label: 'CABLE' } });
 
   C('DJ');
@@ -275,7 +276,7 @@
     { id: 'orch-mic', name: 'Microphone on stand', art: 'mic', model: 'micstand', mo: {}, w: 22, d: 40, h: 62 },
     { id: 'orch-podium', name: 'Conductor’s podium', art: 'riser', model: 'podium', mo: { rail: true }, w: 30, d: 28, h: 8 },
     // a rack filled in the rack builder (js/rack/builder.js)
-    { id: 'rack-custom', name: 'Rack', art: 'case', model: 'rackcase', mo: { open: true }, w: 23.6, d: 20, h: 24 },
+    { id: 'rack-custom', name: 'Rack', art: 'case', model: 'rackcase', mo: { open: true }, w: 23.54, d: 31.42, h: 32.01 },
     // players made in the "Create performer" window, each with the line they bring
     ...[
       ['viola', 'Violist', 'Viola', 'Condenser'], ['flute', 'Flautist', 'Flute', 'Condenser'], ['oboe', 'Oboist', 'Oboe', 'Condenser'], ['clarinet', 'Clarinettist', 'Clarinet', 'Condenser'],

@@ -23,6 +23,7 @@
         <button id="btnLast">Open last plot (from this browser)</button>
         <button id="btnSave">Save to a file</button>
         <button id="btnShare">Share a view-only link…</button>
+        <button id="btnRackDrawings">Export rack drawings (PDF)…</button>
       </div>
     </div>
     <button id="btnDonate" class="donate-btn" title="About this app, tips and feedback">♥ Donate</button>
@@ -180,18 +181,26 @@
     <div class="dlg-actions"><button data-close>Cancel</button><button id="buildOk" class="primary">OK</button></div>
   </dialog>
 
-  <dialog id="dlgRack" class="dlg dlg-rack" data-view="add">
+  <dialog id="dlgRack" class="dlg dlg-rack" data-view="rack">
     <div class="rkb-head"><h2 id="rkbTitle">Rack builder</h2><button type="button" class="icon-btn" data-rkb="close" aria-label="Close">×</button></div>
-    <div class="rkb-tabs"><button type="button" data-tab="rack" id="rkbTabRack">Rack</button><button type="button" data-tab="add" class="on">Add equipment</button></div>
+    <div class="rkb-tabs"><button type="button" data-tab="rack" id="rkbTabRack" class="on">Rack</button><button type="button" data-tab="add">Add equipment</button></div>
     <div class="rkb-main">
       <section class="rkb-left">
         <div class="rkb-opts">
           <label class="fld"><span class="lbl">Name</span><input type="text" id="rkbName" maxlength="40" placeholder="FOH drive rack" autocomplete="off"/></label>
           <label class="fld"><span class="lbl">Height</span><select id="rkbU"></select></label>
           <label class="fld"><span class="lbl">Width</span><select id="rkbWide"><option value="1">Single</option><option value="2">Double</option></select></label>
+          <label class="fld"><span class="lbl">Case</span><select id="rkbStyle"><option value="auto">Auto</option><option value="shock">Shock mounted, on castors</option><option value="sleeve">Sleeve rack</option></select></label>
         </div>
+        <div class="rkb-bar">
+          <div class="rkb-views" role="tablist" aria-label="View of the rack"><button type="button" role="tab" data-view="front" class="on">Front</button><button type="button" role="tab" data-view="rear">Rear</button><button type="button" role="tab" data-view="side">Side</button><button type="button" role="tab" data-view="3d">3D</button></div>
+          <div class="rkb-swatches" id="rkbColours" role="group" aria-label="Case colour"></div>
+        </div>
+        <div class="rkb-baypick" id="rkbBayPick" hidden><span>Adding to</span><button type="button" data-pickbay="0">Left bay</button><button type="button" data-pickbay="1">Right bay</button></div>
         <div class="rkb-rack" id="rkbRack"><div class="rkb-bays" id="rkbBays"></div></div>
+        <div class="rkb-sel" id="rkbSel"></div>
         <p class="rk-sum" id="rkbSum"></p>
+        <p class="rkb-toast" id="rkbToast" aria-hidden="true"></p>
       </section>
       <section class="rkb-cat">
         <input type="search" id="rkbSearch" placeholder="Search by model, maker or type" autocomplete="off"/>
@@ -440,9 +449,15 @@
   <script src="js/creator.js"></script>
   <script src="js/rack/paint.js"></script>
   <script src="js/rack/units.js"></script>
+  <script src="js/rack/rf.js"></script>
+  <script src="js/rack/io.js"></script>
+  <script src="js/rack/depths.js"></script>
+  <script src="js/rack/case.js"></script>
+  <script src="js/rack/rear.js"></script>
   <script src="js/rack/builder.js"></script>
   <script src="js/app.js"></script>
   <script src="js/export.js"></script>
+  <script src="js/rack/drawings.js"></script>
   <script src="js/dressing3d.js"></script>
   <script src="js/view3d.js"></script>
 </body>

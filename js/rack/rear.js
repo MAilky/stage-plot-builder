@@ -1,0 +1,601 @@
+/*
+ * The backs of the rack units, for the builder's rear view and the 3D rack:
+ * the chassis inside the rails, its connectors, power inlet and vents, laid
+ * out the way that kind of unit usually is. Drawn with the front painter, in
+ * inches. Original artwork only.
+ */
+(function () {
+  const SP = (window.SP = window.SP || {});
+  const PI = Math.PI;
+  const UH = 1.75;
+
+  /* ----------------------------------------------------- connectors */
+
+  const ink = '#d9dbdf';
+  function label(p, t, x, y, size = 0.085) {
+    if (t) p.text(t, x, y, size, ink, { font: 'cond', max: 1.3 });
+  }
+  // a D-series panel socket: XLR (m = male pins) with its two screws
+  function xlr(p, x, y, male, t, small) {
+    const s = small ? 0.8 : 1;
+    p.rect(x - 0.47 * s, y - 0.56 * s, 0.94 * s, 1.12 * s, p.grad(x - 0.47, y - 0.56, x + 0.47, y + 0.56, [[0, '#dfe2e6'], [1, '#9ea2a9']]), { r: 0.14 * s });
+    p.circle(x, y, 0.37 * s, '#2a2c30');
+    p.circle(x, y, 0.29 * s, male ? '#111214' : '#0b0c0d');
+    [[-0.11, -0.07], [0.11, -0.07], [0, 0.13]].forEach(([dx, dy]) => p.circle(x + dx * s, y + dy * s, male ? 0.045 * s : 0.038 * s, male ? '#e4e6ea' : '#4a4d52'));
+    if (!male) p.rect(x - 0.08 * s, y - 0.42 * s, 0.16 * s, 0.09 * s, '#6c7077', { r: 0.02 });
+    p.screw(x - 0.34 * s, y - 0.44 * s, 0.05 * s);
+    p.screw(x + 0.34 * s, y + 0.44 * s, 0.05 * s);
+    label(p, t, x, y + 0.7 * s);
+  }
+  function jack(p, x, y, t) {
+    p.circle(x, y, 0.23, p.radial(x, y, 0.23, [[0, '#f2f3f5'], [0.6, '#a9adb3'], [1, '#55585d']]));
+    p.circle(x, y, 0.13, '#060607');
+    p.circle(x, y, 0.23, null, { stroke: '#2b2d31', sw: 0.02 });
+    label(p, t, x, y + 0.42);
+  }
+  function iec(p, x, y, t = 'AC IN', sw = true) {
+    p.rect(x - 0.55, y - 0.42, 1.1, 0.84, '#0b0b0c', { r: 0.12, stroke: '#565a60', sw: 0.025 });
+    p.rect(x - 0.36, y - 0.26, 0.72, 0.52, '#1b1c1f', { r: 0.1 });
+    [[-0.17, 0.02], [0.17, 0.02], [0, -0.12]].forEach(([dx, dy]) => p.rect(x + dx - 0.035, y + dy - 0.08, 0.07, 0.16, '#c9ccd1'));
+    if (sw) p.rocker(x + 0.95, y, 0.34, 0.56);
+    label(p, t, x, y + 0.6);
+  }
+  function speakon(p, x, y, t) {
+    p.rect(x - 0.6, y - 0.62, 1.2, 1.24, '#141519', { r: 0.18, stroke: '#3c3f45', sw: 0.02 });
+    p.circle(x, y, 0.48, p.radial(x, y, 0.48, [[0, '#2d3f73'], [0.7, '#1b274a'], [1, '#0d1326']]));
+    p.circle(x, y, 0.33, '#0b0d14');
+    p.circle(x, y, 0.17, '#1b2545', { stroke: '#4863ad', sw: 0.03 });
+    [0, 1, 2, 3].forEach((k) => { const a = (k * PI) / 2 + PI / 4; p.circle(x + Math.cos(a) * 0.25, y + Math.sin(a) * 0.25, 0.04, '#9aa0aa'); });
+    p.screw(x - 0.47, y - 0.49, 0.06);
+    p.screw(x + 0.47, y + 0.49, 0.06);
+    label(p, t, x, y + 0.77);
+  }
+  function powercon(p, x, y, col = '#2b64b8', t = 'MAINS') {
+    p.circle(x, y, 0.62, '#1a1b1f', { stroke: '#4a4e55', sw: 0.03 });
+    p.circle(x, y, 0.45, p.radial(x, y, 0.45, [[0, col], [1, '#10223f']]));
+    p.circle(x, y, 0.26, '#0a0c12');
+    [[-0.11, 0], [0.11, 0], [0, -0.12]].forEach(([dx, dy]) => p.rect(x + dx - 0.03, y + dy - 0.05, 0.06, 0.1, '#cfd2d8'));
+    label(p, t, x, y + 0.79);
+  }
+  function ethercon(p, x, y, t) {
+    p.rect(x - 0.47, y - 0.56, 0.94, 1.12, p.grad(x - 0.47, y - 0.56, x + 0.47, y + 0.56, [[0, '#dfe2e6'], [1, '#9ea2a9']]), { r: 0.14 });
+    p.circle(x, y, 0.37, '#17181b');
+    p.rect(x - 0.22, y - 0.17, 0.44, 0.34, '#050506', { r: 0.02 });
+    p.rect(x - 0.09, y - 0.24, 0.18, 0.09, '#050506');
+    for (let i = 0; i < 6; i++) p.rect(x - 0.16 + i * 0.06, y + 0.05, 0.02, 0.1, '#c9a54a');
+    p.screw(x - 0.34, y - 0.44, 0.05);
+    p.screw(x + 0.34, y + 0.44, 0.05);
+    label(p, t, x, y + 0.7);
+  }
+  function rj45(p, x, y, t) {
+    p.rect(x - 0.3, y - 0.24, 0.6, 0.48, '#0a0a0b', { stroke: '#8f949b', sw: 0.03 });
+    p.rect(x - 0.1, y - 0.32, 0.2, 0.09, '#0a0a0b');
+    for (let i = 0; i < 6; i++) p.rect(x - 0.17 + i * 0.065, y + 0.06, 0.025, 0.12, '#c9a54a');
+    label(p, t, x, y + 0.42);
+  }
+  function bnc(p, x, y, t) {
+    p.circle(x, y, 0.28, p.radial(x, y, 0.28, [[0, '#f4f5f7'], [0.6, '#aeb2b8'], [1, '#60646a']]));
+    p.circle(x, y, 0.18, '#e9e4d8');
+    p.circle(x, y, 0.06, '#b08a3c');
+    [-1, 1].forEach((s) => p.circle(x + s * 0.27, y, 0.05, '#c9ccd1'));
+    label(p, t, x, y + 0.45);
+  }
+  function usb(p, x, y, t) {
+    p.rect(x - 0.26, y - 0.13, 0.52, 0.26, '#c9ccd1', { r: 0.03 });
+    p.rect(x - 0.2, y - 0.08, 0.4, 0.1, '#111214');
+    label(p, t, x, y + 0.32);
+  }
+  function db25(p, x, y, t) {
+    const c = p.c;
+    c.beginPath();
+    c.moveTo(x - 0.95, y - 0.24); c.lineTo(x + 0.95, y - 0.24); c.lineTo(x + 0.82, y + 0.24); c.lineTo(x - 0.82, y + 0.24); c.closePath();
+    c.fillStyle = '#c9ccd2'; c.fill();
+    p.rect(x - 0.72, y - 0.13, 1.44, 0.26, '#15171b', { r: 0.1 });
+    for (let i = 0; i < 13; i++) p.circle(x - 0.62 + i * 0.104, y - 0.05, 0.022, '#c9a54a');
+    for (let i = 0; i < 12; i++) p.circle(x - 0.57 + i * 0.104, y + 0.05, 0.022, '#c9a54a');
+    [-1, 1].forEach((s) => p.circle(x + s * 1.1, y, 0.09, '#9aa0a8', { stroke: '#41454b', sw: 0.02 }));
+    label(p, t, x, y + 0.45);
+  }
+  function din(p, x, y, t) {
+    p.circle(x, y, 0.3, '#9ea2a9');
+    p.circle(x, y, 0.23, '#0e0f11');
+    [-60, -30, 0, 30, 60].forEach((a) => p.circle(x + Math.sin((a * PI) / 180) * 0.14, y + Math.cos((a * PI) / 180) * 0.14 - 0.02, 0.025, '#c9ccd1'));
+    label(p, t, x, y + 0.47);
+  }
+  function fan(p, x, y, r) {
+    p.circle(x, y, r, '#08090a');
+    const c = p.c;
+    c.strokeStyle = '#1b1d21';
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * PI * 2;
+      c.lineWidth = r * 0.24;
+      c.beginPath(); c.arc(x, y, r * 0.55, a, a + 0.55); c.stroke();
+    }
+    c.strokeStyle = '#a7abb2'; c.lineWidth = 0.03;
+    [0.28, 0.52, 0.76, 1].forEach((k) => { c.beginPath(); c.arc(x, y, r * k, 0, PI * 2); c.stroke(); });
+    [0, 1, 2, 3].forEach((k) => { const a = (k * PI) / 2 + PI / 4; p.line(x, y, x + Math.cos(a) * r, y + Math.sin(a) * r, '#a7abb2', 0.03); p.screw(x + Math.cos(a) * r * 1.22, y + Math.sin(a) * r * 1.22, 0.06); });
+    p.circle(x, y, r * 0.18, '#3a3d43');
+  }
+  // a mains socket on a power strip or conditioner: IEC C13
+  function c13(p, x, y, t) {
+    p.rect(x - 0.45, y - 0.34, 0.9, 0.68, '#0c0d0e', { r: 0.1, stroke: '#55595f', sw: 0.02 });
+    [[-0.14, 0.02], [0.14, 0.02], [0, -0.12]].forEach(([dx, dy]) => p.rect(x + dx - 0.03, y + dy - 0.07, 0.06, 0.14, '#050505', { stroke: '#2c2e33', sw: 0.01 }));
+    label(p, t, x, y + 0.5);
+  }
+  function lug(p, x, y) {
+    p.circle(x, y, 0.14, '#c9a54a');
+    p.screw(x, y, 0.09);
+    label(p, '⏚', x, y + 0.34, 0.14);
+  }
+  function serial(p, x, y, name) {
+    p.rect(x, y, 1.6, 0.55, '#e9e9e4', { r: 0.03 });
+    p.text(name.slice(0, 22), x + 0.8, y + 0.15, 0.085, '#17181b', { font: 'cond', max: 1.5 });
+    for (let i = 0, cx = x + 0.12; cx < x + 1.48; i++) { const bw = 0.015 + ((i * 7) % 3) * 0.014; p.rect(cx, y + 0.29, bw, 0.18, '#17181b'); cx += bw + 0.022; }
+  }
+
+  // an industrial appliance inlet (male pins in a shroud), blue 230V or red 400V
+  function inlet(p, x, y, r, col, t) {
+    p.circle(x, y, r, col, { stroke: '#0a1c3d', sw: 0.04 });
+    p.circle(x, y, r * 0.74, 'rgba(0,0,0,0.45)');
+    p.circle(x, y, r * 0.58, col === '#b3262a' ? '#7c1a1d' : '#17468c');
+    const n = col === '#b3262a' ? 5 : 3;
+    for (let i = 0; i < n; i++) { const a = -PI / 2 + (i / n) * PI * 2; p.circle(x + Math.cos(a) * r * 0.32, y + Math.sin(a) * r * 0.32, r * 0.09, '#d9b864'); }
+    label(p, t, x, y + r + 0.16);
+  }
+  // the back of a round multipin: its backshell, gland and the cable leaving it
+  function tail(p, x, y, r, t, floor) {
+    p.rect(x - r * 0.24, y, r * 0.48, floor - y, '#1c1d20');
+    p.line(x - r * 0.1, y, x - r * 0.1, floor, 'rgba(255,255,255,0.12)', 0.03);
+    p.circle(x, y, r, '#8d9197', { stroke: '#3c3f45', sw: 0.04 });
+    p.circle(x, y, r * 0.72, '#55595f');
+    p.circle(x, y, r * 0.42, '#1c1d20', { stroke: '#2e3036', sw: 0.05 });
+    label(p, t, x, y - r - 0.14);
+  }
+
+  /* -------------------------------------------------------- layouts */
+
+  const DEFAULT = { kind: 'io', ch: 2 };
+  const SPEC = {
+    'shelford-channel': { kind: 'strip' }, 'newton-channel': { kind: 'strip' }, '1073spx': { kind: 'strip' }, 'neve-8801': { kind: 'strip' }, vt737: { kind: 'strip' }, 'dbx-286s': { kind: 'strip' }, ta1vp: { kind: 'strip' },
+    'orbit-5057': { kind: 'sum', db: 2 }, 'satellite-5059': { kind: 'sum', db: 2 }, mbc: { kind: 'digital' },
+    'rmp-d8': { kind: 'multi', ch: 8, net: true }, '1073opx': { kind: 'multi', ch: 8 },
+    'ua-1176': { ch: 1, terminals: true }, wa2a: { ch: 1, terminals: true }, kt2a: { ch: 1 }, wa76: { ch: 1 }, cl1b: { ch: 1 }, 'neve-2254': { ch: 1 }, p5045: { ch: 2 }, 'dbx-160a': { ch: 1 }, 'dbx-160sl': { ch: 2 }, el8x: { ch: 1 }, comp2a: { ch: 1 }, herchild: { ch: 1 },
+    'dbx-266xs': { ch: 2 }, ds201: { ch: 2 }, mdx4600: { kind: 'quad' },
+    lm44: { kind: 'dsp', ins: 4, outs: 4 }, lm26: { kind: 'dsp', ins: 2, outs: 6 }, lmx48: { kind: 'dsp', ins: 4, outs: 8 }, lmx88: { kind: 'dsp', ins: 8, outs: 8 }, pa2: { kind: 'dsp', ins: 2, outs: 6, plain: true },
+    m7: { kind: 'fx', wc: true }, h9000: { kind: 'fx', wc: true, net: true, midi: true }, pcm96: { kind: 'fx', wc: true, midi: true }, m350: { kind: 'fx', midi: true },
+    'amp-d80': { kind: 'amp', out: 4 }, 'amp-d40': { kind: 'amp', out: 4 }, 'amp-d20': { kind: 'amp', out: 4 }, 'amp-la12x': { kind: 'amp', out: 4, nl8: true }, 'amp-la8': { kind: 'amp', out: 4, nl8: true }, 'amp-la4x': { kind: 'amp', out: 4 }, 'amp-la716': { kind: 'amp', out: 2, multi: true }, 'amp-plm20000q': { kind: 'amp', out: 4 }, 'amp-x8': { kind: 'amp', out: 8 }, 'amp-x4': { kind: 'amp', out: 4 },
+    'rx-ad4q': { kind: 'rx', ch: 4 }, 'rx-ad4d': { kind: 'rx', ch: 2 }, 'rx-ulxd4q': { kind: 'rx', ch: 4 }, 'rx-ulxd4d': { kind: 'rx', ch: 2 }, 'rx-emdx4': { kind: 'rx', ch: 4 },
+    'iem-p10t': { kind: 'iem', ch: 2 }, 'iem-adtq': { kind: 'iem', ch: 4 }, 'iem-srg4': { kind: 'halfiem' }, spectera: { kind: 'spectera' },
+    pa821b: { kind: 'combiner' }, ua845: { kind: 'distro' }, axt600: { kind: 'manager' },
+    'rx-slxd4dp': { kind: 'halfrx', ch: 2 }, 'rx-slxd4': { kind: 'halfrx', ch: 1 }, 'rx-qlxd4': { kind: 'halfrx', ch: 1 }, 'rx-blx4r': { kind: 'halfrx', ch: 1 }, 'rx-emdx2': { kind: 'halfrx', ch: 2 }, 'rx-ewdem': { kind: 'halfrx', ch: 1 },
+    'rx-slxd4qp': { kind: 'rx', ch: 4 }, 'rx-em6000': { kind: 'rx', ch: 2 }, 'rx-em9046': { kind: 'rx', ch: 8 }, 'rx-em2050': { kind: 'rx', ch: 2 }, 'rx-mrk980': { kind: 'rx', ch: 2 }, 'rx-mrk960': { kind: 'rx', ch: 2 },
+    'iem-p9t': { kind: 'halfiem' }, 'iem-p3t': { kind: 'halfiem' }, 'iem-adtd': { kind: 'iem', ch: 2 }, 'iem-sr2050': { kind: 'iem', ch: 2 }, 'tx-mtk982': { kind: 'iem', ch: 2 }, 'tx-mtk952': { kind: 'iem', ch: 2 },
+    'rx-ulxd4': { kind: 'halfrx', ch: 1 }, 'rx-emg4': { kind: 'halfrx', ch: 1 }, asa3000: { kind: 'distro', n: 8 }, asa1: { kind: 'distro', n: 4 },
+    ua844: { kind: 'distro', n: 4 }, axt630: { kind: 'distro', n: 4 }, spl2216: { kind: 'distro', n: 5 }, 'asa-ewd': { kind: 'halfdistro' },
+    pa421b: { kind: 'combiner', n: 4 }, ac3200: { kind: 'combiner', n: 8 }, csi16t: { kind: 'combiner', n: 16 }, ac41: { kind: 'halfdistro', combine: true },
+    ad600: { kind: 'manager' }, mat244: { kind: 'manager' }, sbrc: { kind: 'charger' }, 'chg-l6000': { kind: 'charger' },
+    'power-cond': { kind: 'outlets', n: 8 }, 'power-1u': { kind: 'outlets', n: 8 },
+    'patch-xlr-12': { kind: 'patch', n: 12 }, 'patch-xlr-24': { kind: 'patch', n: 24 }, 'net-switch': { kind: 'switch' }, 'charger-shelf': { kind: 'charger' },
+    'drawer-2u': { kind: 'drawer' }, 'drawer-3u': { kind: 'drawer' }, 'blank-1u': { kind: 'blank' }, 'blank-2u': { kind: 'blank' }, 'vent-1u': { kind: 'blank', vents: true }, 'vent-2u': { kind: 'blank', vents: true },
+    r10: { kind: 'r10' },
+    // desk I/O racks and stage boxes
+    'io-sdrack': { kind: 'sdrack' }, 'io-d2': { kind: 'stage', psu: 2, bnc: 4, optic: 2, fans: 2 }, 'io-drack': { kind: 'stage', psu: 2, bnc: 4, fans: 2 }, 'io-sdmini': { kind: 'stage', psu: 2, fans: 2 }, 'io-sdnano': { kind: 'stage', psu: 2 },
+    'io-dm0': { kind: 'stage', fans: 3 }, 'io-dm32': { kind: 'stage', fans: 3 }, 'io-dm48': { kind: 'stage', fans: 3 }, 'io-dm64': { kind: 'stage', fans: 3 }, 'io-cdm32': { kind: 'stage', fans: 2 }, 'io-cdm48': { kind: 'stage', fans: 2 }, 'io-cdm64': { kind: 'stage', fans: 2 },
+    'io-dx168': { kind: 'stage', psu: 1 }, 'io-dx32': { kind: 'stage', fans: 2 }, 'io-gx4816': { kind: 'stage', fans: 2 }, 'io-ar2412': { kind: 'stage', psu: 1, fans: 1 }, 'io-ar84': { kind: 'stage', psu: 1 },
+    'io-rio3224': { kind: 'stage', psu: 1, net: ['PRIMARY', 'SECONDARY'], fans: 2 }, 'io-rio1608': { kind: 'stage', psu: 1, net: ['PRIMARY', 'SECONDARY'], fans: 1 }, 'io-tio1608': { kind: 'stage', psu: 1, net: ['PRIMARY', 'SECONDARY'] }, 'io-ri8': { kind: 'stage', psu: 1, net: ['PRIMARY', 'SECONDARY'] }, 'io-ro8': { kind: 'stage', psu: 1, net: ['PRIMARY', 'SECONDARY'] },
+    'io-dl32': { kind: 'stage', psu: 1, net: ['AES50 A', 'AES50 B', 'ULTRANET'], midi: true, usb: true, fans: 1 }, 'io-s32': { kind: 'stage', psu: 1, net: ['AES50 A', 'AES50 B', 'ULTRANET'], midi: true, usb: true, fans: 1 },
+    'io-dl16': { kind: 'stage', psu: 1, net: ['AES50 A', 'AES50 B', 'ULTRANET'], midi: true, usb: true }, 'io-s16': { kind: 'stage', psu: 1, net: ['AES50 A', 'AES50 B', 'ULTRANET'], midi: true, usb: true },
+    'io-mini32': { kind: 'stage', psu: 1, net: ['MADI'], optic: 2 }, 'io-dl151': { kind: 'stagexlr', ins: 24, outs: 0 }, 'io-dl251': { kind: 'stagexlr', ins: 48, outs: 16 },
+    'io-stage16': { kind: 'stage', psu: 2, net: ['AVB A', 'AVB B'], bnc: 2, fans: 2 }, 'io-stage32': { kind: 'stage', psu: 2, net: ['AVB A', 'AVB B'], bnc: 2, fans: 2 }, 'io-stage48': { kind: 'stage', psu: 2, net: ['AVB A', 'AVB B'], bnc: 2, fans: 3 }, 'io-stage64': { kind: 'stage', psu: 2, net: ['AVB A', 'AVB B'], bnc: 2, fans: 3 },
+    // splits, multipins and mains
+    'split-2u': { kind: 'split', way: 8 }, 'split-6u': { kind: 'split', way: 24 }, 'split-12u': { kind: 'split', way: 48 }, 'lk-5': { kind: 'tails', n: 5 },
+    'distro-strip': { kind: 'mains', inlet: 'iec' }, 'distro-13a': { kind: 'mains', inlet: 'cee16' }, 'distro-true1': { kind: 'mains', inlet: 'true1' }, 'distro-16a': { kind: 'mains', inlet: 'cee16' }, 'distro-32a': { kind: 'mains', inlet: 'cee32' }, 'distro-63a': { kind: 'mains', inlet: 'cee63' },
+  };
+  const specFor = (unit) => {
+    const id = unit.id.split(':')[0];
+    if (SPEC[id]) return SPEC[id];
+    if (/radio|in-ears/i.test(unit.group)) return { kind: 'rx', ch: 2 };
+    if (/amplifiers/i.test(unit.group)) return { kind: 'amp', out: 4 };
+    return { ch: unit.half ? 1 : 2 };
+  };
+
+  // evenly spread along the panel
+  const spread = (a, b, n) => Array.from({ length: n }, (_, i) => a + ((i + 0.5) * (b - a)) / n);
+
+  function draw(p, unit, spec) {
+    const w = p.w, h = unit.u * UH;
+    const half = w < 12;
+    const x0 = half ? 0.25 : 0.87, x1 = w - x0;
+    const kind = spec.kind || 'io';
+    const y = h / 2 - 0.04;
+    if (kind === 'sdrack') {
+      // a plate of fans behind mesh, with the card cage screws down each side
+      p.rect(x0 + 0.5, 0.5, x1 - x0 - 1, h - 1, '#17181b', { r: 0.15, stroke: '#4a4d53', sw: 0.05 });
+      for (let k = 0; k < 2; k++) spread(x0 + 1.2, x1 - 1.2, 4).forEach((x) => fan(p, x, h * (k ? 0.67 : 0.27), Math.min(1.6, h * 0.11)));
+      spread(x0 + 1.2, x1 - 1.2, 8).forEach((x) => p.screw(x, h * 0.47, 0.09, '#9ea2a9'));
+      p.vents(x0 + 1.2, h * 0.87, x1 - x0 - 2.4, h * 0.06, { col: '#4c5058' });
+      return;
+    }
+    if (kind === 'blank') {
+      p.rect(x0, 0.02, x1 - x0, h - 0.04, p.grad(0, 0, 0, h, [[0, '#2f3135'], [1, '#1d1f22']]));
+      if (spec.vents) p.vents(x0 + 0.8, h * 0.22, x1 - x0 - 1.6, h * 0.56, { col: '#4c5058' });
+      return;
+    }
+    // the chassis: folded steel with screws at the corners
+    p.rect(x0, 0.04, x1 - x0, h - 0.08, p.grad(0, 0, 0, h, [[0, '#4a4d53'], [0.08, '#35373c'], [1, '#222327']]), { r: 0.05 });
+    p.line(x0, 0.06, x1, 0.06, 'rgba(255,255,255,0.18)', 0.02);
+    [x0 + 0.18, x1 - 0.18].forEach((x) => [0.22, h - 0.22].forEach((sy) => p.screw(x, sy, 0.08, '#9ea2a9')));
+    const L = x0 + 0.4, R = x1 - 0.4;
+    const tall = h > 3;
+    const row = tall ? h * 0.36 : y, row2 = tall ? h * 0.72 : y;
+    if (kind === 'stage') {
+      const small = h <= 3.6, line = small ? y : h * 0.18;
+      let x = L + 0.5;
+      (spec.net || []).forEach((t) => { ethercon(p, x, line, t); x += 1.2; });
+      for (let i = 0; i < (spec.optic || 0); i++) { p.circle(x, line, 0.36, '#8e939a'); p.circle(x, line, 0.27, '#121316'); p.circle(x, line, 0.09, '#2a2d33'); label(p, i ? '' : 'OPTICAL', x, line + 0.5); x += 0.95; }
+      for (let i = 0; i < (spec.bnc || 0); i++) { bnc(p, x, line, i ? '' : 'MADI / CLOCK'); x += 0.75; }
+      if (spec.usb) { usb(p, x + 0.2, line, 'USB'); x += 1.1; }
+      if (spec.midi) { din(p, x + 0.2, line, 'MIDI'); x += 1.1; }
+      const py = small ? y : h - 0.85;
+      for (let i = 0; i < (spec.psu || 0); i++) {
+        const px = small ? R - 1.1 - i * 2.3 : L + 0.9 + i * 2.5;
+        iec(p, px, py, spec.psu > 1 ? `PSU ${i + 1}` : 'AC IN', true);
+      }
+      const nf = spec.fans || 0;
+      if (nf) {
+        const r = small ? h * 0.3 : Math.min(1.35, h * 0.2);
+        const from = small ? Math.max(x + 0.3, L + 7.4) : L + (spec.psu ? 5.6 : 1.2);
+        const to = small ? R - 0.3 - (spec.psu || 0) * 2.3 : R - 0.3;
+        if (to - from > nf * r * 2.5) spread(from, to, nf).forEach((fx) => fan(p, fx, small ? y : h * 0.55, r));
+      }
+      if (!small) serial(p, R - 2, h - 0.8, unit.name);
+      return;
+    }
+    if (kind === 'stagexlr') {
+      // the boxes whose sockets are all on the back
+      const rows = Math.ceil(spec.ins / 12), outs = spec.outs || 0;
+      const gap = (h - 1.3) / Math.max(rows, 2);
+      for (let i = 0; i < spec.ins; i++) xlr(p, L + 0.3 + (i % 12) * 0.76, 0.5 + Math.floor(i / 12) * gap + gap * 0.2, false, '', true);
+      for (let i = 0; i < outs; i++) xlr(p, L + 9.9 + (i % 8) * 0.76, 0.5 + Math.floor(i / 8) * gap + gap * 0.2, true, '', true);
+      const by = h - 0.82;
+      ethercon(p, R - 4.9, by, 'AES50 A');
+      ethercon(p, R - 3.7, by, 'AES50 B');
+      iec(p, R - 1.3, outs ? by : y, 'AC IN', true);
+      label(p, 'MIC / LINE IN', L + 3, h - 0.3);
+      return;
+    }
+    if (kind === 'split') {
+      if (spec.way === 8) {
+        for (let k = 0; k < 2; k++) {
+          spread(L + 1.6, R, 8).forEach((x, i) => xlr(p, x, h * (k ? 0.73 : 0.28), true, '', true));
+          label(p, `ISO ${k + 1}`, L + 0.6, h * (k ? 0.73 : 0.28));
+        }
+        return;
+      }
+      if (spec.way === 24) {
+        spread(L, R, 4).forEach((x, i) => {
+          p.rect(x - 1.55, h * 0.5 - 1.75, 3.1, 3.5, '#1c1d20', { r: 0.2, stroke: '#565a61', sw: 0.04 });
+          p.circle(x, h * 0.5, 1.15, '#959aa2');
+          p.circle(x, h * 0.5, 0.86, '#111215');
+          for (let n = 0; n < 18; n++) { const a = (n / 18) * PI * 2; p.circle(x + Math.cos(a) * 0.62, h * 0.5 + Math.sin(a) * 0.62, 0.05, '#d0b56a'); }
+          for (let n = 0; n < 10; n++) { const a = (n / 10) * PI * 2; p.circle(x + Math.cos(a) * 0.34, h * 0.5 + Math.sin(a) * 0.34, 0.05, '#d0b56a'); }
+          label(p, `${i < 2 ? 'MONITORS' : 'RECORD'} ${i % 2 ? '13-24' : '1-12'}`, x, h * 0.5 + 2.05, 0.14);
+        });
+        return;
+      }
+      // the big split is closed at the back: steel, slots, earth and its plate
+      for (let k = 0; k < 4; k++) p.vents(L + 0.8, h * (0.12 + k * 0.2), R - L - 1.6, h * 0.07, { col: '#4c5058' });
+      lug(p, L + 1.2, h - 0.9);
+      serial(p, R - 2.4, h - 1.1, unit.name);
+      return;
+    }
+    if (kind === 'tails') {
+      const n = spec.n || 5;
+      spread(L + 0.2, R - 0.2, n).forEach((x, i) => tail(p, x, h * 0.46, Math.min(1.05, h * 0.3), `CH ${i * 12 + 1}-${i * 12 + 12}`, h - 0.04));
+      return;
+    }
+    if (kind === 'mains') {
+      const id = spec.inlet, ix = R - 1.6;
+      const r = Math.min(1.15, h * 0.36);
+      if (id === 'iec') iec(p, ix, y, 'INPUT 13A', false);
+      else if (id === 'true1') powercon(p, ix, y, '#3a3d43', 'INPUT 16A');
+      else inlet(p, ix, h > 3 ? h * 0.42 : y, r, id === 'cee63' ? '#b3262a' : '#1f5fbf', id === 'cee63' ? '63A 3PH IN' : `${id.slice(3)}A INPUT`);
+      if (h > 3) {
+        inlet(p, ix - 3, h * 0.42, r * 0.9, id === 'cee63' ? '#b3262a' : '#1f5fbf', 'LINK OUT');
+        p.vents(L + 0.6, h * 0.2, 7, h * 0.5, { col: '#4c5058' });
+      } else p.vents(L + 0.6, h * 0.25, 6, h * 0.5, { col: '#4c5058' });
+      lug(p, L + 8.2, y);
+      serial(p, L + 9, Math.max(0.2, y - 0.3), unit.name);
+      return;
+    }
+    if (kind === 'drawer') {
+      p.rect(x0 + 0.5, 0.3, x1 - x0 - 1, h - 0.6, '#1c1d20', { r: 0.1, stroke: '#4a4d53', sw: 0.04 });
+      [x0 + 0.2, x1 - 0.55].forEach((x) => p.rect(x, y - 0.14, 0.35, 0.28, '#aeb2b8'));
+      return;
+    }
+    if (kind === 'outlets') {
+      spread(L + 0.2, R - 3.4, spec.n || 8).forEach((x, i) => c13(p, x, y, String(i + 1)));
+      iec(p, R - 2.4, y, 'INPUT 16A', false);
+      p.rocker(R - 0.9, y, 0.4, 0.7, '#7c1515');
+      return;
+    }
+    if (kind === 'patch') {
+      const n = spec.n, rows = n > 12 ? 2 : 1, per = n / rows;
+      for (let r = 0; r < rows; r++) spread(L + 0.1, R - 0.1, per).forEach((x, i) => {
+        const yy = rows === 1 ? y : h * (r ? 0.72 : 0.3);
+        p.circle(x, yy, 0.4, '#9ea2a9');
+        p.circle(x, yy, 0.3, '#1b1c1f');
+        [[-0.12, -0.08], [0.12, -0.08], [0, 0.13]].forEach(([dx, dy]) => p.rect(x + dx - 0.03, yy + dy - 0.07, 0.06, 0.14, '#d5b26a'));
+        label(p, String(r * per + i + 1), x, yy + 0.55);
+      });
+      p.rect(L, h - 0.22, R - L, 0.09, '#8d9197'); // cable tie bar
+      return;
+    }
+    if (kind === 'switch') {
+      iec(p, R - 1.5, y);
+      p.vents(L + 0.5, h * 0.25, 5, h * 0.5);
+      lug(p, L + 6.4, y);
+      serial(p, L + 7.4, h * 0.28, unit.name);
+      return;
+    }
+    if (kind === 'charger') {
+      iec(p, R - 1.5, y);
+      p.vents(L + 0.6, h * 0.3, 9, h * 0.4);
+      serial(p, L + 10.4, h * 0.34, unit.name);
+      return;
+    }
+    if (kind === 'amp') {
+      // fans either side of the connector field
+      const fr = Math.min(1.25, h * 0.36);
+      fan(p, L + fr * 1.3, y, fr);
+      powercon(p, R - 0.7, y, '#2b64b8', '32A MAINS');
+      let x = L + fr * 2.9;
+      const n = spec.out || 4;
+      if (spec.multi) { p.rect(x, y - 0.55, 3.2, 1.1, '#17181b', { r: 0.2, stroke: '#8f949b', sw: 0.04 }); for (let i = 0; i < 16; i++) p.circle(x + 0.3 + (i % 8) * 0.37, y - 0.18 + Math.floor(i / 8) * 0.36, 0.08, '#c9a54a'); label(p, 'OUTPUTS 1-16', x + 1.6, y + 0.77); x += 3.8; }
+      else if (n > 4) { spread(x, x + 5.6, 4).forEach((cx, i) => speakon(p, cx, y, `OUT ${i * 2 + 1}+${i * 2 + 2}`)); x += 6; }
+      else { spread(x, x + (spec.nl8 ? 6 : 5.4), n).forEach((cx, i) => speakon(p, cx, y, `OUT ${i + 1}`)); x += spec.nl8 ? 6.3 : 5.7; }
+      // inputs above, links below
+      const ins = Math.min(4, Math.ceil((R - 1.6 - x) / 1.2) || 4);
+      spread(x, x + ins * 1.05, ins).forEach((cx, i) => xlr(p, cx, tall ? row : h * 0.3, false, `IN ${'ABCD'[i]}`, true));
+      spread(x, x + ins * 1.05, ins).forEach((cx, i) => xlr(p, cx, tall ? row2 : h * 0.72, true, '', true));
+      const nx = x + ins * 1.05 + 0.6;
+      ethercon(p, nx, h * 0.3, 'NET 1');
+      ethercon(p, nx, h * 0.72, 'NET 2');
+      return;
+    }
+    if (kind === 'rx') {
+      bnc(p, L + 0.45, h * 0.3, 'ANT A');
+      bnc(p, L + 1.3, h * 0.3, 'ANT B');
+      bnc(p, L + 0.45, h * 0.72, 'OUT A');
+      bnc(p, L + 1.3, h * 0.72, 'OUT B');
+      const n = spec.ch || 2, sp = n > 4 ? 0.85 : 1.25;
+      spread(L + 2.2, L + 2.2 + n * sp, n).forEach((x, i) => xlr(p, x, y, true, `OUT ${i + 1}`, n > 4));
+      const x = L + 2.6 + n * sp;
+      ethercon(p, x + 0.3, y, 'NET');
+      ethercon(p, x + 1.45, y, 'DANTE');
+      lug(p, x + 2.5, y);
+      iec(p, R - 1.55, y);
+      return;
+    }
+    if (kind === 'iem') {
+      const n = spec.ch || 2;
+      let x = L + 0.4;
+      for (let i = 0; i < n; i++) {
+        xlr(p, x, h / 2 - 0.05, false, `${i + 1} L`, n > 2);
+        xlr(p, x + (n > 2 ? 0.85 : 1.05), h / 2 - 0.05, false, `${i + 1} R`, n > 2);
+        x += n > 2 ? 1.95 : 2.5;
+      }
+      for (let i = 0; i < (n > 2 ? 2 : n); i++) bnc(p, x + 0.3 + i * 0.85, y, `RF OUT ${i + 1}`);
+      ethercon(p, x + 2.6, y, 'NET');
+      iec(p, R - 1.55, y);
+      return;
+    }
+    if (kind === 'halfiem') {
+      xlr(p, L + 0.45, y, false, 'IN L', true);
+      xlr(p, L + 1.35, y, false, 'IN R', true);
+      jack(p, L + 2.3, y, 'LOOP');
+      bnc(p, L + 3.2, y, 'RF OUT');
+      rj45(p, L + 4.2, y, 'NET');
+      label(p, 'DC 12V', R - 0.9, y + 0.45);
+      p.circle(R - 0.9, y, 0.24, '#141416', { stroke: '#8f949b', sw: 0.04 });
+      p.circle(R - 0.9, y, 0.07, '#c9ccd1');
+      return;
+    }
+    if (kind === 'halfrx') {
+      bnc(p, L + 0.3, y, 'ANT A');
+      const n = spec.ch || 1;
+      for (let i = 0; i < n; i++) xlr(p, L + 1.3 + i * 0.95, y, true, n > 1 ? `OUT ${i + 1}` : 'BAL OUT', true);
+      jack(p, L + 1.35 + n * 0.95, y, 'UNBAL');
+      rj45(p, L + 2.25 + n * 0.95, y, 'NET');
+      p.circle(R - 1.35, y, 0.24, '#141416', { stroke: '#8f949b', sw: 0.04 });
+      p.circle(R - 1.35, y, 0.07, '#c9ccd1');
+      label(p, 'DC 15V', R - 1.35, y + 0.45);
+      bnc(p, R - 0.3, y, 'ANT B');
+      return;
+    }
+    if (kind === 'halfdistro') {
+      if (spec.combine) { for (let i = 0; i < 4; i++) bnc(p, L + 0.3 + i * 0.8, y, `TX ${i + 1}`); bnc(p, L + 3.8, y, 'ANT'); }
+      else { bnc(p, L + 0.3, y, 'ANT A'); bnc(p, L + 1.15, y, 'ANT B'); for (let i = 0; i < 4; i++) bnc(p, L + 2.2 + i * 0.75, y, i % 2 ? 'B' : 'A'); }
+      p.circle(R - 0.5, y, 0.24, '#141416', { stroke: '#8f949b', sw: 0.04 });
+      p.circle(R - 0.5, y, 0.07, '#c9ccd1');
+      label(p, 'DC IN', R - 0.5, y + 0.45);
+      return;
+    }
+    if (kind === 'spectera') {
+      spread(L, L + 4.2, 4).forEach((x, i) => ethercon(p, x, y, `ANT ${i + 1}`));
+      rj45(p, L + 4.7, h * 0.32, 'DANTE P');
+      rj45(p, L + 4.7, h * 0.74, 'DANTE S');
+      [5.7, 7.5].forEach((dx, i) => { p.rect(L + dx, h * 0.2, 1.6, h * 0.6, '#1b1c1f', { stroke: '#80848b', sw: 0.03 }); label(p, `MADI ${i + 1}`, L + dx + 0.8, h * 0.5); });
+      bnc(p, L + 9.8, y, 'WC IN');
+      bnc(p, L + 10.6, y, 'WC OUT');
+      rj45(p, L + 11.5, y, 'CTRL');
+      [12.35, 13.15].forEach((dx) => p.rect(L + dx, y - 0.2, 0.62, 0.4, '#0a0a0b', { stroke: '#aeb2b8', sw: 0.03 }));
+      label(p, 'SFP+', L + 13.05, y + 0.45);
+      iec(p, R - 1.0, y, 'AC IN', false);
+      return;
+    }
+    if (kind === 'combiner') {
+      const nc = spec.n || 8;
+      if (nc > 8) spread(L, L + 9.6, nc / 2).forEach((x, i) => { bnc(p, x, h * 0.26, ''); bnc(p, x, h * 0.64, `${i + 1} / ${i + 9}`); });
+      else spread(L, L + nc * 1.2, nc).forEach((x, i) => bnc(p, x, y, `TX ${i + 1}`));
+      bnc(p, L + 10.6, y, 'ANT OUT');
+      spread(L + 11.4, L + 13.6, 4).forEach((x) => p.circle(x, y, 0.2, '#141416', { stroke: '#8f949b', sw: 0.04 }));
+      label(p, 'DC OUT', L + 12.5, y + 0.42);
+      iec(p, R - 1.0, y, 'AC IN', false);
+      return;
+    }
+    if (kind === 'distro') {
+      bnc(p, L + 0.45, y, 'ANT A');
+      bnc(p, L + 1.4, y, 'ANT B');
+      const nd = spec.n || 5;
+      if (nd > 5) {
+        // the A side along the top, the B side along the bottom
+        spread(L + 2.3, L + 11.5, nd).forEach((x, i) => { bnc(p, x, h * 0.27, ''); bnc(p, x, h * 0.73, ''); label(p, String(i + 1), x, h * 0.5); });
+        label(p, 'OUT A', L + 12.1, h * 0.27);
+        label(p, 'OUT B', L + 12.1, h * 0.73);
+        iec(p, R - 1.0, y, 'AC IN', false);
+        return;
+      }
+      spread(L + 2.2, L + 2.2 + nd * 1.2, nd).forEach((x, i) => { bnc(p, x - 0.3, h * 0.3, ''); bnc(p, x + 0.3, h * 0.3, ''); label(p, `OUT ${i + 1} A/B`, x, h * 0.62); });
+      spread(L + 8.8, L + 12.4, nd).forEach((x) => p.circle(x, y, 0.18, '#141416', { stroke: '#8f949b', sw: 0.04 }));
+      label(p, 'DC POWER TO RECEIVERS', L + 10.6, y + 0.45);
+      iec(p, R - 1.0, y, 'AC IN', false);
+      return;
+    }
+    if (kind === 'manager') {
+      bnc(p, L + 0.6, y, 'ANT A');
+      bnc(p, L + 1.6, y, 'ANT B');
+      ethercon(p, L + 3, y, 'NET 1');
+      ethercon(p, L + 4.2, y, 'NET 2');
+      p.vents(L + 5.4, h * 0.25, 5, h * 0.5);
+      iec(p, R - 1.55, y);
+      return;
+    }
+    if (kind === 'dsp') {
+      const ins = spec.ins, outs = spec.outs;
+      const big = ins + outs > 10;
+      const gap = Math.min(1.1, 11 / (ins + outs));
+      let x = L + 0.45;
+      for (let i = 0; i < ins; i++) { xlr(p, x, tall ? row : y, false, `IN ${'ABCDEFGH'[i]}`, big); x += gap; }
+      x += 0.25;
+      for (let i = 0; i < outs; i++) { xlr(p, x, tall ? row2 : y, true, `OUT ${i + 1}`, big); x += gap; }
+      if (!spec.plain) { ethercon(p, x + 0.4, y, 'NET 1'); if (!big) ethercon(p, x + 1.55, y, 'NET 2'); }
+      else usb(p, x + 0.4, y, 'USB');
+      iec(p, R - (spec.plain ? 1.55 : 0.8), y, 'AC IN', !!spec.plain);
+      return;
+    }
+    if (kind === 'fx') {
+      ['IN L', 'IN R', 'OUT L', 'OUT R'].forEach((t, i) => xlr(p, L + 0.45 + i * 1.05, y, i > 1, t));
+      xlr(p, L + 4.9, y, false, 'AES IN');
+      xlr(p, L + 5.95, y, true, 'AES OUT');
+      let x = L + 7;
+      if (spec.wc) { bnc(p, x, y, 'WC'); x += 0.85; }
+      if (spec.midi) { din(p, x + 0.1, y, 'MIDI IN'); din(p, x + 0.95, y, 'MIDI OUT'); x += 1.95; }
+      if (spec.net) { rj45(p, x, y, 'LAN'); x += 0.8; }
+      usb(p, x, y, 'USB');
+      iec(p, R - 1.55, y);
+      return;
+    }
+    if (kind === 'digital') {
+      xlr(p, L + 0.45, y, false, 'IN L');
+      xlr(p, L + 1.5, y, false, 'IN R');
+      xlr(p, L + 2.6, y, true, 'AES OUT');
+      p.circle(L + 3.65, y, 0.24, '#e2442f', { stroke: '#8f949b', sw: 0.05 });
+      label(p, 'S/PDIF', L + 3.65, y + 0.45);
+      p.rect(L + 4.4, y - 0.18, 0.55, 0.36, '#0a0a0b', { stroke: '#8f949b', sw: 0.03 });
+      label(p, 'TOSLINK', L + 4.67, y + 0.45);
+      bnc(p, L + 6, y, 'WC IN');
+      bnc(p, L + 6.85, y, 'WC OUT');
+      iec(p, R - 1.55, y);
+      return;
+    }
+    if (kind === 'sum') {
+      const n = spec.db || 2;
+      for (let i = 0; i < n; i++) db25(p, L + 1.3 + i * 2.6, tall ? row : y, `CH ${i * 8 + 1}-${i * 8 + 8}`);
+      const x = L + 1.3 + n * 2.6;
+      xlr(p, x, y, true, 'MIX L');
+      xlr(p, x + 1.05, y, true, 'MIX R');
+      jack(p, x + 2, y, 'LINK');
+      iec(p, R - 1.55, y);
+      return;
+    }
+    if (kind === 'multi') {
+      spread(L, L + 8.4, spec.ch || 8).forEach((x, i) => xlr(p, x, tall ? row : y, false, `IN ${i + 1}`, true));
+      const x = tall ? L : L + 8.8;
+      db25(p, x + 1.1, tall ? row2 : h * 0.3, 'LINE OUT 1-8');
+      if (tall) { db25(p, x + 3.8, row2, 'INSERTS'); if (spec.net) ethercon(p, x + 6, row2, 'DANTE'); }
+      else if (spec.net) ethercon(p, x + 3, y, 'DANTE');
+      iec(p, R - 1.55, tall ? row2 : y);
+      return;
+    }
+    if (kind === 'r10') {
+      spread(L, R, 10).forEach((x, i) => { xlr(p, x, h * 0.26, false, `IN ${i + 1}`, true); xlr(p, x, h * 0.58, true, `OUT ${i + 1}`, true); });
+      iec(p, L + 1.2, h * 0.86, 'POWER');
+      p.vents(L + 3.4, h * 0.8, 6, h * 0.12);
+      serial(p, R - 2, h * 0.8, unit.name);
+      return;
+    }
+    if (kind === 'quad') {
+      for (let i = 0; i < 4; i++) {
+        const x = L + 0.45 + i * 2.55;
+        xlr(p, x, y, false, `IN ${i + 1}`, true);
+        xlr(p, x + 0.85, y, true, `OUT ${i + 1}`, true);
+        jack(p, x + 1.6, y - 0.2, 'SC');
+      }
+      iec(p, R - 1.55, y);
+      return;
+    }
+    if (kind === 'strip') {
+      xlr(p, L + 0.45, y, false, 'MIC IN');
+      xlr(p, L + 1.55, y, false, 'LINE IN');
+      xlr(p, L + 2.65, y, true, 'LINE OUT');
+      jack(p, L + 3.7, h * 0.32, 'INS SEND');
+      jack(p, L + 3.7, h * 0.72, 'INS RTN');
+      jack(p, L + 4.6, y, 'LINK');
+      p.vents(L + 5.4, h * 0.22, 4.2, h * 0.5);
+      lug(p, L + 10.3, y);
+      if (!half) serial(p, L + 11, h / 2 - 0.3, unit.name);
+      iec(p, R - 1.55, y);
+      return;
+    }
+    // compressors, equalisers and anything else: in and out per channel
+    const ch = spec.ch || 2;
+    let x = L + 0.45;
+    for (let c = 0; c < ch; c++) {
+      const tag = ch > 1 ? ` ${c ? 'B' : 'A'}` : '';
+      xlr(p, x, y, false, `IN${tag}`);
+      xlr(p, x + 1.05, y, true, `OUT${tag}`);
+      x += 2.2;
+    }
+    if (!half) {
+      jack(p, x + 0.1, h * 0.32, 'SC IN');
+      jack(p, x + 0.1, h * 0.72, 'LINK');
+      x += 0.9;
+      if (spec.terminals) {
+        p.rect(x, h * 0.25, 2.4, h * 0.45, '#111214', { stroke: '#4a4d53', sw: 0.02 });
+        for (let i = 0; i < 8; i++) p.screw(x + 0.18 + i * 0.29, h * 0.47, 0.085, '#c9a54a');
+        label(p, 'TERMINALS', x + 1.2, h * 0.82);
+        x += 2.8;
+      }
+      if (R - 2.6 - x > 2) { p.vents(x + 0.3, h * 0.22, R - 3.3 - x - 0.3, h * 0.5); }
+      if (R - 2.6 - x > 4.6) serial(p, x + 0.6, h / 2 - 0.3, unit.name);
+      lug(p, R - 2.7, y);
+    }
+    iec(p, R - (half ? 0.8 : 1.55), y, 'AC IN', !half);
+  }
+
+  const cache = new Map();
+  // one painted back, like SP.rackFace for the fronts
+  SP.rackRear = (ref, ppi = 24) => {
+    const key = ref + '@' + ppi;
+    let f = cache.get(key);
+    if (!f) {
+      const u = SP.rackUnits.byId(ref);
+      if (!u) return null;
+      f = SP.rackPaint({ id: 'rear:' + ref, u: u.u, half: u.half, draw: (p) => draw(p, u, specFor(u)) }, ppi);
+      cache.set(key, f);
+      if (cache.size > 200) cache.delete(cache.keys().next().value);
+    }
+    return f;
+  };
+})();
