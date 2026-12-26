@@ -29,7 +29,8 @@
     ['orange', 'Orange', '#ea6412'],
     ['yellow', 'Yellow', '#f0bb24'],
   ];
-  const colourOf = (k) => (COLOURS.find((c) => c[0] === k) || COLOURS[0])[2];
+  // a named finish, or any hex colour picked from the spectrum
+  const colourOf = (k) => (/^#[0-9a-f]{6}$/i.test(k || '') ? k : (COLOURS.find((c) => c[0] === k) || COLOURS[0])[2]);
   const texOf = (k) => (COLOURS.find((c) => c[0] === k) || COLOURS[0])[3] || '';
   // the fill that gives a finish its surface in the drawings
   const surface = (k) => `url(#rkc${texOf(k) ? 'Tex-' + texOf(k) : 'Lam'})`;

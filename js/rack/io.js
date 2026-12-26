@@ -567,122 +567,264 @@
 
   /* --------------------------------------------------------- MixRacks */
 
-  // The desk engines' socket side, laid out from the maker's drawings (the fan
-  // side is in rear.js). Ears can go at either end.
-  const boxed = (F, x, y, w, h) => F.rect(x, y, w, h, null, { r: 8, stroke: 'rgba(255,255,255,0.4)', sw: 1.4 });
-  const net2 = (F, x, y) => {
-    F.rect(x - 22, y - 34, 44, 68, '#101114', { stroke: '#8a8e95', sw: 1.2 });
-    [-17, 17].forEach((dy) => { F.rect(x - 13, y + dy - 11, 26, 22, '#050506'); F.rect(x - 10, y + dy + 4, 20, 5, '#c9a54a'); });
+  // The desk engines' socket side, drawn from the maker's product photos (DM,
+  // DM0) and guide drawings (CDM); the fan side is in rear.js. Ears go at
+  // either end.
+  const SILK = 'rgba(236,238,240,0.88)';
+  const RULE = 'rgba(236,238,240,0.5)';
+  const silk = (F, s, x, y, size = 7, o) => F.text(s, x, y, size, SILK, o);
+  const sheen = (F, x0, y0, x1, y1, stops) => F.p.grad(x0 * F.k, y0 * F.k, x1 * F.k, y1 * F.k, stops);
+  const outline = (F, x, y, w, h, r = 8) => F.rect(x, y, w, h, null, { r, stroke: RULE, sw: 1.3 });
+  const smallPrint = (F, x, y, w, n, step = 8.6) => { for (let i = 0; i < n; i++) F.rect(x, y + i * step, i % 3 === 2 ? w * 0.65 : w, 2.3, 'rgba(236,238,240,0.34)'); };
+  const thumbscrew = (F, x, y, r = 9) => {
+    F.circle(x + 1, y + 2, r, 'rgba(0,0,0,0.55)');
+    F.circle(x, y, r, sheen(F, x - r, y - r, x + r, y + r, [[0, '#f3f4f6'], [0.5, '#999da4'], [1, '#54585e']]));
+    F.circle(x, y, r * 0.48, '#3a3d42');
+    F.circle(x, y, r * 0.2, '#0c0d0f');
   };
-  // a mains inlet with its own switch, in its plate
-  const psu = (F, x, y, w, h) => {
-    card(F, x, y, w, h, '#2a2c32');
-    [[14, 14], [w - 14, 14], [14, h - 14], [w - 14, h - 14]].forEach(([dx, dy]) => screw(F, x + dx, y + dy, 6));
+  // the two small fixing screws of a chassis XLR
+  const fixing = (F, x, y, r) => [[-0.84, 0.84], [0.84, -0.84]].forEach(([dx, dy]) => F.circle(x + dx * r, y + dy * r, r * 0.1, '#4a4e55', { stroke: '#101113', sw: 0.8 }));
+  // the female (input) XLRs, each with its bright push tab
+  const socketIn = (F, x, y, r) => {
+    F.circle(x, y + 2, r * 1.05, 'rgba(0,0,0,0.55)');
+    F.circle(x, y, r, sheen(F, x, y - r, x, y + r, [[0, '#4a4d54'], [0.5, '#1f2024'], [1, '#0e0f11']]), { stroke: '#62666d', sw: r * 0.07 });
+    F.circle(x, y, r * 0.7, '#050506', { stroke: '#30333a', sw: 1.2 });
+    [[-0.3, -0.08], [0.3, -0.08], [0, 0.34]].forEach(([dx, dy]) => F.circle(x + dx * r, y + dy * r, r * 0.13, '#000000', { stroke: '#4d5158', sw: 1 }));
+    F.rect(x - r * 0.46, y - r * 1.2, r * 0.92, r * 0.46, sheen(F, x, y - r * 1.2, x, y - r * 0.74, [[0, '#ffffff'], [1, '#989ca3']]), { r: r * 0.2 });
+    F.line(x - r * 0.28, y - r * 0.97, x + r * 0.28, y - r * 0.97, '#70747b', 1);
+    fixing(F, x, y, r);
   };
-  const mixrack = (name, rows, cdm) => (F) => {
-    const H = F.H;
-    face(F, '#1b1d22', 'satin');
-    cheeks(F);
-    const foot = cdm ? 150 : 400; // room under the sockets
-    const pitch = Math.min(cdm ? 90 : 80, (H - foot - 24) / rows);
-    const r = Math.min(27, pitch * 0.33);
-    const y0 = 14 + (H - foot - 24 - (rows - 1) * pitch) / 2;
-    const inX = cdm ? 121 : 120, inDx = cdm ? 67 : 84, outX = cdm ? 675 : 822, outDx = cdm ? 67 : 86;
-    // eight ins and four outs to a row, each group over its bracket
-    const bracket = (x1, x2, y) => {
-      const low = y + r + 7, col = 'rgba(255,255,255,0.38)';
-      F.line(x1, y - r + 10, x1, low, col, 1.4); F.line(x1, low, x2, low, col, 1.4); F.line(x2, low, x2, y - r + 10, col, 1.4);
-    };
+  // and the male (output) ones, bright shells with gold pins
+  const socketOut = (F, x, y, r) => {
+    F.circle(x, y + 2, r * 1.05, 'rgba(0,0,0,0.55)');
+    F.circle(x, y, r, sheen(F, x - r, y - r, x + r, y + r, [[0, '#c3c7ce'], [0.5, '#5a5e65'], [1, '#26282c']]));
+    F.circle(x, y, r * 0.83, '#18191c');
+    F.circle(x, y, r * 0.66, '#040405', { stroke: '#3b3e44', sw: 1.2 });
+    F.rect(x - r * 0.11, y - r * 0.68, r * 0.22, r * 0.17, '#8d9198');
+    [[-0.28, -0.1], [0.28, -0.1], [0, 0.32]].forEach(([dx, dy]) => F.circle(x + dx * r, y + dy * r, r * 0.11, '#e2c46e'));
+    fixing(F, x, y, r);
+  };
+  // the white rule under each row, turned up at the left (both ends on a CDM)
+  const bracket = (F, x1, x2, y, both) => {
+    const low = y + 37;
+    F.line(x1, y + 8, x1, low - 6, RULE, 1.5); F.line(x1, low - 6, x1 + 6, low, RULE, 1.5);
+    F.line(x1 + 6, low, both ? x2 - 6 : x2, low, RULE, 1.5);
+    if (both) { F.line(x2 - 6, low, x2, low - 6, RULE, 1.5); F.line(x2, low - 6, x2, y + 8, RULE, 1.5); }
+  };
+  // an empty option card slot: a blank plate on thumbscrews
+  const blank = (F, x, y, w, h) => {
+    F.rect(x, y, w, h, sheen(F, x, y, x, y + h, [[0, '#2b2d31'], [1, '#1f2024']]), { r: 4, stroke: 'rgba(0,0,0,0.7)', sw: 2 });
+    F.line(x + 3, y + 1.6, x + w - 3, y + 1.6, 'rgba(255,255,255,0.17)', 1.4);
+    [x + 13, x + w - 13].forEach((sx) => { thumbscrew(F, sx, y + h * 0.15 + 1, 9); thumbscrew(F, sx, y + h * 0.54 + 1, 9); });
+  };
+  const rj = (F, x, y) => {
+    F.rect(x - 19, y - 15, 38, 30, '#8a8e95', { r: 2 });
+    F.rect(x - 16, y - 12, 32, 24, '#050506');
+    F.rect(x - 11, y + 6, 22, 5, '#c9a54a');
+    F.led(x + 13, y - 9, '#e8c33a', 2.4);
+  };
+  // a round locking Ethernet socket with its silver ring and latch
+  const port = (F, x, y, r = 26) => {
+    F.circle(x, y + 2, r * 1.04, 'rgba(0,0,0,0.5)');
+    F.circle(x, y, r, sheen(F, x - r, y - r, x + r, y + r, [[0, '#eef0f3'], [0.5, '#8f939a'], [1, '#565a61']]));
+    F.circle(x, y, r * 0.8, '#0d0e10');
+    F.rect(x - r * 0.4, y - r * 0.36, r * 0.8, r * 0.68, '#020203', { stroke: '#3f4249', sw: 1 });
+    F.rect(x - r * 0.26, y - r * 0.3, r * 0.52, r * 0.11, '#c9a54a');
+    F.rect(x - r * 0.38, y - r * 1.26, r * 0.76, r * 0.38, sheen(F, x, y - r * 1.26, x, y - r * 0.88, [[0, '#ffffff'], [1, '#8f939a']]), { r: 3 });
+  };
+  // a DM's deep black sides, each with its bright aluminium strip
+  const dmSides = (F) => {
+    [30, 1124].forEach((x) => F.rect(x, 0, 46, F.H, sheen(F, x, 0, x + 46, 0, [[0, '#26272b'], [0.5, '#0a0b0d'], [1, '#202125']])));
+    [40, 1153].forEach((x) => F.rect(x, 3, 7, F.H - 6, sheen(F, x, 0, x + 7, 0, [[0, '#6d7178'], [0.4, '#ffffff'], [1, '#80848b']]), { r: 3 }));
+  };
+  const badge = (F, name, x, y, size, sub) => {
+    F.text(name, x, y, size, WHITE, { max: 200 });
+    F.rect(x - size * 1.7, y + size * 0.68, size * 3.4, 5.5, '#c22a2e');
+    if (sub) silk(F, 'MIXRACK', x, y + size * 0.68 + 19, 8);
+  };
+  // word clock in and out, then the phones level and its two jacks
+  const clockPhones = (F, wx, px, y) => {
+    outline(F, wx, y, 97, 64); silk(F, 'Word Clock', wx + 48, y + 9, 7);
+    silk(F, 'In', wx + 25, y + 21, 6); silk(F, 'Out', wx + 73, y + 21, 6);
+    bnc(F, wx + 25, y + 43, 16); bnc(F, wx + 73, y + 43, 16);
+    outline(F, px, y, 144, 64); silk(F, 'Phones', px + 72, y + 9, 7);
+    F.knob(px + 25, y + 39, 15, 'black', { a: -40, scale: false });
+    silk(F, 'PAFL', px + 68, y + 30, 6); F.jack(px + 68, y + 48, 7); F.jack(px + 115, y + 39, 17);
+  };
+  // network, the two links to the desk on their silver plate, four DX and ME
+  const linkRow = (F, cy) => {
+    rj(F, 553, cy - 16); rj(F, 553, cy + 18);
+    silk(F, 'Network', 553, cy - 42, 6.5); silk(F, 'Network', 553, cy + 45, 6.5);
+    [584, 757, 1046].forEach((x) => F.line(x, cy - 48, x, cy + 50, RULE, 1.3));
+    F.rect(592, cy - 50, 157, 101, sheen(F, 592, cy - 50, 592, cy + 51, [[0, '#e4e6e9'], [1, '#bcc0c6']]), { r: 7 });
+    [[601, cy - 40], [740, cy - 40], [601, cy + 41], [740, cy + 41]].forEach(([x, y]) => screw(F, x, y, 4.5));
+    F.text('gigaACE A', 633, cy - 40, 6, '#17181b'); F.text('gigaACE B', 709, cy - 40, 6, '#17181b');
+    port(F, 633, cy + 7); port(F, 709, cy + 7);
+    [['DX1', 796], ['DX2', 866], ['DX3', 936], ['DX4', 1006], ['ME', 1093]].forEach(([t, x]) => {
+      silk(F, t, x, cy - 43, 7);
+      port(F, x, cy + 7);
+      F.led(x - 29, cy + 34, '#2fe05a', 3); silk(F, 'Lnk', x - 28, cy + 46, 4.6);
+    });
+  };
+  // one of the two supplies: switch, mains inlet, small print and caution label
+  const supply = (F, x, y, w, h) => {
+    F.rect(x, y, w, h, sheen(F, x, y, x, y + h, [[0, '#202226'], [1, '#121316']]), { r: 5, stroke: '#41444a', sw: 1.5 });
+    [[14, 14], [w - 14, 14], [14, h - 14], [w - 14, h - 14]].forEach(([dx, dy]) => thumbscrew(F, x + dx, y + dy, 9.5));
+    smallPrint(F, x + 14, y + 40, 82, 10, 8.4);
+    silk(F, 'MPS16', x + 48, y + h - 14, 8.5);
+    F.circle(x + 114, y + 56, 12, '#08090b', { stroke: '#6b6f76', sw: 1.6 });
+    F.rect(x + 110, y + 40, 8, 17, '#33363c', { r: 3 });
+    F.rect(x + 141, y + 18, 146, 68, '#050607', { r: 10, stroke: '#60646b', sw: 1.8 });
+    screw(F, x + 151, y + 52, 4.5); screw(F, x + 277, y + 52, 4.5);
+    F.rocker(x + 188, y + 52, 32, 46, '#17181a'); iec(F, x + 238, y + 52, false);
+    silk(F, '100-240V~ 50-60Hz', x + 214, y + 96, 5);
+    F.rect(x + 160, y + h - 52, 108, 28, '#e9ebee', { r: 2 });
+    F.text('CAUTION', x + 214, y + h - 44, 6, '#111214'); F.text('▲', x + 172, y + h - 37, 10, '#111214'); F.text('▲', x + 256, y + h - 37, 10, '#111214');
+    F.rect(x + 184, y + h - 34, 60, 2.4, '#3a3c40');
+    [0, 1, 2].forEach((i) => F.circle(x + w - 13, y + 50 + i * 26, 6, null, { stroke: RULE, sw: 1.2 }));
+  };
+
+  const dm = (name, rows) => (F) => {
+    const H = F.H, r = 25;
+    F.panel('#141518', { finish: 'satin' });
+    dmSides(F);
+    F.ears([], { line: false });
+    // eight ins and four outs to a row
+    const last = H - 462;
     for (let k = 0; k < rows; k++) {
-      const y = y0 + k * pitch;
-      for (let i = 0; i < 8; i++) { const x = inX + i * inDx; xf(F, x, y, r); F.text(String(k * 8 + i + 1), x + r + 6, y - r + 4, 8, FAINT); }
-      for (let j = 0; j < 4; j++) { const x = outX + j * outDx; xm(F, x, y, r); F.text(String(k * 4 + j + 1), x + r + 6, y - r + 4, 8, FAINT); }
-      bracket(inX - r - 6, inX + 7 * inDx + r + 12, y);
-      bracket(outX - r - 6, outX + 3 * outDx + r + 12, y);
-    }
-    if (cdm) {
-      // phones, model, small print and mains down the right
-      boxed(F, 944, 18, 162, 76);
-      label(F, 'Phones', 1025, 29, FAINT, 6.5); knob(F, 988, 62, 17, -40); F.jack(1064, 60, 13);
-      F.text(name, 1025, 130, 30, WHITE, { max: 168 }); label(F, 'MIXRACK', 1025, 160, FAINT, 8);
-      boxed(F, 946, H - 330, 158, 92);
-      for (let i = 0; i < 9; i++) F.rect(956, H - 318 + i * 8.6, i % 3 === 2 ? 92 : 138, 2.6, 'rgba(232,234,232,0.32)');
-      psu(F, 1014, H - 216, 92, 196);
-      F.rocker(1060, H - 170, 34, 50, '#141416'); iec(F, 1060, H - 96, false);
-      label(F, 'AC IN', 1060, H - 48, FAINT, 7);
-      // one option card, the network, the link to the desk, DX and ME
-      const s = H - 140, cy = H - 66;
-      card(F, 98, s, 372, 122, '#25272d'); screw(F, 118, cy, 7); screw(F, 450, cy, 7);
-      label(F, 'I/O Port 1', 284, s + 11, FAINT, 7);
-      net2(F, 516, cy); label(F, 'Network', 516, s - 4, FAINT, 6);
-      F.rect(560, s, 100, 122, '#050506', { r: 6 }); ethercon(F, 610, cy + 6, 24); label(F, 'gigaACE', 610, s + 16, FAINT, 6.5);
-      [['DX1', 712], ['DX3', 784], ['ME', 866]].forEach(([t, x]) => { ethercon(F, x, cy + 6, 23); label(F, t, x, s + 16, FAINT, 7); });
-      bnc(F, 942, cy + 6, 15); label(F, 'Word Clock', 936, s + 16, FAINT, 6);
-      [-34, -4, 26].forEach((dy, i) => F.led(988, cy + dy, i ? '#2fe05a' : '#ffb020', 4.5));
-    } else {
-      const top = y0 + (rows - 1) * pitch + 46;
-      // three option card slots down the left
-      const ph = (H - 22 - top) / 3;
-      for (let i = 0; i < 3; i++) {
-        const y = top + 10 + i * ph, h = ph - 14;
-        card(F, 96, y, 384, h, '#25272d'); screw(F, 114, y + h / 2, 7); screw(F, 462, y + h / 2, 7);
-        label(F, 'I/O Port ' + (i + 1), 288, y + 11, FAINT, 7);
+      const y = last - (rows - 1 - k) * 73;
+      bracket(F, 66, 778, y); bracket(F, 790, 1118, y);
+      for (let i = 0; i < 8; i++) {
+        const x = 126 + i * 87;
+        socketIn(F, x, y, r);
+        F.rect(x - 35, y + 19, 10, 6, '#e3382f');
+        if (!k) silk(F, 'Input', x + 33, y - 33, 6.5);
+        silk(F, String(k * 8 + i + 1), x + 31, y - 21, 8);
       }
-      F.text(name, 636, top + 36, 34, WHITE, { max: 210 }); label(F, 'MIXRACK', 636, top + 66, FAINT, 9);
-      F.circle(764, top + 58, 4, '#050506', { stroke: '#8a8e95', sw: 1.4 }); label(F, 'RESET', 764, top + 40, FAINT, 5.5);
-      boxed(F, 794, top + 14, 126, 74); label(F, 'Word Clock', 857, top + 25, FAINT, 6.5);
-      bnc(F, 826, top + 58, 15); bnc(F, 888, top + 58, 15);
-      boxed(F, 930, top + 14, 174, 74); label(F, 'Phones', 1017, top + 25, FAINT, 6.5);
-      knob(F, 970, top + 58, 17, -40); F.jack(1060, top + 56, 14);
-      // network, the two links to the desk, four DX and ME
-      const cy = top + 144;
-      net2(F, 522, cy); label(F, 'Network', 522, cy + 46, FAINT, 6);
-      F.rect(558, cy - 46, 146, 92, '#050506', { r: 6 }); label(F, 'gigaACE A', 596, cy - 36, FAINT, 6); label(F, 'B', 668, cy - 36, FAINT, 6);
-      ethercon(F, 596, cy + 4, 23); ethercon(F, 668, cy + 4, 23);
-      [773, 915].forEach((x) => F.rect(x, cy - 3, 24, 14, '#050506'));
-      [['DX1', 750], ['DX2', 820], ['DX3', 892], ['DX4', 962], ['ME', 1062]].forEach(([t, x]) => { ethercon(F, x, cy + 4, 23); label(F, t, x, cy - 34, FAINT, 7); });
-      // the fitted supply, and the bay for a second
-      const py = top + 210, h = Math.min(150, H - 14 - py);
-      label(F, 'Power 1', 648, py - 8, FAINT, 7); label(F, 'Power 2', 966, py - 8, FAINT, 7);
-      psu(F, 500, py, 296, h);
-      F.text('PSU', 562, py + h / 2, 12, FAINT);
-      F.rocker(640, py + h / 2, 38, 60, '#141416'); iec(F, 724, py + h / 2, false);
-      card(F, 828, py, 276, h, '#1f2025'); screw(F, 844, py + h / 2, 6); screw(F, 1088, py + h / 2, 6);
+      for (let j = 0; j < 4; j++) {
+        const x = 828 + j * 86;
+        socketOut(F, x, y, r);
+        if (!k) silk(F, 'Out', x + 30, y - 33, 6.5);
+        silk(F, String(k * 4 + j + 1), x + 31, y - 21, 8);
+      }
     }
+    // the same lower half on every DM: three card slots, then the engine's sockets and both supplies
+    const T = H - 405;
+    for (let i = 0; i < 3; i++) {
+      const y = T + 6 + i * 123;
+      silk(F, 'I/O Port ' + (i + 1), 288, y - 6, 7);
+      blank(F, 91, y, 394, 108);
+    }
+    badge(F, name, 646, T + 33, 40);
+    ['Reset', 'Network', 'Settings'].forEach((t, i) => silk(F, t, 826, T + 8 + i * 9.5, 5.6));
+    F.circle(853, T + 28, 3.6, '#050506', { stroke: '#8a8e95', sw: 1.3 });
+    silk(F, 'Audio Sync', 826, T + 46, 5); F.led(856, T + 46, '#e8c33a', 3.6);
+    clockPhones(F, 869, 976, T - 4);
+    linkRow(F, T + 122);
+    silk(F, 'Power 1', 648, T + 187, 7.5); silk(F, 'Power 2', 963, T + 187, 7.5);
+    supply(F, 492, T + 196, 313, 165); supply(F, 807, T + 196, 313, 165);
   };
-  add('io-dm32', IO, 'DM32 MixRack (32 in, 16 out)', 7, mixrack('DM32', 4), engine('allen heath dlive dm32 mix rack stage box'));
-  add('io-dm48', IO, 'DM48 MixRack (48 in, 24 out)', 8, mixrack('DM48', 6), engine('allen heath dlive dm48 mix rack stage box'));
-  add('io-dm64', IO, 'DM64 MixRack (64 in, 32 out)', 10, mixrack('DM64', 8), engine('allen heath dlive dm64 mix rack stage box'));
-  add('io-cdm32', IO, 'CDM32 MixRack (32 in, 16 out)', 5, mixrack('CDM32', 4, true), engine('allen heath dlive cdm32 mix rack compact stage box'));
-  add('io-cdm48', IO, 'CDM48 MixRack (48 in, 24 out)', 7, mixrack('CDM48', 6, true), engine('allen heath dlive cdm48 mix rack compact stage box'));
-  add('io-cdm64', IO, 'CDM64 MixRack (64 in, 32 out)', 8, mixrack('CDM64', 8, true), engine('allen heath dlive cdm64 mix rack compact stage box'));
+
+  const cdm = (name, rows) => (F) => {
+    const H = F.H, r = 26.5;
+    F.panel('#151619', { finish: 'satin' });
+    // plain ears, flush with the face
+    [66, 1134].forEach((x) => { F.line(x, 0, x, H, 'rgba(0,0,0,0.75)', 3); F.line(x + 2.4, 0, x + 2.4, H, 'rgba(255,255,255,0.13)', 1.2); });
+    F.ears([], { line: false });
+    const last = H - 196, first = last - (rows - 1) * 90;
+    for (let k = 0; k < rows; k++) {
+      const y = first + k * 90;
+      bracket(F, 84, 627, y, true); bracket(F, 639, 914, y, true);
+      for (let i = 0; i < 8; i++) {
+        const x = 120 + i * 67;
+        socketIn(F, x, y, r);
+        F.rect(x - 32, y + 23, 9, 6, '#e3382f');
+        if (!k) silk(F, 'Input', x + 24, y - 40, 6.5);
+        silk(F, String(k * 8 + i + 1), x + 28, y - 27, 8);
+      }
+      for (let j = 0; j < 4; j++) {
+        const x = 675 + j * 67;
+        socketOut(F, x, y, r);
+        if (!k) silk(F, 'Out', x + 24, y - 40, 6.5);
+        silk(F, String(k * 4 + j + 1), x + 28, y - 27, 8);
+      }
+    }
+    // down the right: phones, the model, the warnings and the mains
+    outline(F, 957, first - 21, 118, 62); silk(F, 'Phones', 1016, first - 13, 7);
+    F.knob(980, first + 14, 15, 'black', { a: -40, scale: false }); silk(F, 'PAFL', 1013, first + 28, 6);
+    F.jack(1048, first + 13, 15);
+    badge(F, name, 1020, first + 84, 30, true);
+    outline(F, 927, H - 316, 189, 90, 10); smallPrint(F, 937, H - 306, 78, 9); smallPrint(F, 1028, H - 306, 78, 9);
+    F.rect(927, H - 219, 102, 26, '#e9ebee', { r: 2 });
+    F.text('CAUTION', 978, H - 212, 6, '#111214'); F.text('▲', 940, H - 205, 11, '#111214'); F.text('▲', 1016, H - 205, 11, '#111214');
+    [942, 972, 1002].forEach((x) => F.circle(x, H - 171, 10, null, { stroke: RULE, sw: 1.4 }));
+    silk(F, 'CE', 942, H - 146, 8);
+    F.rect(1039, H - 202, 79, 146, '#202226', { r: 11, stroke: '#60646b', sw: 1.6 });
+    screw(F, 1079, H - 192, 5); screw(F, 1079, H - 66, 5);
+    F.rocker(1079, H - 169, 40, 30, '#17181a');
+    F.rect(1052, H - 148, 54, 18, '#0a0b0d', { r: 3, stroke: '#4a4d53', sw: 1 });
+    iec(F, 1079, H - 99, false);
+    silk(F, 'AC MAINS IN', 1079, H - 43, 6); silk(F, '100-240V~ 50/60Hz', 1079, H - 31, 4.8);
+    // along the bottom: one card, the network, the desk link, DX, ME and word clock
+    silk(F, 'I/O Port 1', 290, H - 138, 7);
+    blank(F, 93, H - 125, 399, 113);
+    rj(F, 566, H - 78); rj(F, 566, H - 44);
+    silk(F, 'Network', 566, H - 108, 6.5); silk(F, 'Network', 566, H - 17, 6.5);
+    ['Reset', 'Network', 'Settings'].forEach((t, i) => silk(F, t, 610, H - 72 + i * 9.5, 5.4));
+    F.circle(610, H - 34, 3.6, '#050506', { stroke: '#8a8e95', sw: 1.3 });
+    F.rect(633, H - 118, 77, 108, '#050506', { r: 9, stroke: '#3a3d43', sw: 1.4 });
+    silk(F, 'gigaACE', 671, H - 108, 6.4); port(F, 671, H - 55, 27);
+    screw(F, 643, H - 88, 4); screw(F, 700, H - 22, 4);
+    [716, 856].forEach((x) => F.line(x, H - 116, x, H - 12, RULE, 1.3));
+    [['DX1', 750], ['DX3', 820], ['ME', 894]].forEach(([t, x]) => {
+      silk(F, t, x, H - 108, 7);
+      port(F, x, H - 56, 26);
+      F.led(x - 29, H - 26, '#2fe05a', 3); silk(F, 'Lnk', x - 28, H - 14, 4.6);
+    });
+    silk(F, 'Word Clock', 960, H - 76, 6.4); bnc(F, 978, H - 46, 17);
+    F.led(937, H - 28, '#2fe05a', 3); F.led(951, H - 28, '#2fe05a', 3);
+    [['#3a9cff', 1004], ['#2fe05a', 1018], ['#2fe05a', 1031]].forEach(([c, x]) => F.led(x, H - 26, c, 3.4));
+    F.rect(819, H - 144, 72, 15, '#08090b', { r: 2, stroke: RULE, sw: 1 });
+  };
+  add('io-dm32', IO, 'DM32 MixRack (32 in, 16 out)', 7, dm('DM32', 4), engine('allen heath dlive dm32 mix rack stage box'));
+  add('io-dm48', IO, 'DM48 MixRack (48 in, 24 out)', 8, dm('DM48', 6), engine('allen heath dlive dm48 mix rack stage box'));
+  add('io-dm64', IO, 'DM64 MixRack (64 in, 32 out)', 10, dm('DM64', 8), engine('allen heath dlive dm64 mix rack stage box'));
+  add('io-cdm32', IO, 'CDM32 MixRack (32 in, 16 out)', 5, cdm('CDM32', 4), engine('allen heath dlive cdm32 mix rack compact stage box'));
+  add('io-cdm48', IO, 'CDM48 MixRack (48 in, 24 out)', 7, cdm('CDM48', 6), engine('allen heath dlive cdm48 mix rack compact stage box'));
+  add('io-cdm64', IO, 'CDM64 MixRack (64 in, 32 out)', 8, cdm('CDM64', 8), engine('allen heath dlive cdm64 mix rack compact stage box'));
 
   add('io-dm0', IO, 'DM0 MixRack (engine, I/O cards only)', 4, (F) => {
-    face(F, '#1b1d22', 'satin');
-    cheeks(F);
+    F.panel('#141518', { finish: 'satin' });
+    dmSides(F);
+    F.ears([], { line: false });
     for (let i = 0; i < 3; i++) {
-      const y = 30 + i * 134;
-      card(F, 96, y, 384, 116, '#25272d');
-      screw(F, 114, y + 40, 7); screw(F, 114, y + 82, 7); screw(F, 462, y + 40, 7); screw(F, 462, y + 82, 7);
-      label(F, 'I/O Port ' + (i + 1), 288, y + 11, FAINT, 7);
+      const y = 43 + i * 124;
+      silk(F, 'I/O Port ' + (i + 1), 296, y - 6, 7);
+      blank(F, 99, y, 393, 112);
     }
-    F.text('DM0', 620, 82, 42, WHITE); label(F, 'MIXRACK', 620, 120, FAINT, 10);
-    boxed(F, 742, 30, 202, 142);
-    for (let i = 0; i < 13; i++) F.rect(754, 44 + i * 9.4, i % 4 === 3 ? 110 : 178, 2.8, 'rgba(232,234,232,0.32)');
-    [34, 112].forEach((y, i) => {
-      label(F, 'Power ' + (i + 1), 1036, y - 7, FAINT, 6);
-      psu(F, 962, y, 144, 68);
-      F.rocker(994, y + 34, 24, 42, '#141416'); iec(F, 1062, y + 34, false);
+    badge(F, 'DM0', 612, 80, 40, true);
+    outline(F, 744, 60, 193, 122, 10); smallPrint(F, 754, 72, 80, 12); smallPrint(F, 846, 72, 80, 12);
+    // two switched inlets, one above the other
+    [27, 109].forEach((y, i) => {
+      silk(F, 'Power ' + (i + 1), 1012, y - 6, 6.5);
+      F.rect(955, y, 115, 68, '#050607', { r: 8, stroke: '#60646b', sw: 1.6 });
+      screw(F, 945, y + 34, 5); screw(F, 1083, y + 34, 5);
+      F.rocker(976, y + 36, 22, 46, '#17181a');
+      F.rect(993, y + 9, 28, 50, '#141519', { r: 3, stroke: '#3a3d43', sw: 1 });
+      F.rect(1026, y + 11, 38, 46, '#1d1e22', { r: 7 });
+      [[-9, 4], [9, 4], [0, -9]].forEach(([dx, dy]) => F.rect(1043 + dx, y + 34 + dy - 6, 4.4, 11, '#c9ccd1'));
     });
-    label(F, 'READY', 682, 224, FAINT, 6); F.led(682, 244, '#2fe05a', 5);
-    boxed(F, 724, 202, 124, 82); label(F, 'Word Clock', 786, 213, FAINT, 6.5); bnc(F, 756, 250, 15); bnc(F, 816, 250, 15);
-    boxed(F, 858, 202, 146, 82); label(F, 'Phones', 931, 213, FAINT, 6.5); knob(F, 896, 252, 17, -40); F.jack(968, 250, 14);
-    const cy = 362;
-    net2(F, 522, cy); label(F, 'Network', 522, cy + 48, FAINT, 6);
-    F.rect(558, cy - 48, 148, 94, '#050506', { r: 6 }); label(F, 'gigaACE A', 596, cy - 37, FAINT, 6); label(F, 'B', 668, cy - 37, FAINT, 6);
-    ethercon(F, 596, cy + 4, 22); ethercon(F, 668, cy + 4, 22);
-    [800, 930].forEach((x) => F.rect(x, cy - 3, 22, 14, '#050506'));
-    [['DX1', 778], ['DX2', 844], ['DX3', 908], ['DX4', 974], ['ME', 1070]].forEach(([t, x]) => { ethercon(F, x, cy + 4, 22); label(F, t, x, cy - 34, FAINT, 7); });
+    silk(F, 'AC MAINS IN  100-240V~', 1012, 189, 5.4);
+    F.rect(1004, 199, 102, 26, '#e9ebee', { r: 2 });
+    F.text('CAUTION', 1055, 206, 6, '#111214'); F.text('▲', 1017, 213, 11, '#111214'); F.text('▲', 1093, 213, 11, '#111214');
+    [1031, 1071].forEach((x) => F.circle(x, 256, 9, null, { stroke: RULE, sw: 1.4 }));
+    silk(F, 'CE', 1071, 280, 8);
+    ['Reset', 'Network', 'Settings'].forEach((t, i) => silk(F, t, 704, 213 + i * 9.5, 5.6));
+    outline(F, 655, 243, 64, 21); silk(F, 'Ready', 678, 254, 6); F.led(707, 254, '#2fe05a', 3.6);
+    outline(F, 723, 199, 19, 64, 6); F.led(732, 251, '#e8c33a', 3.6);
+    clockPhones(F, 747, 848, 199);
+    F.rect(756, 297, 80, 14, '#e9ebee', { r: 2 });
+    linkRow(F, 369);
   }, engine('allen heath dlive dm0 mix rack engine'));
 
   add('io-dx168', IO, 'DX168 expander in rack kit (16 in, 8 out)', 4, (F) => {

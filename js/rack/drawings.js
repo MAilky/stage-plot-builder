@@ -213,7 +213,7 @@
     rows.forEach(({ b, it }) => {
       const u = it.unit;
       const at = u.u > 1 ? `${it.u + 1}–${it.u + u.u}` : String(it.u + 1);
-      const cells = [at, ...(r.bays === 2 ? [b ? 'Right' : 'Left'] : []), u.name, `${it.b ? 'Back' : 'Front'}${it.unit.faceIO ? `, I/O ${it.b !== it.t ? 'back' : 'front'}` : it.t ? ', turned' : ''}`, `${u.u}U`, u.half ? (it.s ? 'Half, right' : 'Half, left') : 'Full', `${it.about ? '~' : ''}${it.depth} mm`];
+      const cells = [at, ...(r.bays === 2 ? [b ? 'Right' : 'Left'] : []), u.name, `${it.b ? 'Back' : 'Front'}${it.unit.faceIO ? `, I/O ${it.b !== it.t ? 'back' : 'front'}` : ''}`, `${u.u}U`, u.half ? (it.s ? 'Half, right' : 'Half, left') : 'Full', `${it.about ? '~' : ''}${it.depth} mm`];
       put(cells, false, RC().fit(r.sp, it.depth).level === 'bad' ? '#b3261e' : '#111');
       s += line(x, y + lh * 0.3, x + w, y + lh * 0.3, 0.12, '#bbb');
       y += lh;
