@@ -2827,7 +2827,7 @@
     r.bays.slice(0, b.bays).forEach((list) => list.forEach((e) => {
       const u = SP.rackUnits.byId(typeof e === 'string' ? e : e.r);
       if (!u) return;
-      const name = e.b ? `${u.name} (rear rails)` : u.name;
+      const name = e.b ? `${u.name} (back of rack)` : u.name;
       count.set(name, (count.get(name) || 0) + 1);
     }));
     return `<h3>${esc(r.name || 'Rack')}</h3>

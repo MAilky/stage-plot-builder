@@ -382,8 +382,8 @@
     const inner = turned ? face : rear;
     if (inner) {
       const src = inner.canvas;
-      // connectors set back inside the case (rearIO) are lit to read clearly
-      const io = turned && unit.rearIO;
+      // connectors set back inside the case (faceIO) are lit to read clearly
+      const io = turned && unit.faceIO;
       const m = paintedFace(u, cw, ch, `${turned ? 'rkfi' : 'rkr'}|${ref}`, io ? 36 : 24, (c, W, H) => c.drawImage(src, (src.width * lip) / w, 0, (src.width * cw) / w, src.height, 0, 0, W, H), 0, 0, -depth - 0.02, { glow: io ? 0.42 : 0.12, rough: 0.45, metal: io ? 0.1 : 0.3 });
       m.rotation.y = PI;
     }

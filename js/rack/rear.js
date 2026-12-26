@@ -182,7 +182,8 @@
     r10: { kind: 'r10' },
     // desk I/O racks and stage boxes
     'io-sdrack': { kind: 'sdrack' }, 'io-d2': { kind: 'd2plain' }, 'io-mq': { kind: 'qplain' }, 'io-dq': { kind: 'qplain' }, 'io-drack': { kind: 'stage', psu: 2, bnc: 4, fans: 2 }, 'io-sdmini': { kind: 'sdminiback' }, 'io-sdnano': { kind: 'stage', psu: 2 },
-    'io-dm0': { kind: 'stage', fans: 3 }, 'io-dm32': { kind: 'stage', fans: 3 }, 'io-dm48': { kind: 'stage', fans: 3 }, 'io-dm64': { kind: 'stage', fans: 3 }, 'io-cdm32': { kind: 'stage', fans: 2 }, 'io-cdm48': { kind: 'stage', fans: 2 }, 'io-cdm64': { kind: 'stage', fans: 2 },
+    'io-dm0': { kind: 'dlfan', type: 'dm0', model: 'DM0' }, 'io-dm32': { kind: 'dlfan', model: 'DM32' }, 'io-dm48': { kind: 'dlfan', model: 'DM48' }, 'io-dm64': { kind: 'dlfan', model: 'DM64' },
+    'io-cdm32': { kind: 'dlfan', type: 'cdm', model: 'CDM32' }, 'io-cdm48': { kind: 'dlfan', type: 'cdm', model: 'CDM48' }, 'io-cdm64': { kind: 'dlfan', type: 'cdm', model: 'CDM64' },
     'io-dx168': { kind: 'stage', psu: 1 }, 'io-dx32': { kind: 'stage', fans: 2 }, 'io-gx4816': { kind: 'stage', fans: 2 }, 'io-ar2412': { kind: 'stage', psu: 1, fans: 1 }, 'io-ar84': { kind: 'stage', psu: 1 },
     'io-rio3224': { kind: 'stage', psu: 1, net: ['PRIMARY', 'SECONDARY'], fans: 2 }, 'io-rio1608': { kind: 'stage', psu: 1, net: ['PRIMARY', 'SECONDARY'], fans: 1 }, 'io-tio1608': { kind: 'stage', psu: 1, net: ['PRIMARY', 'SECONDARY'] }, 'io-ri8': { kind: 'stage', psu: 1, net: ['PRIMARY', 'SECONDARY'] }, 'io-ro8': { kind: 'stage', psu: 1, net: ['PRIMARY', 'SECONDARY'] },
     'io-dl32': { kind: 'stage', psu: 1, net: ['AES50 A', 'AES50 B', 'ULTRANET'], midi: true, usb: true, fans: 1 }, 'io-s32': { kind: 'stage', psu: 1, net: ['AES50 A', 'AES50 B', 'ULTRANET'], midi: true, usb: true, fans: 1 },
@@ -272,6 +273,51 @@
       p.text(unit.name.split(' ')[0], 9.5, 4.5, 0.75, '#e6e7e9');
       [['PSU A', 13.7, '#2fe05a'], ['PSU B', 14.45, '#2fe05a'], ['LINK', 15.3, '#ff9d1f']].forEach(([t, x, col]) => { p.text(t, x, 5.95, 0.11, ink); p.led(x, 6.3, col, 0.1); });
       serial(p, 2.3, 8.1, unit.name.split(' ')[0]);
+      return;
+    }
+    // the fan end of the desk engines (their maker calls it the front), from
+    // the maker's drawings
+    if (kind === 'dlfan') {
+      const vent = '#030304', white = '#eef0ee';
+      const warn = (x, y) => ['DO NOT OBSTRUCT VENTILATION OPENINGS', 'NE PAS OBSTRUER LES OUVERTURES DE VENTILATION'].forEach((t, i) => p.text(t, x, y + i * 0.24, 0.13, ink, { font: 'cond', max: 4.6 }));
+      // status lamps, then the slot for an anti-theft lock
+      const lamps = (x, y, names) => names.forEach((t, i) => { p.led(x + i * 0.68, y, '#2fe05a', 0.09); p.text(t, x + i * 0.68, y + 0.32, 0.1, ink, { font: 'cond' }); });
+      const lock = (x, y) => {
+        p.rect(x - 0.19, y - 0.07, 0.38, 0.14, vent, { r: 0.07, stroke: '#8a8e96', sw: 0.025 });
+        p.circle(x, y - 0.3, 0.07, null, { stroke: ink, sw: 0.03 });
+        p.rect(x - 0.1, y - 0.3, 0.2, 0.13, ink, { r: 0.02 });
+      };
+      p.rect(x0, 0.02, x1 - x0, h - 0.04, '#1c1d21', { r: 0.12 });
+      if (spec.type === 'cdm') {
+        // columns of slots, two raised ribs, one big fan
+        for (let i = 0; i < 5; i++) for (let y = 0.97 + (i % 2) * 0.56; y < h - 1.7; y += 1.12) p.rect(1.96 + i * 0.26, y, 0.1, 0.92, vent, { r: 0.05 });
+        [5.32, 8.66].forEach((x) => p.rect(x, 0.92, 1.13, Math.min(h * 0.8, h - 2.2) - 0.92, p.grad(x, 0, x + 1.13, 0, [[0, '#25272c'], [0.5, '#3a3d44'], [1, '#1f2126']]), { r: 0.1, stroke: '#4a4d54', sw: 0.03 }));
+        const cy = h * 0.53;
+        warn(14.6, cy - 2.85);
+        fan(p, 14.6, cy, 2.2);
+        p.text(spec.model, 5.9, h - 1.35, 0.85, white);
+        [2.2, 7.3, 11.65, 16.75].forEach((x) => p.screw(x, h - 0.32, 0.09, '#8a8e96'));
+      } else if (spec.type === 'dm0') {
+        const X = (v) => x0 + ((v - 24) * (x1 - x0)) / 1352, Y = (v) => (v * h) / 550;
+        const slot = (v, top) => p.rect(X(v) - 0.06, Y(top), 0.12, Y(72), vent, { r: 0.06 });
+        for (let v = 150; v <= 780; v += 31.6) slot(v, 48);
+        for (let i = 0, v = 495; v <= 780; v += 15.8, i++) (i % 2 ? [104, 214, 324] : [159, 269]).forEach((top) => slot(v, top));
+        for (let v = 276; v <= 780; v += 31.6) slot(v, 380);
+        fan(p, X(1070), Y(222), 2.25);
+        warn(X(1070), Y(440));
+        lamps(X(125), Y(440), ['READY', 'PSU 1', 'PSU 2']);
+        p.text(spec.model, X(255), Y(265), 0.95, white);
+        lock(X(1296), Y(401));
+        [101, 495, 903, 1298].forEach((v) => p.screw(X(v), Y(530), 0.1, '#8a8e96'));
+      } else {
+        const X = (v) => x0 + ((v - 162) * (x1 - x0)) / 1034;
+        warn(X(655), h * 0.38);
+        fan(p, X(953), h * 0.39, 2.2);
+        lamps(X(232), h - 2.0, ['PSU 1', 'PSU 2', 'READY']);
+        p.text(spec.model, X(935), h - 2.15, 0.95, white);
+        lock(X(1120), h - 1.9);
+        [237, 511, 845, 1120].forEach((v) => [0.95, h - 0.95].forEach((y) => p.screw(X(v), y, 0.11, '#8a8e96')));
+      }
       return;
     }
     if (kind === 'sdminiback') {

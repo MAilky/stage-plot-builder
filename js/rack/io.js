@@ -14,6 +14,9 @@
   const WHITE = '#eef0ee';
   const FAINT = 'rgba(232,234,232,0.72)';
   const opt = (find) => ({ find });
+  // connectors on the face; the maker's desk engines also take their ears at either end
+  const onFace = (find) => ({ find, faceIO: true });
+  const engine = (find) => ({ find, faceIO: true, rev: true });
   const TAU = Math.PI * 2;
 
   const label = (F, s, x, y, col = FAINT, size = 6.5) => F.text(s, x, y, size, col);
@@ -86,11 +89,8 @@
 
   /* ------------------------------------------------------ SD and D series */
 
-  // The DiGiCo-made racks, laid out from front-on photos. The big ones (SD,
-  // D2, MQ, DQ) carry their connectors on the side their maker calls the back,
-  // so they mount with that side facing out of the back of the case (rearIO);
-  // the plain side they show at the front is drawn in rear.js.
-  const rearIO = (find) => ({ find, rearIO: true });
+  // The DiGiCo-made racks, laid out from front-on photos. The connector side is
+  // drawn here; the plain side of the big ones (SD, D2, MQ, DQ) is in rear.js.
 
   // text running up the panel
   const vtext = (F, s, x, y, size, col, ang = -Math.PI / 2) => {
@@ -303,7 +303,7 @@
         F.text('SD AES O', cx, 1022, 6.6, WHITE); F.text('MODULE', cx, 1034, 6.6, WHITE);
       }
     }
-  }, rearIO('digico sd rack stage rack io optocore madi'));
+  }, onFace('digico sd rack stage rack io optocore madi'));
 
   add('io-d2', IO, 'D2-Rack I/O (48 in, 16 out)', 9, (F) => {
     face(F, '#121316');
@@ -369,7 +369,7 @@
       F.line(x + 8, 92, x + 8, 934, 'rgba(0,0,0,0.6)', 3);
       knurl(F, x + 52, 66, 17); knurl(F, x + 44, 956, 17);
     });
-  }, rearIO('digico d2 rack stage rack io'));
+  }, onFace('digico d2 rack stage rack io'));
 
   add('io-drack', IO, 'D-Rack I/O (32 in, 16 out)', 7, (F) => {
     face(F, '#0d0e11');
@@ -403,7 +403,7 @@
     [173, 1094].forEach((x) => { pan(F, x, 672, 6); pan(F, x, 748, 6); });
     bank(696, 9, false, 'LINE OUT 9-16');
     [['LINK OK', 604, '#2fe05a'], ['PSU 1', 650, '#ff3b30'], ['PSU 2', 696, '#ff3b30']].forEach(([t, y, c]) => { F.text(t, 112, y, 7.4, WHITE); F.led(154, y, c, 5); });
-  }, opt('digico d rack stage box io'));
+  }, onFace('digico d rack stage box io'));
 
   add('io-sdmini', IO, 'SD-MiNi Rack I/O (up to 32 x 32)', 4, (F) => {
     face(F, '#141519');
@@ -451,7 +451,7 @@
     for (let i = 0; i < 8; i++) F.rect(476 + i * 72, 423, 52, 9, '#030304', { r: 4 });
     F.text('PSU 1', 1064, 422, 5, WHITE); F.text('PSU 2', 1100, 422, 5, WHITE);
     F.led(1064, 433, '#ff3b30', 3.6); F.led(1100, 433, '#ff3b30', 3.6);
-  }, opt('digico sd mini rack io'));
+  }, onFace('digico sd mini rack io'));
 
   add('io-sdnano', IO, 'SD-Nano Rack I/O (8 in, 8 out)', 2, (F) => {
     face(F, '#141519');
@@ -495,7 +495,7 @@
     for (let i = 0; i < 7; i++) F.rect(466 + i * 82, 201, 62, 10, '#030304', { r: 4 });
     F.text('PSU 1', 1050, 200, 5, WHITE); F.text('PSU 2', 1078, 200, 5, WHITE);
     F.led(1050, 212, '#ff3b30', 3.6); F.led(1078, 212, '#ff3b30', 3.6);
-  }, opt('digico sd nano rack io'));
+  }, onFace('digico sd nano rack io'));
 
   // the 6U MQ (MADI) and DQ (Dante) racks share one panel
   const qRack = (dante) => (F) => {
@@ -562,70 +562,128 @@
     }
     F.text(dante ? 'DQ-RACK' : 'MQ-RACK', 1064, 647, 14, WHITE);
   };
-  add('io-mq', IO, 'MQ-Rack I/O (48 in, 24 out, MADI)', 6, qRack(false), rearIO('digico mq rack stage box io madi'));
-  add('io-dq', IO, 'DQ-Rack I/O (48 in, 24 out, Dante)', 6, qRack(true), rearIO('digico dq rack stage box io dante'));
+  add('io-mq', IO, 'MQ-Rack I/O (48 in, 24 out, MADI)', 6, qRack(false), onFace('digico mq rack stage box io madi'));
+  add('io-dq', IO, 'DQ-Rack I/O (48 in, 24 out, Dante)', 6, qRack(true), onFace('digico dq rack stage box io dante'));
 
   /* --------------------------------------------------------- MixRacks */
 
-  // a distributed desk engine: rows of 8 ins and 4 outs, I/O port slots, the link ports and power
-  const mixrack = (name, rows, ports, psus) => (F) => {
+  // The desk engines' socket side, laid out from the maker's drawings (the fan
+  // side is in rear.js). Ears can go at either end.
+  const boxed = (F, x, y, w, h) => F.rect(x, y, w, h, null, { r: 8, stroke: 'rgba(255,255,255,0.4)', sw: 1.4 });
+  const net2 = (F, x, y) => {
+    F.rect(x - 22, y - 34, 44, 68, '#101114', { stroke: '#8a8e95', sw: 1.2 });
+    [-17, 17].forEach((dy) => { F.rect(x - 13, y + dy - 11, 26, 22, '#050506'); F.rect(x - 10, y + dy + 4, 20, 5, '#c9a54a'); });
+  };
+  // a mains inlet with its own switch, in its plate
+  const psu = (F, x, y, w, h) => {
+    card(F, x, y, w, h, '#2a2c32');
+    [[14, 14], [w - 14, 14], [14, h - 14], [w - 14, h - 14]].forEach(([dx, dy]) => screw(F, x + dx, y + dy, 6));
+  };
+  const mixrack = (name, rows, cdm) => (F) => {
     const H = F.H;
     face(F, '#1b1d22', 'satin');
     cheeks(F);
-    const y0 = 70, pitch = Math.min(92, (H * 0.6 - y0) / (rows - 1));
-    const r = Math.min(26, pitch * 0.34);
-    label(F, 'Input', 403, 24, FAINT, 8); label(F, 'Output', 931, 24, FAINT, 8);
+    const foot = cdm ? 150 : 400; // room under the sockets
+    const pitch = Math.min(cdm ? 90 : 80, (H - foot - 24) / rows);
+    const r = Math.min(27, pitch * 0.33);
+    const y0 = 14 + (H - foot - 24 - (rows - 1) * pitch) / 2;
+    const inX = cdm ? 121 : 120, inDx = cdm ? 67 : 84, outX = cdm ? 675 : 822, outDx = cdm ? 67 : 86;
+    // eight ins and four outs to a row, each group over its bracket
+    const bracket = (x1, x2, y) => {
+      const low = y + r + 7, col = 'rgba(255,255,255,0.38)';
+      F.line(x1, y - r + 10, x1, low, col, 1.4); F.line(x1, low, x2, low, col, 1.4); F.line(x2, low, x2, y - r + 10, col, 1.4);
+    };
     for (let k = 0; k < rows; k++) {
       const y = y0 + k * pitch;
-      for (let i = 0; i < 8; i++) { const x = 130 + i * 78; xf(F, x, y, r); F.text(String(k * 8 + i + 1), x + r + 11, y + r - 5, 9, FAINT); }
-      for (let j = 0; j < 4; j++) { const x = 796 + j * 90; xm(F, x, y, r); F.text(String(k * 4 + j + 1), x + r + 11, y + r - 5, 9, FAINT); }
+      for (let i = 0; i < 8; i++) { const x = inX + i * inDx; xf(F, x, y, r); F.text(String(k * 8 + i + 1), x + r + 6, y - r + 4, 8, FAINT); }
+      for (let j = 0; j < 4; j++) { const x = outX + j * outDx; xm(F, x, y, r); F.text(String(k * 4 + j + 1), x + r + 6, y - r + 4, 8, FAINT); }
+      bracket(inX - r - 6, inX + 7 * inDx + r + 12, y);
+      bracket(outX - r - 6, outX + 3 * outDx + r + 12, y);
     }
-    F.line(742, y0 - 30, 742, y0 + (rows - 1) * pitch + 30, 'rgba(255,255,255,0.3)', 1.4);
-    const yb = y0 + (rows - 1) * pitch + pitch * 0.62;
-    const room = H - 22 - yb;
-    const ph = Math.min(92, room / ports - 6);
-    for (let i = 0; i < ports; i++) {
-      const y = yb + i * (ph + 6);
-      card(F, 104, y, 396, ph, '#25272d');
-      screw(F, 122, y + ph / 2, 7); screw(F, 482, y + ph / 2, 7);
-      label(F, 'I/O Port ' + (i + 1), 180, y + 13, FAINT, 8);
+    if (cdm) {
+      // phones, model, small print and mains down the right
+      boxed(F, 944, 18, 162, 76);
+      label(F, 'Phones', 1025, 29, FAINT, 6.5); knob(F, 988, 62, 17, -40); F.jack(1064, 60, 13);
+      F.text(name, 1025, 130, 30, WHITE, { max: 168 }); label(F, 'MIXRACK', 1025, 160, FAINT, 8);
+      boxed(F, 946, H - 330, 158, 92);
+      for (let i = 0; i < 9; i++) F.rect(956, H - 318 + i * 8.6, i % 3 === 2 ? 92 : 138, 2.6, 'rgba(232,234,232,0.32)');
+      psu(F, 1014, H - 216, 92, 196);
+      F.rocker(1060, H - 170, 34, 50, '#141416'); iec(F, 1060, H - 96, false);
+      label(F, 'AC IN', 1060, H - 48, FAINT, 7);
+      // one option card, the network, the link to the desk, DX and ME
+      const s = H - 140, cy = H - 66;
+      card(F, 98, s, 372, 122, '#25272d'); screw(F, 118, cy, 7); screw(F, 450, cy, 7);
+      label(F, 'I/O Port 1', 284, s + 11, FAINT, 7);
+      net2(F, 516, cy); label(F, 'Network', 516, s - 4, FAINT, 6);
+      F.rect(560, s, 100, 122, '#050506', { r: 6 }); ethercon(F, 610, cy + 6, 24); label(F, 'gigaACE', 610, s + 16, FAINT, 6.5);
+      [['DX1', 712], ['DX3', 784], ['ME', 866]].forEach(([t, x]) => { ethercon(F, x, cy + 6, 23); label(F, t, x, s + 16, FAINT, 7); });
+      bnc(F, 942, cy + 6, 15); label(F, 'Word Clock', 936, s + 16, FAINT, 6);
+      [-34, -4, 26].forEach((dy, i) => F.led(988, cy + dy, i ? '#2fe05a' : '#ffb020', 4.5));
+    } else {
+      const top = y0 + (rows - 1) * pitch + 46;
+      // three option card slots down the left
+      const ph = (H - 22 - top) / 3;
+      for (let i = 0; i < 3; i++) {
+        const y = top + 10 + i * ph, h = ph - 14;
+        card(F, 96, y, 384, h, '#25272d'); screw(F, 114, y + h / 2, 7); screw(F, 462, y + h / 2, 7);
+        label(F, 'I/O Port ' + (i + 1), 288, y + 11, FAINT, 7);
+      }
+      F.text(name, 636, top + 36, 34, WHITE, { max: 210 }); label(F, 'MIXRACK', 636, top + 66, FAINT, 9);
+      F.circle(764, top + 58, 4, '#050506', { stroke: '#8a8e95', sw: 1.4 }); label(F, 'RESET', 764, top + 40, FAINT, 5.5);
+      boxed(F, 794, top + 14, 126, 74); label(F, 'Word Clock', 857, top + 25, FAINT, 6.5);
+      bnc(F, 826, top + 58, 15); bnc(F, 888, top + 58, 15);
+      boxed(F, 930, top + 14, 174, 74); label(F, 'Phones', 1017, top + 25, FAINT, 6.5);
+      knob(F, 970, top + 58, 17, -40); F.jack(1060, top + 56, 14);
+      // network, the two links to the desk, four DX and ME
+      const cy = top + 144;
+      net2(F, 522, cy); label(F, 'Network', 522, cy + 46, FAINT, 6);
+      F.rect(558, cy - 46, 146, 92, '#050506', { r: 6 }); label(F, 'gigaACE A', 596, cy - 36, FAINT, 6); label(F, 'B', 668, cy - 36, FAINT, 6);
+      ethercon(F, 596, cy + 4, 23); ethercon(F, 668, cy + 4, 23);
+      [773, 915].forEach((x) => F.rect(x, cy - 3, 24, 14, '#050506'));
+      [['DX1', 750], ['DX2', 820], ['DX3', 892], ['DX4', 962], ['ME', 1062]].forEach(([t, x]) => { ethercon(F, x, cy + 4, 23); label(F, t, x, cy - 34, FAINT, 7); });
+      // the fitted supply, and the bay for a second
+      const py = top + 210, h = Math.min(150, H - 14 - py);
+      label(F, 'Power 1', 648, py - 8, FAINT, 7); label(F, 'Power 2', 966, py - 8, FAINT, 7);
+      psu(F, 500, py, 296, h);
+      F.text('PSU', 562, py + h / 2, 12, FAINT);
+      F.rocker(640, py + h / 2, 38, 60, '#141416'); iec(F, 724, py + h / 2, false);
+      card(F, 828, py, 276, h, '#1f2025'); screw(F, 844, py + h / 2, 6); screw(F, 1088, py + h / 2, 6);
     }
-    const cy = H - 62;
-    F.text(name, 624, yb + 34, 32, WHITE);
-    label(F, 'MIXRACK', 624, yb + 68, FAINT, 9);
-    bnc(F, 752, yb + 34, 14); bnc(F, 798, yb + 34, 14); label(F, 'CLOCK', 775, yb + 62, FAINT, 6);
-    [['NET', 556], ['SURF', 626], ['DX1', 700], ['DX2', 770], ['ME', 840]].forEach(([t, x]) => { ethercon(F, x, cy, 22); label(F, t, x, cy + 38, FAINT, 6.5); });
-    iec(F, 924, cy, true);
-    if (psus > 1) {
-      card(F, 1012, cy - 46, 96, 96, '#1f2025');
-      screw(F, 1022, cy - 36, 5); screw(F, 1098, cy + 40, 5);
-      label(F, 'PSU 2', 1060, cy, FAINT, 9);
-    }
-    F.led(1050, yb + 26, '#2fe05a', 5); label(F, 'POWER', 1050, yb + 48, FAINT, 6);
   };
-  add('io-dm32', IO, 'DM32 MixRack (32 in, 16 out)', 7, mixrack('DM32', 4, 3, 2), opt('allen heath dlive dm32 mix rack stage box'));
-  add('io-dm48', IO, 'DM48 MixRack (48 in, 24 out)', 8, mixrack('DM48', 6, 3, 2), opt('allen heath dlive dm48 mix rack stage box'));
-  add('io-dm64', IO, 'DM64 MixRack (64 in, 32 out)', 10, mixrack('DM64', 8, 3, 2), opt('allen heath dlive dm64 mix rack stage box'));
-  add('io-cdm32', IO, 'CDM32 MixRack (32 in, 16 out)', 5, mixrack('CDM32', 4, 1, 1), opt('allen heath dlive cdm32 mix rack compact stage box'));
-  add('io-cdm48', IO, 'CDM48 MixRack (48 in, 24 out)', 7, mixrack('CDM48', 6, 1, 1), opt('allen heath dlive cdm48 mix rack compact stage box'));
-  add('io-cdm64', IO, 'CDM64 MixRack (64 in, 32 out)', 8, mixrack('CDM64', 8, 1, 1), opt('allen heath dlive cdm64 mix rack compact stage box'));
+  add('io-dm32', IO, 'DM32 MixRack (32 in, 16 out)', 7, mixrack('DM32', 4), engine('allen heath dlive dm32 mix rack stage box'));
+  add('io-dm48', IO, 'DM48 MixRack (48 in, 24 out)', 8, mixrack('DM48', 6), engine('allen heath dlive dm48 mix rack stage box'));
+  add('io-dm64', IO, 'DM64 MixRack (64 in, 32 out)', 10, mixrack('DM64', 8), engine('allen heath dlive dm64 mix rack stage box'));
+  add('io-cdm32', IO, 'CDM32 MixRack (32 in, 16 out)', 5, mixrack('CDM32', 4, true), engine('allen heath dlive cdm32 mix rack compact stage box'));
+  add('io-cdm48', IO, 'CDM48 MixRack (48 in, 24 out)', 7, mixrack('CDM48', 6, true), engine('allen heath dlive cdm48 mix rack compact stage box'));
+  add('io-cdm64', IO, 'CDM64 MixRack (64 in, 32 out)', 8, mixrack('CDM64', 8, true), engine('allen heath dlive cdm64 mix rack compact stage box'));
 
   add('io-dm0', IO, 'DM0 MixRack (engine, I/O cards only)', 4, (F) => {
     face(F, '#1b1d22', 'satin');
     cheeks(F);
     for (let i = 0; i < 3; i++) {
-      const y = 28 + i * 132;
-      card(F, 100, y, 430, 112, '#25272d');
-      screw(F, 118, y + 56, 7); screw(F, 512, y + 56, 7);
-      label(F, 'I/O Port ' + (i + 1), 184, y + 14, FAINT, 8);
+      const y = 30 + i * 134;
+      card(F, 96, y, 384, 116, '#25272d');
+      screw(F, 114, y + 40, 7); screw(F, 114, y + 82, 7); screw(F, 462, y + 40, 7); screw(F, 462, y + 82, 7);
+      label(F, 'I/O Port ' + (i + 1), 288, y + 11, FAINT, 7);
     }
-    F.text('DM0', 660, 92, 40, WHITE); label(F, 'MIXRACK', 660, 130, FAINT, 10);
-    iec(F, 990, 82, true); iec(F, 990, 184, true);
-    bnc(F, 800, 214, 14); bnc(F, 846, 214, 14); label(F, 'CLOCK', 823, 246, FAINT, 6);
-    F.jack(912, 214, 14); knob(F, 968, 282, 18, -40); label(F, 'PHONES', 912, 246, FAINT, 6);
-    [['NET', 576], ['SURF', 660], ['DX1', 746], ['DX2', 826], ['ME', 906]].forEach(([t, x]) => { ethercon(F, x, 350, 24); label(F, t, x, 394, FAINT, 7); });
-    F.led(1062, 310, '#2fe05a', 5); label(F, 'POWER', 1062, 332, FAINT, 6);
-  }, opt('allen heath dlive dm0 mix rack engine'));
+    F.text('DM0', 620, 82, 42, WHITE); label(F, 'MIXRACK', 620, 120, FAINT, 10);
+    boxed(F, 742, 30, 202, 142);
+    for (let i = 0; i < 13; i++) F.rect(754, 44 + i * 9.4, i % 4 === 3 ? 110 : 178, 2.8, 'rgba(232,234,232,0.32)');
+    [34, 112].forEach((y, i) => {
+      label(F, 'Power ' + (i + 1), 1036, y - 7, FAINT, 6);
+      psu(F, 962, y, 144, 68);
+      F.rocker(994, y + 34, 24, 42, '#141416'); iec(F, 1062, y + 34, false);
+    });
+    label(F, 'READY', 682, 224, FAINT, 6); F.led(682, 244, '#2fe05a', 5);
+    boxed(F, 724, 202, 124, 82); label(F, 'Word Clock', 786, 213, FAINT, 6.5); bnc(F, 756, 250, 15); bnc(F, 816, 250, 15);
+    boxed(F, 858, 202, 146, 82); label(F, 'Phones', 931, 213, FAINT, 6.5); knob(F, 896, 252, 17, -40); F.jack(968, 250, 14);
+    const cy = 362;
+    net2(F, 522, cy); label(F, 'Network', 522, cy + 48, FAINT, 6);
+    F.rect(558, cy - 48, 148, 94, '#050506', { r: 6 }); label(F, 'gigaACE A', 596, cy - 37, FAINT, 6); label(F, 'B', 668, cy - 37, FAINT, 6);
+    ethercon(F, 596, cy + 4, 22); ethercon(F, 668, cy + 4, 22);
+    [800, 930].forEach((x) => F.rect(x, cy - 3, 22, 14, '#050506'));
+    [['DX1', 778], ['DX2', 844], ['DX3', 908], ['DX4', 974], ['ME', 1070]].forEach(([t, x]) => { ethercon(F, x, cy + 4, 22); label(F, t, x, cy - 34, FAINT, 7); });
+  }, engine('allen heath dlive dm0 mix rack engine'));
 
   add('io-dx168', IO, 'DX168 expander in rack kit (16 in, 8 out)', 4, (F) => {
     face(F, '#0d0e11');
@@ -640,7 +698,7 @@
     F.text('DX168', 600, 302, 20, WHITE);
     F.rect(92, 340, 1016, 92, '#070709', { r: 4 });
     slots(F, 380, 362, 440, 46, 18);
-  }, opt('allen heath dx168 ab168 stage box expander dlive sq'));
+  }, onFace('allen heath dx168 ab168 stage box expander dlive sq'));
 
   add('io-dx32', IO, 'DX32 modular expander (up to 32 x 32)', 4, (F) => {
     face(F, '#1c1e23', 'satin');
@@ -655,7 +713,7 @@
     ethercon(F, 1004, 176, 26); ethercon(F, 1082, 176, 26); label(F, 'DX A', 1004, 222, FAINT, 9); label(F, 'DX B', 1082, 222, FAINT, 9);
     F.led(1012, 282, '#2fe05a', 6); F.led(1062, 282, '#2fe05a', 6); label(F, 'PSU', 1037, 306, FAINT, 7);
     iec(F, 1032, 376, false);
-  }, opt('allen heath dx32 expander dlive modular'));
+  }, onFace('allen heath dx32 expander dlive modular'));
 
   add('io-gx4816', IO, 'GX4816 stage box (48 in, 16 out)', 5, (F) => {
     face(F, '#18191d');
@@ -669,7 +727,7 @@
     iec(F, 150, 482, true);
     F.text('GX4816', 560, 470, 30, WHITE);
     [['GX', 902], ['DX1', 982], ['DX2', 1062]].forEach(([t, x]) => { ethercon(F, x, 490, 26); label(F, t, x, 448, WHITE, 10); });
-  }, opt('allen heath gx4816 stage box sq qu dlive'));
+  }, onFace('allen heath gx4816 stage box sq qu dlive'));
 
   add('io-ar2412', IO, 'AR2412 audio rack (24 in, 12 out)', 3, (F) => {
     face(F, '#141518');
@@ -684,7 +742,7 @@
       F.rect(1036, y - 44, 96, 88, col, { r: 6 });
       label(F, t, 1084, y - 34, WHITE, 7); ethercon(F, 1084, y + 8, 22);
     });
-  }, opt('allen heath ar2412 audio rack stage box qu sq'));
+  }, onFace('allen heath ar2412 audio rack stage box qu sq'));
 
   add('io-ar84', IO, 'AR84 audio rack (8 in, 4 out)', 1, (F) => {
     face(F, '#141518');
@@ -692,7 +750,7 @@
     for (let i = 0; i < 8; i++) { const x = 130 + i * 72; xf(F, x, 62, 24); F.text(String(i + 1), x + 34, 96, 8, FAINT); }
     for (let j = 0; j < 4; j++) { const x = 760 + j * 76; xm(F, x, 62, 24); F.text(String(j + 1), x + 34, 96, 8, FAINT); }
     ethercon(F, 1096, 56, 22); label(F, 'EXPANDER', 1096, 98, FAINT, 6);
-  }, opt('allen heath ar84 audio rack expander stage box'));
+  }, onFace('allen heath ar84 audio rack expander stage box'));
 
   /* ------------------------------------------------------- Rio and Tio */
 
@@ -735,7 +793,7 @@
     label(F, 'I/O RACK', 896, 196, FAINT, 6.5); F.text('Rio3224-D2', 1014, 196, 15, WHITE, { max: 160 });
     label(F, 'OUTPUT +4dBu', 936, 282, WHITE, 8);
     [358, 476].forEach((y, k) => OUTS.forEach((x, i) => { label(F, String(k * 8 + i + 1), x, y - 50, WHITE, 9); F.led(x, y - 36, '#2fe05a', 2.6); xm(F, x, y, 23); }));
-  }, opt('yamaha rio3224 d2 d3 stage box dante io rack rivage cl ql dm7'));
+  }, onFace('yamaha rio3224 d2 d3 stage box dante io rack rivage cl ql dm7'));
 
   add('io-rio1608', IO, 'Rio1608-D2 I/O rack (16 in, 8 out)', 3, (F) => {
     rioFrame(F, F.H);
@@ -745,7 +803,7 @@
     F.rect(598, 176, 516, 140, '#2d2f35', { r: 8 });
     label(F, 'OUTPUT +4dBu', 852, 186, WHITE, 8);
     OUTS.forEach((x, i) => { label(F, String(i + 1), x, 208, WHITE, 9); F.led(x, 222, '#2fe05a', 2.6); xm(F, x, 264, 23); });
-  }, opt('yamaha rio1608 d2 d3 stage box dante io rack'));
+  }, onFace('yamaha rio1608 d2 d3 stage box dante io rack'));
 
   add('io-tio1608', IO, 'Tio1608-D2 I/O rack (16 in, 8 out)', 2, (F) => {
     face(F, '#17181c');
@@ -767,7 +825,7 @@
     F.rect(606, 104, 508, 106, '#b9bcc2', { r: 6 });
     label(F, 'OUTPUT +4dBu', 850, 112, '#16171a', 7);
     [643, 706, 768, 830, 893, 956, 1018, 1081].forEach((x, i) => { label(F, String(i + 1), x - 22, 124, '#16171a', 7); xm(F, x, 164, 25); });
-  }, opt('yamaha tio1608 d2 stage box dante io rack tf dm3'));
+  }, onFace('yamaha tio1608 d2 stage box dante io rack tf dm3'));
 
   const yam8 = (model, fem) => (F) => {
     face(F, '#17181c');
@@ -791,8 +849,8 @@
     F.rect(1030, 28, 46, 54, '#0b0b0d', { r: 4 }); F.rect(1037, 35, 32, 40, '#2b2d33', { r: 3, stroke: 'rgba(255,255,255,0.2)', sw: 1 });
     F.led(1008, 72, '#2fe05a', 3.6);
   };
-  add('io-ri8', IO, 'Ri8-D input rack (8 in)', 1, yam8('Ri8-D', true), opt('yamaha ri8 d stage box dante input'));
-  add('io-ro8', IO, 'Ro8-D output rack (8 out)', 1, yam8('Ro8-D', false), opt('yamaha ro8 d dante output rack'));
+  add('io-ri8', IO, 'Ri8-D input rack (8 in)', 1, yam8('Ri8-D', true), onFace('yamaha ri8 d stage box dante input'));
+  add('io-ro8', IO, 'Ro8-D output rack (8 out)', 1, yam8('Ro8-D', false), onFace('yamaha ro8 d dante output rack'));
 
   /* ------------------------------------------------------ AES50 boxes */
 
@@ -831,11 +889,11 @@
     F.jack(1090, 52, 19);
     for (let i = 0; i < 8; i++) { const x = 560 + i * 76; label(F, 'OUT ' + (i + 1), x, 128, WHITE, 5.6); xm(F, x, 166, 22); }
   };
-  add('io-dl32', IO, 'DL32 stage box (32 in, 16 out)', 3, box32('DL32', '#131416', 'AES50 SYNC'), opt('midas dl32 stage box aes50 pro m32'));
-  add('io-dl16', IO, 'DL16 stage box (16 in, 8 out)', 2, box16('DL16', '#131416', 'STAGE BOX'), opt('midas dl16 stage box aes50 m32'));
-  add('io-s32', IO, 'S32 stage box (32 in, 16 out)', 3, box32('S32', '#4a4c51', 'AES50 SYNC'), opt('behringer s32 stage box aes50 x32 wing'));
-  add('io-s16', IO, 'S16 stage box (16 in, 8 out)', 2, box16('S16', '#55575c', 'STAGE BOX'), opt('behringer s16 stage box aes50 x32 wing'));
-  add('io-mini32', IO, 'Mini Stagebox 32 (32 in, 16 out)', 3, box32('MSB 32', '#272d3a', 'MINI STAGEBOX'), opt('soundcraft mini stagebox 32 vi si madi'));
+  add('io-dl32', IO, 'DL32 stage box (32 in, 16 out)', 3, box32('DL32', '#131416', 'AES50 SYNC'), onFace('midas dl32 stage box aes50 pro m32'));
+  add('io-dl16', IO, 'DL16 stage box (16 in, 8 out)', 2, box16('DL16', '#131416', 'STAGE BOX'), onFace('midas dl16 stage box aes50 m32'));
+  add('io-s32', IO, 'S32 stage box (32 in, 16 out)', 3, box32('S32', '#4a4c51', 'AES50 SYNC'), onFace('behringer s32 stage box aes50 x32 wing'));
+  add('io-s16', IO, 'S16 stage box (16 in, 8 out)', 2, box16('S16', '#55575c', 'STAGE BOX'), onFace('behringer s16 stage box aes50 x32 wing'));
+  add('io-mini32', IO, 'Mini Stagebox 32 (32 in, 16 out)', 3, box32('MSB 32', '#272d3a', 'MINI STAGEBOX'), onFace('soundcraft mini stagebox 32 vi si madi'));
 
   add('io-dl151', IO, 'DL151 stage I/O (24 in, XLR on rear)', 2, (F) => {
     face(F, '#1c49a8', 'satin');
@@ -894,10 +952,10 @@
     }
   };
   const round = (F, x, y, r) => { F.circle(x, y, r, '#0e0f12', { stroke: '#5a5e65', sw: r * 0.14 }); F.circle(x, y, r * 0.42, null, { stroke: '#4aa8ff', sw: r * 0.12 }); };
-  add('io-stage16', IO, 'Stage 16 I/O rack (16 in, 8 out)', 4, stageRack('Stage 16', 2, 1, 0), opt('avid venue s6l stage 16 io rack'));
-  add('io-stage32', IO, 'Stage 32 I/O rack (24 in, 8 out)', 5, stageRack('Stage 32', 3, 1, 0), opt('avid venue s6l stage 32 io rack profile'));
-  add('io-stage48', IO, 'Stage 48 I/O rack (48 in, 24 out)', 8, stageRack('Stage 48', 6, 3, 0), opt('avid venue s6l stage 48 io rack'));
-  add('io-stage64', IO, 'Stage 64 I/O rack (48 in, 8 out)', 10, stageRack('Stage 64', 6, 1, 2), opt('avid venue s6l stage 64 io rack'));
+  add('io-stage16', IO, 'Stage 16 I/O rack (16 in, 8 out)', 4, stageRack('Stage 16', 2, 1, 0), onFace('avid venue s6l stage 16 io rack'));
+  add('io-stage32', IO, 'Stage 32 I/O rack (24 in, 8 out)', 5, stageRack('Stage 32', 3, 1, 0), onFace('avid venue s6l stage 32 io rack profile'));
+  add('io-stage48', IO, 'Stage 48 I/O rack (48 in, 24 out)', 8, stageRack('Stage 48', 6, 3, 0), onFace('avid venue s6l stage 48 io rack'));
+  add('io-stage64', IO, 'Stage 64 I/O rack (48 in, 8 out)', 10, stageRack('Stage 64', 6, 1, 2), onFace('avid venue s6l stage 64 io rack'));
 
   /* ------------------------------------------------- splits and multipins */
 
@@ -925,7 +983,7 @@
     label(F, 'DIRECT OUT', 112, 158, WHITE, 8); label(F, 'ISO 1 + 2 ON REAR', 112, 184, FAINT, 5.6);
     for (let i = 0; i < 8; i++) { const x = 250 + i * 112; splitIn(F, x, 58, i + 1); xm(F, x, 164, 23); }
     F.line(200, 112, 1100, 112, 'rgba(255,255,255,0.3)', 1.2);
-  }, opt('xlr splitter split snake transformer 3 way foh monitor'));
+  }, onFace('xlr splitter split snake transformer 3 way foh monitor'));
 
   add('split-6u', SPL, 'XLR split 24 way, 3 way', 6, (F) => {
     face(F, '#1a1b20');
@@ -935,7 +993,7 @@
     label(F, 'DIRECT OUT  (FOH)', 600, 374, WHITE, 8);
     for (let k = 0; k < 3; k++) for (let i = 0; i < 8; i++) { const x = 164 + i * 128, y = 426 + k * 84; xm(F, x, y, 23); label(F, String(k * 8 + i + 1), x - 33, y + 24, FAINT, 7); }
     label(F, 'ISO SPLITS TO MONITORS AND RECORD ON REAR MULTIPINS', 600, 648, FAINT, 6.5);
-  }, opt('xlr splitter split snake transformer 24 way foh monitor'));
+  }, onFace('xlr splitter split snake transformer 24 way foh monitor'));
 
   add('split-12u', SPL, 'XLR split 48 way, 3 way', 12, (F) => {
     face(F, '#18191e');
@@ -956,7 +1014,7 @@
         label(F, 'CH ' + (i * 12 + 1) + '-' + (i * 12 + 12), x, y + 86, WHITE, 8);
       }
     });
-  }, opt('xlr splitter split snake transformer 48 way 12u foh monitor veam lk'));
+  }, onFace('xlr splitter split snake transformer 48 way 12u foh monitor veam lk'));
 
   add('lk-5', SPL, 'LK 5 way multipin inputs (60 ch)', 2, (F) => {
     face(F, '#121316');
@@ -967,7 +1025,7 @@
       F.text('CH ' + (i * 12 + 1) + '-' + (i * 12 + 12), x, 29, 11, '#141518');
     }
     F.text('IN', 70, 122, 14, WHITE);
-  }, opt('veam lk multipin 37 54 85 tails input panel'));
+  }, onFace('veam lk multipin 37 54 85 tails input panel'));
 
   /* --------------------------------------------------------- mains distros */
 

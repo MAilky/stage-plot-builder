@@ -98,7 +98,7 @@
         if (face) s += `<image x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" preserveAspectRatio="none" href="${face.canvas.toDataURL('image/png')}"/>`;
         else s += `<rect x="${f(x)}" y="${f(y + 1)}" width="${f(w)}" height="${f(h - 2)}" fill="#26282d" stroke="#565a61" stroke-width="1.5"/>`;
         // shaded as set back inside the case, lightly if it is connectors we see
-        if (!mine) s += `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="#000" fill-opacity="${it.t && it.unit.rearIO ? 0.14 : 0.5}"/>`;
+        if (!mine) s += `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="#000" fill-opacity="${it.t && it.unit.faceIO ? 0.14 : 0.5}"/>`;
       });
     });
     return { svg: s, W: view.W, H: view.H, bays: view.bays };
@@ -107,7 +107,7 @@
   // the side of each bay, showing how deep everything sits
   function sideSvg(r, b) {
     // blanking plates are on the front drawing; here they would only crowd the labels
-    const items = r.items[b].filter((it) => it.depth > 10).map((it) => ({ u: it.u, h: it.unit.u, half: !!it.unit.half, s: it.s, back: it.b, turned: it.t, rearIO: !!it.unit.rearIO, depth: it.depth, about: it.about, name: it.unit.name, fit: RC().fit(r.sp, it.depth, it.b), knobs: !/rack parts/i.test(it.unit.group || '') }));
+    const items = r.items[b].filter((it) => it.depth > 10).map((it) => ({ u: it.u, h: it.unit.u, half: !!it.unit.half, s: it.s, back: it.b, turned: it.t, faceIO: !!it.unit.faceIO, depth: it.depth, about: it.about, name: it.unit.name, fit: RC().fit(r.sp, it.depth, it.b), knobs: !/rack parts/i.test(it.unit.group || '') }));
     const v = RC().sideView(r.sp, items, r.colour, r.bays === 2 ? (b ? 'Right bay' : 'Left bay') : '');
     // the PDF can't paint an outline behind the lettering, and pale lettering is lost on white
     const svg = v.svg.replace(/ style="paint-order:stroke" stroke="#000" stroke-width="3" stroke-opacity="0.6"/g, '').replace(/fill="#(c9ccd2|cfd1d6)"/g, 'fill="#222"').replace(/<text /g, `<text font-family="${FONT}" `);
@@ -183,7 +183,7 @@
     const tooDeep = r.items.flat().filter((it) => RC().fit(r.sp, it.depth).level === 'bad');
     const notes = [];
     if (tooDeep.length) notes.push(`Too deep for this case: ${clip([...new Set(tooDeep.map((it) => it.unit.name))].join(', '), 90)}`);
-    if (clashes(r).length) notes.push(`Front and rear units that run into each other: ${clip(clashes(r).join(', '), 90)}`);
+    if (clashes(r).length) notes.push(`Front and back units that run into each other: ${clip(clashes(r).join(', '), 90)}`);
     if (notes.length) s += txt(M, PH - M - 10, clip(notes.join('. '), 230), 3.2, { fill: '#b3261e', bold: true });
     s += footer(`Scale 1:${k} when printed at A3. Sizes in mm. Depths marked ~ are typical figures, not published ones. Check sizes with the case maker before ordering.`);
     return s;
@@ -194,7 +194,7 @@
     const rows = [];
     r.items.forEach((list, b) => list.slice().sort((a, c) => a.u - c.u || a.s - c.s).forEach((it) => rows.push({ b, it })));
     const x = M, w = shot ? 248 : PW - M * 2;
-    const cols = [['U', 14], ...(r.bays === 2 ? [['Bay', 14]] : []), ['Equipment', 0], ['Rails', 30], ['Height', 16], ['Width', 20], ['Depth', 22]];
+    const cols = [['U', 14], ...(r.bays === 2 ? [['Bay', 14]] : []), ['Equipment', 0], ['Mounted', 30], ['Height', 16], ['Width', 20], ['Depth', 22]];
     const fixed = cols.reduce((a, [, c]) => a + c, 0);
     const widths = cols.map(([, c]) => c || w - fixed);
     let y = M + 27;
@@ -213,7 +213,7 @@
     rows.forEach(({ b, it }) => {
       const u = it.unit;
       const at = u.u > 1 ? `${it.u + 1}–${it.u + u.u}` : String(it.u + 1);
-      const cells = [at, ...(r.bays === 2 ? [b ? 'Right' : 'Left'] : []), u.name, `${it.b ? 'Rear' : 'Front'}${it.unit.rearIO ? `, I/O ${!it.t === !!it.b ? 'back' : 'front'}` : it.t ? ', turned' : ''}`, `${u.u}U`, u.half ? (it.s ? 'Half, right' : 'Half, left') : 'Full', `${it.about ? '~' : ''}${it.depth} mm`];
+      const cells = [at, ...(r.bays === 2 ? [b ? 'Right' : 'Left'] : []), u.name, `${it.b ? 'Back' : 'Front'}${it.unit.faceIO ? `, I/O ${it.b !== it.t ? 'back' : 'front'}` : it.t ? ', turned' : ''}`, `${u.u}U`, u.half ? (it.s ? 'Half, right' : 'Half, left') : 'Full', `${it.about ? '~' : ''}${it.depth} mm`];
       put(cells, false, RC().fit(r.sp, it.depth).level === 'bad' ? '#b3261e' : '#111');
       s += line(x, y + lh * 0.3, x + w, y + lh * 0.3, 0.12, '#bbb');
       y += lh;

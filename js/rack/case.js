@@ -50,10 +50,10 @@
   const bayX = (sp, b) => sp.side + b * (RW + sp.mid);
 
   // How a unit of this depth sits: fine, past the other rails, tight, or too
-  // deep. back: it is on the rear rails, so it reaches forwards.
+  // deep. back: it is mounted on the back, so it reaches forwards.
   const PLUGS = 80; // room behind a unit for its connectors
   function fit(sp, mm, back) {
-    const rails = sp.railRear - sp.railFront, far = back ? 'front' : 'rear';
+    const rails = sp.railRear - sp.railFront, far = back ? 'front' : 'back';
     if (mm > sp.clear) return { level: 'bad', text: `${Math.round(mm - sp.clear)} mm too deep for this case` };
     if (mm > sp.clear - PLUGS) return { level: 'warn', text: 'no room for plugs behind it' };
     if (mm > rails) return { level: 'warn', text: `${Math.round(mm - rails)} mm past the ${far} rails` };
@@ -244,18 +244,18 @@
           const v = it.turned ? near - out * k * 11 : near + out * k * 11;
           s += rect(v - 2, y + h * 0.28, 4, h * 0.44, '#15161a', 'opacity="0.7"');
         }
-        // the plugs: behind the back panel, or on the face for a rack that has
-        // its connectors there (rearIO); out past its own rail if that end is
+        // the plugs: behind the back panel, or on the face for a unit that has
+        // its connectors there (faceIO); out past its own rail if that end is
         if (lvl !== 'bad' && d > 30) {
-          const out2 = it.rearIO ? !it.turned : it.turned;
+          const out2 = it.faceIO ? !it.turned : it.turned;
           const px = out2 ? (it.back ? at + 3.5 : at - 3.5 - PLUGS) : (it.back ? x1 - PLUGS : x2);
           s += `<rect x="${n1(px)}" y="${n1(y + h * 0.2)}" width="${PLUGS}" height="${n1(h * 0.6)}" fill="none" stroke="#6b7078" stroke-width="1" stroke-dasharray="5 4"/>`;
         }
       }
-      // the connector face of a rearIO rack, wherever that end is
-      if (it.rearIO && d > 30) s += rect(it.turned ? (it.back ? x1 : x2 - 6) : (it.back ? x2 - 6 : x1), y + 1, 6, h - 2, '#8f9bd0');
+      // the connector face of a faceIO unit, wherever that end is
+      if (it.faceIO && d > 30) s += rect(it.turned ? (it.back ? x1 : x2 - 6) : (it.back ? x2 - 6 : x1), y + 1, 6, h - 2, '#8f9bd0');
       // knobs and buttons stand proud of the front panel
-      if (it.knobs && h > 16 && !it.turned) s += rect(it.back ? at + 3.5 : at - 17, y + h * 0.3, 13, h * 0.4, '#202226', 'rx="3"');
+      if (it.knobs && !it.faceIO && h > 16 && !it.turned) s += rect(it.back ? at + 3.5 : at - 17, y + h * 0.3, 13, h * 0.4, '#202226', 'rx="3"');
     });
     // where a rear unit and a front one run into each other
     const room = railRear - railFront;

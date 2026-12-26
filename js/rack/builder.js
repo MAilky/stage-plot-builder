@@ -4,13 +4,13 @@
  * front, the back, the side and in 3D show how each unit sits and how deep it
  * is (js/rack/case.js). A rack is stored as
  *   { type: 'custom', name, units (0 = fit), wide: 1|2, style, colour,
- *     bays: [[{ r, u, s, b, t }], [...]] }
+ *     v: 2, bays: [[{ r, u, s, b, t }], [...]] }
  * r is a unit id, or "r10:511.517…" for a 500 rack with its modules, u is the
  * slot counted from the top and s the side of a half-width unit (0 left, seen
- * from the front). b: 1 puts it on the rear rails, facing out of the back;
- * t: 1 turns it round on its rails so its back panel shows. Both are left off
- * otherwise. Older saves listed bare ids stacked from the top; they are placed
- * that way.
+ * from the front). b: 1 mounts it on the back of the rack, facing out of the
+ * back; t: 1 turns it round on those rails (ears at its other end). Both are
+ * left off otherwise. Older saves listed bare ids stacked from the top; they
+ * are placed that way.
  */
 (function () {
   const SP = (window.SP = window.SP || {});
@@ -47,20 +47,18 @@
     const room = sp.railRear - sp.railFront, mine = SP.rackDepth(it.r).mm;
     return list.find((o) => o !== it && !o.b !== !it.b && share(o, it) && SP.rackDepth(o.r).mm + mine > room) || null;
   };
-  // Racks whose connectors belong at the back of the case (rearIO) go in that
-  // way round: turned on the front rails, straight on the rear ones.
-  const rearIO = (ref) => !!unit(ref).rearIO;
-  const ioAtBack = (it) => !it.t === !!it.b;
-  // only write the flags that are set, so plain racks save as they did; a
-  // rearIO rack always says which way round it is
+  // connectors on a unit's face look out of the side it is mounted on, or in
+  // when it is turned round
+  const faceAtBack = (it) => !!it.b !== !!it.t;
+  // only write the flags that are set, so plain racks save as they did
   const flags = (from, to) => {
     if (from.b) to.b = 1;
-    const rio = rearIO(to.r);
-    const t = rio && from.t === undefined ? !to.b : from.t;
-    if (t) to.t = 1;
-    else if (rio) to.t = 0;
+    if (from.t) to.t = 1;
     return to;
   };
+  // Racks saved before v 2 turned these round by themselves on the front rails.
+  const AUTO_TURNED = ['io-sdrack', 'io-d2', 'io-mq', 'io-dq'];
+  const asSaved = (r, e) => (!(r && r.v >= 2) && !e.b && e.t && AUTO_TURNED.includes(e.r) ? { ...e, t: 0 } : e);
   const sortBay = (list) => list.sort((a, b) => a.u - b.u || a.s - b.s);
   const bottomOf = (list) => list.reduce((m, it) => Math.max(m, it.u + hOf(it)), 0);
 
@@ -95,7 +93,7 @@
     const wide = r && r.wide === 2 ? 2 : 1;
     const bays = [0, 1].map((b) => {
       const list = ((r && r.bays && r.bays[b]) || []).filter((e) => e && unit(typeof e === 'string' ? e : e.r));
-      const placed = list.length && typeof list[0] === 'string' ? stack(list).map((e) => flags(e, e)) : list.map((e) => flags(e, { r: e.r, u: Math.max(0, Math.min(MAX_SLOT - 1, e.u | 0)), s: unit(e.r).half && e.s ? 1 : 0 }));
+      const placed = list.length && typeof list[0] === 'string' ? stack(list).map((e) => flags(e, e)) : list.map((e) => flags(asSaved(r, e), { r: e.r, u: Math.max(0, Math.min(MAX_SLOT - 1, e.u | 0)), s: unit(e.r).half && e.s ? 1 : 0 }));
       const ok = [];
       sortBay(placed).forEach((it) => {
         if (hits(ok, it).length) Object.assign(it, freeAt(ok, it.r, it.u, it.s, it.b) || {});
@@ -118,6 +116,7 @@
       wide,
       style: r && (r.style === 'sleeve' || r.style === 'shock') ? r.style : 'auto',
       colour: (r && r.colour) || 'black',
+      v: 2,
       bays,
     };
   }
@@ -222,10 +221,10 @@
   };
   const selected = () => (st.sel ? find(st.sel) : null);
 
-  // Racking is where units are fitted (on the front or rear rails); the rest are views
+  // Racking is where units are mounted (front or back of the rack); the rest are views
   const editing = () => st.view === 'rack';
   const endSide = () => (st.view === 'rear' ? 1 : st.view === 'front' ? 0 : st.side);
-  const railsName = (back) => (back ? 'rear rails' : 'front rails');
+  const sideName = (back) => (back ? 'back of the rack' : 'front of the rack');
 
   // rows the racking shows: a fitted case keeps two spare slots to drag into
   const rowsShown = (l) => (st.r.units || !editing() ? l.cap : Math.min(MAX_SLOT, l.cap + 2));
@@ -255,19 +254,19 @@
       const list = st.r.bays[b];
       const mine = list.filter((it) => !it.b === !side), far = list.filter((it) => !it.b !== !side);
       // a rack with its connectors this way shows them clearly, set back as they are
-      let html = far.map((it) => `<div class="rkb-behind${it.t ? ' inner' : ''}${it.t && unit(it.r).rearIO ? ' io' : ''}" data-k="${it.k}">${face(it.r, 40, it.t ? 'face' : 'rear')}${st.view === 'rear' ? depthBadge(it, sp) : ''}</div>`).join('');
+      let html = far.map((it) => `<div class="rkb-behind${it.t ? ' inner' : ''}${it.t && unit(it.r).faceIO ? ' io' : ''}" data-k="${it.k}">${face(it.r, 40, it.t ? 'face' : 'rear')}${st.view === 'rear' ? depthBadge(it, sp) : ''}</div>`).join('');
       if (edit) {
         const taken = new Set();
         mine.forEach((it) => { for (let k = 0; k < hOf(it); k++) taken.add(it.u + k); });
         for (let k = 0; k < rows; k++) {
           const target = st.target && st.target.b === b && st.target.u === k;
           if (taken.has(k) && !target) continue;
-          html += `<button type="button" class="rkb-slot${k >= l.cap ? ' spare' : ''}${target ? ' target' : ''}" data-bay="${b}" data-u="${k}" style="top:${pct((k / rows) * 100)};height:${pct(100 / rows)}" aria-label="Empty slot ${k + 1} on the ${railsName(side)}${k >= l.cap ? ', spare' : ''}"><span>${k + 1}</span></button>`;
+          html += `<button type="button" class="rkb-slot${k >= l.cap ? ' spare' : ''}${target ? ' target' : ''}" data-bay="${b}" data-u="${k}" style="top:${pct((k / rows) * 100)};height:${pct(100 / rows)}" aria-label="Empty slot ${k + 1} on the ${sideName(side)}${k >= l.cap ? ', spare' : ''}"><span>${k + 1}</span></button>`;
         }
       }
       mine.forEach((it) => {
         const u = unit(it.r);
-        const attrs = edit ? ` tabindex="0" role="button" aria-label="${esc(u.name)}, ${u.u}U, slot ${it.u + 1}, ${depthText(it.r)}${u.rearIO ? `, connectors at the ${ioAtBack(it) ? 'back' : 'front'}` : it.t ? ', turned round' : ''}"` : '';
+        const attrs = edit ? ` tabindex="0" role="button" aria-label="${esc(u.name)}, ${u.u}U, slot ${it.u + 1}, ${depthText(it.r)}${u.faceIO ? `, connectors at the ${faceAtBack(it) ? 'back' : 'front'}` : it.t ? ', turned round' : ''}"` : '';
         const badge = st.view === 'rear' || (edit && side) ? depthBadge(it, sp) : '';
         html += `<div class="rkb-unit${u.half ? ' half' : ''}${edit ? '' : ' still'}${edit && st.sel === it.k ? ' sel' : ''}${clashOf(list, it, sp) ? ' clash' : ''}" data-bay="${b}" data-k="${it.k}"${attrs}>${face(it.r, 40, it.t ? 'turned' : 'face')}${badge}${edit ? '<span class="rkb-grip" aria-hidden="true">⠿</span>' : ''}</div>`;
       });
@@ -292,7 +291,7 @@
       const items = list.map((it) => {
         const u = unit(it.r);
         const d = SP.rackDepth(it.r);
-        return { u: it.u, h: u.u, half: !!u.half, s: it.s, back: !!it.b, turned: !!it.t, rearIO: !!u.rearIO, depth: d.mm, about: d.about, name: u.name, fit: RC().fit(sp, d.mm, it.b), knobs: !/rack parts/i.test(u.group) };
+        return { u: it.u, h: u.u, half: !!u.half, s: it.s, back: !!it.b, turned: !!it.t, faceIO: !!u.faceIO, depth: d.mm, about: d.about, name: u.name, fit: RC().fit(sp, d.mm, it.b), knobs: !/rack parts/i.test(u.group) };
       });
       const v = RC().sideView(sp, items, st.r.colour, l.bays === 2 ? (b ? 'Right bay' : 'Left bay') : '');
       return `<div class="rkb-side" style="max-width:${Math.round(v.W * 1.1)}px"><svg viewBox="0 0 ${v.W} ${v.H}" role="img" aria-label="Side view of the rack">${v.svg}</svg></div>`;
@@ -322,14 +321,16 @@
     const s = editing() ? selected() : null;
     if (!s) {
       if (!l.count) return '';
-      return `<p class="rkb-hint">${editing() ? `Drag a unit to any slot, nothing else moves. Tap an empty slot to add there, on the ${railsName(st.side)}.` : 'This is a view. Pick Front rails or Rear rails under Racking to add or move units.'}</p>`;
+      return `<p class="rkb-hint">${editing() ? `Drag a unit to any slot, nothing else moves. Tap an empty slot to add there, on the ${sideName(st.side)}.` : 'This is a view. Pick Front of rack or Back of rack under Mount on to add or move units.'}</p>`;
     }
     const u = unit(s.it.r);
     const other = clashOf(st.r.bays[s.b], s.it, st.sp);
-    const fit = other ? { level: 'bad', text: `runs into the ${unit(other.r).name} on the ${railsName(other.b)}` } : RC().fit(st.sp, SP.rackDepth(s.it.r).mm, s.it.b);
-    const where = `${railsName(s.it.b)}${u.rearIO ? `, connectors at the ${ioAtBack(s.it) ? 'back' : 'front'}` : s.it.t ? ', turned round' : ''}`;
-    const turned = u.rearIO ? !ioAtBack(s.it) : !!s.it.t;
-    return `<div class="rkb-tools"><span class="nm">${esc(u.name)}<small class="${fit.level}">U${s.it.u + 1}${u.u > 1 ? '–' + (s.it.u + u.u) : ''} · ${where} · ${depthText(s.it.r)} · ${esc(fit.text)}</small></span><button type="button" data-act="up" title="Move up a slot">↑</button><button type="button" data-act="down" title="Move down a slot">↓</button>${u.half ? '<button type="button" data-act="side" title="Other side of the shelf">⇆</button>' : ''}<button type="button" data-act="turn" class="${turned ? 'on' : ''}" aria-pressed="${turned}" title="Mount it back to front">Turn round</button><button type="button" data-act="rails">To ${railsName(!s.it.b)}</button><button type="button" data-act="dup" title="Another one">Copy</button>${u.slots ? `<button type="button" data-act="mods" class="${st.mods ? 'on' : ''}">Modules</button>` : ''}<button type="button" data-act="del" class="danger">Remove</button></div>${u.slots && st.mods ? moduleForm(s.it.r) : ''}`;
+    const fit = other ? { level: 'bad', text: `runs into the ${unit(other.r).name} on the ${sideName(other.b)}` } : RC().fit(st.sp, SP.rackDepth(s.it.r).mm, s.it.b);
+    const where = [sideName(s.it.b), s.it.t ? (u.rev ? 'ears at the fan end' : 'turned round') : '', u.faceIO ? `connectors at the ${faceAtBack(s.it) ? 'back' : 'front'}` : ''].filter(Boolean).join(', ');
+    // one of two, as a pair of buttons
+    const pick = (lbl, what, names, on) => `<span class="rkb-pick" role="group" aria-label="${lbl}"><span class="lbl">${lbl}</span><span class="rkb-views">${names.map((n, i) => `<button type="button" data-act="${what}" data-to="${i}" class="${i === on ? 'on' : ''}" aria-pressed="${i === on}">${n}</button>`).join('')}</span></span>`;
+    const ears = u.rev ? pick('Ears at', 'ears', ['XLR end', 'Fan end'], s.it.t ? 1 : 0) : `<button type="button" data-act="turn" class="${s.it.t ? 'on' : ''}" aria-pressed="${!!s.it.t}" title="Show its other end on this side">Turn round</button>`;
+    return `<div class="rkb-tools"><span class="nm">${esc(u.name)}<small class="${fit.level}">U${s.it.u + 1}${u.u > 1 ? '–' + (s.it.u + u.u) : ''} · ${where} · ${depthText(s.it.r)} · ${esc(fit.text)}</small></span><span class="rkb-mount">${pick('Mounted on', 'mount', ['Front', 'Back'], s.it.b ? 1 : 0)}${ears}</span><button type="button" data-act="up" title="Move up a slot">↑</button><button type="button" data-act="down" title="Move down a slot">↓</button>${u.half ? '<button type="button" data-act="side" title="Other side of the shelf">⇆</button>' : ''}<button type="button" data-act="dup" title="Another one">Copy</button>${u.slots ? `<button type="button" data-act="mods" class="${st.mods ? 'on' : ''}">Modules</button>` : ''}<button type="button" data-act="del" class="danger">Remove</button></div>${u.slots && st.mods ? moduleForm(s.it.r) : ''}`;
   }
 
   function summary(l) {
@@ -348,11 +349,11 @@
       if (!deep || d.mm > deep.mm) deep = { mm: d.mm, about: d.about, name: unit(it.r).name };
     }));
     const kind = sp.style === 'shock' ? 'shock-mounted case' : 'sleeve case';
-    let text = `${l.cap}U ${l.bays === 2 ? 'double-wide ' : ''}${kind}, ${Math.round(sp.W)} × ${sp.D} × ${Math.round(sp.H)} mm. ${l.total}U used${rear ? `, ${rear} on the rear rails` : ''}. Deepest: ${deep.name}, ${deep.about ? 'about ' : ''}${deep.mm} mm.`;
+    let text = `${l.cap}U ${l.bays === 2 ? 'double-wide ' : ''}${kind}, ${Math.round(sp.W)} × ${sp.D} × ${Math.round(sp.H)} mm. ${l.total}U used${rear ? `, ${rear} on the back` : ''}. Deepest: ${deep.name}, ${deep.about ? 'about ' : ''}${deep.mm} mm.`;
     if (l.over) text += ` It does not fit ${st.r.units}U, so the case is ${l.cap}U.`;
     if (bad) text += ` ${bad} unit${bad > 1 ? 's are' : ' is'} too deep for this case.`;
     else if (past) text += ` ${past} unit${past > 1 ? 's reach' : ' reaches'} past the other rails.`;
-    if (clash) text += ` ${clash} rear unit${clash > 1 ? 's run' : ' runs'} into the equipment in front.`;
+    if (clash) text += ` ${clash} unit${clash > 1 ? 's' : ''} on the back run${clash > 1 ? '' : 's'} into the equipment in front.`;
     return text;
   }
 
@@ -360,7 +361,7 @@
     const l = measure(st.r);
     if (st.bay >= l.bays) st.bay = 0;
     const d = $('dlgRack');
-    d.querySelectorAll('.rkb-views button').forEach((x) => {
+    d.querySelectorAll('.rkb-bar .rkb-views button').forEach((x) => {
       const on = x.dataset.side !== undefined ? editing() && +x.dataset.side === st.side : x.dataset.view === st.view;
       x.classList.toggle('on', on);
       x.setAttribute('aria-pressed', on);
@@ -417,7 +418,7 @@
     drawRack();
     const el = $('rkbBays').querySelector(`.rkb-unit[data-k="${it.k}"]`);
     if (el) el.scrollIntoView({ block: 'nearest' });
-    flash(`${u.name} added at U${it.u + 1}${back ? ' on the rear rails' : ''}${u.rearIO ? ', connectors out the back' : ''}`);
+    flash(`${u.name} added at U${it.u + 1}${back ? ' on the back of the rack' : ''}`);
   }
 
   /* ----------------------------------------------------------- moving */
@@ -510,7 +511,7 @@
     if (next) st.r.bays = next;
   }
 
-  function act(what) {
+  function act(what, to) {
     const s = selected();
     if (!s) return;
     const list = st.r.bays[s.b];
@@ -530,20 +531,20 @@
     else if (what === 'side' && halfOf(s.it)) {
       const next = resolve(st.sel, s.b, s.it.u, 1 - s.it.s, limitFor(measure(st.r)));
       if (next) st.r.bays = next;
-    } else if (what === 'turn') {
-      if (!s.it.t) s.it.t = 1;
-      else if (rearIO(s.it.r)) s.it.t = 0;
+    } else if (what === 'turn' || what === 'ears') {
+      if (what === 'ears' ? to : !s.it.t) s.it.t = 1;
       else delete s.it.t;
-    } else if (what === 'rails') {
-      // across to the other rails, the same slot if it is free there
-      const back = s.it.b ? 0 : 1, want = { ...s.it, b: back };
+    } else if (what === 'mount') {
+      // across to the other side, the same slot if it is free there
+      const back = to ? 1 : 0;
+      if (back === (s.it.b ? 1 : 0)) return;
+      const want = { ...s.it, b: back };
       const pos = hits(list, want).length ? freeAt(list, s.it.r, s.it.u, s.it.s, back) || freeAt(list, s.it.r, 0, s.it.s, back) : want;
-      if (!pos || pos.u + hOf(s.it) > MAX_SLOT) return flash(`There is no room on the ${railsName(back)}`);
+      if (!pos || pos.u + hOf(s.it) > MAX_SLOT) return flash(`There is no room on the ${sideName(back)}`);
       s.it.u = pos.u;
       s.it.s = pos.s;
       if (back) s.it.b = 1;
       else delete s.it.b;
-      if (rearIO(s.it.r)) s.it.t = back ? 0 : 1; // connectors stay at the back
       st.side = back;
       sortBay(list);
     } else if (what === 'mods') st.mods = !st.mods;
@@ -708,7 +709,7 @@
         if (b.dataset.view) { st.view = b.dataset.view; st.target = null; drawRack(); $('rkbRack').scrollTop = 0; return; }
         if (b.dataset.group) { st.group = b.dataset.group; st.q = ''; $('rkbSearch').value = ''; drawCatalogue(); $('rkbList').scrollTop = 0; return; }
         if (b.dataset.add) return add(b.dataset.add);
-        if (b.dataset.act) return act(b.dataset.act);
+        if (b.dataset.act) return act(b.dataset.act, +b.dataset.to || 0);
         if (b.dataset.pickbay !== undefined) { st.bay = +b.dataset.pickbay; st.sel = null; st.target = null; return drawRack(); }
         if (b.dataset.colour) { st.r.colour = b.dataset.colour; drawColours(); return drawRack(); }
         if (b.classList.contains('rkb-slot') && !st.dragged && editing()) {
