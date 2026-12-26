@@ -1700,6 +1700,7 @@
   };
   $('chanFile').addEventListener('change', (e) => { const fl = e.target.files[0]; if (fl) importChannelList(fl); });
   $('btnHelp').onclick = () => ($('help').hidden = !$('help').hidden);
+  $('btnRackTab').onclick = () => openRackBuilder(null);
   $('help').addEventListener('click', (e) => {
     if (e.target.closest('[data-close-help]')) $('help').hidden = true;
   });
@@ -5080,7 +5081,6 @@
     if (donate) $('aboutPaypal').href = donate; else $('aboutPaypal').hidden = true;
     const open = () => { $('fbNote').textContent = ''; $('fbNote').className = 'fb-note'; $('dlgAbout').showModal(); };
     $('btnDonate').onclick = open;
-    $('btnAbout').onclick = open;
     $('fbForm').onsubmit = async (e) => {
       e.preventDefault();
       const note = $('fbNote');
