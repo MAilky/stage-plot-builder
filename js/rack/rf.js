@@ -227,29 +227,120 @@
   add('iem-sr2050', RF, 'SR 2050 IEM transmitter (2 mixes)', 1, twoK('SR 2050 IEM', true), opt('sennheiser 2000 series sr2050 in ear monitor transmitter iem'));
   add('rx-em2050', RF, 'EM 2050 receiver (2 channel)', 1, twoK('EM 2050', false), opt('sennheiser 2000 series em2050 dual radio mic receiver'));
 
-  // Wisycom receivers: an LED ladder for each antenna, a small screen and rotary per channel
-  const mrk = (model, oled) => (F) => {
-    face(F, '#151619');
-    F.jack(68, 50, 13); knob(F, 124, 50, 15, 'black', -40); label(F, 'PHONES', 96, 90, FAINT, 5);
-    btn(F, 184, 36, 30, 18, '', 0); label(F, 'MON 1', 184, 53, FAINT, 4.2);
-    btn(F, 184, 72, 30, 18, '', 0); label(F, 'MON 2', 184, 89, FAINT, 4.2);
-    F.led(216, 54, '#5c1414', 3.6); label(F, 'CLIP', 216, 68, FAINT, 4);
-    [242, 664].forEach((x0, k) => {
-      btn(F, x0 + 10, 36, 28, 24, '', 0); F.circle(x0 + 10, 36, 6, '#3a0f0f'); label(F, 'BOOST', x0 + 10, 56, FAINT, 3.8);
-      label(F, 'A', x0 + 44, 101, FAINT, 4); label(F, 'B', x0 + 60, 101, FAINT, 4);
-      for (let i = 0; i < 8; i++) { F.led(x0 + 44, 88 - i * 10.5, i < 6 - k ? '#2fe05a' : '#173d1f', 3); F.led(x0 + 60, 88 - i * 10.5, i < 4 + k ? '#2fe05a' : '#173d1f', 3); }
-      glass(F, x0 + 76, 12, 190, 66, '#040506');
-      F.text('RX' + (k + 1) + '  ' + (k ? 'GTR' : 'VOX'), x0 + 86, 27, 8, oled, { align: 'left' });
-      F.text((518.15 + k * 2.4).toFixed(3) + ' MHz', x0 + 86, 46, 10.5, oled, { align: 'left', font: 'mono' });
-      bars(F, x0 + 86, 61, 20, 8.6, 6, 10, 13 - k * 3, oled, '#2a2d33');
-      ['SYNC', 'SCAN', 'AUDIO', 'CH/GR'].forEach((t, i) => { btn(F, x0 + 92 + i * 50, 89, 34, 13, '', 0); label(F, t, x0 + 92 + i * 50, 104, FAINT, 3.8); });
-      knob(F, x0 + 310, 48, 22); F.led(x0 + 310, 89, '#3aa0ff', 3.6);
+  /* ------------------------------------------------------- Wisycom fronts */
+
+  // the black front with its side handles, big ear holes and outlined sections
+  const wisy = (F) => {
+    face(F, '#101113', 'matte');
+    [69, 1131].forEach((x) => F.circle(x, 56, 14, '#030304', { stroke: '#3c3f45', sw: 2.4 }));
+    [90, 1078].forEach((x) => {
+      F.rect(x + 2, 7, 30, 99, 'rgba(0,0,0,0.6)', { r: 9 });
+      F.rect(x, 5, 30, 99, F.p.grad(x * F.k, 0, (x + 30) * F.k, 0, [[0, '#35373c'], [0.45, '#1b1c20'], [1, '#08090a']]), { r: 9 });
+      F.line(x + 9, 14, x + 9, 95, 'rgba(255,255,255,0.14)', 2.4);
+      [24, 86].forEach((y) => F.circle(x + 17, y, 4.6, '#73777e', { stroke: '#0a0b0c', sw: 1.4 }));
     });
-    F.rocker(1108, 52, 22, 42, '#101114');
-    F.text(model, 1108, 94, 6.4, WHITE);
   };
-  add('rx-mrk980', RF, 'MRK980 receiver (2 channel)', 1, mrk('MRK980', '#f2f6ff'), opt('wisycom mrk980 dual diversity radio mic receiver'));
+  const section = (F, x0, x1, title, tx) => {
+    F.rect(x0, 8, x1 - x0, 95, '#0b0c0e', { r: 3, stroke: '#9a9ea6', sw: 1 });
+    if (title) F.text(title, tx === undefined ? (x0 + x1) / 2 : tx, 16, 6.2, WHITE);
+  };
+  const strip = (F, x0, x1, model) => {
+    F.rect(x0, 92, x1 - x0, 12, '#d3d5d9', { r: 1.5 });
+    F.text(model, (x0 + x1) / 2, 98.5, 7.6, '#101113', { max: x1 - x0 - 4 });
+  };
+  const cap = (F, x, y, r, t, col = '#e9eaec') => {
+    F.circle(x, y + 1.4, r * 1.06, 'rgba(0,0,0,0.6)');
+    F.circle(x, y, r, col, { stroke: '#5b5f66', sw: 1.2 });
+    if (t) F.text(t, x, y + 0.5, r * 0.8, '#17181b');
+  };
+  const key = (F, x, y, w, h, t) => {
+    F.rect(x - w / 2, y - h / 2 + 1.4, w, h, 'rgba(0,0,0,0.6)', { r: 3 });
+    F.rect(x - w / 2, y - h / 2, w, h, '#e4e5e8', { r: 3 });
+    F.text(t, x, y + 0.5, 4.6, '#141518', { max: w - 3 });
+  };
+  const ladderCol = (F, x, lit, col, n = 10) => { for (let i = 0; i < n; i++) F.led(x, 76 - i * 4.9, i < lit ? col : '#24282b', 2.1); };
+  const rocker = (F, x, y) => { F.rocker(x, y, 22, 40, '#101114'); F.text('I', x + 19, y - 9, 6, WHITE); F.text('O', x + 19, y + 11, 6, WHITE); };
+  const warning = (F, x, y) => {
+    F.circle(x, y, 9.6, '#e4e5e8');
+    const c = F.p.c, k = F.k;
+    c.beginPath(); c.moveTo(x * k, (y - 6) * k); c.lineTo((x + 6) * k, (y + 4.5) * k); c.lineTo((x - 6) * k, (y + 4.5) * k); c.closePath();
+    c.lineWidth = 1.5 * k; c.strokeStyle = '#1a1b1f'; c.stroke();
+    F.text('!', x, y + 1, 6, '#1a1b1f');
+  };
+
+  // two channels, each with its ladders, amber screen, keys and push knob
+  const mrk = (model, amber) => (F) => {
+    wisy(F);
+    section(F, 128, 168, 'BOOSTER');
+    F.led(141, 24, '#d9ef3a', 2.6); F.led(156, 24, '#d9ef3a', 2.6); label(F, 'A  B', 148, 31, FAINT, 4);
+    cap(F, 148, 43, 9.5);
+    F.rect(134, 60, 28, 25, '#050506', { r: 2, stroke: '#3a3d42', sw: 1 }); label(F, 'IR', 148, 93, WHITE, 6);
+    [0, 1].forEach((k) => {
+      const o = k * 366;
+      section(F, 170 + o, 534 + o, `RECEIVER ${k + 1}`, 336 + o);
+      label(F, 'RF', 186 + o, 16, WHITE, 4.4); label(F, 'MOD', 217 + o, 16, WHITE, 4.4);
+      F.led(179 + o, 23.5, '#3aa0ff', 2.8); F.led(194 + o, 23.5, k ? '#3aa0ff' : '#1c2a44', 2.8);
+      ladderCol(F, 179 + o, 9 - k, '#c9f23a'); ladderCol(F, 194 + o, 8 + k, '#c9f23a'); ladderCol(F, 214 + o, k ? 4 : 0, '#35e06a', 9);
+      if (k) F.led(214 + o, 32, '#ffb31f', 2.6);
+      [['MAIN', 179], ['AUX', 194], ['DATA', 214]].forEach(([t, x]) => { label(F, t, x + o, 86, WHITE, 3.8); F.led(x + o, 94, t === 'DATA' && !k ? '#24282b' : '#c9f23a', 2.2); });
+      glass(F, 236 + o, 22, 200, 50, '#0a0602', { r: 2 });
+      const t = (s, x, y, size) => F.text(s, x + o, y, size, amber, { align: 'left', font: 'mono', max: 190 });
+      t('RECEIVER' + (k + 1), 242, 32, 9.6);
+      F.line(240 + o, 39, 432 + o, 39, amber, 1);
+      t(k ? 'CH03: 1090.000' : 'CH02:  186.000', 242, 47, 6.6);
+      t('GR00: GROUP_00', 242, 56, 5.6);
+      t(`TV: -   SQ: ${k ? '12' : '19'}.0 dBuV  ENR Wis`, 242, 64, 4.6);
+      cap(F, 458 + o, 31, 10, ''); F.text('ENTER', 458 + o, 31.5, 4, '#17181b');
+      cap(F, 458 + o, 66, 10, ''); F.text('EXIT', 458 + o, 66.5, 4, '#17181b');
+      warning(F, 506 + o, 28);
+      F.circle(506 + o, 66, 23, '#0a0b0c', { stroke: '#2d3035', sw: 2 });
+      F.knob(506 + o, 66, 19, 'black', { scale: false, style: 'flat', a: -30 + k * 55 });
+      label(F, 'PUSH', 506 + o, 96, WHITE, 6);
+      [['SYNC', 262], ['SCAN', 312], ['AUDIO', 362], ['CH/GR', 411]].forEach(([s, x]) => key(F, x + o, 88, 27, 13, s));
+    });
+    section(F, 902, 1002, 'MONITOR');
+    cap(F, 916, 38, 10, '1'); cap(F, 945, 38, 10, '2');
+    cap(F, 973, 38, 10, ''); F.circle(973, 38, 4.5, null, { stroke: '#17181b', sw: 1.6 }); F.rect(967, 38, 3, 6, '#17181b'); F.rect(976, 38, 3, 6, '#17181b');
+    F.knob(930, 68, 12, 'black', { scale: false, style: 'flat', a: -50 });
+    F.jack(972, 68, 10);
+    label(F, 'HEADPHONES', 960, 87, WHITE, 4.2);
+    strip(F, 904, 1000, model);
+    section(F, 1006, 1074, 'POWER');
+    F.led(1028, 25, '#35e06a', 2.8); label(F, 'AC   DC', 1041, 32, FAINT, 4);
+    rocker(F, 1034, 58);
+  };
+  add('rx-mrk980', RF, 'MRK980 receiver (2 channel)', 1, mrk('MRK980', '#ffa21f'), opt('wisycom mrk980 dual diversity radio mic receiver'));
   add('rx-mrk960', RF, 'MRK960 receiver (2 channel)', 1, mrk('MRK960', '#ffd83a'), opt('wisycom mrk960 dual diversity radio mic receiver'));
+
+  // a rack frame holding four slot-in camera receivers
+  add('rx-mrk16', RF, 'MRK16 receiver frame (16 channel)', 1, (F) => {
+    wisy(F);
+    ['RX 1-4', 'RX 5-8', 'RX 9-12'].forEach((t, i) => label(F, t, 240 + i * 217, 17, WHITE, 7));
+    [[128, 353], [355, 576], [577, 798], [799, 953]].forEach(([x0, x1], i) => {
+      const w = x1 - x0, mid = (x0 + x1) / 2;
+      F.rect(x0 + 2, 28, w - 4, 70, '#141519', { r: 4, stroke: '#cfd2d7', sw: 1.2 });
+      [[x0 + 30, 'A'], [x1 - 30, 'B']].forEach(([x, t]) => {
+        F.circle(x, 49, 13, '#0c0d0f', { stroke: '#8d929a', sw: 1.4 });
+        F.circle(x, 49, 8.4, '#d5ab52', { stroke: '#7c6228', sw: 1.2 }); F.circle(x, 49, 3.4, '#f7e6b4');
+        label(F, t, x - (t === 'A' ? 14 : -14), 36, WHITE, 5.6);
+      });
+      const sw = Math.min(56, w * 0.26);
+      glass(F, mid - sw / 2, 38, sw, 34, '#dfe7ef', { r: 2, stroke: '#4a4e55' });
+      for (let r = 0; r < 4; r++) {
+        F.rect(mid - sw / 2 + 3, 41 + r * 7.6, sw * 0.42, 5, r === i % 4 ? '#1d4fb8' : '#23262c');
+        F.rect(mid + 3, 42 + r * 7.6, sw * 0.36, 3, '#5a6270');
+      }
+      [41, 52, 63].forEach((y, j) => F.led(mid - sw / 2 - 7, y, j === 2 && i === 3 ? '#ff453a' : '#2fe05a', 2.2));
+      cap(F, x0 + 24, 83, 9, ''); cap(F, x0 + 50, 83, 9, ''); cap(F, x1 - 50, 83, 9, ''); cap(F, x1 - 24, 83, 9, '');
+      label(F, 'WIDEBAND', mid, 87, FAINT, 4.6);
+    });
+    label(F, 'ANTENNA', 870, 17, WHITE, 4.6); label(F, 'POWER', 930, 17, WHITE, 4.6);
+    [846, 866, 886].forEach((x) => F.led(x, 27, '#2fe05a', 2.8)); [918, 938].forEach((x, i) => F.led(x, 27, i ? '#24282b' : '#3aa0ff', 2.8));
+    F.led(964, 27, '#2fe05a', 3.4); label(F, 'ON', 964, 16, WHITE, 5);
+    F.knob(1010, 46, 19, 'black', { scale: false, style: 'flat', a: 40 });
+    F.jack(1010, 84, 14); label(F, 'PHONES', 1052, 84, FAINT, 4.4);
+    F.rect(958, 70, 26, 26, '#0c0d0f', { r: 3 }); label(F, 'IR', 971, 84, FAINT, 5.4);
+  }, opt('wisycom mrk16 camera receiver frame 16 channel wideband film tv'));
 
   /* ------------------------------------------------------- in-ear transmitters */
 
@@ -301,35 +392,49 @@
     F.jack(1110, 40, 11); knob(F, 1110, 78, 11); label(F, 'PHONES', 1110, 14, FAINT, 4.4);
   }, opt('shure axient digital psm adtd dual in ear monitor transmitter iem'));
 
-  add('tx-mtk982', RF, 'MTK982 IEM transmitter (2 mixes)', 1, (F) => {
-    face(F, '#141518');
+  // the same front for the dual transmitters: AF ladders and white screens
+  const mtk = (model) => (F) => {
+    wisy(F);
+    section(F, 128, 168, 'LOCK');
+    F.led(141, 24, '#24282b', 2.6); F.led(156, 24, '#24282b', 2.6); label(F, '1  2', 148, 31, FAINT, 4);
+    cap(F, 148, 43, 9.5);
+    F.rect(134, 60, 28, 25, '#050506', { r: 2, stroke: '#3a3d42', sw: 1 }); label(F, 'IR', 148, 93, WHITE, 6);
     [0, 1].forEach((k) => {
-      const x = 66 + k * 500;
-      glass(F, x, 14, 262, 82, '#040506');
-      F.text('TX' + (k + 1) + '  ' + (k ? 'BAND' : 'MD') + '  STEREO', x + 12, 32, 9, '#f4f7ff', { align: 'left' });
-      F.text((566.1 + k * 1.3).toFixed(3) + ' MHz', x + 12, 56, 13, '#f4f7ff', { align: 'left', font: 'mono' });
-      bars(F, x + 12, 70, 28, 8.6, 6, 6, 19, '#f4f7ff', '#2b2e35'); bars(F, x + 12, 82, 28, 8.6, 6, 6, 17, '#f4f7ff', '#2b2e35');
-      btn(F, x + 292, 34, 26, 18, '', 0); btn(F, x + 292, 76, 26, 18, '', 0);
-      knob(F, x + 346, 54, 23);
+      const o = k * 366;
+      section(F, 170 + o, 534 + o, `TRANSMITTER ${k + 1}`, 336 + o);
+      label(F, 'AF LEVEL', 188 + o, 16, WHITE, 4); label(F, 'MOD', 217 + o, 16, WHITE, 4.4);
+      label(F, 'L     R', 188 + o, 24, WHITE, 4.6);
+      ladderCol(F, 181 + o, 7 - k, '#e8b13a'); ladderCol(F, 196 + o, 6 + k, '#e8b13a'); ladderCol(F, 214 + o, 0, '#35e06a', 9);
+      F.led(196 + o, 93, '#35e06a', 2.4); label(F, 'INPUT', 188 + o, 85, WHITE, 3.8); label(F, 'MODE', 214 + o, 85, WHITE, 3.8); F.led(214 + o, 93, '#35e06a', 2.4);
+      glass(F, 236 + o, 22, 200, 50, '#030405', { r: 2 });
+      const t = (s, x, y, size, align = 'left') => F.text(s, x + o, y, size, '#f4f7ff', { align, font: 'mono', max: 190 });
+      t('TRANSMITTER' + (k + 1), 242, 31, 9.2);
+      t(k ? '470.200' : '453.850', 242, 50, 7.6);
+      t('Gr12 Ch' + (k ? '40' : '42'), 242, 64, 6.6);
+      t('MPR50-IEM', 328, 46, 4.8); t('DIGITAL +18dB', 328, 55, 4.8); t('192.168.110.123', 328, 64, 4.8);
+      F.rect(398 + o, 25, 34, 17, null, { stroke: '#f4f7ff', sw: 1.4 });
+      t(k ? 'ON' : 'OFF', 415, 34, 7, 'center');
+      t(k ? '250mW' : 'EXT -', 431, 52, 4.6, 'right'); t(k ? 'SWR 1.6' : '2000mW', 431, 63, 4.6, 'right');
+      cap(F, 458 + o, 31, 10, ''); F.text('ENTER', 458 + o, 31.5, 4, '#17181b');
+      cap(F, 458 + o, 66, 10, ''); F.text('EXIT', 458 + o, 66.5, 4, '#17181b');
+      warning(F, 506 + o, 28);
+      F.circle(506 + o, 66, 23, '#0a0b0c', { stroke: '#2d3035', sw: 2 });
+      F.knob(506 + o, 66, 19, 'black', { scale: false, style: 'flat', a: -45 + k * 70 });
+      label(F, 'PUSH', 506 + o, 96, WHITE, 6);
+      [['SYNC', 262], ['AUDIO', 312], ['CH/GR', 362], ['ON/OFF', 411]].forEach(([s, x]) => key(F, x + o, 88, 27, 13, s));
     });
-    F.text('MTK982', 1085, 30, 9, WHITE);
-    F.jack(1068, 74, 13); knob(F, 1118, 74, 12, 'black', -40);
-  }, opt('wisycom mtk982 dual wideband in ear monitor transmitter iem'));
-
-  add('tx-mtk952', RF, 'MTK952 transmitter (2 channel)', 1, (F) => {
-    face(F, '#17181b');
-    F.text('MTK952', 120, 42, 14, WHITE); label(F, 'DUAL UHF TRANSMITTER', 120, 66, FAINT, 5);
-    [0, 1].forEach((k) => {
-      const x = 270 + k * 390;
-      glass(F, x, 16, 210, 78, '#050608');
-      F.text('TX' + (k + 1), x + 12, 34, 9, '#ffd83a', { align: 'left' });
-      F.text((524.8 + k * 0.9).toFixed(3) + ' MHz', x + 12, 58, 12, '#ffd83a', { align: 'left', font: 'mono' });
-      bars(F, x + 12, 74, 22, 8.6, 6, 8, 14, '#ffd83a', '#38321a');
-      btn(F, x + 236, 34, 28, 18, '', 0); btn(F, x + 236, 74, 28, 18, '', 0);
-      knob(F, x + 296, 54, 22);
-    });
-    F.rocker(1110, 55, 22, 42, '#101114');
-  }, opt('wisycom mtk952 dual uhf transmitter iem ifb'));
+    section(F, 902, 1002, 'MONITOR');
+    cap(F, 916, 38, 10, '1'); cap(F, 945, 38, 10, '2'); cap(F, 973, 38, 10, '');
+    F.knob(930, 68, 12, 'black', { scale: false, style: 'flat', a: -50 });
+    F.jack(972, 68, 10);
+    label(F, 'HEADPHONES', 960, 87, WHITE, 4.2);
+    strip(F, 904, 1000, model);
+    section(F, 1006, 1074, 'POWER');
+    F.led(1028, 25, '#35e06a', 2.8); label(F, 'AC   DC', 1041, 32, FAINT, 4);
+    rocker(F, 1034, 58);
+  };
+  add('tx-mtk982', RF, 'MTK982 IEM transmitter (2 mixes)', 1, mtk('MTK982'), opt('wisycom mtk982 dual wideband in ear monitor transmitter iem'));
+  add('tx-mtk952', RF, 'MTK952 transmitter (2 channel)', 1, mtk('MTK952'), opt('wisycom mtk952 dual uhf transmitter iem ifb'));
 
   /* ----------------------------------------------- antennas, combiners, chargers */
 
@@ -479,36 +584,103 @@
   }, opt('sennheiser ew-d asa antenna splitter distribution', HALF));
 
   add('mat244', RF, 'MAT244 RF matrix', 1, (F) => {
-    face(F, '#151619');
-    F.text('MAT244', 126, 46, 14, WHITE); label(F, 'RF MATRIX', 126, 68, FAINT, 5);
-    btn(F, 244, 55, 30, 30, '', 0); F.led(244, 55, '#ff3b30', 3.4); label(F, 'LOCK', 244, 92, FAINT, 4.6);
-    label(F, 'INPUT STATUS', 420, 22, FAINT, 5);
-    for (let i = 0; i < 8; i++) { const x = 322 + i * 28; F.led(x, 52, i < 6 ? '#2fe05a' : '#ffc022', 4.6); label(F, String(i + 1), x, 76, FAINT, 5); }
-    glass(F, 566, 14, 230, 82, '#040506');
-    ['ANT A  ▸ OUT 1 2', 'ANT B  ▸ OUT 3 4', 'BOOST  +6 dB'].forEach((t, i) => F.text(t, 578, 34 + i * 22, 8, '#f2f6ff', { align: 'left', font: 'mono' }));
-    [['◀', 832], ['OK', 872], ['▶', 912]].forEach(([t, x]) => btn(F, x, 72, 28, 20, t, 6));
-    knob(F, 992, 52, 24);
-    F.led(1052, 40, '#2fe05a', 4); F.led(1052, 66, '#3aa0ff', 4);
-    F.rocker(1108, 55, 22, 42, '#101114');
+    wisy(F);
+    section(F, 132, 172, 'LOCK');
+    cap(F, 152, 37, 10.5, ''); label(F, 'PUSH TO LOCK', 152, 57, FAINT, 3.2); cap(F, 152, 76, 10.5, '');
+    section(F, 175, 530, 'ANTENNA SELECTION');
+    for (let i = 0; i < 8; i++) {
+      const x = 206 + i * 41.8;
+      F.rect(x - 15, 26, 30, 23, i === 7 ? '#c8cbd0' : i === 2 || i === 3 ? '#3fb0d8' : '#2ff0a0', { r: 2 });
+      cap(F, x, 76, 12, String(i + 1));
+    }
+    section(F, 533, 888);
+    glass(F, 596, 22, 156, 58, '#0b0703', { r: 2 });
+    const amber = '#ffa21f';
+    const row = (t, y) => F.text(t, 602, y, 5.6, amber, { align: 'left', font: 'mono', max: 146 });
+    row('MAT  1  2  3  4  5  6  7  8', 29); F.line(600, 34, 748, 34, amber, 0.8);
+    row('RF   AB AB AB AB AB AB AB AB', 41); row('DC   -- -- -- -- -- -- -- --', 52); row('AT.A  0  0  0  0  0  0  0  0', 63); row('AT.B  0  0  0  0  0  0  0  0', 73);
+    label(F, 'SETUP', 777, 40, WHITE, 4.6); label(F, 'RF BARS', 779, 53, WHITE, 4.6);
+    [26, 52, 80].forEach((y) => cap(F, 815, y, 9.5, ''));
+    warning(F, 862, 24);
+    F.circle(863, 62, 21, '#0a0b0c', { stroke: '#2d3035', sw: 2 });
+    F.knob(863, 62, 17, 'black', { scale: false, style: 'flat', a: 30 });
+    label(F, 'PUSH TO SELECT', 863, 92, WHITE, 3.8);
+    label(F, 'EIGHT CHANNEL DIVERSITY MATRIX', 712, 93, WHITE, 4.6);
+    section(F, 891, 993);
+    ['OVER TEMP', 'FAN 1', 'FAN 2'].forEach((t, i) => F.text(t, 932, 24 + i * 13, 5.4, WHITE, { align: 'left' }));
+    label(F, 'STATUS   CONN', 944, 74, WHITE, 4);
+    [918, 932, 950, 964].forEach((x, i) => F.rect(x, 80, 7, 6, i < 2 ? '#d6d9de' : '#2fe05a'));
+    strip(F, 893, 991, 'MAT');
+    section(F, 996, 1074);
+    F.led(1013, 23, '#35e06a', 2.8); label(F, 'AC   DC', 1025, 31, FAINT, 4);
+    F.rect(1004, 54, 32, 20, '#e4e5e8', { r: 2 }); label(F, 'POWER', 1020, 87, WHITE, 6);
+    F.led(1052, 62, '#2fe05a', 2.8); label(F, 'ON', 1062, 62, WHITE, 4);
   }, opt('wisycom mat244 rf antenna matrix'));
 
   add('spl2216', RF, 'SPL2216 antenna splitter', 1, (F) => {
-    face(F, '#17181b');
-    F.text('SPL2216', 120, 46, 14, WHITE); label(F, 'ANTENNA SPLITTER', 120, 68, FAINT, 5);
-    for (let i = 0; i < 16; i++) {
-      const x = 246 + i * 49 + (i > 7 ? 24 : 0);
-      btn(F, x, 58, 30, 24, '', 0); F.led(x, 34, i % 5 === 4 ? '#ffc022' : '#2fe05a', 3.4); label(F, String(i + 1), x, 86, FAINT, 4.8);
-    }
-    F.rocker(1108, 55, 22, 42, '#101114');
+    wisy(F);
+    section(F, 128, 164, 'LOCK');
+    cap(F, 146, 38, 10, '', '#9da1a8'); label(F, 'PUSH TO LOCK', 146, 59, FAINT, 3.2); cap(F, 146, 78, 10, '');
+    section(F, 167, 531, 'ANTENNA INPUT', 348);
+    F.line(348, 30, 348, 96, '#cfd2d7', 1.4);
+    F.text('1', 201, 38, 17, WHITE); F.text('2', 494, 38, 17, WHITE);
+    [[228, 270], [397, 440]].forEach(([g, d]) => { F.rect(g, 25, 30, 24, '#1dff54', { r: 1.5 }); F.rect(d, 25, 30, 24, '#8d9198', { r: 1.5 }); });
+    [[242, 'A'], [284, 'B'], [411, 'A'], [453, 'B']].forEach(([x, t]) => cap(F, x, 79, 12, t));
+    F.text('GREEN = ON   RED = RF OVL', 208, 96, 3.6, WHITE);
+    section(F, 533, 714);
+    const wire = (x1, y1, x2, y2) => F.line(x1, y1, x2, y2, '#d9dbe0', 0.9);
+    ['A1', 'A2', 'B1', 'B2'].forEach((t, i) => {
+      const y = 25 + i * 20;
+      F.text(t, 548, y, 4.6, WHITE); wire(555, y, 574, y);
+      const c = F.p.c, k = F.k;
+      c.beginPath(); c.moveTo(604 * k, (y - 6) * k); c.lineTo(618 * k, y * k); c.lineTo(604 * k, (y + 6) * k); c.closePath();
+      c.lineWidth = 0.9 * k; c.strokeStyle = '#d9dbe0'; c.stroke();
+      wire(574, y, 604, y); wire(618, y, 628, y);
+    });
+    [35, 75].forEach((y) => { F.circle(634, y, 6, null, { stroke: '#d9dbe0', sw: 0.9 }); F.text('+', 634, y, 6, WHITE); wire(628, y - 10, 634, y - 6); wire(628, y + 10, 634, y + 6); wire(640, y, 704, y); });
+    [654, 668, 690].forEach((x) => [35, 75].forEach((y) => { wire(x, y, x, y - 12); F.circle(x, y - 14, 1.8, null, { stroke: '#d9dbe0', sw: 0.8 }); }));
+    label(F, 'CASCADE', 655, 14, WHITE, 3.6);
+    section(F, 717, 895, 'ANTENNA BIAS');
+    F.text('1', 764, 39, 10, WHITE); F.text('2', 849, 39, 10, WHITE);
+    [742, 785, 827, 870].forEach((x, i) => { cap(F, x, 39, 10, '', '#9da1a8'); cap(F, x, 79, 12, i % 2 ? 'B' : 'A'); });
+    F.text('GREEN=ON · RED=BIAS OVL · BLINK=LOW CURRENT', 806, 97, 3.2, WHITE, { max: 170 });
+    section(F, 898, 1003, 'ALARM / STATUS');
+    ['RF A', 'RF B', 'BIAS POWER'].forEach((t, i) => { F.rect(923, 29 + i * 15, 5, 5, '#8d9198'); F.text(t, 935, 32 + i * 15, 5.4, WHITE, { align: 'left' }); });
+    [925, 937, 951, 963].forEach((x, i) => F.rect(x, 82, 6, 5, i < 2 ? '#8d9198' : '#cfd2d7'));
+    label(F, 'STATUS   CONN', 946, 76, WHITE, 3.8);
+    strip(F, 912, 1001, 'SPL2216');
+    section(F, 1006, 1074, 'POWER');
+    F.led(1022, 28, '#d9ef3a', 2.8); F.led(1054, 28, '#24282b', 2.8); label(F, 'DC1   DC2', 1040, 36, FAINT, 4);
+    rocker(F, 1034, 62);
   }, opt('wisycom spl2216 wideband antenna splitter distribution'));
 
   add('csi16t', RF, 'CSI16T2 transmitter combiner (16 way)', 1, (F) => {
-    face(F, '#17181b');
-    F.text('CSI16T2', 122, 46, 14, WHITE); label(F, 'IEM COMBINER', 122, 68, FAINT, 5);
-    label(F, 'INPUT ACTIVITY', 520, 24, FAINT, 5);
-    for (let i = 0; i < 16; i++) { const x = 286 + i * 32; F.led(x, 52, '#2fe05a', 4); label(F, String(i + 1), x, 74, FAINT, 4.6); }
-    knob(F, 888, 55, 24, 'black', -60); label(F, 'OUTPUT', 888, 96, FAINT, 4.6);
-    ['A', 'B', 'C'].forEach((t, i) => { F.led(956 + i * 34, 45, i ? '#173d1f' : '#2fe05a', 4.4); label(F, t, 956 + i * 34, 68, FAINT, 5); });
-    F.rocker(1100, 55, 22, 42, '#101114');
+    wisy(F);
+    // the big passive combiner's heatsink across most of the front
+    F.rect(124, 3, 682, 105, '#08090a');
+    for (let x = 128; x < 800; x += 28.6) {
+      F.rect(x, 4, 17, 102, F.p.grad(x * F.k, 0, (x + 17) * F.k, 0, [[0, '#3c3e43'], [0.35, '#222327'], [1, '#101113']]), { r: 8 });
+    }
+    section(F, 811, 895, 'MODE');
+    [['4x4 > 1', 30], ['16 > 1', 55], ['2x8 > 1', 80]].forEach(([t, y]) => { F.rect(841, y - 3, 5, 5, '#d9dbe0'); F.text(t, 862, y, 4.8, WHITE); F.line(828, y, 840, y, '#d9dbe0', 0.8); });
+    F.line(828, 30, 828, 80, '#d9dbe0', 0.8);
+    const sw = (x, y, dy) => { F.circle(x, y, 6.5, '#b9bdc3', { stroke: '#3a3d42', sw: 1.2 }); F.line(x, y, x, y + dy, '#e9ebee', 4.4); F.circle(x, y + dy, 3.6, '#ffffff'); };
+    sw(828, 55, 9);
+    sw(887, 55, -10); label(F, 'EXT', 887, 70, WHITE, 3.4);
+    section(F, 898, 1037);
+    label(F, 'INPUT', 935, 15, WHITE, 5.4); label(F, 'OUTPUT', 1008, 15, WHITE, 5.4);
+    [30, 43, 56, 69].forEach((y, r) => {
+      F.line(910, y, 986, y, '#d9dbe0', 0.8);
+      for (let i = 0; i < 4; i++) F.rect(910 + i * 15, y - 3, 6, 6, r === 0 && i < 3 ? '#2fe05a' : '#c8cbd0');
+      F.rect(991, y - 3, 6, 6, r ? '#c8cbd0' : '#2fe05a');
+    });
+    [[1008, 36], [1008, 62], [1022, 49]].forEach(([x, y]) => F.rect(x - 3, y - 3, 6, 6, '#c8cbd0'));
+    F.text('GREEN: RF ON  ·  BLUE: PWR COMP', 966, 82, 3.6, WHITE, { max: 130 });
+    strip(F, 900, 1035, 'CSI16T2');
+    section(F, 1040, 1074);
+    label(F, 'POWER', 1057, 15, WHITE, 4.8);
+    F.rect(1047, 22, 6, 6, '#c8cbd0'); F.rect(1062, 22, 6, 6, '#c8cbd0');
+    F.rocker(1057, 58, 20, 38, '#101114');
+    label(F, 'STANDBY', 1057, 91, WHITE, 3.6);
   }, opt('wisycom csi16t2 csi16 antenna combiner iem'));
 })();

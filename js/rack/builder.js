@@ -711,7 +711,7 @@
   }
 
   function drawColours() {
-    $('rkbColours').innerHTML = RC().COLOURS.map(([k, n, c]) => `<button type="button" data-colour="${k}" title="${n}" aria-label="${n} case" aria-pressed="${st.r.colour === k}" class="${st.r.colour === k ? 'on' : ''}" style="background:${c}"></button>`).join('');
+    $('rkbColours').innerHTML = RC().COLOURS.map(([k, n, c, tex]) => `<button type="button" data-colour="${k}" title="${n}" aria-label="${n} case" aria-pressed="${st.r.colour === k}" class="${st.r.colour === k ? 'on' : ''}${tex ? ' tex-' + tex : ''}" style="background-color:${c}"></button>`).join('');
   }
 
   // rack = the one being edited, or null for a new one. ok(r) gets the result.

@@ -73,28 +73,28 @@
     for (let i = 0; i < 6; i++) p.rect(x - 0.17 + i * 0.065, y + 0.06, 0.025, 0.12, '#c9a54a');
     label(p, t, x, y + 0.42);
   }
-  function bnc(p, x, y, t) {
+  function bnc(p, x, y, t, dy = 0.45) {
     p.circle(x, y, 0.28, p.radial(x, y, 0.28, [[0, '#f4f5f7'], [0.6, '#aeb2b8'], [1, '#60646a']]));
     p.circle(x, y, 0.18, '#e9e4d8');
     p.circle(x, y, 0.06, '#b08a3c');
     [-1, 1].forEach((s) => p.circle(x + s * 0.27, y, 0.05, '#c9ccd1'));
-    label(p, t, x, y + 0.45);
+    label(p, t, x, y + dy);
   }
   function usb(p, x, y, t) {
     p.rect(x - 0.26, y - 0.13, 0.52, 0.26, '#c9ccd1', { r: 0.03 });
     p.rect(x - 0.2, y - 0.08, 0.4, 0.1, '#111214');
     label(p, t, x, y + 0.32);
   }
-  function db25(p, x, y, t) {
+  function db25(p, x, y, t, s = 1) {
     const c = p.c;
     c.beginPath();
-    c.moveTo(x - 0.95, y - 0.24); c.lineTo(x + 0.95, y - 0.24); c.lineTo(x + 0.82, y + 0.24); c.lineTo(x - 0.82, y + 0.24); c.closePath();
+    c.moveTo(x - 0.95 * s, y - 0.24 * s); c.lineTo(x + 0.95 * s, y - 0.24 * s); c.lineTo(x + 0.82 * s, y + 0.24 * s); c.lineTo(x - 0.82 * s, y + 0.24 * s); c.closePath();
     c.fillStyle = '#c9ccd2'; c.fill();
-    p.rect(x - 0.72, y - 0.13, 1.44, 0.26, '#15171b', { r: 0.1 });
-    for (let i = 0; i < 13; i++) p.circle(x - 0.62 + i * 0.104, y - 0.05, 0.022, '#c9a54a');
-    for (let i = 0; i < 12; i++) p.circle(x - 0.57 + i * 0.104, y + 0.05, 0.022, '#c9a54a');
-    [-1, 1].forEach((s) => p.circle(x + s * 1.1, y, 0.09, '#9aa0a8', { stroke: '#41454b', sw: 0.02 }));
-    label(p, t, x, y + 0.45);
+    p.rect(x - 0.72 * s, y - 0.13 * s, 1.44 * s, 0.26 * s, '#15171b', { r: 0.1 * s });
+    for (let i = 0; i < 13; i++) p.circle(x + (-0.62 + i * 0.104) * s, y - 0.05 * s, 0.022 * s, '#c9a54a');
+    for (let i = 0; i < 12; i++) p.circle(x + (-0.57 + i * 0.104) * s, y + 0.05 * s, 0.022 * s, '#c9a54a');
+    [-1, 1].forEach((side) => p.circle(x + side * 1.1 * s, y, 0.09 * s, '#9aa0a8', { stroke: '#41454b', sw: 0.02 }));
+    label(p, t, x, y + 0.45 * s);
   }
   function din(p, x, y, t) {
     p.circle(x, y, 0.3, '#9ea2a9');
@@ -118,8 +118,9 @@
   }
   // a mains socket on a power strip or conditioner: IEC C13
   function c13(p, x, y, t) {
-    p.rect(x - 0.45, y - 0.34, 0.9, 0.68, '#0c0d0e', { r: 0.1, stroke: '#55595f', sw: 0.02 });
-    [[-0.14, 0.02], [0.14, 0.02], [0, -0.12]].forEach(([dx, dy]) => p.rect(x + dx - 0.03, y + dy - 0.07, 0.06, 0.14, '#050505', { stroke: '#2c2e33', sw: 0.01 }));
+    p.rect(x - 0.45, y - 0.34, 0.9, 0.68, '#0c0d0e', { r: 0.1, stroke: '#8a8e96', sw: 0.03 });
+    p.rect(x - 0.33, y - 0.24, 0.66, 0.48, '#25272b', { r: 0.09 });
+    [[-0.14, 0.03], [0.14, 0.03], [0, -0.11]].forEach(([dx, dy]) => p.rect(x + dx - 0.035, y + dy - 0.07, 0.07, 0.14, '#000000', { stroke: '#70747b', sw: 0.012 }));
     label(p, t, x, y + 0.5);
   }
   function lug(p, x, y) {
@@ -168,15 +169,16 @@
     'iem-p10t': { kind: 'iem', ch: 2 }, 'iem-adtq': { kind: 'iem', ch: 4 }, 'iem-srg4': { kind: 'halfiem' }, spectera: { kind: 'spectera' },
     pa821b: { kind: 'combiner' }, ua845: { kind: 'distro' }, axt600: { kind: 'manager' },
     'rx-slxd4dp': { kind: 'halfrx', ch: 2 }, 'rx-slxd4': { kind: 'halfrx', ch: 1 }, 'rx-qlxd4': { kind: 'halfrx', ch: 1 }, 'rx-blx4r': { kind: 'halfrx', ch: 1 }, 'rx-emdx2': { kind: 'halfrx', ch: 2 }, 'rx-ewdem': { kind: 'halfrx', ch: 1 },
-    'rx-slxd4qp': { kind: 'rx', ch: 4 }, 'rx-em6000': { kind: 'rx', ch: 2 }, 'rx-em9046': { kind: 'rx', ch: 8 }, 'rx-em2050': { kind: 'rx', ch: 2 }, 'rx-mrk980': { kind: 'rx', ch: 2 }, 'rx-mrk960': { kind: 'rx', ch: 2 },
-    'iem-p9t': { kind: 'halfiem' }, 'iem-p3t': { kind: 'halfiem' }, 'iem-adtd': { kind: 'iem', ch: 2 }, 'iem-sr2050': { kind: 'iem', ch: 2 }, 'tx-mtk982': { kind: 'iem', ch: 2 }, 'tx-mtk952': { kind: 'iem', ch: 2 },
+    'rx-slxd4qp': { kind: 'rx', ch: 4 }, 'rx-em6000': { kind: 'rx', ch: 2 }, 'rx-em9046': { kind: 'rx', ch: 8 }, 'rx-em2050': { kind: 'rx', ch: 2 }, 'rx-mrk980': { kind: 'wisyrx' }, 'rx-mrk16': { kind: 'wisy16' }, 'rx-mrk960': { kind: 'wisyrx' },
+    'iem-p9t': { kind: 'halfiem' }, 'iem-p3t': { kind: 'halfiem' }, 'iem-adtd': { kind: 'iem', ch: 2 }, 'iem-sr2050': { kind: 'iem', ch: 2 }, 'tx-mtk982': { kind: 'wisytx' }, 'tx-mtk952': { kind: 'wisytx' },
     'rx-ulxd4': { kind: 'halfrx', ch: 1 }, 'rx-emg4': { kind: 'halfrx', ch: 1 }, asa3000: { kind: 'distro', n: 8 }, asa1: { kind: 'distro', n: 4 },
     ua844: { kind: 'distro', n: 4 }, axt630: { kind: 'distro', n: 4 }, spl2216: { kind: 'distro', n: 5 }, 'asa-ewd': { kind: 'halfdistro' },
     pa421b: { kind: 'combiner', n: 4 }, ac3200: { kind: 'combiner', n: 8 }, csi16t: { kind: 'combiner', n: 16 }, ac41: { kind: 'halfdistro', combine: true },
     ad600: { kind: 'manager' }, mat244: { kind: 'manager' }, sbrc: { kind: 'charger' }, 'chg-l6000': { kind: 'charger' },
-    'power-cond': { kind: 'outlets', n: 8 }, 'power-1u': { kind: 'outlets', n: 8 },
-    'patch-xlr-12': { kind: 'patch', n: 12 }, 'patch-xlr-24': { kind: 'patch', n: 24 }, 'net-switch': { kind: 'switch' }, 'charger-shelf': { kind: 'charger' },
-    'drawer-2u': { kind: 'drawer' }, 'drawer-3u': { kind: 'drawer' }, 'blank-1u': { kind: 'blank' }, 'blank-2u': { kind: 'blank' }, 'vent-1u': { kind: 'blank', vents: true }, 'vent-2u': { kind: 'blank', vents: true },
+    'power-cond': { kind: 'outlets', n: 8 }, 'power-1u': { kind: 'outlets', n: 10, inlet: 'C20 16A IN' },
+    'patch-xlr-12': { kind: 'patch', n: 12 }, 'patch-xlr-24': { kind: 'patch', n: 24 }, 'patch-rj45-8': { kind: 'patch', n: 8, type: 'rj45' }, 'patch-nl4-8': { kind: 'patch', n: 8, type: 'nl4' }, 'net-switch': { kind: 'switch' }, 'charger-shelf': { kind: 'charger' },
+    'drawer-2u': { kind: 'drawer' }, 'drawer-3u': { kind: 'drawer' }, 'blank-1u': { kind: 'blank' }, 'blank-2u': { kind: 'blank' }, 'blank-3u': { kind: 'blank' }, 'vent-1u': { kind: 'blank', vents: 'louvre' }, 'vent-2u': { kind: 'blank', vents: 'louvre' }, 'perf-1u': { kind: 'blank', vents: 'perf' }, 'perf-2u': { kind: 'blank', vents: 'perf' }, 'brush-1u': { kind: 'blank', brush: true },
+    'shelf-1u': { kind: 'shelf' }, 'shelf-2u': { kind: 'shelf' }, 'shelf-slide-1u': { kind: 'shelf', slides: true }, 'light-1u': { kind: 'light' }, 'fan-1u': { kind: 'fan' },
     r10: { kind: 'r10' },
     // desk I/O racks and stage boxes
     'io-sdrack': { kind: 'sdrack' }, 'io-d2': { kind: 'stage', psu: 2, bnc: 4, optic: 2, fans: 2 }, 'io-drack': { kind: 'stage', psu: 2, bnc: 4, fans: 2 }, 'io-sdmini': { kind: 'stage', psu: 2, fans: 2 }, 'io-sdnano': { kind: 'stage', psu: 2 },
@@ -189,7 +191,7 @@
     'io-stage16': { kind: 'stage', psu: 2, net: ['AVB A', 'AVB B'], bnc: 2, fans: 2 }, 'io-stage32': { kind: 'stage', psu: 2, net: ['AVB A', 'AVB B'], bnc: 2, fans: 2 }, 'io-stage48': { kind: 'stage', psu: 2, net: ['AVB A', 'AVB B'], bnc: 2, fans: 3 }, 'io-stage64': { kind: 'stage', psu: 2, net: ['AVB A', 'AVB B'], bnc: 2, fans: 3 },
     // splits, multipins and mains
     'split-2u': { kind: 'split', way: 8 }, 'split-6u': { kind: 'split', way: 24 }, 'split-12u': { kind: 'split', way: 48 }, 'lk-5': { kind: 'tails', n: 5 },
-    'distro-strip': { kind: 'mains', inlet: 'iec' }, 'distro-13a': { kind: 'mains', inlet: 'cee16' }, 'distro-true1': { kind: 'mains', inlet: 'true1' }, 'distro-16a': { kind: 'mains', inlet: 'cee16' }, 'distro-32a': { kind: 'mains', inlet: 'cee32' }, 'distro-63a': { kind: 'mains', inlet: 'cee63' },
+    'distro-strip': { kind: 'lead' }, 'distro-13a': { kind: 'mains', inlet: 'cee16' }, 'distro-true1': { kind: 'mains', inlet: 'true1' }, 'distro-16a': { kind: 'mains', inlet: 'cee16' }, 'distro-32a': { kind: 'mains', inlet: 'cee32' }, 'distro-63a': { kind: 'mains', inlet: 'cee63' },
   };
   const specFor = (unit) => {
     const id = unit.id.split(':')[0];
@@ -218,7 +220,35 @@
     }
     if (kind === 'blank') {
       p.rect(x0, 0.02, x1 - x0, h - 0.04, p.grad(0, 0, 0, h, [[0, '#2f3135'], [1, '#1d1f22']]));
-      if (spec.vents) p.vents(x0 + 0.8, h * 0.22, x1 - x0 - 1.6, h * 0.56, { col: '#4c5058' });
+      // the bent flanges along the top and bottom
+      p.line(x0, 0.08, x1, 0.08, 'rgba(255,255,255,0.14)', 0.04);
+      p.line(x0, h - 0.1, x1, h - 0.1, 'rgba(0,0,0,0.6)', 0.06);
+      const mid = w / 2;
+      if (spec.vents === 'louvre') {
+        for (let r = 0; r < unit.u; r++) [-5.9, 0, 5.9].forEach((dx) => {
+          const cy = UH * (r + 0.5);
+          p.rect(mid + dx - 2.15, cy - 0.36, 4.3, 0.72, '#3a3d43', { r: 0.36 });
+          p.rect(mid + dx - 1.95, cy - 0.2, 3.9, 0.28, '#050506', { r: 0.14 });
+        });
+      } else if (spec.vents === 'perf') {
+        for (let j = 0, y0 = 0.42; y0 < h - 0.38; j++, y0 += 0.22) {
+          for (let x = mid - 8.2 + (j % 2) * 0.13; x < mid + 8.2; x += 0.27) p.circle(x, y0, 0.085, '#050506');
+        }
+      } else if (spec.vents) p.vents(x0 + 0.8, h * 0.22, x1 - x0 - 1.6, h * 0.56, { col: '#4c5058' });
+      if (spec.brush) {
+        const bx = (w - 13.8) / 2;
+        p.rect(bx, h / 2 - 0.5, 13.8, 1, '#0b0b0d', { r: 0.5, stroke: '#4c5058', sw: 0.05 });
+        for (let x = bx + 0.3; x < bx + 13.5; x += 0.08) p.line(x, h / 2 - 0.42, x, h / 2 + 0.42, p.rnd() < 0.5 ? '#2c2d31' : '#17181a', 0.03);
+      }
+      return;
+    }
+    if (kind === 'shelf') {
+      // open from behind too: the side walls, the floor's back edge, and slides
+      p.rect(x0, 0.02, x1 - x0, h - 0.04, '#0b0b0d');
+      [x0, x1 - 0.22].forEach((x) => p.rect(x, h * 0.45, 0.22, h * 0.55 - 0.08, '#3a3d43'));
+      p.rect(x0, h - 0.26, x1 - x0, 0.18, p.grad(0, h - 0.26, 0, h - 0.08, [[0, '#55595f'], [1, '#1c1d20']]));
+      for (let x = x0 + 1; x < x1 - 1; x += 0.36) p.rect(x, h - 0.32, 0.14, 0.05, 'rgba(170,175,185,0.3)');
+      if (spec.slides) [x0 + 0.22, x1 - 0.72].forEach((x) => p.rect(x, h * 0.35, 0.5, h * 0.3, '#aeb2b8', { r: 0.05 }));
       return;
     }
     // the chassis: folded steel with screws at the corners
@@ -311,11 +341,29 @@
     if (kind === 'drawer') {
       p.rect(x0 + 0.5, 0.3, x1 - x0 - 1, h - 0.6, '#1c1d20', { r: 0.1, stroke: '#4a4d53', sw: 0.04 });
       [x0 + 0.2, x1 - 0.55].forEach((x) => p.rect(x, y - 0.14, 0.35, 0.28, '#aeb2b8'));
+      // cable gland knock-outs in the back of the drawer box
+      [x0 + 3, x1 - 3].forEach((x) => p.circle(x, y, Math.min(0.62, h * 0.2), '#141518', { stroke: '#5c6066', sw: 0.05 }));
+      return;
+    }
+    if (kind === 'lead') {
+      // a socket strip's sockets are all on the front: the back is its lead
+      p.rect(x0, 0.05, x1 - x0, h - 0.1, p.grad(0, 0, 0, h, [[0, '#35373c'], [1, '#1c1d21']]), { r: 0.04 });
+      p.circle(x0 + 1.5, y, 0.34, '#0c0d0e', { stroke: '#7b7f86', sw: 0.08 });
+      p.rect(x0 + 1.38, y, 0.24, h - y - 0.02, '#141416');
+      lug(p, x0 + 3, y);
+      serial(p, x0 + 4, y - 0.28, unit.name);
+      return;
+    }
+    if (kind === 'light' || kind === 'fan') {
+      p.rect(x0, 0.05, x1 - x0, h - 0.1, p.grad(0, 0, 0, h, [[0, '#2f3136'], [1, '#1b1c1f']]), { r: 0.04 });
+      const socket = (x, t) => { p.circle(x, y, 0.24, '#101113', { stroke: '#8f949b', sw: 0.05 }); p.circle(x, y, 0.07, '#c9ccd1'); label(p, t, x, y + 0.45); };
+      socket(x1 - 1.3, 'DC IN');
+      if (kind === 'fan') { socket(x1 - 2.4, 'DC OUT'); socket(x1 - 3.5, 'SENSOR'); p.vents(x0 + 0.8, h * 0.25, 7, h * 0.5, { col: '#4c5058' }); }
       return;
     }
     if (kind === 'outlets') {
       spread(L + 0.2, R - 3.4, spec.n || 8).forEach((x, i) => c13(p, x, y, String(i + 1)));
-      iec(p, R - 2.4, y, 'INPUT 16A', false);
+      iec(p, R - 2.4, y, spec.inlet || 'INPUT 16A', false);
       p.rocker(R - 0.9, y, 0.4, 0.7, '#7c1515');
       return;
     }
@@ -323,6 +371,14 @@
       const n = spec.n, rows = n > 12 ? 2 : 1, per = n / rows;
       for (let r = 0; r < rows; r++) spread(L + 0.1, R - 0.1, per).forEach((x, i) => {
         const yy = rows === 1 ? y : h * (r ? 0.72 : 0.3);
+        if (spec.type === 'rj45') { rj45(p, x, yy, String(i + 1)); return; }
+        if (spec.type === 'nl4') {
+          p.circle(x, yy, 0.48, '#22386a', { stroke: '#8f949b', sw: 0.05 });
+          p.circle(x, yy, 0.24, '#0b0e18');
+          [0, 1, 2, 3].forEach((k) => p.rect(x + Math.cos(k * PI / 2) * 0.33 - 0.05, yy + Math.sin(k * PI / 2) * 0.33 - 0.05, 0.1, 0.1, '#d5b26a'));
+          label(p, String(i + 1), x, yy + 0.66);
+          return;
+        }
         p.circle(x, yy, 0.4, '#9ea2a9');
         p.circle(x, yy, 0.3, '#1b1c1f');
         [[-0.12, -0.08], [0.12, -0.08], [0, 0.13]].forEach(([dx, dy]) => p.rect(x + dx - 0.03, yy + dy - 0.07, 0.06, 0.14, '#d5b26a'));
@@ -363,11 +419,105 @@
       ethercon(p, nx, h * 0.72, 'NET 2');
       return;
     }
+    if (kind === 'wisy16') {
+      // DC inlet, control and Dante ports, D-subs for audio, a fan and the four RF inputs
+      const X = (v) => x0 + (v * (x1 - x0)) / 1800, Y = (v) => ((v - 115) * h) / 188;
+      const sma = (x, yy, t) => {
+        p.circle(x, yy, 0.19, p.radial(x, yy, 0.19, [[0, '#f7e3a6'], [0.7, '#c7a04a'], [1, '#6f5620']]));
+        p.circle(x, yy, 0.09, '#e9e4d8'); p.circle(x, yy, 0.03, '#8a6a2a');
+        label(p, t, x, yy + 0.33);
+      };
+      label(p, 'DC - INPUT', X(150), Y(130), 0.1);
+      p.circle(X(145), Y(192), 0.42, '#23252a', { stroke: '#8a8e96', sw: 0.03 }); p.circle(X(145), Y(192), 0.3, '#0b0c0d');
+      [[-0.11, -0.11], [0.11, -0.11], [-0.11, 0.11], [0.11, 0.11]].forEach(([dx, dy]) => p.circle(X(145) + dx, Y(192) + dy, 0.042, '#d8b45a'));
+      lug(p, X(92), Y(240));
+      p.circle(X(135), Y(268), 0.17, '#9aa0a8'); p.circle(X(135), Y(268), 0.11, '#111214');
+      label(p, 'POE  CONTROL', X(288), Y(127));
+      [[258, 171], [318, 171], [258, 231], [318, 231]].forEach(([a0, b0]) => rj45(p, X(a0), Y(b0), ''));
+      label(p, 'Dante  POE++', X(288), Y(272));
+      p.rect(X(378), Y(208), 0.11, 0.46, '#c9ccd1', { r: 0.05 }); p.rect(X(378) + 0.03, Y(208) + 0.05, 0.05, 0.36, '#111214', { r: 0.02 });
+      label(p, 'USB', X(385), Y(268));
+      db25(p, X(487), Y(153), 'AES59', 0.82);
+      rj45(p, X(450), Y(230), ''); rj45(p, X(530), Y(230), '');
+      label(p, 'DIGITAL AUDIO OUT', X(486), Y(282));
+      sma(X(695), Y(153), 'BT');
+      db25(p, X(695), Y(228), 'RX 1-8', 0.82);
+      db25(p, X(945), Y(228), 'RX 9-16', 0.82);
+      label(p, 'ANALOG AUDIO OUT', X(820), Y(282));
+      p.rect(X(862), Y(130), X(1028) - X(862), Y(176) - Y(130), '#0a0b0c', { r: 0.1 });
+      [843, 1048].forEach((v) => p.screw(X(v), Y(153), 0.09, '#9ea2a9'));
+      label(p, 'GPIO', X(945), Y(188));
+      fan(p, X(1170), Y(192), 0.6);
+      p.rect(X(1290), Y(126), X(1690) - X(1290), Y(204) - Y(126), 'rgba(255,255,255,0.05)', { r: 0.03, stroke: '#14151a', sw: 0.03 });
+      [1303, 1678].forEach((v) => p.screw(X(v), Y(166), 0.07, '#9ea2a9'));
+      sma(X(1293), Y(256), 'B');
+      [1368, 1447, 1540, 1618].forEach((v) => bnc(p, X(v), Y(256), ''));
+      [[1408, '1  2'], [1579, '2  1']].forEach(([v, t]) => label(p, t, X(v), Y(290), 0.075));
+      sma(X(1695), Y(256), 'A');
+      label(p, 'RF OUT', X(1297), Y(220)); label(p, 'RF IN  B', X(1408), Y(218)); label(p, 'A  RF IN', X(1579), Y(218)); label(p, 'RF OUT', X(1695), Y(220));
+      label(p, '12V', X(1494), Y(256), 0.07);
+      return;
+    }
+    if (kind === 'wisyrx' || kind === 'wisytx') {
+      const top = kind === 'wisyrx' ? 74 : 15, high = kind === 'wisyrx' ? 186 : 190;
+      const X = (v) => x0 + (v * (x1 - x0)) / 1800, Y = (v) => ((v - top) * h) / high;
+      const silver = kind === 'wisyrx';
+      // the receiver's back is bare aluminium with black lettering
+      if (silver) p.rect(x0 + 0.3, 0.06, x1 - x0 - 0.6, h - 0.12, p.grad(0, 0, 0, h, [[0, '#d4d6da'], [1, '#aeb1b7']]), { r: 0.04 });
+      const txt = (t, x, yy, size = 0.09) => p.text(t, X(x), Y(yy), size, silver ? '#17181b' : ink, { font: 'cond', max: 1.3 });
+      const rule = (x, y1, y2) => p.line(X(x), Y(y1), X(x), Y(y2), silver ? '#4a4d52' : 'rgba(255,255,255,0.28)', 0.016);
+      // the four-pin DC inlet beside the mains socket
+      const dc4 = (v, yy) => {
+        p.circle(X(v), Y(yy), 0.45, '#c9ccd1', { stroke: '#4a4d52', sw: 0.03 }); p.circle(X(v), Y(yy), 0.34, '#0b0c0d');
+        [[-0.11, -0.11], [0.11, -0.11], [-0.11, 0.11], [0.11, 0.11]].forEach(([dx, dy]) => p.circle(X(v) + dx, Y(yy) + dy, 0.045, '#d8b45a'));
+      };
+      const sma = (v, yy) => {
+        p.circle(X(v), Y(yy), 0.17, p.radial(X(v), Y(yy), 0.17, [[0, '#f7e3a6'], [0.7, '#c7a04a'], [1, '#6f5620']]));
+        p.circle(X(v), Y(yy), 0.07, '#e9e4d8');
+      };
+      if (silver) {
+        txt('~ LINE', 205, 90); txt('90-264V  1.5A MAX', 130, 245, 0.072); iec(p, X(195), Y(148), '', false);
+        txt('DC - INPUT', 360, 90); dc4(360, 155); txt('10-28V  6A MAX', 360, 243, 0.072);
+        bnc(p, X(453), Y(114), ''); bnc(p, X(453), Y(212), ''); txt('WORD CLOCK', 436, 165, 0.064); txt('IN', 494, 90, 0.07); txt('OUT', 498, 243, 0.07);
+        txt('Dante 2  CTRL 2', 592, 88, 0.075); txt('Dante 1  CTRL 1', 592, 243, 0.075);
+        [[562, 129], [625, 129], [562, 190], [625, 190]].forEach(([a0, b0]) => rj45(p, X(a0), Y(b0), ''));
+        txt('AES 3', 718, 85); xlr(p, X(718), Y(152), true, ''); txt('DIGITAL AUDIO', 718, 241, 0.072);
+        [[838, 'AUX OUT'], [945, 'MAIN OUT'], [1145, 'MAIN OUT'], [1255, 'AUX OUT']].forEach(([v, t]) => { txt(t, v, 85, 0.078); xlr(p, X(v), Y(152), true, ''); });
+        jack(p, X(1045), Y(112), ''); jack(p, X(1045), Y(184), ''); txt('14dBu', 1045, 228, 0.072);
+        txt('2', 912, 240, 0.16); txt('1', 1180, 240, 0.16);
+        p.screw(X(1737), Y(106), 0.11);
+        [[1405, 'RF IN+DC'], [1495, 'RF OUT'], [1585, 'RF OUT'], [1675, 'RF IN+DC']].forEach(([v, t]) => { txt(t, v, 176, 0.064); bnc(p, X(v), Y(212), ''); });
+        txt('B', 1450, 243, 0.13); txt('A', 1630, 243, 0.13); txt('DC 12V', 1340, 212, 0.064);
+        [272, 420, 510, 665, 775, 1312].forEach((v) => rule(v, 80, 252));
+      } else {
+        lug(p, X(123), Y(50)); txt('~ LINE', 225, 34); iec(p, X(215), Y(102), '', false); txt('90-264V  1.5A MAX', 270, 178, 0.072);
+        txt('DC - INPUT', 388, 36); dc4(390, 102); txt('10-28Vdc 6A MAX', 388, 188, 0.072); p.circle(X(462), Y(112), 0.17, '#9aa0a8'); p.circle(X(462), Y(112), 0.11, '#111214');
+        txt('NETWORK', 612, 55, 0.08); rj45(p, X(612), Y(124), ''); txt('STATUS  LINK', 612, 172, 0.07);
+        txt('AES / EBU', 783, 34); xlr(p, X(733), Y(102), false, ''); xlr(p, X(833), Y(102), false, '');
+        txt('TX2', 733, 170, 0.08); txt('TX1', 833, 170, 0.08); txt('DIGITAL IN', 783, 193, 0.072);
+        // combination XLR and jack sockets
+        const combo = (v, t) => {
+          xlr(p, X(v), Y(102), false, '');
+          p.circle(X(v), Y(102) + 0.02, 0.12, '#000000', { stroke: '#6c7077', sw: 0.02 });
+          p.rect(X(v) - 0.16, Y(102) - 0.55, 0.32, 0.13, '#e9ebee', { r: 0.04 });
+          txt(t, v, 170, 0.08);
+        };
+        [[932, 'L (I)'], [1032, 'R (II)'], [1268, 'L (I)'], [1370, 'R (II)']].forEach(([v, t]) => combo(v, t));
+        txt('AF TX2', 982, 34); txt('AF TX1', 1320, 34); txt('ANALOG IN', 982, 193, 0.072); txt('ANALOG IN', 1320, 193, 0.072);
+        txt('LOOP OUT', 1151, 34, 0.078); [[1122, 66], [1180, 66], [1122, 134], [1180, 134]].forEach(([a0, b0]) => jack(p, X(a0), Y(b0), ''));
+        txt('TX2  TX1', 1151, 190, 0.072);
+        txt('RF OUT', 1557, 36); txt('LINK', 1557, 118, 0.075);
+        bnc(p, X(1460), Y(156), ''); sma(1525, 156); sma(1590, 156); bnc(p, X(1655), Y(156), '');
+        txt('TX2', 1460, 108, 0.08); txt('TX1', 1655, 108, 0.08);
+        [300, 520, 680, 880, 1082, 1218, 1425].forEach((v) => rule(v, 25, 198));
+      }
+      return;
+    }
     if (kind === 'rx') {
-      bnc(p, L + 0.45, h * 0.3, 'ANT A');
-      bnc(p, L + 1.3, h * 0.3, 'ANT B');
-      bnc(p, L + 0.45, h * 0.72, 'OUT A');
-      bnc(p, L + 1.3, h * 0.72, 'OUT B');
+      bnc(p, L + 0.45, h * 0.3, 'ANT A', -0.38);
+      bnc(p, L + 1.3, h * 0.3, 'ANT B', -0.38);
+      bnc(p, L + 0.45, h * 0.72, 'OUT A', 0.37);
+      bnc(p, L + 1.3, h * 0.72, 'OUT B', 0.37);
       const n = spec.ch || 2, sp = n > 4 ? 0.85 : 1.25;
       spread(L + 2.2, L + 2.2 + n * sp, n).forEach((x, i) => xlr(p, x, y, true, `OUT ${i + 1}`, n > 4));
       const x = L + 2.6 + n * sp;

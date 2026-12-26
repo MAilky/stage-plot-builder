@@ -2070,28 +2070,8 @@
 
   /* ----------------------------------------------------- power & rack parts */
 
+  // the rest of the rack hardware is in parts.js
   const blackPanel = (F, col = '#1a1b1f') => { F.panel(col, { finish: 'matte' }); F.ears([[24, 20], [24, F.H - 20], [1176, 20], [1176, F.H - 20]]); };
-  add('blank-1u', 'Power & rack parts', 'Blank panel 1U', 1, (F) => blackPanel(F), { find: 'blank plate filler' });
-  add('blank-2u', 'Power & rack parts', 'Blank panel 2U', 2, (F) => blackPanel(F), { find: 'blank plate filler' });
-  add('vent-1u', 'Power & rack parts', 'Vent panel 1U', 1, (F) => { blackPanel(F); F.rect(80, 22, 1040, 66, '#0b0b0d', { r: 6 }); for (let i = 0; i < 26; i++) F.rect(96 + i * 39, 32, 22, 46, '#000000', { r: 8 }); }, { find: 'vent cooling slotted panel' });
-  add('vent-2u', 'Power & rack parts', 'Vent panel 2U', 2, (F) => { blackPanel(F); F.rect(70, 24, 1060, F.H - 48, '#0b0b0d', { r: 8 }); F.perf(84, 34, 1032, F.H - 68, '#3a3b41'); }, { find: 'vent cooling perforated panel' });
-  add('drawer-2u', 'Power & rack parts', 'Rack drawer 2U', 2, (F) => {
-    blackPanel(F, '#202126'); F.rect(60, 14, 1080, F.H - 28, '#1a1b1f', { r: 6, stroke: 'rgba(255,255,255,0.16)', sw: 2 });
-    F.rect(420, 60, 360, 40, '#0a0a0c', { r: 18 }); F.rect(440, 62, 320, 14, '#6b6f76', { r: 7 });
-    F.circle(1080, 110, 17, '#c9ccd1', { stroke: '#3a3c40', sw: 3 }); F.line(1080, 100, 1080, 120, '#17181b', 4);
-  }, { find: 'drawer storage lockable' });
-  add('drawer-3u', 'Power & rack parts', 'Rack drawer 3U', 3, (F) => {
-    blackPanel(F, '#202126'); F.rect(60, 14, 1080, F.H - 28, '#1a1b1f', { r: 6, stroke: 'rgba(255,255,255,0.16)', sw: 2 });
-    F.rect(420, 90, 360, 48, '#0a0a0c', { r: 20 }); F.rect(440, 93, 320, 16, '#6b6f76', { r: 8 });
-    F.circle(1080, 166, 19, '#c9ccd1', { stroke: '#3a3c40', sw: 3 }); F.line(1080, 154, 1080, 178, '#17181b', 4);
-  }, { find: 'drawer storage lockable' });
-  add('power-1u', 'Mains distros', 'Power distro 1U', 1, (F) => {
-    blackPanel(F);
-    F.rocker(72, 52, 36, 56, '#c8282c'); label(F, 'MAINS', 72, 94, WHITE, 5);
-    F.rect(150, 26, 130, 56, '#0a0a0c', { r: 4 }); F.text('231 V', 215, 54, 18, '#ff4438', { font: 'mono', bold: true });
-    for (let i = 0; i < 8; i++) { const x = 350 + i * 92; F.rocker(x, 50, 24, 40, '#101114'); F.led(x, 18, '#2fe05a', 4.5); label(F, 'OUT ' + (i + 1), x, 90, FAINT, 5); }
-    label(F, 'POWER DISTRIBUTION', 1100, 96, FAINT, 4.6);
-  }, { find: 'power distribution distro conditioner sequencer pdu' });
   add('power-cond', 'Mains distros', 'Power conditioner 1U', 1, (F) => {
     blackPanel(F, '#17181c');
     F.circle(80, 55, 24, '#0b0b0d', { stroke: '#4a4d52', sw: 3 }); F.led(80, 55, '#3aa0ff', 6); label(F, 'ON/OFF', 80, 94, FAINT, 5);
@@ -2102,27 +2082,6 @@
     F.xlr(880, 55, 24); label(F, 'USB', 960, 94, FAINT, 5); F.rect(940, 44, 42, 22, '#3a3d44', { r: 3 });
     F.text('POWER CONDITIONER', 1090, 55, 6, WHITE, { max: 120 });
   }, { find: 'power conditioner furman surge protector' });
-  const patch = (n, rows) => (F) => {
-    blackPanel(F);
-    const per = n / rows;
-    for (let r = 0; r < rows; r++) for (let i = 0; i < per; i++) {
-      const x = 96 + i * (1008 / (per - 1)), y = rows === 1 ? 58 : 58 + r * 104;
-      F.xlr(x, y, 25, { male: r === 1 }); F.rect(x - 24, y - 52, 48, 11, '#e8e8e2', { r: 2 }); F.text(String(r * per + i + 1), x, y - 46.5, 5.6, '#141518', { bold: true });
-    }
-  };
-  add('patch-xlr-12', 'Power & rack parts', 'XLR patch panel 12 way', 1, patch(12, 1), { find: 'xlr patch panel input connector panel' });
-  add('patch-xlr-24', 'Power & rack parts', 'XLR patch panel 24 way', 2, patch(24, 2), { find: 'xlr patch panel input connector panel stage' });
-  add('net-switch', 'Power & rack parts', 'Network switch 24 port', 1, (F) => {
-    blackPanel(F, '#1d1f25');
-    label(F, 'MANAGED SWITCH', 130, 36, WHITE, 6); label(F, '24 PORT GIGABIT', 130, 52, FAINT, 5);
-    for (let i = 0; i < 24; i++) { const col = Math.floor(i / 2), x = 270 + col * 58 + Math.floor(col / 6) * 14, y = i % 2 ? 76 : 36; F.rect(x, y - 16, 44, 32, '#8c9096', { r: 2 }); F.rect(x + 6, y - 10, 32, 22, '#0d0e11'); F.led(x + 10, y - 20, (i * 7) % 5 ? '#2fe05a' : '#ffc022', 3); }
-    [1110, 1140].forEach((x) => { F.rect(x - 12, 40, 26, 30, '#8c9096', { r: 2 }); F.rect(x - 8, 46, 18, 18, '#0d0e11'); });
-  }, { find: 'network switch ethernet dante gigabit' });
-  add('charger-shelf', 'Power & rack parts', 'Battery charger 8 bay', 2, (F) => {
-    blackPanel(F, '#1c1d21');
-    for (let i = 0; i < 8; i++) { const x = 90 + i * 132; F.rect(x, 24, 112, F.H - 48, '#0c0c0f', { r: 8 }); F.rect(x + 24, 40, 64, F.H - 90, '#35373d', { r: 6 }); F.rect(x + 34, 52, 44, F.H - 126, '#e3e5e8', { r: 3 }); F.led(x + 56, F.H - 36, i % 3 === 2 ? '#ff9420' : '#2fe05a', 6); }
-  }, { find: 'battery charger shelf rechargeable' });
-
 
   /* -------------------------------------------------------------- 500 series */
 

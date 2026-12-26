@@ -38,9 +38,9 @@
     'iem-p10t': [343, P], 'iem-adtq': [343, A], 'iem-srg4': [150, A], spectera: [373, P], pa821b: [170, A], ua845: [200, A], axt600: [360, A],
     // more radio and in-ears
     'rx-slxd4dp': [152, A], 'rx-slxd4': [146, A], 'rx-slxd4qp': [152, P], 'rx-qlxd4': [152, A], 'rx-blx4r': [128, A],
-    'rx-em6000': [373, A], 'rx-em9046': [373, A], 'rx-emdx2': [189, P], 'rx-ewdem': [189, P], 'rx-em2050': [210, A], 'rx-mrk980': [300, A], 'rx-mrk960': [370, P],
+    'rx-em6000': [373, A], 'rx-em9046': [373, A], 'rx-emdx2': [189, P], 'rx-ewdem': [189, P], 'rx-em2050': [210, A], 'rx-mrk980': [350, A], 'rx-mrk16': [352, P], 'rx-mrk960': [370, P],
     'iem-p9t': [166, P], 'iem-p3t': [143, A], 'iem-adtd': [343, A], 'iem-sr2050': [210, A], 'tx-mtk982': [349, P], 'tx-mtk952': [300, A],
-    ua844: [172, P], axt630: [300, A], pa421b: [365, P], ad600: [400, A], sbrc: [300, A], 'chg-l6000': [370, A], ac3200: [240, A], ac41: [168, P], 'asa-ewd': [170, A], mat244: [250, A], spl2216: [351, P], csi16t: [349, P],
+    ua844: [172, P], axt630: [300, A], pa421b: [365, P], ad600: [400, A], sbrc: [300, A], 'chg-l6000': [370, A], ac3200: [240, A], ac41: [168, P], 'asa-ewd': [170, A], mat244: [398, P], spl2216: [351, P], csi16t: [398, P],
     'rx-ulxd4': [152, A], 'rx-emg4': [161, A], asa3000: [200, A], asa1: [200, A],
     // desk I/O racks and stage boxes
     'io-sdrack': [371, P], 'io-d2': [248, P], 'io-drack': [179, P], 'io-sdmini': [350, A], 'io-sdnano': [350, A],
@@ -53,8 +53,9 @@
     'split-2u': [200, A], 'split-6u': [300, A], 'split-12u': [420, A], 'lk-5': [150, A],
     'distro-strip': [90, A], 'distro-13a': [200, A], 'distro-true1': [150, A], 'distro-16a': [300, A], 'distro-32a': [330, A], 'distro-63a': [350, A],
     // rack parts
-    'blank-1u': [2, P], 'blank-2u': [2, P], 'vent-1u': [2, P], 'vent-2u': [2, P], 'drawer-2u': [380, A], 'drawer-3u': [380, A],
-    'power-1u': [110, A], 'power-cond': [230, A], 'patch-xlr-12': [80, A], 'patch-xlr-24': [80, A], 'net-switch': [250, A], 'charger-shelf': [300, A],
+    'blank-1u': [11, P], 'blank-2u': [11, P], 'blank-3u': [11, P], 'vent-1u': [11, P], 'vent-2u': [11, P], 'perf-1u': [11, A], 'perf-2u': [11, A], 'brush-1u': [9, P], 'drawer-2u': [387, P], 'drawer-3u': [387, P],
+    'shelf-1u': [271, P], 'shelf-2u': [368, P], 'shelf-slide-1u': [560, P], 'light-1u': [28, P], 'fan-1u': [220, A], 'patch-rj45-8': [45, A], 'patch-nl4-8': [45, A],
+    'power-1u': [110, A], 'power-cond': [230, A], 'patch-xlr-12': [45, A], 'patch-xlr-24': [45, A], 'net-switch': [250, A], 'charger-shelf': [300, A],
   };
   SP.rackDepths = D;
   SP.rackDepth = (ref) => {

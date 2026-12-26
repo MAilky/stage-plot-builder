@@ -12,21 +12,27 @@
   const U = 44.45; // one rack unit
   const RW = 482.6; // a 19" panel
 
-  // Laminate colours 5 Star offer (the app's own hex matches)
+  // 5 Star's finishes: the ten laminates, plus hexaboard, diamond board and
+  // stucco aluminium ([key, name, colour, texture])
   const COLOURS = [
     ['black', 'Black', '#1b1c1f'],
-    ['navy', 'Navy blue', '#1d2745'],
-    ['royal', 'Royal blue', '#2049a6'],
+    ['hex', 'Black hexaboard', '#27282b', 'hex'],
+    ['diamond', 'Diamond board', '#1f2022', 'diamond'],
+    ['stucco', 'Stucco aluminium', '#a3a8ae', 'stucco'],
+    ['navy', 'Navy blue', '#18294a'],
+    ['royal', 'Royal blue', '#0a64b8'],
     ['midgrey', 'Mid grey', '#787b80'],
-    ['shadow', 'Shadow grey', '#4b4e55'],
-    ['lightgrey', 'Light grey', '#a7aaae'],
-    ['green', 'Green', '#1f6a3c'],
-    ['red', 'Red', '#a5222a'],
-    ['orange', 'Orange', '#d5621d'],
-    ['yellow', 'Yellow', '#dfb21c'],
+    ['shadow', 'Shadow grey', '#66696d'],
+    ['lightgrey', 'Light grey', '#b9bdc0'],
+    ['green', 'Dark green', '#0f4a39'],
+    ['red', 'Red', '#b00f2c'],
+    ['orange', 'Orange', '#ea6412'],
+    ['yellow', 'Yellow', '#f0bb24'],
   ];
   const colourOf = (k) => (COLOURS.find((c) => c[0] === k) || COLOURS[0])[2];
-
+  const texOf = (k) => (COLOURS.find((c) => c[0] === k) || COLOURS[0])[3] || '';
+  // the fill that gives a finish its surface in the drawings
+  const surface = (k) => `url(#rkc${texOf(k) ? 'Tex-' + texOf(k) : 'Lam'})`;
   const styleFor = (cap, style) => (style === 'sleeve' || style === 'shock' ? style : cap <= 6 ? 'sleeve' : 'shock');
 
   function spec(cap, bays, style) {
@@ -87,6 +93,14 @@
       + circle(x, axle, r, '#1f5fb8') + circle(x, axle, r - 4, '#2a73d2') + circle(x, axle, r - 13, '#1f5fb8') + circle(x, axle, 24, '#202226') + circle(x, axle, 9, 'url(#rkcRivet)')
       + (braked ? `<path d="M${x + 24} ${top + 20} L${x + 62} ${top + 34} L${x + 66} ${top + 44} L${x + 56} ${top + 46} L${x + 20} ${top + 30} Z" fill="url(#rkcZinc)" stroke="#6f737a" stroke-width="1"/>` : '');
   }
+  const hexAt = (x, y, r) => `M${x} ${y - r}l${r * 0.866} ${r / 2}v${r}l${-r * 0.866} ${r / 2}l${-r * 0.866} ${-r / 2}v${-r}z`;
+  const stuccoBlobs = () => {
+    let s = '', v = 7;
+    const next = () => (v = (v * 48271) % 2147483647) / 2147483647;
+    for (let i = 0; i < 34; i++) s += `<ellipse cx="${(next() * 26 + 2).toFixed(1)}" cy="${(next() * 26 + 2).toFixed(1)}" rx="${(1 + next() * 1.6).toFixed(1)}" ry="${(0.8 + next()).toFixed(1)}" fill="${next() < 0.5 ? '#fff' : '#000'}" opacity="${(0.12 + next() * 0.2).toFixed(2)}"/>`;
+    return s;
+  };
+
   const DEFS = `<defs>
     <linearGradient id="rkcAluH" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef0f3"/><stop offset="0.35" stop-color="#c3c7ce"/><stop offset="0.55" stop-color="#d9dce1"/><stop offset="1" stop-color="#9ea3ab"/></linearGradient>
     <linearGradient id="rkcAluV" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#eef0f3"/><stop offset="0.35" stop-color="#c3c7ce"/><stop offset="0.55" stop-color="#d9dce1"/><stop offset="1" stop-color="#9ea3ab"/></linearGradient>
@@ -95,6 +109,9 @@
     <radialGradient id="rkcBall" cx="0.35" cy="0.3" r="0.75"><stop offset="0" stop-color="#ffffff"/><stop offset="0.3" stop-color="#e3e6ea"/><stop offset="1" stop-color="#868b93"/></radialGradient>
     <radialGradient id="rkcVoid" cx="0.5" cy="0.5" r="0.75"><stop offset="0" stop-color="#17191d"/><stop offset="1" stop-color="#050506"/></radialGradient>
     <pattern id="rkcLam" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="1.8" cy="1.8" r="1.1" fill="#fff" opacity="0.09"/><circle cx="5.3" cy="5.3" r="1.1" fill="#000" opacity="0.28"/></pattern>
+    <pattern id="rkcTex-hex" width="11" height="19.05" patternUnits="userSpaceOnUse"><rect width="11" height="19.05" fill="#151619"/><path d="${hexAt(5.5, 4.76, 5.6)}${hexAt(0, 14.29, 5.6)}${hexAt(11, 14.29, 5.6)}" fill="#313236"/><path d="M1.2 3.1L5.5 0.9L9.8 3.1" fill="none" stroke="#fff" stroke-width="0.8" opacity="0.14"/></pattern>
+    <pattern id="rkcTex-diamond" width="14" height="34" patternUnits="userSpaceOnUse"><path d="M0 0L14 34M14 0L0 34" stroke="#b9bcc2" stroke-width="1.2" opacity="0.32" fill="none"/></pattern>
+    <pattern id="rkcTex-stucco" width="30" height="30" patternUnits="userSpaceOnUse">${stuccoBlobs()}</pattern>
     <pattern id="rkcFoam" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#232427"/><circle cx="1.5" cy="2" r="1.2" fill="#3a3b40"/><circle cx="4.4" cy="4.6" r="1" fill="#141518"/></pattern>
   </defs>`;
 
@@ -117,7 +134,7 @@
       [92, W - 92].forEach((x) => (s += castor(x, TOP + body + 1, true)));
     }
     // the laminated outer shell
-    s += rect(0, TOP, W, body, col, 'rx="10"') + rect(0, TOP, W, body, 'url(#rkcLam)', 'rx="10"');
+    s += rect(0, TOP, W, body, col, 'rx="10"') + rect(0, TOP, W, body, surface(colourKey), 'rx="10"');
     // wooden topper
     if (shock) s += rect(26, 0, W - 52, TOP + 2, '#222225', 'rx="4"') + rect(26, 1, W - 52, 2.5, '#4a4b50') + rivet(52, 7, 3) + rivet(W - 52, 7, 3);
     // the aluminium frame round the door opening
@@ -212,7 +229,7 @@
       if (d > 8) {
         s += rect(railFront, y, d, h, fill, `stroke="${edge}" stroke-width="${lvl === 'ok' ? 1.6 : 3}" ${it.half ? 'fill-opacity="0.72"' : ''}`);
         s += rect(railFront, y + 2, d, 4, '#ffffff', 'opacity="0.08"');
-        for (let v = railFront + d - 70; v < railFront + d - 14 && h > 30; v += 11) s += rect(v, y + h * 0.28, 4, h * 0.44, '#15161a', 'opacity="0.7"');
+        for (let v = railFront + Math.max(14, d - 70); v < railFront + d - 14 && h > 30; v += 11) s += rect(v, y + h * 0.28, 4, h * 0.44, '#15161a', 'opacity="0.7"');
         // the plugs behind it
         if (lvl !== 'bad' && d > 30) s += `<rect x="${n1(railFront + d)}" y="${n1(y + h * 0.2)}" width="${PLUGS}" height="${n1(h * 0.6)}" fill="none" stroke="#6b7078" stroke-width="1" stroke-dasharray="5 4"/>`;
       }
@@ -249,5 +266,5 @@
     return { W, H: Math.max(H, yd + 52), svg: s };
   }
 
-  SP.rackCase = { U, RW, COLOURS, colourOf, styleFor, spec, bayX, fit, endView, sideView, PLUGS };
+  SP.rackCase = { U, RW, COLOURS, colourOf, texOf, styleFor, spec, bayX, fit, endView, sideView, PLUGS };
 })();

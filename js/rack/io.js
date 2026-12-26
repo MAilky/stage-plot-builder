@@ -644,12 +644,6 @@
   };
   const neon = (F, x, y, col, t) => { F.circle(x, y, 13, '#0c0c0e', { stroke: '#8d9197', sw: 2.4 }); F.led(x, y, col, 7); if (t) label(F, t, x, y + 27, WHITE, 6); };
 
-  add('distro-strip', PWR, '13A socket strip 8 way', 1, (F) => {
-    face(F, '#1b1c20');
-    for (let i = 0; i < 8; i++) uk(F, 170 + i * 122, 55, 0.92);
-    neon(F, 88, 45, '#ff6a2a', 'MAINS');
-  }, opt('13a socket strip power bar pdu uk'));
-
   add('distro-13a', PWR, '16A distro, 6 x 13A', 2, (F) => {
     face(F, '#17181c');
     neon(F, 92, 64, '#ff6a2a', 'MAINS');

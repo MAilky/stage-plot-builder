@@ -44,8 +44,51 @@
 
   // the case laminate: a fine square weave pressed into the colour
   const TILE = 0.9; // inches of laminate in one texture tile
+  // hexaboard, diamond board and stucco aluminium, tiling every ~1.5 inches
+  function finish(tex, hex) {
+    return M('lam|' + tex, () => new T.MeshStandardMaterial({
+      map: tex === 'hex' ? canvasTex('lam|hex', 128, 111, (g, w, h) => {
+        g.fillStyle = '#0b0c0e';
+        g.fillRect(0, 0, w, h);
+        for (let row = -1; row <= 4; row++) {
+          for (let col = -1; col <= 4; col++) {
+            const x = col * 32 + (row & 1 ? 16 : 0), y = row * 27.75 + 13.9;
+            const path = (r, dy) => {
+              g.beginPath();
+              for (let k = 0; k < 6; k++) { const a = (k * PI) / 3 - PI / 2; g[k ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r, y + dy + Math.sin(a) * r); }
+              g.closePath();
+            };
+            path(16.2, 0); g.fillStyle = '#585b62'; g.fill();
+            path(13, 1.4); g.fillStyle = '#393b41'; g.fill();
+          }
+        }
+      }, [0.6, 0.69]) : tex === 'diamond' ? canvasTex('lam|diamond', 64, 128, (g, w, h) => {
+        g.fillStyle = hex;
+        g.fillRect(0, 0, w, h);
+        g.strokeStyle = 'rgba(190,194,202,0.36)';
+        g.lineWidth = 4;
+        g.beginPath();
+        [-w, 0, w].forEach((dx) => { g.moveTo(dx, 0); g.lineTo(dx + w, h); g.moveTo(dx + w, 0); g.lineTo(dx, h); });
+        g.stroke();
+      }, [0.75, 0.38]) : canvasTex('lam|stucco', 128, 128, (g, w, h) => {
+        g.fillStyle = hex;
+        g.fillRect(0, 0, w, h);
+        const r = rng(23);
+        for (let i = 0; i < 520; i++) {
+          g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.18)';
+          g.beginPath();
+          g.ellipse(r() * w, r() * h, 1.5 + r() * 3.2, 1 + r() * 2, r() * PI, 0, PI * 2);
+          g.fill();
+        }
+      }, [0.3, 0.3]),
+      roughness: tex === 'stucco' ? 0.4 : 0.5,
+      metalness: tex === 'stucco' ? 0.6 : 0.12,
+    }));
+  }
   function laminate(colour) {
     const hex = SP().rackCase ? SP().rackCase.colourOf(colour) : '#1b1c1f';
+    const tex = SP().rackCase ? SP().rackCase.texOf(colour) : '';
+    if (tex) return finish(tex, hex);
     return M('lam|' + hex, () => new T.MeshStandardMaterial({
       map: canvasTex('lam|' + hex, 64, 64, (g) => {
         g.fillStyle = hex;
@@ -590,7 +633,7 @@
           g.add(it);
         }));
         // label dishes on the sides, clear of the handles
-        const dw = Math.min(mm(235), d - 8), dh = mm(186), ly = y1 - mm(100) - dh / 2;
+        const dw = Math.min(mm(sleeve ? 190 : 235), d - 8), dh = mm(186), ly = y1 - mm(100) - dh / 2;
         if (dw > 5 && ly - dh / 2 > hy + 2.4) {
           [-1, 1].forEach((sx) => {
             const it = labelDish(dw, dh, o.label || `${cap}U`, o.label ? `${cap}U` : '');
@@ -600,6 +643,22 @@
           });
         }
       }
+      // sleeve racks: the lids close on the sides with butterfly catches
+      if (sleeve && body > mm(110)) {
+        const seam = d / 2 - mm(92);
+        const tall = body > mm(330);
+        const scale = Math.min(1, (body - mm(12)) / (tall ? 13.5 : 6.2));
+        [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => {
+          box(g, 0.14, body - ply * 2, mm(26), EXTR(), sx * (w / 2 + 0.02), y0 + body / 2, sz * seam);
+          (tall ? [y1 - mm(96), y0 + mm(96)] : [y0 + body / 2]).forEach((yy) => {
+            const it = latch();
+            it.position.set(sx * (w / 2 + 0.05), yy, sz * seam);
+            it.rotation.y = (sx * PI) / 2;
+            it.scale.setScalar(scale);
+            g.add(it);
+          });
+        }));
+      }
       // and one on the top, read from the front
       const tw = Math.min(mm(266), w - 6), td = Math.min(mm(200), d - 8);
       if (tw > 5 && td > 4) {
@@ -608,10 +667,12 @@
         it.rotation.x = -PI / 2;
         g.add(it);
       }
-      const plate = idPlate();
-      plate.position.set(w / 2 + 0.06, y0 + mm(60) + 1.1, -(d / 2 - mm(95)));
-      plate.rotation.y = PI / 2;
-      g.add(plate);
+      if (!sleeve || body > mm(260)) {
+        const plate = idPlate();
+        plate.position.set(w / 2 + 0.06, sleeve ? y0 + mm(45) : y0 + mm(60) + 1.1, sleeve ? 0 : -(d / 2 - mm(95)));
+        plate.rotation.y = PI / 2;
+        g.add(plate);
+      }
       rivets(g, riv);
       if (cast) {
         const x = w / 2 - mm(93), z = d / 2 - mm(100);
