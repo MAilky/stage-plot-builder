@@ -55,10 +55,10 @@
   }
 
   const LIST = [];
-  const GROUPS = ['Preamps & channel strips', 'Compressors & gates', 'Equalisers', 'Reverb & effects', 'System processors', 'Amplifiers', 'Radio & in-ears', 'Desk I/O racks', 'XLR splits & multipin', 'Mains distros', '500 series', 'Power & rack parts'];
+  const GROUPS = ['Preamps & channel strips', 'Interfaces & converters', 'Compressors & gates', 'Equalisers', 'Reverb & effects', 'System processors', 'Amplifiers', 'Radio & in-ears', 'Desk I/O racks', 'XLR splits & multipin', 'Mains distros', 'UPS & battery backup', '500 series', 'Power & rack parts'];
   // faceIO: its connectors are on the face, the side it shows on its rails.
   // rev: the maker lets the rack ears move to the other end.
-  const add = (id, group, name, u, draw, o = {}) => LIST.push({ id, group, name, u, half: !!o.half, find: o.find || '', faceIO: !!o.faceIO, rev: !!o.rev, draw: (p) => draw(frame(p, o.ref || 1200), p) });
+  const add = (id, group, name, u, draw, o = {}) => LIST.push({ id, group, name, u, half: !!o.half, find: o.find || '', faceIO: !!o.faceIO, rev: !!o.rev, rear: o.rear || null, draw: (p) => draw(frame(p, o.ref || 1200), p) });
 
   const WHITE = '#eef0ee';
   const FAINT = 'rgba(232,234,232,0.72)';

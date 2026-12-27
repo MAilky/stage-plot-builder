@@ -153,6 +153,220 @@
     label(p, t, x, y - r - 0.14);
   }
 
+  // more sockets, for the backs laid out part by part (see `layout`)
+  // a mains inlet in its flange, with the two screws beside it
+  function iecFlange(p, x, y) {
+    p.rect(x - 0.98, y - 0.36, 1.96, 0.72, '#b9bcc2', { r: 0.36 });
+    p.rect(x - 0.62, y - 0.5, 1.24, 1.0, '#c6c9cf', { r: 0.16, stroke: '#6b6f76', sw: 0.02 });
+    p.rect(x - 0.48, y - 0.34, 0.96, 0.68, '#0b0b0c', { r: 0.14 });
+    [[-0.19, 0.04], [0.19, 0.04], [0, -0.13]].forEach(([dx, dy]) => p.rect(x + dx - 0.035, y + dy - 0.09, 0.07, 0.18, '#d5d8de'));
+    [-0.82, 0.82].forEach((dx) => p.screw(x + dx, y, 0.09, '#c9ccd1'));
+  }
+  function combo(p, x, y) {
+    p.circle(x, y, 0.5, '#0c0d0f', { stroke: '#41444a', sw: 0.04 });
+    p.circle(x, y, 0.36, '#17181b');
+    p.circle(x, y, 0.13, '#050506', { stroke: '#666a71', sw: 0.025 });
+    [[-0.22, -0.08], [0.22, -0.08], [0, 0.24]].forEach(([dx, dy]) => p.circle(x + dx, y + dy, 0.045, '#050506', { stroke: '#6b6f76', sw: 0.012 }));
+    p.screw(x - 0.4, y - 0.42, 0.05);
+    p.screw(x + 0.4, y + 0.42, 0.05);
+  }
+  function nut(p, x, y, r = 0.3) {
+    const c = p.c;
+    c.beginPath();
+    for (let k = 0; k < 6; k++) { const a = (k * PI) / 3 + PI / 6; c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+    c.closePath();
+    c.fillStyle = '#121316'; c.fill();
+    p.circle(x, y, r * 0.72, '#24262a', { stroke: '#4a4d53', sw: 0.02 });
+    p.circle(x, y, r * 0.4, '#040405');
+  }
+  function rca(p, x, y, col = '#e9e7e2') {
+    p.circle(x, y, 0.24, '#8e9298');
+    p.circle(x, y, 0.18, col);
+    p.circle(x, y, 0.08, '#0a0a0b');
+  }
+  function toslink(p, x, y, col = '#141518') {
+    p.rect(x - 0.3, y - 0.34, 0.6, 0.68, '#2a2c30', { r: 0.06, stroke: '#505359', sw: 0.02 });
+    p.rect(x - 0.19, y - 0.22, 0.38, 0.44, col, { r: 0.03 });
+    p.rect(x - 0.09, y - 0.1, 0.18, 0.2, '#050506');
+  }
+  function sfp(p, x, y) {
+    p.rect(x - 0.34, y - 0.26, 0.68, 0.52, '#b9bdc3', { r: 0.03 });
+    p.rect(x - 0.27, y - 0.19, 0.54, 0.38, '#0a0b0c');
+  }
+  function mini(p, x, y, w = 1.0) {
+    p.rect(x - w / 2, y - 0.14, w, 0.28, '#b9bdc3', { r: 0.1 });
+    p.rect(x - w / 2 + 0.16, y - 0.07, w - 0.32, 0.14, '#141518', { r: 0.05 });
+    [-1, 1].forEach((k) => p.circle(x + k * (w / 2 + 0.07), y, 0.06, '#9ea2a9', { stroke: '#41444a', sw: 0.015 }));
+  }
+  function db9(p, x, y) {
+    p.rect(x - 0.6, y - 0.24, 1.2, 0.48, '#c9ccd2', { r: 0.12 });
+    p.rect(x - 0.36, y - 0.13, 0.72, 0.26, '#15171b', { r: 0.08 });
+    for (let i = 0; i < 5; i++) p.circle(x - 0.24 + i * 0.12, y - 0.045, 0.022, '#c9a54a');
+    for (let i = 0; i < 4; i++) p.circle(x - 0.18 + i * 0.12, y + 0.05, 0.022, '#c9a54a');
+    [-0.76, 0.76].forEach((dx) => p.circle(x + dx, y, 0.09, '#9aa0a8', { stroke: '#41454b', sw: 0.02 }));
+  }
+  function usbc(p, x, y) {
+    p.rect(x - 0.22, y - 0.09, 0.44, 0.18, '#c9ccd1', { r: 0.09 });
+    p.rect(x - 0.16, y - 0.045, 0.32, 0.09, '#111214', { r: 0.045 });
+  }
+  function usbb(p, x, y) {
+    p.rect(x - 0.24, y - 0.24, 0.48, 0.48, '#c9ccd1', { r: 0.03 });
+    p.rect(x - 0.16, y - 0.14, 0.32, 0.28, '#111214', { r: 0.05 });
+  }
+  function usba(p, x, y, up) {
+    const w = up ? 0.26 : 0.6, h = up ? 0.62 : 0.26;
+    p.rect(x - w / 2, y - h / 2, w, h, '#c9ccd1', { r: 0.03 });
+    p.rect(x - w / 2 + 0.05, y - h / 2 + 0.05, w - 0.1, h - 0.1, '#111214');
+    p.rect(x - w / 2 + (up ? 0.09 : 0.08), y - h / 2 + (up ? 0.1 : 0.09), up ? 0.05 : w - 0.18, up ? h - 0.2 : 0.05, '#2f62c0');
+  }
+  // the white stickers: a serial number with its bar code, or a warning
+  function sticker(p, x, y, w, h, warn) {
+    p.rect(x, y, w, h, '#e6e6e0', { r: 0.02 });
+    if (warn) {
+      const tri = (cx) => { const c = p.c; c.beginPath(); c.moveTo(cx, y + h * 0.12); c.lineTo(cx + h * 0.4, y + h * 0.88); c.lineTo(cx - h * 0.4, y + h * 0.88); c.closePath(); c.fillStyle = '#17181b'; c.fill(); };
+      tri(x + h * 0.5); tri(x + w - h * 0.5);
+      p.text('CAUTION', x + w / 2, y + h * 0.3, h * 0.2, '#17181b', { font: 'cond', max: w - h * 2 });
+      for (let k = 0; k < 2; k++) p.rect(x + h, y + h * (0.56 + k * 0.2), w - h * 2, h * 0.07, '#55585e');
+      return;
+    }
+    const tall = h > w;
+    for (let i = 0, t = 0.08; t < (tall ? h : w) - 0.12; i++) {
+      const bw = 0.015 + ((i * 7) % 3) * 0.012;
+      if (tall) p.rect(x + w * 0.2, y + t, w * 0.6, bw, '#17181b');
+      else p.rect(x + t, y + h * 0.2, bw, h * 0.6, '#17181b');
+      t += bw + 0.022;
+    }
+  }
+  /*
+   * A back laid out part by part from a photo. x runs 0..1200 across the
+   * chassis and y runs 0..src down it, both as the photo shows them from
+   * behind. Each part is [type, x, y, ...].
+   */
+  // a patch of honeycomb vent holes
+  function hexVents(p, x, y, w, h, r = 0.11) {
+    const c = p.c, sx = r * 1.85, sy = r * 1.65;
+    c.fillStyle = '#0b0c0d';
+    for (let j = 0, yy = y + r; yy <= y + h - r * 0.6; j++, yy += sy) {
+      for (let xx = x + r + (j % 2) * sx / 2; xx <= x + w - r * 0.6; xx += sx) {
+        c.beginPath();
+        for (let k = 0; k < 6; k++) { const a = (Math.PI / 3) * k; c.lineTo(xx + Math.cos(a) * r * 0.86, yy + Math.sin(a) * r * 0.86); }
+        c.closePath(); c.fill();
+      }
+    }
+  }
+  // the same part turned a quarter turn about its middle
+  const quarter = (p, x, y, draw) => { const c = p.c; c.save(); c.translate(x, y); c.rotate(Math.PI / 2); draw(); c.restore(); };
+
+  // mains outlets and inlets as on UPS backs: C13 (set upright), C19, C20
+  function c13(p, x, y, col = '#141518') {
+    p.rect(x - 0.38, y - 0.53, 0.76, 1.06, '#2a2b2f', { r: 0.08, stroke: '#08080a', sw: 0.03 });
+    const c = p.c;
+    c.beginPath();
+    [[-0.28, -0.45], [0.13, -0.45], [0.29, -0.29], [0.29, 0.29], [0.13, 0.45], [-0.28, 0.45]].forEach(([dx, dy], i) => (i ? c.lineTo(x + dx, y + dy) : c.moveTo(x + dx, y + dy)));
+    c.closePath(); c.fillStyle = col; c.fill(); c.strokeStyle = '#000000'; c.lineWidth = 0.025; c.stroke();
+    [[-0.08, -0.22], [0.08, 0], [-0.08, 0.22]].forEach(([dx, dy]) => p.rect(x + dx - 0.11, y + dy - 0.035, 0.22, 0.07, '#050506', { r: 0.015 }));
+  }
+  function c19(p, x, y) {
+    p.rect(x - 0.62, y - 0.52, 1.24, 1.04, '#2a2b2f', { r: 0.1, stroke: '#08080a', sw: 0.03 });
+    p.rect(x - 0.48, y - 0.39, 0.96, 0.78, '#141518', { r: 0.06 });
+    p.rect(x - 0.2, y - 0.24, 0.4, 0.09, '#050506');
+    [-0.3, 0.21].forEach((dx) => p.rect(x + dx, y + 0.01, 0.09, 0.26, '#050506'));
+  }
+  function c20(p, x, y) {
+    p.rect(x - 0.84, y - 0.64, 1.68, 1.28, '#b9bdc2', { r: 0.18, stroke: '#6b6f75', sw: 0.03 });
+    p.rect(x - 0.6, y - 0.47, 1.2, 0.94, '#0d0d0e', { r: 0.08 });
+    p.rect(x - 0.2, y - 0.25, 0.4, 0.09, '#c9ccd1');
+    [-0.33, 0.24].forEach((dx) => p.rect(x + dx, y + 0.01, 0.09, 0.27, '#c9ccd1'));
+    [-0.73, 0.73].forEach((dx) => p.screw(x + dx, y, 0.06, '#8b9096'));
+  }
+  // a push-to-reset overload button
+  function breaker(p, x, y) {
+    p.circle(x, y, 0.36, p.radial(x, y, 0.36, [[0, '#777b81'], [1, '#3a3d43']]));
+    p.circle(x, y, 0.21, '#17181b');
+    p.circle(x - 0.06, y - 0.06, 0.06, 'rgba(255,255,255,0.22)');
+  }
+
+  function layout(p, spec, x0, x1, h) {
+    const kx = (x1 - x0) / 1200, ky = h / spec.src;
+    const X = (v) => x0 + v * kx, Y = (v) => v * ky;
+    const INK = spec.ink || ink;
+    // a bare galvanised back rather than the usual dark one
+    const steel = () => p.grad(0, 0, 0, h, [[0, '#dadde0'], [0.5, '#c3c7cb'], [1, '#aeb2b7']]);
+    // a painted back, such as the claret units
+    if (spec.col) {
+      p.rect(x0, 0.04, x1 - x0, h - 0.08, p.grad(0, 0, 0, h, [[0, '#c0303a'], [0.12, spec.col], [1, '#6f0c15']]), { r: 0.05 });
+      [x0 + 0.18, x1 - 0.18].forEach((x) => [0.22, h - 0.22].forEach((sy) => p.screw(x, sy, 0.09, '#b9bcc0')));
+    }
+    if (spec.metal && !spec.body) {
+      p.rect(x0, 0.04, x1 - x0, h - 0.08, steel(), { r: 0.05 });
+      [x0 + 0.18, x1 - 0.18].forEach((x) => [0.22, h - 0.22].forEach((sy) => p.screw(x, sy, 0.08, '#8b9096')));
+    }
+    // a box narrower than the rack: dark space either side of it
+    if (spec.body) {
+      p.rect(x0, 0.04, x1 - x0, h - 0.08, '#0c0d0f', { r: 0.05 });
+      p.rect(X(spec.body[0]), 0.05, spec.body[1] * kx, h - 0.1, spec.metal ? steel() : p.grad(0, 0, 0, h, [[0, '#4a4d53'], [0.08, '#35373c'], [1, '#222327']]), { r: 0.05, stroke: '#55595f', sw: 0.02 });
+      [spec.body[0] + 12, spec.body[0] + spec.body[1] - 12].forEach((v) => [0.2, h - 0.2].forEach((sy) => p.screw(X(v), sy, 0.07, '#9ea2a9')));
+    }
+    spec.parts.forEach(([type, a, b, c, d, e]) => {
+      const x = X(a), y = Y(b);
+      switch (type) {
+        case 'text': p.text(c, x, y, (d || 5.5) * kx, e || INK, { font: 'cond', max: 6 }); break;
+        case 'vtext': p.text(c, x, y, (d || 5.5) * kx, e || INK, { font: 'cond', max: 6, angle: -90 }); break;
+        case 'iec': iecFlange(p, x, y); break;
+        case 'inlet': iec(p, x, y, '', false); break;
+        case 'rocker': p.rocker(x, y, 0.6, 0.72, '#141416'); break;
+        case 'xlrf': xlr(p, x, y, false, ''); break;
+        case 'xlrm': xlr(p, x, y, true, ''); break;
+        case 'combo': combo(p, x, y); break;
+        case 'jack': nut(p, x, y); break;
+        case 'rca': rca(p, x, y, c); break;
+        case 'bnc': bnc(p, x, y, ''); break;
+        case 'rj45': rj45(p, x, y, ''); break;
+        case 'ethercon': ethercon(p, x, y, ''); break;
+        case 'db25': db25(p, x, y, '', c || 0.86); break;
+        case 'db9': db9(p, x, y); break;
+        case 'din': din(p, x, y, ''); break;
+        case 'tos': toslink(p, x, y, c); break;
+        case 'sfp': sfp(p, x, y); break;
+        case 'mini': mini(p, x, y, (c || 68) * kx); break;
+        case 'usbc': usbc(p, x, y); break;
+        case 'usbb': usbb(p, x, y); break;
+        case 'usba': usba(p, x, y, c); break;
+        case 'led': p.led(x, y, c || '#f4c331', 0.06); break;
+        case 'hole': p.circle(x, y, 0.16, '#050506', { stroke: '#6b6f76', sw: 0.04 }); break;
+        case 'screw': p.screw(x, y, 0.09, '#9ea2a9'); break;
+        case 'lug': lug(p, x, y); break;
+        case 'sticker': sticker(p, x, y, c * kx, d * ky, false); break;
+        case 'warn': sticker(p, x, y, c * kx, d * ky, true); break;
+        case 'line': p.line(x, y, X(c), Y(d), spec.ink || 'rgba(225,228,232,0.6)', 0.025); break;
+        case 'box': p.rect(x, y, c * kx, d * ky, null, { r: 0.08, stroke: spec.ink || 'rgba(225,228,232,0.6)', sw: 0.02 }); break;
+        case 'hex': hexVents(p, x, y, c * kx, d * ky); break;
+        case 'c13': c13(p, x, y, c); break;
+        case 'c19': c19(p, x, y); break;
+        case 'c20': c20(p, x, y); break;
+        case 'breaker': breaker(p, x, y); break;
+        case 'dots': for (let yy = y; yy <= y + d * ky; yy += 0.34) for (let xx = x; xx <= x + c * kx; xx += 0.34) p.circle(xx, yy, 0.05, '#2a2c30'); break;
+        case 'gnd': p.screw(x, y, 0.1, '#9ea2a9'); [[0.22, 0.22], [0.27, 0.15], [0.32, 0.08]].forEach(([dy, w]) => p.rect(x - w / 2, y + dy, w, 0.025, INK)); break;
+        case 'db25v': quarter(p, x, y, () => db25(p, 0, 0, '', c || 0.86)); break;
+        case 'db9v': quarter(p, x, y, () => db9(p, 0, 0)); break;
+        case 'usbcv': quarter(p, x, y, () => usbc(p, 0, 0)); break;
+        case 'dc': p.circle(x, y, 0.21, p.radial(x, y, 0.21, [[0, '#f0f1f3'], [0.6, '#a9adb3'], [1, '#55585d']])); p.circle(x, y, 0.12, '#0a0a0b'); p.circle(x, y, 0.035, '#c9ccd1'); break;
+        case 'plate': p.rect(x, y, c * kx, d * ky, e || '#2b2d32', { r: 0.04, stroke: '#55595f', sw: 0.02 }); break;
+        case 'slots': for (let k = 0; k < 3; k++) p.rect(x, y + (d * ky * k) / 3, c * kx, (d * ky) / 6, '#050506', { r: 0.03 }); break;
+        case 'fan': fan(p, x, y, c * kx); break;
+        case 'tbolt': {
+          p.rect(x - 0.34, y - 0.44, 0.68, 0.88, '#e9e9e4', { r: 0.02 });
+          const g = p.c; g.beginPath();
+          [[0.06, -0.36], [-0.14, -0.04], [-0.02, -0.04], [-0.08, 0.2], [0.15, -0.14], [0.03, -0.14]].forEach(([dx, dy]) => g.lineTo(x + dx, y + dy));
+          g.closePath(); g.fillStyle = '#17181b'; g.fill();
+          usbc(p, x, y + 0.29);
+          break;
+        }
+        default: break;
+      }
+    });
+  }
+
   /* -------------------------------------------------------- layouts */
 
   const DEFAULT = { kind: 'io', ch: 2 };
@@ -196,6 +410,7 @@
   };
   const specFor = (unit) => {
     const id = unit.id.split(':')[0];
+    if (unit.rear) return unit.rear;
     if (SPEC[id]) return SPEC[id];
     if (/radio|in-ears/i.test(unit.group)) return { kind: 'rx', ch: 2 };
     if (/amplifiers/i.test(unit.group)) return { kind: 'amp', out: 4 };
@@ -384,6 +599,7 @@
     const L = x0 + 0.4, R = x1 - 0.4;
     const tall = h > 3;
     const row = tall ? h * 0.36 : y, row2 = tall ? h * 0.72 : y;
+    if (kind === 'layout') { layout(p, spec, x0, x1, h); return; }
     if (kind === 'stage') {
       const small = h <= 3.6, line = small ? y : h * 0.18;
       let x = L + 0.5;

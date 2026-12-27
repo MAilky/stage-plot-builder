@@ -42,6 +42,19 @@
     'iem-p9t': [166, P], 'iem-p3t': [143, A], 'iem-adtd': [343, A], 'iem-sr2050': [210, A], 'tx-mtk982': [349, P], 'tx-mtk952': [300, A],
     ua844: [172, P], axt630: [300, A], pa421b: [365, P], ad600: [400, A], sbrc: [300, A], 'chg-l6000': [370, A], ac3200: [240, A], ac41: [168, P], 'asa-ewd': [170, A], mat244: [398, P], spl2216: [351, P], csi16t: [398, P],
     'rx-ulxd4': [152, A], 'rx-emg4': [161, A], asa3000: [200, A], asa1: [200, A],
+    // Focusrite
+    'rn-mp8r': [394, P], 'rn-a16r': [352, P], 'rn-d16r': [308, A], 'rn-d64r': [308, P], 'rn-hd32r': [308, A],
+    red8line: [343, P], red4pre: [340, P], red8pre: [340, P], red1: [260, A], red2: [260, A], red3: [260, A], red7: [260, A], red8: [260, A], red16line: [340, P], clarett8: [291, P], 'clarett-octo': [286, P], scar18i20: [260, P],
+    'scar-octopre': [260, A], 'scar-octopre-dyn': [260, A], isa430: [250, P], 'isa-two': [325, P], isa428: [325, P], isa828: [325, P], isac8x: [293, P],
+    // Midas
+    'xl4-2': [220, A], xl42: [250, P],
+    // DirectOut
+    andiamo: [254, P], 'andiamo-dante': [254, P], ace: [210, P], 'brk-an16i': [65, P], 'prodigy-mc': [254, P], 'prodigy-mp': [254, P], 'prodigy-mx': [254, P],
+    // Digital Audio Denmark
+    ax32: [350, P], ax64: [345, P], 'ax-center': [320, P], core256: [231, P], penta720: [350, P], penta721s: [320, P],
+    // rack UPS units
+    smt750: [409, P], smt1500: [457, P], smt3000: [683, P], 'smt1500-1u': [665, P], srt3000: [611, P], srt5k: [711, P],
+    'eaton-5p1550': [554, P], 'eaton-5px3000': [647, P], 'eaton-9px1500': [450, P], 'eaton-9px3000': [605, P], 'eaton-9px6000': [684, P],
     // desk I/O racks and stage boxes
     'io-sdrack': [371, P], 'io-d2': [248, P], 'io-mq': [253, P], 'io-dq': [253, P], 'io-drack': [179, P], 'io-sdmini': [350, A], 'io-sdnano': [350, A],
     'io-dm0': [355, P], 'io-dm32': [313, P], 'io-dm48': [313, P], 'io-dm64': [313, P], 'io-cdm32': [309, P], 'io-cdm48': [309, P], 'io-cdm64': [309, P],

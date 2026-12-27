@@ -93,7 +93,7 @@
         c.fillStyle = col;
         if (o.spacing && 'letterSpacing' in c) c.letterSpacing = `${o.spacing * ppi}px`;
         const max = o.max ? o.max * ppi : undefined;
-        c.fillText(str, x * ppi, y * ppi, max);
+        if (o.angle) { c.translate(x * ppi, y * ppi); c.rotate((o.angle * Math.PI) / 180); c.fillText(str, 0, 0, max); } else c.fillText(str, x * ppi, y * ppi, max);
         c.restore();
       },
 
