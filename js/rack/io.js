@@ -196,7 +196,244 @@
     lines.forEach((s, i) => F.text(s, x + w / 2, y + ((i + 0.5) * h) / lines.length, size, WHITE, { max: w - 6 }));
   };
 
-  add('io-sdrack', IO, 'SD-Rack I/O (56 in, 56 out)', 10, (F) => {
+  /* ------------------------------------------------------ option cards */
+
+  // What can go in a slot of the SD-range racks, following the maker's card
+  // list and slot rules. 8 channels each way; Aviom takes two slots.
+  const CARDS = {
+    m: { name: 'Mic/line in (8)', short: 'mic/line in', label: 'SD ADC I/P', ins: 8, dir: 'in' },
+    p: { name: '32-bit mic pre (8 in)', short: '32-bit mic pre', label: 'SD MIC PREAMP', ins: 8, dir: 'in', blue: true },
+    d: { name: 'Line out (8)', short: 'line out', label: 'SD DAC O/P', outs: 8, dir: 'out' },
+    q: { name: '32-bit line out (8)', short: '32-bit line out', label: 'SD 32 BIT DAC', outs: 8, dir: 'out', blue: true },
+    ai: { name: 'AES in, XLR (8)', short: 'AES in', label: 'SD AES I', ins: 8, dir: 'in' },
+    ao: { name: 'AES out, XLR (8)', short: 'AES out', label: 'SD AES O', outs: 8, dir: 'out' },
+    ax: { name: 'AES in/out, XLR (8+8)', short: 'AES I/O', label: 'SD AES I/O', ins: 8, outs: 8, dir: 'io' },
+    as: { name: 'AES in/out with rate converters (8+8)', short: 'AES I/O with SRC', label: 'SD AES I/O', ins: 8, outs: 8, dir: 'io' },
+    ab: { name: 'AES in/out, BNC (8+8)', short: 'AES I/O BNC', label: 'SD AES I/O', ins: 8, outs: 8, dir: 'io' },
+    a4: { name: 'AES42 digital mic in (8)', short: 'AES42 mic in', label: 'SD AES 42 I/P', ins: 8, dir: 'in' },
+    dn: { name: 'Dante in/out (8+8)', short: 'Dante I/O', label: 'SD DANTE-8', ins: 8, outs: 8, dir: 'io' },
+    ad: { name: 'ADAT in/out (8+8)', short: 'ADAT I/O', label: 'SD ADAT', ins: 8, outs: 8, dir: 'io' },
+    hd: { name: 'HD-SDI in/out (8+8)', short: 'HD-SDI I/O', label: 'SD EM/DE-EM', ins: 8, outs: 8, dir: 'io' },
+    av: { name: 'Aviom out (16, two slots)', short: 'Aviom out', label: 'SD AVIOM', outs: 16, dir: 'out', wide: 2 },
+    '-': { name: 'Empty (blanking plate)', short: 'blank', dir: 'none' },
+  };
+
+  // an RJ45 in its square metal housing, and a Toslink socket
+  const netJack = (F, x, y, s = 1) => {
+    F.rect(x - 17 * s, y - 19 * s, 34 * s, 38 * s, '#c7cad0', { r: 3 * s, stroke: '#55585e', sw: 1 });
+    F.rect(x - 12 * s, y - 12 * s, 24 * s, 22 * s, '#060607');
+    F.rect(x - 8 * s, y + 3 * s, 16 * s, 5 * s, '#c9a54a');
+  };
+  const toslink = (F, x, y, open) => {
+    F.rect(x - 13, y - 13, 26, 26, '#08080a', { r: 3, stroke: '#5c6066', sw: 1.2 });
+    F.rect(x - 7, y - 7, 14, 14, open ? '#b9bdc3' : '#1d1e22', { r: 2 });
+    pan(F, x + 24, y, 4);
+  };
+
+  // One card in its slot, drawn along the slot: down it in the SD-Rack and D2,
+  // across it in the MiNi, Nano and D-Rack (their cards lie on their sides).
+  // o: vert, r (XLR radius), pos (where the eight connectors sit, along the card)
+  const paintCard = (F, code, x, y, w, h, o = {}) => {
+    const C = CARDS[code] || CARDS['-'];
+    const v = o.vert !== false;
+    const L = v ? h : w, T = v ? w : h;
+    const r = o.r || Math.min(26, T * 0.32);
+    const at = (s, t = 0) => (v ? [x + w / 2 + t, y + s] : [x + s, y + h / 2 + t]);
+    const s0 = v ? 0.12 : 0.14, step = v ? 0.102 : 0.099;
+    const P = (i) => (o.pos ? o.pos[0] + i * (o.pos[1] - o.pos[0]) : L * (s0 + i * step));
+    card(F, x, y, w, h, C.blue ? '#2f3192' : code === '-' ? '#17181c' : '#1a1b1f');
+    F.line(x + 1.5, y + 1.6, x + w - 1.5, y + 1.6, 'rgba(255,255,255,0.18)', 1.2);
+    const kr = Math.min(17, T * (v ? 0.22 : 0.19));
+    knurl(F, ...at(Math.max(16, kr + 1)), kr);
+    knurl(F, ...at(L - Math.max(18, kr + 3)), kr);
+    if (code === '-') {
+      if (v) F.line(x + 8, y + 46, x + 8, y + h - 46, 'rgba(0,0,0,0.55)', 3);
+      return;
+    }
+    const text = (s, str, t = 0, size = 6.6, max) => { const [a, b] = at(s, t); F.text(str, a, b, size, WHITE, max ? { max } : undefined); };
+    const along = (s, str, size = 5.8, t = 0) => { const [a, b] = at(s, t); vtext(F, str, a, b, size, WHITE); };
+    // the model name at both ends
+    const head = o.head || (v ? L * 0.056 : L * 0.066);
+    if (v) {
+      if (C.blue) { text(head, '32', -18, 16); text(head + 4, 'bit', 6, 8); } else { text(head - 4, C.label, 0, 6.4, T - 6); text(head + 8, 'MODULE', 0, 6.4, T - 6); }
+      const [a, b] = at(head + 18); F.line(a - T / 2 + 6, b, a + T / 2 - 6, b, 'rgba(238,240,238,0.7)', 1.2);
+      text(L * 0.93, C.label, 0, 6.2, T - 6); text(L * 0.945, 'MODULE', 0, 6, T - 6);
+    } else {
+      along(head - 6, C.label, 5.6); along(head + 6, code === 'p' ? '32 bit MODULE' : 'MODULE', 5.6);
+    }
+    const number = (i, n) => (v ? text(P(i) - 16, String(n), -T / 2 + 9, 9.5) : text(P(i) - r - 2, String(n), T * 0.36, 8));
+    const divider = (i) => {
+      if (v) { const [a, b] = at(P(i) + (P(1) - P(0)) / 2); F.line(a - T / 2 + 6, b, a + T / 2 - 6, b, 'rgba(238,240,238,0.6)', 1.1); } else { const [a] = at(P(i) + (P(1) - P(0)) / 2); F.line(a, y + 6, a, y + h - 6, 'rgba(238,240,238,0.5)', 1); }
+    };
+    const xlrAt = (i, female) => {
+      const [a, b] = at(P(i), v ? 3 : 0);
+      (female ? jackF : jackM)(F, a, b, r, v && female);
+      if (female && !v) F.rect(a - r - 14, b - 12, 9, 24, '#d6d9de', { r: 3 });
+    };
+    const bncAt2 = (i) => { const [a, b] = at(P(i), v ? 3 : 0); bncAt(F, a, b, Math.min(19, r * 0.8)); };
+    const gtSplit = () => {
+      if (v) {
+        F.led(...at(L * 0.872, 0), '#ff3b30', 3.6); text(L * 0.872, 'GT', -18, 5.4);
+        F.led(...at(L * 0.891, 0), '#b8e02f', 3.6); text(L * 0.891, 'SPLIT', 18, 5.4, 34);
+      } else {
+        const [a] = at(L * 0.93);
+        F.led(a, y + h * 0.6, '#ff3b30', 3); F.led(a, y + h * 0.8, '#2fe05a', 3); along(L * 0.947, 'SPLIT', 4.6, T * 0.12);
+      }
+    };
+    if (code === 'm' || code === 'p' || code === 'd' || code === 'q') {
+      const fem = code === 'm' || code === 'p';
+      for (let i = 0; i < 8; i++) {
+        xlrAt(i, fem);
+        number(i, i + 1);
+        if (i < 7) divider(i);
+        if (!fem) continue;
+        if (v) {
+          F.led(...at(P(i) + 27, -T / 2 + 14), '#ffd21f', 3.4); text(P(i) + 26, '48', -T / 2 + 7, 4.4);
+          F.led(...at(P(i) + 37, -T / 2 + 14), '#2fe05a', 3.4);
+        } else F.led(...at(P(i) + r + 8, T * 0.22), '#ffd21f', 2.8);
+      }
+      if (fem) { if (v) text(L * 0.89, 'SIGNAL', 0, 5.4); else along(L * 0.93, 'SIGNAL', 4.8); } else gtSplit();
+    } else if (code === 'ai' || code === 'ao' || code === 'a4') {
+      const fem = code !== 'ao';
+      [0, 1, 2, 3].forEach((j) => {
+        const i = code === 'ao' ? 2 * j + 1 : 2 * j, t = code === 'ao' ? 2 * j : 2 * j + 1;
+        xlrAt(i, fem);
+        if (v) {
+          text(P(i) - r - 4, fem ? 'IN' : 'OUT', T * 0.3, 7.6);
+          if (code === 'a4') { text(P(t) - 13, `${2 * j + 1} & ${2 * j + 2}`, 0, 7); text(P(t), 'STEREO', 0, 7); text(P(t) + 13, `${2 * j + 1} MONO`, 0, 7); } else text(P(t), `${2 * j + 1}-${2 * j + 2}`, -T * 0.26, 8.4);
+          if (j < 3) divider(Math.max(i, t));
+        } else {
+          text(P(i) - r - 8, `${2 * j + 1}-${2 * j + 2}`, T * 0.36, 6.6);
+          text(P(t), code === 'a4' ? 'STEREO' : fem ? 'IN' : 'OUT', 0, 7);
+        }
+      });
+      if (code === 'ao') gtSplit();
+      else if (v) text(L * 0.89, code === 'a4' ? 'SPLIT' : '', 0, 5.4);
+    } else if (code === 'ax' || code === 'as' || code === 'ab') {
+      for (let i = 0; i < 8; i++) {
+        const isIn = i % 2 === 0;
+        if (code === 'ab') bncAt2(i); else xlrAt(i, isIn);
+        if (v) text(P(i) - r - 3, isIn ? 'IN' : 'OUT', T * 0.3, 7.4);
+        else text(P(i) - r - 6, isIn ? 'IN' : 'OUT', -T * 0.38, 5.4);
+        if (isIn) { if (v) text(P(i) + (P(1) - P(0)) / 2, `${i + 1}-${i + 2}`, -T * 0.28, 7.6); else text(P(i) + (P(1) - P(0)) / 2, `${i + 1}-${i + 2}`, T * 0.38, 6.4); } else if (i < 7) divider(i);
+      }
+      gtSplit();
+    } else if (code === 'dn') {
+      const port2 = (i, name) => {
+        text(P(i) - 34, name, 0, 7.4, T - 4);
+        F.led(...at(P(i) - 27, v ? -T * 0.25 : -T * 0.3), '#2fe05a', 3); text(P(i) - 27, 'LINK/ACT', v ? T * 0.1 : 0, 4.2, T * 0.6);
+        if (v) { F.led(...at(P(i) - 18, -T * 0.25), '#ff9f2e', 3); text(P(i) - 18, 'GIGABIT', T * 0.1, 4.2, T * 0.6); }
+        netJack(F, ...at(P(i) + (v ? 6 : 0), 0), v ? 1 : 0.9);
+      };
+      if (v) { [0.6, 1.9].forEach((i) => { pan(F, ...at(P(i), -T * 0.2), 5); pan(F, ...at(P(i), T * 0.2), 5); }); port2(3.6, 'PRIMARY'); port2(5.0, 'SECONDARY'); text(P(6.1), 'SYNC OUT', 0, 6.4, T - 4); bncAt(F, ...at(P(6.7), 0), 16); } else {
+        [2.2, 3.8].forEach((i, n) => { text(P(i) - 44, n ? 'SEC' : 'PRI', 0, 6.4); F.led(...at(P(i) - 44, T * 0.22), '#2fe05a', 3); netJack(F, ...at(P(i), 0), 0.9); });
+        text(P(5.2), 'SYNC OUT', -T * 0.34, 5.4); bncAt(F, ...at(P(5.2), T * 0.08), 15);
+      }
+    } else if (code === 'ad') {
+      [0.8, 1.9, 3.1].forEach((i) => pan(F, ...at(P(i), v ? T * 0.2 : -T * 0.3), 5));
+      text(P(5.2) - 24, 'OUT', v ? -T * 0.12 : -T * 0.3, 7); toslink(F, ...at(P(5.2), v ? -6 : 0), true);
+      text(P(6.4) - 24, 'IN', v ? -T * 0.16 : -T * 0.3, 7); toslink(F, ...at(P(6.4), v ? -6 : 0), false);
+      F.led(...at(v ? L * 0.87 : P(7.2), v ? -T * 0.22 : 0), '#ff3b30', 3.4); text(v ? L * 0.87 : P(7.2) + 26, 'RX ERR', v ? 8 : 0, 5.2);
+    } else if (code === 'hd') {
+      [['RX LOC', '#2fe05a'], ['HD', '#ffffff'], ['SD', '#ffd21f']].forEach(([t, c], n) => {
+        if (v) { F.led(...at(P(1.4) + n * 17, -T * 0.2), c, 3); text(P(1.4) + n * 17, t, T * 0.14, 5.2, 34); return; }
+        F.led(...at(P(1.3), (n - 1) * T * 0.24), c, 3); text(P(1.3) + 28, t, (n - 1) * T * 0.24, 5.4, 44);
+      });
+      [['OUT 2', 3.6], ['OUT 1', 4.5], ['IN', 5.4], ['THRU', 6.3]].forEach(([t, i]) => { text(P(i) - 24, t, v ? 0 : -T * 0.02, 6, T - 4); bncAt(F, ...at(P(i) + (v ? 2 : 0), v ? 0 : T * 0.1), v ? 16 : 15); });
+      if (v) { text(P(7.1) - 26, 'WORD', 0, 5.6); text(P(7.1) - 17, 'CLK OUT', 0, 5.6); bncAt(F, ...at(P(7.1) + 8, 0), 15); }
+    } else if (code === 'av') {
+      text(P(2.4), 'OUT 1-16', 0, v ? 9 : 8, T - 6);
+      netJack(F, ...at(P(3.6), 0), 1.1);
+      text(P(4.5), 'A-NET', 0, 6.4);
+      [5.4, 5.8].forEach((i) => F.led(...at(P(i), 0), '#2fe05a', 3.4));
+      [0.6, 6.6].forEach((i) => { pan(F, ...at(P(i), -T * 0.3), 5); pan(F, ...at(P(i), T * 0.3), 5); });
+    }
+  };
+
+  // One rack's card slots and settings. spec: title (name without counts),
+  // tail (after the counts), kinds (per slot: in, out, any or exp), def, base
+  // fixed channels, opts, draw(cards, opts) -> panel painter, rects (where
+  // each slot is on the panel, in its pixels).
+  const ALLOW = {
+    in: ['m', 'p', 'ai', 'ax', 'as', 'ab', 'a4', 'dn', 'ad', 'hd', '-'],
+    out: ['d', 'q', 'ao', 'av', '-'],
+    any: ['m', 'p', 'd', 'q', 'ai', 'ao', 'ax', 'as', 'ab', 'a4', 'dn', 'ad', 'hd', 'av', '-'],
+    exp: ['d', 'ao', 'av', '-'],
+  };
+  const cardRack = (spec) => {
+    const n = spec.kinds.length;
+    const defList = spec.def ? spec.def.split('.') : [];
+    const table = spec.cards || CARDS, allow = spec.allow || ALLOW;
+    // whether an I/O card opposite takes this output slot (SD-Rack)
+    const taken = (cards, i) => !!spec.pairs && i >= n / 2 && (table[cards[i - n / 2]] || {}).dir === 'io';
+    // two free slots side by side for a double card (spec.narrow: the D-Rack
+    // takes it in its one slot)
+    const roomFor = (cards, i) => !!spec.narrow || (i + 1 < n && spec.kinds[i + 1] === spec.kinds[i] && !taken(cards, i) && !taken(cards, i + 1));
+    const fix = (cards) => {
+      const out = defList.map((d, i) => (cards[i] === undefined ? d : cards[i]));
+      for (let i = 0; i < n; i++) {
+        const c = out[i];
+        if (c === '+') { if (!(i && out[i - 1] === 'av')) out[i] = '-'; continue; }
+        if (!allow[spec.kinds[i]].includes(c) || taken(out, i)) out[i] = '-';
+        else if (c === 'av' && !spec.narrow) { if (roomFor(out, i)) out[i + 1] = '+'; else out[i] = '-'; }
+      }
+      return out;
+    };
+    const optsOf = (o) => Object.fromEntries((spec.opts || []).map((q) => [q.key, q.choices.some(([v]) => v === o[q.key]) ? o[q.key] : q.choices[0][0]]));
+    const parse = (ref) => {
+      const s = String(ref).split('~')[1] || '';
+      const [list, ...rest] = s.split(';');
+      const o = Object.fromEntries(rest.map((kv) => kv.split('=')));
+      return { cards: fix(list ? list.split('.') : []), opts: optsOf(o) };
+    };
+    const refOf = (cards, opts) => {
+      const c = fix(cards).join('.'), o = optsOf(opts || {});
+      const extra = (spec.opts || []).filter((q) => o[q.key] !== q.choices[0][0]).map((q) => `;${q.key}=${o[q.key]}`).join('');
+      return c === spec.def && !extra ? spec.id : `${spec.id}~${c}${extra}`;
+    };
+    const count = (cards, opts) => {
+      let ins = spec.ins || 0, outs = spec.outs || 0;
+      cards.forEach((c) => { const C = table[c]; if (C) { ins += C.ins || 0; outs += C.outs || 0; } });
+      return spec.count ? spec.count(cards, opts, ins, outs) : { ins, outs };
+    };
+    // the DiGiCo racks name their channel count; a desk engine keeps its name
+    const title = (cards, opts) => {
+      if (spec.fixedName) return base.name;
+      const k = count(cards, opts);
+      return `${spec.title} (${k.ins} in, ${k.outs} out${spec.tail || ''})`;
+    };
+    // "1–7 32-bit mic pre · 8–12 line out · 13–14 AES out"
+    const summary = (cards, opts) => {
+      const runs = [];
+      cards.forEach((c, i) => {
+        if (c === '+') { if (runs.length) runs[runs.length - 1].to = i; return; }
+        const last = runs[runs.length - 1];
+        if (last && last.c === c && c !== 'av') last.to = i;
+        else runs.push({ c, from: i, to: i });
+      });
+      const at = spec.slotLabel || ((i) => i + 1);
+      const parts = runs.filter((u) => !(spec.skipBlank && u.c === '-')).map((u) => `${u.from === u.to ? at(u.from) : `${at(u.from)}–${at(u.to)}`}: ${table[u.c].short}`);
+      if (spec.slotWord && parts.length) parts[0] = `${spec.slotWord} ${parts[0]}`;
+      if (!parts.length && cards.length) parts.push(spec.emptyText || 'all empty');
+      (spec.opts || []).forEach((q) => { const v = opts[q.key]; if (v !== q.choices[0][0]) parts.push(q.choices.find(([k]) => k === v)[1]); });
+      return parts.join(' · ');
+    };
+    const cache = new Map();
+    const unit = (ref) => {
+      let u = cache.get(ref);
+      if (!u) {
+        const base = SP.rackUnits.byId(spec.id), { cards, opts } = parse(ref);
+        u = { ...base, id: ref, name: title(cards, opts), cards: summary(cards, opts), draw: (p) => spec.draw(cards, opts)(SP.rackUnits.frame(p, 1200)) };
+        cache.set(ref, u);
+      }
+      return u;
+    };
+    const base = SP.rackUnits.byId(spec.id);
+    base.config = { id: spec.id, title: spec.title, kinds: spec.kinds, groups: spec.groups, opts: spec.opts || [], rects: spec.rects, allow, cardsList: table, slotLabel: spec.slotLabel, fixedName: !!spec.fixedName, fix, parse, refOf, count, taken, roomFor, unit };
+    base.cards = summary(defList, optsOf({}));
+  };
+
+  const sdRack = (cards) => (F) => {
     face(F, '#17181b');
     F.rect(44, 4, 1112, F.H - 8, null, { stroke: '#41444b', sw: 3, r: 4 });
     // the two power supplies, each with its mesh, mains switch and carry bar
@@ -256,56 +493,21 @@
       F.text(t, x, 272, 6.5, '#111214');
     });
     F.text('SD-Rack Madi POD', 601, 307, 13, WHITE);
-    // fourteen cards: seven blue mic preamps, five DAC outs and two AES
-    for (let i = 0; i < 14; i++) {
-      const x = 48 + i * 78.65, cx = x + 39;
-      const kind = i < 7 ? 'in' : i < 12 ? 'out' : 'aes';
-      card(F, x + 1, 334, 76.6, 752, kind === 'in' ? '#2f3192' : kind === 'out' ? '#1a1b1f' : '#202126');
-      F.line(x + 2, 336, x + 2, 1084, 'rgba(255,255,255,0.16)', 1.2);
-      knurl(F, cx, 350, 17); knurl(F, cx, 1062, 17);
-      const rule = (y) => F.line(x + 6, y, x + 72, y, 'rgba(238,240,238,0.7)', 1.2);
-      if (kind === 'in') {
-        F.text('32', x + 20, 383, 17, WHITE); F.text('bit', x + 43, 388, 8, WHITE);
-        rule(398);
-        for (let n = 0; n < 8; n++) {
-          const y = 424 + n * 76.7;
-          jackF(F, cx + 3, y, 26);
-          F.text(String(n + 1), x + 9, y - 16, 9.5, WHITE);
-          F.led(x + 14, y + 27, '#ffd21f', 3.4); F.text('48', x + 8, y + 26, 4.6, WHITE, { align: 'right' });
-          F.led(x + 14, y + 38, '#2fe05a', 3.4);
-          if (n < 7) rule(y + 40);
-        }
-        F.text('SIGNAL', x + 40, 1004, 5.4, WHITE);
-        rule(1015);
-        F.text('SD MIC PREAMP', cx, 1025, 6, WHITE, { max: 70 }); F.text('MODULE', cx, 1037, 6, WHITE);
-      } else if (kind === 'out') {
-        F.text('SD DAC O/P', cx, 376, 6.6, WHITE, { max: 70 }); F.text('MODULE', cx, 387, 6.6, WHITE);
-        rule(397);
-        for (let n = 0; n < 8; n++) {
-          const y = 424 + n * 76.7;
-          jackM(F, cx + 3, y, 25);
-          F.text(String(n + 1), x + 10, y - 18, 9.5, WHITE);
-          if (n < 7) rule(y + 39);
-        }
-        F.led(x + 33, 989, '#ff3b30', 3.6); F.text('GT', x + 18, 989, 5.4, WHITE);
-        F.led(x + 33, 1003, '#b8e02f', 3.6); F.text('SPLIT', x + 52, 1003, 5.4, WHITE);
-        F.text('SD DAC O/P', cx, 1022, 6.6, WHITE, { max: 70 }); F.text('MODULE', cx, 1034, 6.6, WHITE);
-      } else {
-        F.text('SD AES O', cx, 376, 6.6, WHITE); F.text('MODULE', cx, 387, 6.6, WHITE);
-        rule(397);
-        [498, 653, 808, 963].forEach((y, j) => {
-          F.text(`${j * 2 + 1}-${j * 2 + 2}`, x + 18, y - 40, 8.4, WHITE);
-          F.text('OUT', x + 57, y - 34, 8.4, WHITE);
-          jackM(F, cx, y, 25);
-          if (j < 3) rule(y + 62);
-        });
-        F.led(x + 14, 991, '#ff3b30', 3.6); F.led(x + 14, 1005, '#2fe05a', 3.6);
-        F.text('SD AES O', cx, 1022, 6.6, WHITE); F.text('MODULE', cx, 1034, 6.6, WHITE);
-      }
-    }
-  }, onFace('digico sd rack stage rack io optocore madi'));
+    // fourteen slots: inputs on the left, outputs on the right
+    cards.forEach((c, i) => {
+      if (c === '+') return;
+      paintCard(F, c, 49 + i * 78.65, 334, c === 'av' ? 155.25 : 76.6, 752, { r: 26 });
+    });
+  };
+  const SD_DEF = 'p.p.p.p.p.p.p.d.d.d.d.d.ao.ao';
+  add('io-sdrack', IO, 'SD-Rack I/O (56 in, 56 out)', 10, sdRack(SD_DEF.split('.')), onFace('digico sd rack stage rack io optocore madi'));
+  cardRack({
+    id: 'io-sdrack', title: 'SD-Rack I/O', kinds: [...Array(7).fill('in'), ...Array(7).fill('out')], pairs: true, def: SD_DEF,
+    groups: [['Input slots 1–7 (inputs or in/out cards)', 0, 7], ['Output slots 8–14', 7, 14]],
+    rects: (i) => [49 + i * 78.65, 334, 76.6, 752], draw: (cards) => sdRack(cards),
+  });
 
-  add('io-d2', IO, 'D2-Rack I/O (48 in, 16 out)', 9, (F) => {
+  const d2Rack = (cards, opts) => (F) => {
     face(F, '#121316');
     F.rect(44, 4, 1112, F.H - 8, null, { stroke: '#383b41', sw: 2.6, r: 4 });
     // slanted vent slots along the top and bottom
@@ -324,7 +526,7 @@
     F.text('SYSTEM SETTINGS', 139, 195, 6.6, WHITE);
     // MADI main and aux, each with a blanked third hole
     [[268, 'MADI MAIN'], [382, 'MADI AUX.']].forEach(([y, t]) => {
-      bncAt(F, 93, y, 20); bncAt(F, 137, y, 20);
+      if (opts.link === 'rj') { ethercon(F, 93, y, 18); ethercon(F, 137, y, 18); } else { bncAt(F, 93, y, 20); bncAt(F, 137, y, 20); }
       F.circle(106, y + 54, 27, '#0b0c0e', { stroke: '#2e3036', sw: 2 });
       F.text('IN', 167, y - 30, 6.4, WHITE); F.text('OUT', 193, y - 30, 6.4, WHITE);
       [167, 193].forEach((x) => F.circle(x, y - 12, 7, null, { stroke: WHITE, sw: 1.2 }));
@@ -348,7 +550,10 @@
     [287, 374, 462, 551, 641, 730].forEach((x, c) => {
       ys.forEach((y, r) => {
         if (c >= 3 && r % 2 === 0) F.rect(x - 38, y - 36, 76, ys[r + 1] - y + 72, null, { stroke: WHITE, sw: 1.6, r: 12 });
-        F.text(String(c * 8 + r + 1), x - 24, y - 27, 11, WHITE);
+        const n = c * 8 + r + 1, aes = c >= 3 && opts.in === '24a';
+        // an AES XLR carries two channels, so every other hole is blanked
+        if (aes && r % 2) { pan(F, x + 4, y + 4, 7); return; }
+        F.text(aes ? `${n}-${n + 1}` : String(n), x - 24, y - 27, aes ? 8.6 : 11, WHITE);
         jackF(F, x + 4, y + 4, 23);
       });
       F.line(x, 885, x, 874, WHITE, 2);
@@ -360,18 +565,23 @@
     }));
     F.line(820, 885, 908, 885, WHITE, 2);
     F.text('MIC/LINE 1-24', 374, 903, 8.4, WHITE);
-    F.text('I/P 25-48', 641, 903, 8.4, WHITE);
+    F.text(opts.in === '24a' ? 'AES I/P 25-48' : 'I/P 25-48', 641, 903, 8.4, WHITE);
     F.text('LINE OUT 1-16', 864, 903, 8.4, WHITE);
     F.text('DO NOT RESTRICT AIRFLOW', 596, 924, 8, WHITE);
-    // the two spare card slots
-    [954, 1056].forEach((x) => {
-      F.rect(x, 46, 94, 934, '#17181c', { r: 3, stroke: 'rgba(255,255,255,0.16)', sw: 1.4 });
-      F.line(x + 8, 92, x + 8, 934, 'rgba(0,0,0,0.6)', 3);
-      knurl(F, x + 52, 66, 17); knurl(F, x + 44, 956, 17);
+    // the two output card slots
+    cards.forEach((c, i) => {
+      if (c === '+') return;
+      paintCard(F, c, 954 + i * 102, 46, c === 'av' ? 196 : 94, 934, { r: 23, pos: [112, 204] });
     });
-  }, onFace('digico d2 rack stage rack io'));
+  };
+  add('io-d2', IO, 'D2-Rack I/O (48 in, 16 out)', 9, d2Rack(['-', '-'], {}), onFace('digico d2 rack stage rack io'));
+  cardRack({
+    id: 'io-d2', title: 'D2-Rack I/O', kinds: ['exp', 'exp'], def: '-.-', ins: 48, outs: 16, groups: [['Output card slots', 0, 2]],
+    opts: [{ key: 'in', label: 'Inputs', choices: [['', '48 mic inputs'], ['24a', '24 mic + 24 AES inputs']] }, { key: 'link', label: 'MADI ports', choices: [['', 'MADI on BNC'], ['rj', 'MADI on Cat5']] }],
+    rects: (i) => [954 + i * 102, 46, 94, 934], draw: (cards, opts) => d2Rack(cards, opts),
+  });
 
-  add('io-drack', IO, 'D-Rack I/O (32 in, 16 out)', 7, (F) => {
+  const dRack = (cards, opts) => (F) => {
     face(F, '#0d0e11');
     // the upper box stands proud of the lower shelf
     F.rect(96, 8, 1008, 520, '#1b1c21', { r: 8, stroke: 'rgba(255,255,255,0.14)', sw: 1.6 });
@@ -396,16 +606,46 @@
       F.circle(a, ly, 3, WHITE); F.circle(b, ly, 3, WHITE);
       F.text(name, mid, ly, 8.4, WHITE);
     };
-    for (let k = 0; k < 4; k++) bank(96 + k * 112, k * 8 + 1, true, `MIC LINE IN ${k * 8 + 1}-${k * 8 + 8}`);
-    bank(596, 1, false, 'LINE OUT 1-8');
-    // the fitted plate of extra outputs
+    for (let k = 0; k < (opts.in === '8a' ? 3 : 4); k++) bank(96 + k * 112, k * 8 + 1, true, `MIC LINE IN ${k * 8 + 1}-${k * 8 + 8}`);
+    // the last eight inputs can be four AES XLRs instead
+    if (opts.in === '8a') {
+      xs.forEach((x, i) => {
+        if (i % 2) { pan(F, x, 432, 8); return; }
+        jackF(F, x, 432, 27);
+        F.text(`${25 + i}-${26 + i}`, x + 50, 446, 11, WHITE);
+      });
+      F.line(xs[0] - 6, 476, 560, 476, WHITE, 1.4); F.line(700, 476, xs[7] + 46, 476, WHITE, 1.4); F.text('AES IN 25-32', 630, 476, 8.4, WHITE);
+    }
+    const av = cards[0] === 'av';
+    if (!av) bank(596, 1, false, 'LINE OUT 1-8');
+    else {
+      // the Aviom card takes the place of the standard outputs
+      card(F, 164, 560, 940, 82, '#1b1c21');
+      [173, 1094].forEach((x) => { pan(F, x, 572, 6); pan(F, x, 630, 6); });
+      F.text('STANDARD OUTPUTS REPLACED BY THE AVIOM CARD', 634, 601, 8, FAINT);
+    }
+    // the output card slot
     F.rect(164, 662, 940, 96, '#1b1c21', { r: 4, stroke: 'rgba(255,255,255,0.12)', sw: 1.4 });
     [173, 1094].forEach((x) => { pan(F, x, 672, 6); pan(F, x, 748, 6); });
-    bank(696, 9, false, 'LINE OUT 9-16');
+    if (cards[0] === 'd') bank(696, 9, false, 'LINE OUT 9-16');
+    else if (cards[0] === 'ao') {
+      [1, 3, 5, 7].forEach((i, j) => { jackM(F, xs[i], 696, 27); F.text(`AES ${j * 2 + 9}-${j * 2 + 10}`, xs[i] - 64, 710, 9, WHITE); });
+      F.text('AES OUT 9-16', 634, 740, 8.4, WHITE);
+    } else if (av) {
+      netJack(F, 600, 708, 1.3);
+      F.text('AVIOM OUT 1-16', 720, 710, 11, WHITE); F.text('A-NET', 540, 710, 8.4, WHITE);
+    }
     [['LINK OK', 604, '#2fe05a'], ['PSU 1', 650, '#ff3b30'], ['PSU 2', 696, '#ff3b30']].forEach(([t, y, c]) => { F.text(t, 112, y, 7.4, WHITE); F.led(154, y, c, 5); });
-  }, onFace('digico d rack stage box io'));
+  };
+  add('io-drack', IO, 'D-Rack I/O (32 in, 16 out)', 7, dRack(['d'], {}), onFace('digico d rack stage box io'));
+  cardRack({
+    id: 'io-drack', title: 'D-Rack I/O', kinds: ['exp'], def: 'd', ins: 32, outs: 8, narrow: true, groups: [['Output card slot', 0, 1]],
+    count: (cards, opts, ins, outs) => ({ ins, outs: cards[0] === 'av' ? 16 : outs }),
+    opts: [{ key: 'in', label: 'Inputs', choices: [['', '32 mic inputs'], ['8a', '24 mic + 8 AES inputs']] }],
+    rects: () => [164, 662, 940, 96], draw: (cards, opts) => dRack(cards, opts),
+  });
 
-  add('io-sdmini', IO, 'SD-MiNi Rack I/O (up to 32 x 32)', 4, (F) => {
+  const miniRack = (cards) => (F) => {
     face(F, '#141519');
     // the MADI pod, turned on its side
     card(F, 58, 12, 340, 418, '#1d1e22');
@@ -428,32 +668,23 @@
     // vent strip and name above the four card slots
     for (let x = 424; x < 900; x += 12.6) F.rect(x, 20, 6, 56, '#030304', { r: 3 });
     F.text('SD-MINI Rack', 1012, 46, 15, WHITE);
-    for (let k = 0; k < 4; k++) {
-      const y = 88 + k * 83, out = k < 2;
-      card(F, 408, y, 740, 80, '#1e1f24');
-      F.line(410, y + 2, 1146, y + 2, 'rgba(255,255,255,0.16)', 1.2);
-      knurl(F, 428, y + 40, 15); knurl(F, 1128, y + 40, 15);
-      vtext(F, out ? 'SD DAC O/P' : 'SD ADC I/P', 457, y + 40, 5.8, WHITE);
-      vtext(F, 'MODULE', 469, y + 40, 5.8, WHITE);
-      for (let n = 0; n < 8; n++) {
-        const x = 522 + n * 72;
-        (out ? jackM : jackF)(F, x, y + 38, 24, false);
-        if (!out) {
-          F.rect(x - 38, y + 27, 9, 24, '#d6d9de', { r: 3 });
-          F.led(x + 31, y + 56, '#ffd21f', 2.8);
-        }
-        F.text(String(n + 1), x - 26, y + 68, 8, WHITE);
-        F.line(x + 36, y + 6, x + 36, y + 74, 'rgba(238,240,238,0.5)', 1);
-      }
-      if (out) { F.led(1095, y + 48, '#ff3b30', 3); F.led(1095, y + 64, '#2fe05a', 3); vtext(F, 'SPLIT', 1108, y + 50, 4.6, WHITE); } else vtext(F, 'SIGNAL', 1100, y + 40, 5, WHITE);
-      F.text(String(out ? 4 - k : 4 - k), 402, y + 14, 7, WHITE);
-    }
+    // four slots lying on their sides, slot 4 at the top
+    for (let i = 0; i < 4; i++) F.text(String(i + 1), 402, 102 + (3 - i) * 83, 7, WHITE);
+    cards.forEach((c, i) => {
+      if (c === '+') return;
+      paintCard(F, c, 408, 88 + (3 - i - (c === 'av' ? 1 : 0)) * 83, 740, c === 'av' ? 163 : 80, { vert: false, r: 24 });
+    });
     for (let i = 0; i < 8; i++) F.rect(476 + i * 72, 423, 52, 9, '#030304', { r: 4 });
     F.text('PSU 1', 1064, 422, 5, WHITE); F.text('PSU 2', 1100, 422, 5, WHITE);
     F.led(1064, 433, '#ff3b30', 3.6); F.led(1100, 433, '#ff3b30', 3.6);
-  }, onFace('digico sd mini rack io'));
+  };
+  add('io-sdmini', IO, 'SD-MiNi Rack I/O (up to 32 x 32)', 4, miniRack(['m', 'm', 'd', 'd']), onFace('digico sd mini rack io'));
+  cardRack({
+    id: 'io-sdmini', title: 'SD-MiNi Rack I/O', kinds: Array(4).fill('any'), def: 'm.m.d.d', groups: [['Card slots (slot 1 at the bottom)', 0, 4]],
+    rects: (i) => [408, 88 + (3 - i) * 83, 740, 80], draw: (cards) => miniRack(cards),
+  });
 
-  add('io-sdnano', IO, 'SD-Nano Rack I/O (8 in, 8 out)', 2, (F) => {
+  const nanoRack = (cards) => (F) => {
     face(F, '#141519');
     // optical pair, their cords, and the set-up keys between them
     optoCon(F, 104, 58, 40); optoCon(F, 330, 58, 40);
@@ -476,29 +707,22 @@
     // the two card slots: eight outs above, eight mic ins below
     F.text('SD-NANO Rack', 966, 18, 15, WHITE);
     F.text('2', 420, 24, 12, WHITE); F.text('1', 420, 207, 12, WHITE);
-    [[36, false], [116, true]].forEach(([y, fem]) => {
-      card(F, 408, y, 742, 80, '#1e1f24');
-      F.line(410, y + 2, 1148, y + 2, 'rgba(255,255,255,0.18)', 1.2);
-      knurl(F, 424, y + 42, 15); knurl(F, 1124, y + 42, 15);
-      vtext(F, fem ? 'SD ADC I/P' : 'SD DAC O/P', 448, y + 40, 5.6, WHITE);
-      vtext(F, 'MODULE', 460, y + 40, 5.6, WHITE);
-      for (let n = 0; n < 8; n++) {
-        const x = 505 + n * 75;
-        (fem ? jackF : jackM)(F, x, y + 40, 25, false);
-        if (fem) { F.rect(x - 38, y + 28, 9, 24, '#d6d9de', { r: 3 }); F.led(x + 32, y + 62, '#ffd21f', 2.8); }
-        F.text(String(n + 1), x - 29, y + 68, 8.4, WHITE);
-        F.line(x + 37, y + 4, x + 37, y + 76, 'rgba(238,240,238,0.5)', 1);
-      }
-      if (fem) vtext(F, 'SIGNAL', 1092, y + 40, 4.8, WHITE);
-      else { F.led(1086, y + 48, '#ff3b30', 3); F.led(1086, y + 66, '#2fe05a', 3); vtext(F, 'SPLIT', 1098, y + 50, 4.6, WHITE); }
+    cards.forEach((c, i) => {
+      if (c === '+') return;
+      paintCard(F, c, 408, c === 'av' || i ? 36 : 116, 742, c === 'av' ? 160 : 80, { vert: false, r: 25 });
     });
     for (let i = 0; i < 7; i++) F.rect(466 + i * 82, 201, 62, 10, '#030304', { r: 4 });
     F.text('PSU 1', 1050, 200, 5, WHITE); F.text('PSU 2', 1078, 200, 5, WHITE);
     F.led(1050, 212, '#ff3b30', 3.6); F.led(1078, 212, '#ff3b30', 3.6);
-  }, onFace('digico sd nano rack io'));
+  };
+  add('io-sdnano', IO, 'SD-Nano Rack I/O (8 in, 8 out)', 2, nanoRack(['m', 'd']), onFace('digico sd nano rack io'));
+  cardRack({
+    id: 'io-sdnano', title: 'SD-Nano Rack I/O', kinds: Array(2).fill('any'), def: 'm.d', groups: [['Card slots (slot 1 at the bottom)', 0, 2]],
+    rects: (i) => [408, i ? 36 : 116, 742, 80], draw: (cards) => nanoRack(cards),
+  });
 
   // the 6U MQ (MADI) and DQ (Dante) racks share one panel
-  const qRack = (dante) => (F) => {
+  const qRack = (dante, aes) => (F) => {
     face(F, '#24252a');
     F.rect(44, 4, 1112, F.H - 8, null, { stroke: '#4a4d53', sw: 2.6, r: 4 });
     // set-up panel
@@ -556,7 +780,8 @@
       }
       F.rect(1054, y - 28, 82, 74, null, { stroke: WHITE, sw: 1.6, r: 10 });
       F.text('AES', 1070, y + 39, 6.6, WHITE); F.text(`${k * 2 + 1}-${k * 2 + 2}`, 1120, y + 39, 6.6, WHITE);
-      F.led(1124, y + 26, '#3d8bff', 4);
+      if (aes) F.led(1124, y + 26, '#3d8bff', 4);
+      else F.offled(1124, y + 26, '#3d8bff', 4);
       F.line(80, y + 43, 688, y + 43, WHITE, 1.3); F.line(688, y + 36, 688, y + 50, WHITE, 1.3); F.text('MIC', 62, y + 43, 7, WHITE);
       F.line(712, y + 43, 740, y + 43, WHITE, 1.3); F.line(712, y + 36, 712, y + 50, WHITE, 1.3); F.text('OUTPUT', 772, y + 43, 7, WHITE); F.line(806, y + 43, 1046, y + 43, WHITE, 1.3);
     }
@@ -564,6 +789,12 @@
   };
   add('io-mq', IO, 'MQ-Rack I/O (48 in, 24 out, MADI)', 6, qRack(false), onFace('digico mq rack stage box io madi'));
   add('io-dq', IO, 'DQ-Rack I/O (48 in, 24 out, Dante)', 6, qRack(true), onFace('digico dq rack stage box io dante'));
+  [['io-mq', 'MQ-Rack I/O', ', MADI', false], ['io-dq', 'DQ-Rack I/O', ', Dante', true]].forEach(([id, title, tail, dante]) => cardRack({
+    id, title, tail, kinds: [], def: '', ins: 48, outs: 24, groups: [],
+    count: (cards, opts, ins, outs) => ({ ins, outs: opts.aes === 'aes' ? 28 : outs }),
+    opts: [{ key: 'aes', label: 'Outputs 21–24', choices: [['', 'Analogue outputs'], ['aes', 'AES outputs (8 channels)']] }],
+    draw: (cards, opts) => qRack(dante, opts.aes === 'aes'),
+  }));
 
   /* --------------------------------------------------------- MixRacks */
 
@@ -684,7 +915,211 @@
     [0, 1, 2].forEach((i) => F.circle(x + w - 13, y + 50 + i * 26, 6, null, { stroke: RULE, sw: 1.2 }));
   };
 
-  const dm = (name, rows) => (F) => {
+  /* --------------------------------------- A&H I/O port cards (M-DL) */
+
+  // What fits a dLive MixRack's I/O ports, drawn from the maker's fitting
+  // note drawings. Coordinates are the card's own, 788 x 222.
+  const AH_PORT = {
+    '-': { name: 'Empty (blanking plate)', short: 'blank' },
+    gigaace: { name: 'gigaACE (128 x 128)', short: 'gigaACE' },
+    fibreace: { name: 'fibreACE, copper or optical (128 x 128)', short: 'fibreACE' },
+    dante64: { name: 'Dante 64 x 64', short: 'Dante 64×64' },
+    dante128: { name: 'Dante 128 x 128', short: 'Dante 128×128' },
+    waves: { name: 'Waves V3 SoundGrid (128 x 128)', short: 'Waves V3' },
+    smadi: { name: 'superMADI, BNC and SFP (128 x 128)', short: 'superMADI' },
+    dxlink: { name: 'DX Link, 4 ports for expanders', short: 'DX Link' },
+    aes10o: { name: 'AES3, 10 out', short: 'AES3 10 out', outs: 10 },
+    aes2i8o: { name: 'AES3, 2 in and 8 out', short: 'AES3 2 in 8 out', ins: 2, outs: 8 },
+    aes4i6o: { name: 'AES3, 4 in and 6 out', short: 'AES3 4 in 6 out', ins: 4, outs: 6 },
+    aes6i4o: { name: 'AES3, 6 in and 4 out', short: 'AES3 6 in 4 out', ins: 6, outs: 4 },
+    adapt: { name: 'iLive card adapter, empty', short: 'iLive adapter' },
+    adaptdante: { name: 'iLive adapter with Dante card (64 x 64)', short: 'iLive adapter and Dante' },
+    adaptmadi: { name: 'iLive adapter with MADI card (64 x 64)', short: 'iLive adapter and MADI' },
+    adaptwaves: { name: 'iLive adapter with Waves card (64 x 64)', short: 'iLive adapter and Waves' },
+  };
+  const AH_ALLOW = { port: Object.keys(AH_PORT) };
+
+  const paintPort = (F, code, x, y, w, h) => {
+    const sx = w / 788, sy = h / 222;
+    const X = (u) => x + u * sx, Y = (v) => y + v * sy, R = (r) => r * sx;
+    const rect = (u, v, a, b, col, o = {}) => F.rect(X(u), Y(v), a * sx, b * sy, col, { ...o, r: o.r && o.r * sx, sw: o.sw && o.sw * sx });
+    const poly = (pts, col) => {
+      const c = F.p.c, k = F.k;
+      c.beginPath();
+      pts.forEach(([u, v], i) => (i ? c.lineTo(X(u) * k, Y(v) * k) : c.moveTo(X(u) * k, Y(v) * k)));
+      c.closePath(); c.fillStyle = col; c.fill();
+    };
+    const line = (u1, v1, u2, v2, col, lw = 3) => F.line(X(u1), Y(v1), X(u2), Y(v2), col, lw * sx);
+    // sizes are given large, as on the fitting note drawings, and set at 0.65
+    const text = (str, u, v, size, col = WHITE, max) => F.text(str, X(u), Y(v), size * sx * 0.65, col, max ? { max: max * sx } : undefined);
+    const led = (u, v, col, on = true) => (on ? F.led(X(u), Y(v), col, R(9)) : F.offled(X(u), Y(v), col, R(9)));
+    const eth = (u, v, r = 55) => port(F, X(u), Y(v), R(r));
+    const thumbs = (pts) => pts.forEach(([u, v]) => thumbscrew(F, X(u), Y(v), R(21)));
+    const hex = (pts) => pts.forEach(([u, v]) => { F.circle(X(u), Y(v), R(15), '#9a9ea5', { stroke: '#3a3d42', sw: R(3) }); F.circle(X(u), Y(v), R(6), '#3a3d42'); });
+    const corners = () => { thumbs([[27, 30], [760, 30], [27, 119], [760, 119]]); };
+    const plate = (col) => {
+      rect(0, 0, 788, 222, col, { r: 8, stroke: 'rgba(0,0,0,0.75)', sw: 4 });
+      line(6, 3, 782, 3, 'rgba(255,255,255,0.3)', 2.5);
+    };
+    const nums = (list) => list.forEach(([n, u]) => { F.circle(X(u), Y(72), R(19), '#eef0ee'); text(String(n), u, 73, 24, '#111214'); });
+    const ink = '#111214', silver = '#d8dade', black = '#121316';
+    if (code === '-') { blank(F, x, y, w, h); return; }
+    if (code === 'gigaace') {
+      plate(silver);
+      poly([[0, 129], [130, 116], [265, 110], [394, 108], [523, 110], [658, 116], [788, 129], [788, 214], [780, 222], [8, 222], [0, 214]], black);
+      corners(); hex([[53, 159], [732, 159]]);
+      text('gigaACE', 394, 18, 27, ink); line(218, 16, 343, 16, ink, 2.5); line(445, 16, 570, 16, ink, 2.5);
+      text('A', 181, 37, 23, ink); text('B', 604, 37, 23, ink);
+      [221, 565].forEach((u) => eth(u, 127));
+      [154, 498].forEach((u) => { text('Lnk', u, 156, 16); text('/Act', u, 171, 16); led(u, 188, '#2fe05a'); text('Err', u, 207, 16); });
+      text('OFF', 364, 138, 17); text('ON', 422, 138, 17);
+      rect(368, 150, 48, 22, '#050506', { r: 3, stroke: '#666a71', sw: 2 }); rect(392, 153, 20, 16, '#c9ccd1');
+      text('CONTROL NETWORK BRIDGE', 393, 196, 15, WHITE, 240);
+      return;
+    }
+    if (code === 'fibreace') {
+      plate(silver);
+      rect(2, 2, 784, 105, black, { r: 7 });
+      corners();
+      text('fibreACE', 395, 15, 27); line(235, 14, 342, 14, WHITE, 2.5); line(449, 14, 555, 14, WHITE, 2.5);
+      // the two opticalCON sockets in their square housings, then two copper
+      [139, 645].forEach((u) => {
+        rect(u - 82, 26, 164, 192, '#e6e7e9', { r: 28, stroke: '#4a4d52', sw: 4 });
+        F.circle(X(u), Y(112), R(58), '#c4c7cd', { stroke: '#54585e', sw: R(5) });
+        F.circle(X(u), Y(112), R(46), '#15161a');
+        rect(u - 30, 90, 60, 34, '#060607', { stroke: '#3f4249', sw: 2 });
+        [-18, -6, 6, 18].forEach((d) => F.circle(X(u + d), Y(138), R(5), '#c9a54a'));
+        hex([[u - 54, 50], [u + 54, 174]]);
+      });
+      text('A', 251, 35, 23); text('B', 536, 35, 23);
+      text('OPTICAL', 364, 28, 15); text('ACTIVE', 364, 43, 15); text('CONVERT', 364, 64, 15); text('COPPER', 364, 84, 15); text('ACTIVE', 364, 99, 15);
+      [293, 495].forEach((u) => eth(u, 126));
+      text('ON', 372, 122, 16, ink); rect(393, 128, 22, 46, '#2c2e33', { r: 3 }); [136, 144, 152].forEach((v) => line(396, v, 412, v, '#c9ccd1', 2)); text('OFF', 370, 180, 16, ink);
+      text('CONTROL NETWORK', 396, 196, 14, ink, 170); text('BRIDGE', 396, 210, 14, ink);
+      [37, 747].forEach((u) => { text('Lnk', u, 161, 15, ink); text('/Act', u, 175, 15, ink); led(u, 191, '#2fe05a'); text('Err', u, 208, 15, ink); });
+      return;
+    }
+    if (code === 'dante64' || code === 'dante128') {
+      plate('#c8262e');
+      rect(2, 126, 784, 94, black, { r: 7 });
+      corners(); hex([[54, 158], [732, 158]]);
+      text('DANTE', 391, 27, 34);
+      // control network on its own black patch, then primary and secondary
+      rect(108, 66, 128, 142, black, { r: 24 });
+      eth(171, 126); text('Control Network', 172, 196, 17, WHITE, 120); led(255, 188, '#ffd21f'); text('Lnk/Act', 255, 166, 13);
+      [[393, 'Primary'], [616, 'Secondary']].forEach(([u, t]) => {
+        eth(u, 126); text(t, u, 196, 17);
+        line(u - 46, 165, u - 46, 205, WHITE, 2.5); line(u - 46, 205, u + 46, 205, WHITE, 2.5); line(u + 46, 190, u + 46, 205, WHITE, 2.5);
+        led(u + 82, 188, '#ffd21f'); text('Lnk/Act', u + 82, 166, 13);
+      });
+      rect(483, 38, 58, 81, '#f2f3f5', { r: 7 });
+      text('On', 497, 49, 15, ink); text('Off', 498, 108, 15, ink); rect(489, 60, 18, 38, '#2c2e33', { r: 2 });
+      vtext(F, 'Internal', X(515), Y(78), 7 * sx, ink); vtext(F, 'Bridge', X(532), Y(78), 7 * sx, ink);
+      rect(624, 18, 100, 30, '#f2f3f5', { r: 4 }); text(code === 'dante64' ? '64×64' : '128×128', 674, 34, 19, '#c8262e', 94);
+      rect(15, 188, 30, 22, '#f2f3f5', { r: 3 }); text('V3', 30, 200, 15, ink);
+      return;
+    }
+    if (code === 'waves') {
+      plate('#f2c200');
+      poly([[140, 2], [786, 2], [786, 218], [720, 204], [600, 160], [480, 108], [360, 62], [240, 24]], '#0f1012');
+      corners(); hex([[55, 158], [733, 158]]);
+      text('WAVES', 690, 30, 30);
+      [[173, 1], [394, 2], [616, 3]].forEach(([u, n]) => {
+        eth(u, 126);
+        const col = u > 420 ? WHITE : ink;
+        line(u - 62, 166, u - 62, 204, col, 2.5); line(u - 62, 204, u - 50, 204, col, 2.5); line(u + 58, 204, u + 68, 204, col, 2.5); line(u + 68, 196, u + 68, 204, col, 2.5);
+        text(`SoundGrid ${n}`, u + 4, 204, 17, u > 560 ? WHITE : ink, 100);
+        led(u + 84, 186, '#2fe05a'); text('Lnk/Act', u + 86, 166, 13, u > 420 ? WHITE : ink);
+      });
+      text('3', 758, 190, 50);
+      return;
+    }
+    if (code === 'smadi') {
+      plate(silver);
+      rect(2, 2, 52, 218, black, { r: 7 });
+      vtext(F, 'SUPER', X(15), Y(182), 10 * sx, '#c9ccd1'); vtext(F, 'MADI', X(37), Y(182), 15 * sx, WHITE);
+      corners(); hex([[740, 159]]);
+      [125, 234, 342, 451].forEach((u, i) => {
+        text(`Link ${i + 1}`, u, 17, 20, ink);
+        [67, 155].forEach((v) => bnc(F, X(u), Y(v), R(34)));
+        rect(u - 13, 98, 26, 30, black);
+        [163, 188].forEach((v, j) => text(j ? '/Err' : 'Lnk', u - 48, v - 2, 12, ink));
+        led(u - 48, 205, '#2fe05a');
+      });
+      [[125, 234], [342, 451]].forEach(([a, b]) => { line(a + 32, 17, b - 32, 17, ink, 3); });
+      [44, 131].forEach((v, j) => { F.circle(X(180), Y(v), R(19), black); text(j ? 'In' : 'Out', 180, v + 1, 14); });
+      [[556, 5], [671, 6], [556, 7], [671, 8]].forEach(([u, n], i) => {
+        const top = i < 2, vy = top ? 66 : 162;
+        rect(u - 40, top ? 14 : 190, 80, 24, black, { r: 9 }); text(`Link ${n}`, u, top ? 27 : 203, 15);
+        rect(u - 38, vy - 26, 76, 52, '#2a2c31', { r: 4, stroke: '#8a8e95', sw: 3 });
+        [-18, 18].forEach((d) => rect(u + d - 13, vy - 14, 26, 28, '#060607'));
+        led(u - 52, vy, '#2fe05a', false);
+      });
+      [[537, 572], [652, 687]].forEach(([a, b]) => { text('Out', a, 114, 13, ink); text('In', b, 114, 13, ink); });
+      return;
+    }
+    if (code === 'dxlink') {
+      plate(black);
+      corners(); hex([[47, 157], [740, 157]]);
+      line(104, 25, 290, 25, WHITE, 2.5); line(498, 25, 684, 25, WHITE, 2.5); line(104, 25, 104, 40, WHITE, 2.5); line(684, 25, 684, 40, WHITE, 2.5);
+      rect(290, 6, 208, 34, '#eef0ee', { r: 16 }); text('DX Link', 394, 24, 24, ink);
+      [156, 314, 471, 628].forEach((u) => {
+        eth(u, 126, 52);
+        text('Lnk', u - 59, 167, 14); text('/Act', u - 59, 180, 14); led(u - 42, 188, '#2fe05a'); text('Err', u - 42, 205, 14);
+      });
+      nums([[1, 210], [2, 367], [3, 525], [4, 682]]);
+      [[212, 260], [527, 575]].forEach(([a, b]) => rect(a, 119, b - a, 14, '#eef0ee'));
+      text('1/2 3/4', 672, 191, 13); text('Redundant', 672, 207, 13); led(722, 187, '#2fe05a', false);
+      return;
+    }
+    if (code.startsWith('aes')) {
+      plate(black);
+      corners(); [[46, 156], [741, 156]].forEach(([u, v]) => screw(F, X(u), Y(v), R(14)));
+      const [, i, o] = code === 'aes10o' ? [0, 0, 10] : code.match(/aes(\d)i(\d)o/);
+      const nIn = i / 2, nOut = o / 2;
+      text(nIn ? `AES ${i} In ${o} Out` : `AES ${o} Out`, 150, 18, 24, WHITE, 250);
+      line(nIn ? [127, 259, 395][nIn - 1] + 90 : 150, 41, 520, 41, WHITE, 2); line(700, 41, 720, 41, WHITE, 2);
+      [[538, '96k'], [585, '88.2k'], [631, '48k'], [679, '44.1k']].forEach(([u, t], k) => { led(u, 40, '#2fe05a', k === 0); text(t, u, 61, 13); });
+      [127, 259, 395, 527, 660].forEach((u, k) => {
+        const isIn = k < nIn, n = isIn ? k : k - nIn;
+        (isIn ? socketIn : socketOut)(F, X(u), Y(125), R(52));
+        if (isIn) { text('SRC Bypass', u - 2, 41, 12); led(u + 68, 41, '#ffd21f', false); line(u + 40, 56, u + 40, 74, WHITE, 2.5); }
+        rect(u - 22, 188, 44, 24, isIn ? '#050506' : '#eef0ee', { r: 4, stroke: '#eef0ee', sw: 2 });
+        text(`${n * 2 + 1}/${n * 2 + 2}`, u, 201, 16, isIn ? WHITE : ink);
+        if ((isIn && k < nIn - 1) || (!isIn && k < 4)) line(u + 22, 200, u + 110, 200, WHITE, 2.5);
+      });
+      return;
+    }
+    // the adapter: a plate with a letterbox for an older iLive card
+    plate('#1a1b1e');
+    corners(); hex([[49, 164], [731, 164]]);
+    poly([[138, 95], [227, 15], [566, 15], [653, 95], [653, 176], [138, 176]], '#050506');
+    [[163, 62], [626, 62]].forEach(([u, v]) => { rect(u - 24, v - 22, 48, 44, '#8a8e95'); screw(F, X(u), Y(v), R(9)); });
+    if (code === 'adapt') {
+      rect(134, 10, 521, 166, '#232428', { r: 4, stroke: 'rgba(255,255,255,0.14)', sw: 2 });
+      [[160, 63], [627, 63]].forEach(([u, v]) => screw(F, X(u), Y(v), R(13)));
+      return;
+    }
+    rect(134, 10, 521, 168, code === 'adaptdante' ? '#d8dade' : '#141518', { r: 4, stroke: '#55585e', sw: 2 });
+    if (code === 'adaptdante') rect(136, 113, 517, 63, '#d61f26');
+    [[160, 63], [627, 63]].forEach(([u, v]) => screw(F, X(u), Y(v), R(13)));
+    if (code === 'adaptdante') {
+      text('GigE  Lnk/Act', 237, 66, 14, ink, 100);
+      F.rect(X(196), Y(80), R(83), 66 * sy, '#f2f3f5', { r: R(4) }); F.rect(X(206), Y(94), R(62), 46 * sy, '#101113');
+      [208, 252].forEach((u) => rect(u, 84, 14, 8, '#2fe05a'));
+      [[345, 'Primary'], [510, 'Secondary']].forEach(([u, t]) => { eth(u, 86); text(t, u, 154, 18); led(u + 80, 145, '#ffd21f'); });
+      text('Control Network', 237, 162, 15, WHITE, 110);
+    } else if (code === 'adaptmadi') {
+      text('MADI 1', 248, 34, 18); text('MADI 2', 448, 34, 18); text('AUX', 586, 34, 18);
+      [[206, 'IN'], [290, 'OUT'], [406, 'IN'], [490, 'OUT'], [586, 'I/O']].forEach(([u, t]) => { text(t, u, 60, 14); bnc(F, X(u), Y(110), R(32)); });
+      [206, 406].forEach((u) => { led(u - 14, 160, '#ffd21f'); led(u + 14, 160, '#ff3b30', false); });
+      led(586, 160, '#ffd21f', false);
+    } else {
+      [[240, 1], [394, 2], [548, 3]].forEach(([u, n]) => { eth(u, 98, 50); text(`SoundGrid ${n}`, u, 168, 17); led(u + 62, 150, n === 1 ? '#2fe05a' : '#ff9f2e'); });
+    }
+  };
+
+  const dm = (name, rows, cards = []) => (F) => {
     const H = F.H, r = 25;
     F.panel('#141518', { finish: 'satin' });
     dmSides(F);
@@ -713,7 +1148,7 @@
     for (let i = 0; i < 3; i++) {
       const y = T + 6 + i * 123;
       silk(F, 'I/O Port ' + (i + 1), 288, y - 6, 7);
-      blank(F, 91, y, 394, 108);
+      paintPort(F, cards[i] || '-', 91, y, 394, 108);
     }
     badge(F, name, 646, T + 33, 40);
     ['Reset', 'Network', 'Settings'].forEach((t, i) => silk(F, t, 826, T + 8 + i * 9.5, 5.6));
@@ -725,7 +1160,7 @@
     supply(F, 492, T + 196, 313, 165); supply(F, 807, T + 196, 313, 165);
   };
 
-  const cdm = (name, rows) => (F) => {
+  const cdm = (name, rows, cards = []) => (F) => {
     const H = F.H, r = 26.5;
     F.panel('#151619', { finish: 'satin' });
     // plain ears, flush with the face
@@ -767,7 +1202,7 @@
     silk(F, 'AC MAINS IN', 1079, H - 43, 6); silk(F, '100-240V~ 50/60Hz', 1079, H - 31, 4.8);
     // along the bottom: one card, the network, the desk link, DX, ME and word clock
     silk(F, 'I/O Port 1', 290, H - 138, 7);
-    blank(F, 93, H - 125, 399, 113);
+    paintPort(F, cards[0] || '-', 93, H - 125, 399, 113);
     rj(F, 566, H - 78); rj(F, 566, H - 44);
     silk(F, 'Network', 566, H - 108, 6.5); silk(F, 'Network', 566, H - 17, 6.5);
     ['Reset', 'Network', 'Settings'].forEach((t, i) => silk(F, t, 610, H - 72 + i * 9.5, 5.4));
@@ -793,14 +1228,14 @@
   add('io-cdm48', IO, 'CDM48 MixRack (48 in, 24 out)', 7, cdm('CDM48', 6), engine('allen heath dlive cdm48 mix rack compact stage box'));
   add('io-cdm64', IO, 'CDM64 MixRack (64 in, 32 out)', 8, cdm('CDM64', 8), engine('allen heath dlive cdm64 mix rack compact stage box'));
 
-  add('io-dm0', IO, 'DM0 MixRack (engine, I/O cards only)', 4, (F) => {
+  const dm0 = (cards = []) => (F) => {
     F.panel('#141518', { finish: 'satin' });
     dmSides(F);
     F.ears([], { line: false });
     for (let i = 0; i < 3; i++) {
       const y = 43 + i * 124;
       silk(F, 'I/O Port ' + (i + 1), 296, y - 6, 7);
-      blank(F, 99, y, 393, 112);
+      paintPort(F, cards[i] || '-', 99, y, 393, 112);
     }
     badge(F, 'DM0', 612, 80, 40, true);
     outline(F, 744, 60, 193, 122, 10); smallPrint(F, 754, 72, 80, 12); smallPrint(F, 846, 72, 80, 12);
@@ -825,7 +1260,16 @@
     clockPhones(F, 747, 848, 199);
     F.rect(756, 297, 80, 14, '#e9ebee', { r: 2 });
     linkRow(F, 369);
-  }, engine('allen heath dlive dm0 mix rack engine'));
+  };
+  add('io-dm0', IO, 'DM0 MixRack (engine, I/O cards only)', 4, dm0(), engine('allen heath dlive dm0 mix rack engine'));
+  const portRack = (id, u, ports, rects, draw) => cardRack({
+    id, title: id, kinds: Array(ports).fill('port'), def: Array(ports).fill('-').join('.'), cards: AH_PORT, allow: AH_ALLOW,
+    fixedName: true, skipBlank: true, slotWord: 'Port', emptyText: ports > 1 ? 'I/O ports empty' : 'I/O port empty',
+    groups: [[ports > 1 ? 'I/O ports' : 'I/O port', 0, ports]], rects: (i) => rects(i, u * 110.5), draw: (cards) => draw(cards),
+  });
+  [['io-dm32', 7, 'DM32', 4], ['io-dm48', 8, 'DM48', 6], ['io-dm64', 10, 'DM64', 8]].forEach(([id, u, name, rows]) => portRack(id, u, 3, (i, H) => [91, H - 399 + i * 123, 394, 108], (cards) => dm(name, rows, cards)));
+  [['io-cdm32', 5, 'CDM32', 4], ['io-cdm48', 7, 'CDM48', 6], ['io-cdm64', 8, 'CDM64', 8]].forEach(([id, u, name, rows]) => portRack(id, u, 1, (i, H) => [93, H - 125, 399, 113], (cards) => cdm(name, rows, cards)));
+  portRack('io-dm0', 4, 3, (i) => [99, 43 + i * 124, 393, 112], (cards) => dm0(cards));
 
   add('io-dx168', IO, 'DX168 expander in rack kit (16 in, 8 out)', 4, (F) => {
     face(F, '#0d0e11');
@@ -842,20 +1286,88 @@
     slots(F, 380, 362, 440, 46, 18);
   }, onFace('allen heath dx168 ab168 stage box expander dlive sq'));
 
-  add('io-dx32', IO, 'DX32 modular expander (up to 32 x 32)', 4, (F) => {
-    face(F, '#1c1e23', 'satin');
-    for (let k = 0; k < 4; k++) {
-      const y = 16 + k * 104;
-      card(F, 82, y, 862, 98, '#2a2c33');
-      thumb(F, 102, y + 49); thumb(F, 924, y + 49);
-      for (let n = 0; n < 8; n++) { const x = 176 + n * 96; (k < 2 ? xf : xm)(F, x, y + 49, 28); F.text(String((k % 2) * 8 + n + 1), x + 40, y + 76, 10, FAINT); }
-      label(F, k < 2 ? 'IN' : 'OUT', 130, y + 16, FAINT, 8);
+  // the DX32's four module slots, each any one of the maker's 8 channel cards
+  const DX_MOD = {
+    ain: { name: 'Mic/line in (8), M-AIN', short: 'mic/line in', label: 'M-AIN', ins: 8 },
+    aout: { name: 'Line out (8), M-AOUT', short: 'line out', label: 'M-AOUT', outs: 8 },
+    din: { name: 'AES3 in, 4 stereo XLR (8), M-DIN', short: 'AES in', label: 'M-DIN', ins: 8 },
+    dout: { name: 'AES3 out, 4 stereo XLR (8), M-DOUT', short: 'AES out', label: 'M-DOUT', outs: 8 },
+    pin: { name: 'Prime mic/line in (8)', short: 'Prime in', label: 'M-AIN', prime: true, ins: 8 },
+    pout: { name: 'Prime line out (8)', short: 'Prime out', label: 'M-AOUT', prime: true, outs: 8 },
+    '-': { name: 'Empty (blanking plate)', short: 'blank' },
+  };
+  const DX_ALLOW = { mod: Object.keys(DX_MOD) };
+  const paintModule = (F, code, x, y, w, h) => {
+    const M = DX_MOD[code] || DX_MOD['-'], cy = y + h / 2 + 5;
+    F.rect(x, y, w, h - 1, sheen(F, x, y, x, y + h, [[0, '#24262a'], [1, '#17181b']]), { r: 3, stroke: 'rgba(0,0,0,0.75)', sw: 2 });
+    F.line(x + 3, y + 1.6, x + w - 3, y + 1.6, 'rgba(255,255,255,0.18)', 1.3);
+    [x + 24, x + w - 24].forEach((sx) => thumbscrew(F, sx, y + h / 2, 13));
+    if (code === '-') return;
+    silk(F, M.label, x + 63, y + 13, 7.5);
+    if (M.prime) silk(F, 'PRIME', x + w - 60, y + 13, 8);
+    if (code === 'ain' || code === 'pin' || code === 'aout' || code === 'pout') {
+      const input = code === 'ain' || code === 'pin';
+      for (let i = 0; i < 8; i++) {
+        const cx = x + 98 + i * 62.5;
+        (input ? socketIn : socketOut)(F, cx, cy, 22);
+        silk(F, String(i + 1), cx + 25, cy - 27, 7);
+        if (input) { F.offled(cx - 27, cy + 24, '#ffd21f', 3); silk(F, 'PP', cx - 18, cy + 25, 4.6); }
+      }
+      return;
     }
-    F.text('DX32', 1042, 66, 28, WHITE);
-    ethercon(F, 1004, 176, 26); ethercon(F, 1082, 176, 26); label(F, 'DX A', 1004, 222, FAINT, 9); label(F, 'DX B', 1082, 222, FAINT, 9);
-    F.led(1012, 282, '#2fe05a', 6); F.led(1062, 282, '#2fe05a', 6); label(F, 'PSU', 1037, 306, FAINT, 7);
-    iec(F, 1032, 376, false);
-  }, onFace('allen heath dx32 expander dlive modular'));
+    silk(F, 'AES3', x + 63, y + h - 12, 6.5);
+    const input = code === 'din';
+    (input ? [96, 221, 346, 471] : [92, 222, 349, 477]).forEach((dx, i) => {
+      const cx = x + dx;
+      (input ? socketIn : socketOut)(F, cx, cy, 22);
+      silk(F, `${i * 2 + 1}/${i * 2 + 2}`, cx + (input ? 30 : -32), cy - 27, 7);
+      if (input) { F.offled(cx + 34, cy + 22, '#ffd21f', 3); silk(F, 'SRC Bypass', cx + 66, cy + 23, 5); return; }
+      ['96k', '88.2k', '48k', '44.1k'].forEach((t, k) => {
+        const ly = y + 30 + k * 17;
+        if (k) F.offled(cx + 34, ly, '#2fe05a', 3); else F.led(cx + 34, ly, '#2fe05a', 3);
+        silk(F, t, cx + 52, ly, 5);
+      });
+    });
+  };
+  // a plug-in supply in its bay
+  const dxSupply = (F, x, y, w, h) => {
+    F.rect(x, y, w, h, '#141518', { r: 5, stroke: '#4a4d53', sw: 1.6 });
+    [[14, 14], [w - 14, 14], [14, h - 14], [w - 14, h - 14]].forEach(([dx, dy]) => screw(F, x + dx, y + dy, 6.5));
+    smallPrint(F, x + 16, y + 32, w - 68, 13, 8);
+    silk(F, 'MPS-16', x + w / 2, y + h - 16, 9);
+    // the P-clip over the mains lead, then the switch and inlet
+    F.rect(x + w - 60, y + 92, 24, 34, '#2b2d31', { r: 6, stroke: '#60646b', sw: 1.4 });
+    screw(F, x + w - 48, y + 116, 4.5);
+    F.rect(x + w - 82, y + 158, 66, 108, '#1c1d21', { r: 6, stroke: '#3a3d43', sw: 1.2 });
+    F.rocker(x + w - 49, y + 185, 36, 30, '#141416');
+    iec(F, x + w - 49, y + 238, false);
+    silk(F, 'AC MAINS IN 100-240V~', x + w / 2, y + h - 34, 5.4);
+  };
+  const dx32 = (cards = ['ain', 'ain', 'aout', 'aout'], opts = {}) => (F) => {
+    face(F, '#1c1e23', 'satin');
+    for (let i = 0; i < 4; i++) {
+      const y = 32 + i * 94;
+      silk(F, 'ABCD'[i], 89, y + 47, 9);
+      paintModule(F, cards[i] || '-', 102, y, 626, 94);
+    }
+    // the two links, the status lights and the name
+    [[874, 'DX A'], [951, 'DX B']].forEach(([x, t]) => { silk(F, t, x, 17, 8); port(F, x, 58, 26); F.led(x - 29, 84, '#2fe05a', 3); });
+    [[771, 'Ready', true], [787, 'Power 1', opts.psu === 'two'], [802, 'Power 2', true]].forEach(([x, t, on]) => {
+      vtext(F, t, x, 56, 5, SILK);
+      if (on) F.led(x, 84, '#2fe05a', 3.4); else F.offled(x, 84, '#2fe05a', 3.4);
+    });
+    F.text('DX32', 1062, 62, 30, WHITE);
+    if (opts.psu === 'two') dxSupply(F, 767, 99, 164, 317); else blank(F, 767, 99, 164, 317);
+    dxSupply(F, 935, 99, 164, 317);
+    silk(F, 'Power 1', 849, 429, 8); silk(F, 'Power 2', 1017, 429, 8);
+  };
+  add('io-dx32', IO, 'DX32 modular expander (up to 32 x 32)', 4, dx32(), onFace('allen heath dx32 expander dlive modular'));
+  cardRack({
+    id: 'io-dx32', title: 'DX32 modular expander', kinds: Array(4).fill('mod'), def: 'ain.ain.aout.aout', cards: DX_MOD, allow: DX_ALLOW,
+    slotLabel: (i) => 'ABCD'[i], groups: [['Module slots, A at the top', 0, 4]],
+    opts: [{ key: 'psu', label: 'Power supplies', choices: [['', 'One power supply'], ['two', 'Two power supplies']] }],
+    rects: (i) => [102, 32 + i * 94, 626, 94], draw: (cards, opts) => dx32(cards, opts),
+  });
 
   add('io-gx4816', IO, 'GX4816 stage box (48 in, 16 out)', 5, (F) => {
     face(F, '#18191d');

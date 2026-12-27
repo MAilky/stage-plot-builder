@@ -85,6 +85,19 @@
     p.rect(x - 0.2, y - 0.08, 0.4, 0.1, '#111214');
     label(p, t, x, y + 0.32);
   }
+  // video sockets on a computer's back: HDMI, and DisplayPort with its cut corner
+  function hdmi(p, x, y) {
+    const c = p.c;
+    const shape = (w, h) => { c.beginPath(); c.moveTo(x - w, y - h); c.lineTo(x + w, y - h); c.lineTo(x + w, y); c.lineTo(x + w * 0.7, y + h); c.lineTo(x - w * 0.7, y + h); c.lineTo(x - w, y); c.closePath(); };
+    shape(0.33, 0.14); c.fillStyle = '#c9ccd1'; c.fill();
+    shape(0.27, 0.09); c.fillStyle = '#111214'; c.fill();
+  }
+  function dp(p, x, y) {
+    const c = p.c;
+    const shape = (w, h) => { c.beginPath(); c.moveTo(x - w, y - h); c.lineTo(x + w, y - h); c.lineTo(x + w, y + h); c.lineTo(x - w * 0.6, y + h); c.lineTo(x - w, y + h * 0.1); c.closePath(); };
+    shape(0.32, 0.14); c.fillStyle = '#c9ccd1'; c.fill();
+    shape(0.26, 0.09); c.fillStyle = '#111214'; c.fill();
+  }
   function db25(p, x, y, t, s = 1) {
     const c = p.c;
     c.beginPath();
@@ -328,6 +341,8 @@
         case 'din': din(p, x, y, ''); break;
         case 'tos': toslink(p, x, y, c); break;
         case 'sfp': sfp(p, x, y); break;
+        case 'hdmi': hdmi(p, x, y); break;
+        case 'dp': dp(p, x, y); break;
         case 'mini': mini(p, x, y, (c || 68) * kx); break;
         case 'usbc': usbc(p, x, y); break;
         case 'usbb': usbb(p, x, y); break;
@@ -374,8 +389,8 @@
     'shelford-channel': { kind: 'strip' }, 'newton-channel': { kind: 'strip' }, '1073spx': { kind: 'strip' }, 'neve-8801': { kind: 'strip' }, vt737: { kind: 'strip' }, 'dbx-286s': { kind: 'strip' }, ta1vp: { kind: 'strip' },
     'orbit-5057': { kind: 'sum', db: 2 }, 'satellite-5059': { kind: 'sum', db: 2 }, mbc: { kind: 'digital' },
     'rmp-d8': { kind: 'multi', ch: 8, net: true }, '1073opx': { kind: 'multi', ch: 8 },
-    'ua-1176': { ch: 1, terminals: true }, wa2a: { ch: 1, terminals: true }, kt2a: { ch: 1 }, wa76: { ch: 1 }, cl1b: { ch: 1 }, 'neve-2254': { ch: 1 }, p5045: { ch: 2 }, 'dbx-160a': { ch: 1 }, 'dbx-160sl': { ch: 2 }, el8x: { ch: 1 }, comp2a: { ch: 1 }, herchild: { ch: 1 },
-    'dbx-266xs': { ch: 2 }, ds201: { ch: 2 }, mdx4600: { kind: 'quad' },
+    'ua-1176': { ch: 1, terminals: true }, wa2a: { ch: 1, terminals: true }, kt2a: { ch: 1 }, wa76: { ch: 1 }, cl1b: { ch: 1 }, 'neve-2254': { ch: 1 }, p5045: { ch: 2 }, 'dbx-160a': { ch: 1 }, 'dbx-160sl': { ch: 2 }, el8x: { ch: 1 }, el8xxx: { ch: 1 }, 'mike-e': { kind: 'strip' }, comp2a: { ch: 1 }, herchild: { ch: 1 },
+    'dbx-266xs': { ch: 2 }, ds201: { ch: 2 }, mdx4600: { kind: 'quad' }, c2: { ch: 2, scXlr: true },
     lm44: { kind: 'dsp', ins: 4, outs: 4 }, lm26: { kind: 'dsp', ins: 2, outs: 6 }, lmx48: { kind: 'dsp', ins: 4, outs: 8 }, lmx88: { kind: 'dsp', ins: 8, outs: 8 }, pa2: { kind: 'dsp', ins: 2, outs: 6, plain: true },
     m7: { kind: 'fx', wc: true }, h9000: { kind: 'fx', wc: true, net: true, midi: true }, pcm96: { kind: 'fx', wc: true, midi: true }, m350: { kind: 'fx', midi: true },
     'amp-d80': { kind: 'amp', out: 4 }, 'amp-d40': { kind: 'amp', out: 4 }, 'amp-d20': { kind: 'amp', out: 4 }, 'amp-la12x': { kind: 'amp', out: 4, nl8: true }, 'amp-la8': { kind: 'amp', out: 4, nl8: true }, 'amp-la4x': { kind: 'amp', out: 4 }, 'amp-la716': { kind: 'amp', out: 2, multi: true }, 'amp-plm20000q': { kind: 'amp', out: 4 }, 'amp-x8': { kind: 'amp', out: 8 }, 'amp-x4': { kind: 'amp', out: 4 },
@@ -409,7 +424,7 @@
     'distro-strip': { kind: 'lead' }, 'distro-13a': { kind: 'mains', inlet: 'cee16' }, 'distro-true1': { kind: 'mains', inlet: 'true1' }, 'distro-16a': { kind: 'mains', inlet: 'cee16' }, 'distro-32a': { kind: 'mains', inlet: 'cee32' }, 'distro-63a': { kind: 'mains', inlet: 'cee63' },
   };
   const specFor = (unit) => {
-    const id = unit.id.split(':')[0];
+    const id = unit.id.split(/[:~]/)[0];
     if (unit.rear) return unit.rear;
     if (SPEC[id]) return SPEC[id];
     if (/radio|in-ears/i.test(unit.group)) return { kind: 'rx', ch: 2 };
@@ -1059,7 +1074,13 @@
       xlr(p, x + 1.05, y, true, `OUT${tag}`);
       x += 2.2;
     }
-    if (!half) {
+    if (!half && spec.scXlr) {
+      // sidechain inputs on their own XLRs
+      for (let c = 0; c < ch; c++) { xlr(p, x, y, false, `SC ${c ? 'B' : 'A'}`); x += 1.05; }
+      if (R - 2.6 - x > 2) { p.vents(x + 0.3, h * 0.22, R - 3.3 - x - 0.3, h * 0.5); }
+      if (R - 2.6 - x > 4.6) serial(p, x + 0.6, h / 2 - 0.3, unit.name);
+      lug(p, R - 2.7, y);
+    } else if (!half) {
       jack(p, x + 0.1, h * 0.32, 'SC IN');
       jack(p, x + 0.1, h * 0.72, 'LINK');
       x += 0.9;
@@ -1099,6 +1120,9 @@
       if (turned.size > 100) turned.delete(turned.keys().next().value);
     }
     return f;
+  };
+  SP.rackRearForget = (id) => {
+    [cache, turned].forEach((m) => [...m.keys()].forEach((k) => { if (k.startsWith(`${id}@`)) m.delete(k); }));
   };
   SP.rackRear = (ref, ppi = 24) => {
     const key = ref + '@' + ppi;

@@ -2828,7 +2828,9 @@
     r.bays.slice(0, b.bays).forEach((list) => list.forEach((e) => {
       const u = SP.rackUnits.byId(typeof e === 'string' ? e : e.r);
       if (!u) return;
-      const name = e.b ? `${u.name} (back of rack)` : u.name;
+      // a desk rack with its own choice of cards says which
+      const fitted = String(u.id).includes('~') ? `: ${u.cards}` : '';
+      const name = `${u.name}${e.b ? ' (back of rack)' : ''}${fitted}`;
       count.set(name, (count.get(name) || 0) + 1);
     }));
     return `<h3>${esc(r.name || 'Rack')}</h3>
@@ -4641,7 +4643,8 @@
     // bundle any of your own icons the plot uses so it opens anywhere
     const used = new Set(state.items.map((i) => i.ref));
     state.custom = Object.fromEntries(Object.entries({ ...state.custom, ...customLib }).filter(([k]) => used.has(k)));
-    download(new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' }), fileBase() + '.stageplot.json');
+    const out = { ...state, customUnits: SP.customUnits.used(state) };
+    download(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }), fileBase() + '.stageplot.json');
     toast('Plot saved to your downloads');
   };
   $('btnOpen').onclick = () => $('fileOpen').click();
@@ -4671,6 +4674,9 @@
   function loadState(data) {
     const base = defaultState();
     state = { ...base, ...data, settings: { ...base.settings, ...(data.settings || {}) }, info: { ...base.info, ...(data.info || {}) } };
+    // rack units of your own travel with the plot, and are kept by this browser
+    if (state.customUnits) SP.customUnits.merge(state.customUnits, !VIEW_ONLY);
+    delete state.customUnits;
     Object.values(state.custom || {}).forEach((d) => {
       if (!customLib[d.id]) customLib[d.id] = d;
     });
@@ -4935,6 +4941,8 @@
     delete s.skinSrc;
     (s.items || []).forEach((it) => { if (it.mo && it.mo.logo) delete it.mo.logo; });
     Object.values(s.custom || {}).forEach((d) => { if (isPic(d.img)) { d.img = null; dropped = true; } });
+    s.customUnits = SP.customUnits.used(state);
+    Object.values(s.customUnits).forEach((d) => { if (isPic(d.img)) { s.customUnits[d.id] = { ...d, img: null }; dropped = true; } });
     return { s, dropped };
   }
   async function makeShareLink() {
@@ -4959,7 +4967,7 @@
     try {
       const { url, dropped } = await makeShareLink();
       $('shareUrl').value = url;
-      $('shareNote').textContent = (dropped ? 'Pictures you added (backdrop photo, venue plan, logos, kick drum logo) are not included. ' : '') + 'The link holds a copy of the plot as it is now. Change the plot later and you need a new link.';
+      $('shareNote').textContent = (dropped ? 'Pictures you added (backdrop photo, venue plan, logos, kick drum logo, your own rack front plates) are not included. ' : '') + 'The link holds a copy of the plot as it is now. Change the plot later and you need a new link.';
       $('shareUrl').select();
     } catch (e) {
       $('shareUrl').value = '';

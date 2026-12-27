@@ -33,6 +33,11 @@
     return f;
   };
 
+  SP.rackFaceForget = (id) => {
+    [...faces.keys()].forEach((k) => { if (k.startsWith(`${id}@`)) faces.delete(k); });
+    if (SP.rackRearForget) SP.rackRearForget(id);
+  };
+
   /* ------------------------------------------------------------- places */
 
   const hOf = (it) => unit(it.r).u;
@@ -201,8 +206,11 @@
     });
     $('rkbGroups').innerHTML = ['All', ...SP.rackUnits.GROUPS].map((g) => `<button type="button" data-group="${esc(g)}" class="${!words.length && g === st.group ? 'on' : ''}">${esc(g)}</button>`).join('');
     const groups = SP.rackUnits.GROUPS.filter((g) => list.some((u) => u.group === g));
-    $('rkbList').innerHTML = groups.map((g) => `<h4>${esc(g)}</h4>` + list.filter((u) => u.group === g).map((u) =>
-      `<button type="button" class="rkb-item" data-add="${esc(u.id)}" title="Add ${esc(u.name)}"><span class="rkb-thumb${u.half ? ' half' : ''}">${face(u.id, 16)}</span><span class="rkb-meta"><span class="nm">${esc(u.name)}</span><span class="sz">${u.u}U${u.half ? ', half width' : ''} · ${depthText(u.id)}</span></span><span class="plus" aria-hidden="true">+</span></button>`).join('')).join('') || '<p class="muted">Nothing matches that search.</p>';
+    const item = (u) => `<button type="button" class="rkb-item" data-add="${esc(u.id)}" title="Add ${esc(u.name)}"><span class="rkb-thumb${u.half ? ' half' : ''}">${face(u.id, 16)}</span><span class="rkb-meta"><span class="nm">${esc(u.name)}</span><span class="sz">${u.u}U${u.half ? ', half width' : ''} · ${depthText(u.id)}</span></span><span class="plus" aria-hidden="true">+</span></button>`;
+    // your own units carry an edit button beside them
+    const row = (u) => (u.custom ? `<div class="rkb-own">${item(u)}<button type="button" class="rkb-edit" data-edit="${esc(u.id)}" title="Edit ${esc(u.name)}" aria-label="Edit ${esc(u.name)}">✎</button></div>` : item(u));
+    const make = SP.customUnits && !words.length && (st.group === 'All' || st.group === SP.customUnits.GROUP) ? '<button type="button" class="rkb-make" data-make="1">+ Make your own unit</button>' : '';
+    $('rkbList').innerHTML = make + (groups.map((g) => `<h4>${esc(g)}</h4>` + list.filter((u) => u.group === g).map(row).join('')).join('') || (make ? '' : '<p class="muted">Nothing matches that search.</p>'));
     watch($('rkbList'));
   }
 
@@ -337,7 +345,7 @@
     const pick = (lbl, what, names, on) => `<span class="rkb-pick" role="group" aria-label="${lbl}"><span class="lbl">${lbl}</span><span class="rkb-views">${names.map((n, i) => `<button type="button" data-act="${what}" data-to="${i}" class="${i === on ? 'on' : ''}" aria-pressed="${i === on}">${n}</button>`).join('')}</span></span>`;
     // only the racks whose maker lets the ears move can be fitted either way
     const ears = u.rev ? pick('Ears at', 'ears', ['XLR end', 'Fan end'], s.it.t ? 1 : 0) : '';
-    return `<div class="rkb-tools"><span class="nm">${esc(u.name)}<small class="${fit.level}">U${s.it.u + 1}${u.u > 1 ? '–' + (s.it.u + u.u) : ''}<span class="wh"> · ${where}</span> · ${depthText(s.it.r)} · ${esc(fit.text)}</small></span><button type="button" data-act="done" class="rkb-x" title="Done" aria-label="Close these options">✕</button><span class="rkb-acts"><button type="button" data-act="up" title="Move up a slot">↑</button><button type="button" data-act="down" title="Move down a slot">↓</button>${u.half ? '<button type="button" data-act="side" title="Other side of the shelf">⇆</button>' : ''}<button type="button" data-act="dup" title="Another one">Copy</button>${u.slots ? `<button type="button" data-act="mods" class="${st.mods ? 'on' : ''}">Modules</button>` : ''}<button type="button" data-act="del" class="danger">Remove</button></span><span class="rkb-mount">${pick('Mounted on', 'mount', ['Front', 'Back'], s.it.b ? 1 : 0)}${ears}</span></div>${u.slots && st.mods ? moduleForm(s.it.r) : ''}`;
+    return `<div class="rkb-tools"><span class="nm">${esc(u.name)}<small class="${fit.level}">U${s.it.u + 1}${u.u > 1 ? '–' + (s.it.u + u.u) : ''}<span class="wh"> · ${where}</span> · ${depthText(s.it.r)} · ${esc(fit.text)}</small></span><button type="button" data-act="done" class="rkb-x" title="Done" aria-label="Close these options">✕</button><span class="rkb-acts"><button type="button" data-act="up" title="Move up a slot">↑</button><button type="button" data-act="down" title="Move down a slot">↓</button>${u.half ? '<button type="button" data-act="side" title="Other side of the shelf">⇆</button>' : ''}<button type="button" data-act="dup" title="Another one">Copy</button>${u.slots ? `<button type="button" data-act="mods" class="${st.mods ? 'on' : ''}">Modules</button>` : ''}${u.config ? '<button type="button" data-act="cards">Cards</button>' : ''}<button type="button" data-act="del" class="danger">Remove</button></span><span class="rkb-mount">${pick('Mounted on', 'mount', ['Front', 'Back'], s.it.b ? 1 : 0)}${ears}</span></div>${u.slots && st.mods ? moduleForm(s.it.r) : ''}`;
   }
 
   function summary(l) {
@@ -586,6 +594,15 @@
       st.side = back;
       sortBay(list);
     } else if (what === 'mods') st.mods = !st.mods;
+    else if (what === 'cards') {
+      const k = st.sel;
+      return SP.cardDialog.open(s.it.r, (ref) => {
+        const f = find(k);
+        if (!f) return;
+        f.it.r = ref;
+        drawRack();
+      });
+    }
     else if (what === 'done') {
       st.sel = null;
       st.mods = false;
@@ -755,6 +772,8 @@
         if (b.dataset.view) { st.view = b.dataset.view; st.target = null; drawRack(); toTop(); return; }
         if (b.dataset.group) { st.group = b.dataset.group; st.q = ''; $('rkbSearch').value = ''; drawCatalogue(); $('rkbList').scrollTop = 0; return; }
         if (b.dataset.add) return add(b.dataset.add);
+        if (b.dataset.make) return SP.customUnits.open(null, (id) => { drawCatalogue(); add(id); });
+        if (b.dataset.edit) return SP.customUnits.open(b.dataset.edit, () => { drawCatalogue(); drawRack(); }, (id) => { [0, 1].forEach((i) => { st.r.bays[i] = st.r.bays[i].filter((e) => e.r !== id); }); st.sel = null; drawCatalogue(); drawRack(); });
         if (b.dataset.act) return act(b.dataset.act, +b.dataset.to || 0);
         if (b.dataset.pickbay !== undefined) { st.bay = +b.dataset.pickbay; st.sel = null; st.target = null; return drawRack(); }
         if (b.classList.contains('rkb-slot') && !st.dragged && editing()) {

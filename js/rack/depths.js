@@ -9,6 +9,7 @@
   const A = 0; // about
   const D = {
     // Rupert Neve Designs
+    'srv-titan': [392, P], 'srv-extremec': [284, P], 'srv-axisscope': [284, P], 'srv-axisproton': [210, A],
     'shelford-channel': [260, P], p5025: [235, A], 'diode-comp': [210, P], 'newton-channel': [206, P],
     p5211: [235, A], p5045: [235, A], 'portico2-mbp': [235, A], mbt: [235, A], 'orbit-5057': [229, P],
     'satellite-5059': [203, P], mbc: [235, P], optofet: [210, P], 'rmp-d8': [260, A], p5033: [241, A], r10: [191, P],
@@ -23,7 +24,7 @@
     buscomp: [277, P], fusion: [277, A], busplus: [277, A], api2500: [229, A], fatso: [216, A], el8x: [216, A],
     d1968: [200, A], d1973: [315, P], d1978: [202, P], d1970: [270, P], d1976: [202, P], ds201: [200, A],
     tg1: [200, A], rs124: [200, A], zener: [220, A], numu: [178, P], elop: [178, P], ha609: [255, A], tubesessor: [153, P],
-    herchild: [230, A], successor: [200, A], td4: [237, P], iron: [300, P], spl2230: [237, P],
+    herchild: [230, A], successor: [200, A], td4: [237, P], iron: [300, P], spl2230: [237, P], c2: [216, A], el8xxx: [216, A], 'mike-e': [216, A],
     mdx2600: [149, P], mdx4600: [200, A], b369: [159, P], 'warm-buscomp': [190, A], xpressor: [214, P], alpha: [260, A],
     omnipressor: [226, P], comp2a: [220, A], comp54: [220, A], lin76: [152, P], wa1b: [184, P], creme: [250, P],
     ngbus: [250, A], ngtube: [250, A], scl2: [152, P], provla3: [234, P], 'vt-737': [305, P], ta1vp: [128, P],
@@ -56,7 +57,7 @@
     smt750: [409, P], smt1500: [457, P], smt3000: [683, P], 'smt1500-1u': [665, P], srt3000: [611, P], srt5k: [711, P],
     'eaton-5p1550': [554, P], 'eaton-5px3000': [647, P], 'eaton-9px1500': [450, P], 'eaton-9px3000': [605, P], 'eaton-9px6000': [684, P],
     // desk I/O racks and stage boxes
-    'io-sdrack': [371, P], 'io-d2': [248, P], 'io-mq': [253, P], 'io-dq': [253, P], 'io-drack': [179, P], 'io-sdmini': [350, A], 'io-sdnano': [350, A],
+    'io-sdrack': [371, P], 'io-d2': [248, P], 'io-mq': [253, P], 'io-dq': [253, P], 'io-drack': [179, P], 'io-sdmini': [408, P], 'io-sdnano': [443, P],
     'io-dm0': [355, P], 'io-dm32': [313, P], 'io-dm48': [313, P], 'io-dm64': [313, P], 'io-cdm32': [309, P], 'io-cdm48': [309, P], 'io-cdm64': [309, P],
     'io-dx168': [220, A], 'io-dx32': [290, P], 'io-gx4816': [255, P], 'io-ar2412': [220, A], 'io-ar84': [220, A],
     'io-rio3224': [368, P], 'io-rio1608': [362, P], 'io-tio1608': [364, P], 'io-ri8': [362, P], 'io-ro8': [359, P],
@@ -72,7 +73,7 @@
   };
   SP.rackDepths = D;
   SP.rackDepth = (ref) => {
-    const id = String(ref).split(':')[0];
+    const id = String(ref).split(/[:~]/)[0];
     const d = D[id];
     if (d) return { mm: d[0], about: !d[1] };
     const u = SP.rackUnits && SP.rackUnits.byId(ref);

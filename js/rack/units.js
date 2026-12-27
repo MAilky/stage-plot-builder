@@ -55,7 +55,7 @@
   }
 
   const LIST = [];
-  const GROUPS = ['Preamps & channel strips', 'Interfaces & converters', 'Compressors & gates', 'Equalisers', 'Reverb & effects', 'System processors', 'Amplifiers', 'Radio & in-ears', 'Desk I/O racks', 'XLR splits & multipin', 'Mains distros', 'UPS & battery backup', '500 series', 'Power & rack parts'];
+  const GROUPS = ['Preamps & channel strips', 'Interfaces & converters', 'Compressors & gates', 'Equalisers', 'Reverb & effects', 'System processors', 'Computers & plugin servers', 'Amplifiers', 'Radio & in-ears', 'Desk I/O racks', 'XLR splits & multipin', 'Mains distros', 'UPS & battery backup', '500 series', 'Power & rack parts'];
   // faceIO: its connectors are on the face, the side it shows on its rails.
   // rev: the maker lets the rack ears move to the other end.
   const add = (id, group, name, u, draw, o = {}) => LIST.push({ id, group, name, u, half: !!o.half, find: o.find || '', faceIO: !!o.faceIO, rev: !!o.rev, rear: o.rear || null, draw: (p) => draw(frame(p, o.ref || 1200), p) });
@@ -843,25 +843,43 @@
     F.led(1108, 70, '#3aa0ff', 6);
   }, { find: 'api 2500 2500+ bus compressor' });
 
+  // Empirical Labs style numbered dials with their fixed index lines
+  const eliDial = (F, x, y, r, turn) => { F.line(x, y - r - 7, x, y - r + 1, WHITE, 2); F.knob(x, y, r, 'silver', { style: 'dial', a: turn, scale: false }); };
   add('fatso', 'Compressors & gates', 'Fatso EL7X', 1, (F) => {
-    F.panel('#141416', { finish: 'satin' });
-    F.ears([[60, 17], [60, 92], [1118, 18], [1118, 92]]);
-    const blue = 'rgba(66,150,220,0.9)';
-    [0, 495].forEach((dx, i) => {
-      F.rect(64 + dx, 6, 490, 98, null, { r: 18, stroke: blue, sw: 1.8 });
-      F.knob(120 + dx, 59, 37, 'silver', { style: 'cream', a: i ? -20 : -50, scale: false });
-      label(F, 'INPUT ' + (i + 1), 160 + dx, 11, WHITE, 6.5); label(F, 'OUTPUT ' + (i + 1), 466 + dx, 11, WHITE, 6.5);
-      meter(F, 232 + dx, 14, 13, 13.5, { size: 5.5, lit: 6 }); meter(F, 232 + dx, 92, 13, 13.5, { size: 5.5, lit: 3, cols: ['#ff3b30', '#ffc022', '#35e06a'] });
-      ['GLIDE', 'ELEVEN', 'SPANK', 'TRACK'].forEach((t, k) => { if (k === 1) F.led(230 + dx, 40, '#3aa0ff', 4); else F.offled(214 + dx, 26 + k * 14, '#ffc022', 3); label(F, t, 196 + dx, 26 + k * 13, FAINT, 4.6); });
-      F.button(191 + dx, 77, 38, 20, '#cfd2d6'); label(F, 'COMP', 196 + dx, 98, WHITE, 6);
-      for (let k = 0; k < 7; k++) { const th = (-120 + k * 40) * Math.PI / 180; F.led(306 + dx + Math.sin(th) * 24, 43 - Math.cos(th) * 14, '#ffc022', 3); }
-      label(F, 'WARMTH', 306 + dx, 42, FAINT, 5); F.button(305 + dx, 70, 40, 20, '#cfd2d6');
-      ['PINNED', 'GVU', 'LINKED'].forEach((t, k) => { F.offled(393 + dx, 36 + k * 18, '#ff3b30', 3); label(F, t, 368 + dx, 36 + k * 18, FAINT, 4.6); });
-      label(F, 'TRANNY', 420 + dx, 27, FAINT, 4.6); F.led(452 + dx, 45, '#ff3b30', 3.5); label(F, 'BYPASS', 424 + dx, 45, FAINT, 4.6); F.button(434 + dx, 71, 36, 20, '#2a2b2f'); label(F, 'CH ' + (i + 1), 456 + dx, 97, WHITE, 6);
-      F.knob(516 + dx, 59, 37, 'silver', { style: 'cream', a: i ? 10 : 40, scale: false });
+    F.panel('#131316', { finish: 'satin' });
+    F.ears([[76, 21], [76, 89], [1118, 21], [1118, 89]]);
+    const blue = '#3f86d6', sky = '#55a8ea';
+    [0, 500].forEach((dx, i) => {
+      F.rect(66 + dx, 3, 498, 104, null, { r: 16, stroke: blue, sw: 2 });
+      eliDial(F, 115 + dx, 62, 41, i ? 100 : 150);
+      eliDial(F, 508 + dx, 60, 41, i ? 210 : 180);
+      label(F, 'INPUT', 157 + dx, 9, WHITE, 6.2); label(F, String(i + 1), 164 + dx, 20, WHITE, 6.2);
+      label(F, 'OUTPUT', 466 + dx, 9, WHITE, 6.2); label(F, String(i + 1), 463 + dx, 20, WHITE, 6.2);
+      // compression meter along the top and the bottom
+      ['-15', '12', '10'].forEach((t, k) => { label(F, t, 236 + dx + k * 24, 10, WHITE, 4.4); F.offled(236 + dx + k * 24, 21, '#ff3b30', 3); });
+      label(F, 'WARMTH', 318 + dx, 10, WHITE, 4.8);
+      ['5', '3', '2', '1'].forEach((t, k) => { label(F, t, 344 + dx + k * 28, 10, WHITE, 4.4); F.offled(344 + dx + k * 28, 21, k ? '#35e06a' : '#ffc022', 3); });
+      ['-20', '15', '10', '7', '5', '3', '2', '1'].forEach((t, k) => {
+        const x = 232 + dx + k * 28.2;
+        F.led(x, 85, k < 1 ? '#ff3b30' : k < 5 ? '#ffc022' : '#8fe03a', 3.2); label(F, t, x, 98, WHITE, 4.4);
+      });
+      ['BUSS', 'ELEVEN', 'TRACK'].forEach((t, k) => label(F, t, 196 + dx, 27 + k * 14, WHITE, 4.6));
+      F.led(214 + dx, 27, '#8fe03a', 3.2); F.offled(214 + dx, 41, '#ffc022', 3); F.offled(214 + dx, 55, '#ff3b30', 3);
+      F.led(230 + dx, 41, '#3aa0ff', 3.8); label(F, 'SPANK', 253 + dx, 41, sky, 4.8);
+      // the warmth ring of seven
+      [[283, 63], [281, 50], [293, 38], [308, 32], [326, 36], [338, 46], [343, 57]].forEach(([u, v], k) => { F.offled(u + dx, v, '#ffc022', 2.8); label(F, String(k + 1), u + dx + (k < 3 ? -9 : k > 3 ? 9 : 0), v - (k === 3 ? 9 : 2), WHITE, 3.8); });
+      F.led(281 + dx, 50, '#8fe03a', 3.2);
+      label(F, 'WARMTH', 307 + dx, 52, WHITE, 4.6);
+      F.button(192 + dx, 74, 37, 21, '#9fa4ac'); label(F, 'COMP', 196 + dx, 97, WHITE, 6.2);
+      F.button(306 + dx, 67, 37, 21, '#9fa4ac');
+      label(F, 'To Link, press', 247 + dx, 68, WHITE, 3.8); label(F, 'both Comps', 247 + dx, 75, WHITE, 3.8);
+      [['PINNED', 35], ['0VU', 51], ['LINKED', 66]].forEach(([t, v], k) => { label(F, t, 376 + dx, v, WHITE, 4.6); F.offled(398 + dx, v, k === 1 ? '#ffc022' : '#ff3b30', 3); });
+      label(F, 'TRANNY', 424 + dx, 29, WHITE, 4.6); F.offled(456 + dx, 29, '#35e06a', 3);
+      label(F, 'BYPASS', 428 + dx, 45, WHITE, 4.6); F.led(456 + dx, 45, '#ff3b30', 3.6);
+      F.button(436 + dx, 68, 37, 21, '#26272b'); label(F, 'CH ' + (i + 1), 458 + dx, 90, WHITE, 6);
     });
-    label(F, 'POWER', 1082, 12, WHITE, 6); F.rocker(1082, 58, 30, 52, '#1b1b1e');
-    F.text('FATSO', 1150, 57, 13, WHITE); F.text('EL7x', 1150, 74, 9, '#4aa2e8', { italic: true });
+    label(F, 'POWER', 1090, 9, WHITE, 6); F.rocker(1090, 56, 32, 52, '#111113');
+    F.text('FATSO', 1137, 50, 12.5, WHITE, { max: 68 }); F.text('EL7x', 1138, 68, 9.5, sky, { italic: true });
   }, { find: 'empirical labs fatso el7x el7 tape compressor' });
 
   add('d1968', 'Compressors & gates', '1968 tube compressor', 1, (F) => {
@@ -946,25 +964,93 @@
     F.text('1970', 1152, 80, 17, WHITE, { italic: true }); label(F, 'DUAL F.E.T.', 1152, 130, WHITE, 5); label(F, 'COMPRESSOR &', 1152, 140, WHITE, 5); label(F, 'PRE-AMPLIFIER', 1152, 150, WHITE, 5);
   }, { find: 'drawmer 1970 compressor preamp' });
 
-  add('el8x', 'Compressors & gates', 'Distressor EL8X', 1, (F) => {
-    F.panel('#101012', { finish: 'matte' });
-    F.ears([[60, 18], [60, 92], [1145, 18], [1145, 92]]);
-    F.rect(62, 6, 1070, 100, null, { r: 16, stroke: 'rgba(240,240,236,0.8)', sw: 1.8 });
-    ['26', '23', '20', '17', '14', '12', '10', '9', '8', '7', '6', '5', '4', '3', '2', '1'].forEach((t, k) => { label(F, t, 140 + k * 19, 14, FAINT, 4.6); F.led(140 + k * 19, 25, k < 4 ? '#ff3b30' : k < 8 ? '#ffc022' : '#9be03a', 3.6); });
-    label(F, 'GAIN REDUCTION', 285, 36, WHITE, 6);
-    F.text('Distressor', 160, 56, 19, WHITE, { italic: true });
-    F.button(243, 54, 34, 16, '#9a9ea4'); label(F, 'BYPASS', 300, 55, WHITE, 6);
-    ['1:1', '2:1', '3:1', '4:1', '6:1', '10:1', '20:1', 'NUKE'].forEach((t, k) => { label(F, t, 168 + k * 29, 76, FAINT, 4.6); if (k === 7) F.led(168 + k * 29, 87, '#3aa0ff', 4); else F.offled(168 + k * 29, 87, '#ffc022', 3); });
-    label(F, 'RATIO', 266, 100, WHITE, 6.5); label(F, 'REDLINE', 405, 45, FAINT, 4.6); F.offled(380, 45, '#ff3b30', 3); label(F, '1% THD', 405, 60, FAINT, 4.6); F.offled(380, 60, '#ffc022', 3);
-    F.button(407, 74, 34, 18, '#9a9ea4'); label(F, 'RATIO', 408, 95, WHITE, 6);
-    F.button(472, 74, 34, 18, '#9a9ea4'); label(F, 'DETECTOR', 472, 95, WHITE, 5.6); F.button(535, 74, 34, 18, '#9a9ea4'); label(F, 'AUDIO', 535, 95, WHITE, 5.6);
-    ['HP', '~', 'Link'].forEach((t, k) => { label(F, t, 470, 22 + k * 15, WHITE, 5); F.led(490, 22 + k * 15, k < 2 ? '#7be03a' : '#ff3b30', 3); });
-    ['HP', 'Dist 2', 'Dist 3'].forEach((t, k) => { label(F, t, 532, 22 + k * 15, WHITE, 5); F.led(556, 22 + k * 15, k === 1 ? '#ffc022' : '#7be03a', 3); });
-    [[620, 'INPUT', -50], [748, 'ATTACK', 15], [874, 'RELEASE', -20], [1005, 'OUTPUT', -35]].forEach(([x, t, a]) => { label(F, t, x - 38, 11, WHITE, 6.5); F.knob(x, 57, 37, 'silver', { style: 'cream', a, scale: false }); });
-    [685, 812].forEach((x) => { F.toggle(x, 86, {}); F.led(x, 44, '#ff3b30', 3); });
-    label(F, 'POWER', 1088, 11, WHITE, 6); F.rocker(1088, 58, 30, 52, '#1b1b1e');
-    F.text('EL8-X', 1166, 66, 10, '#f2d21c', { italic: true });
-  }, { find: 'empirical labs distressor el8 el8x compressor' });
+  const distressor = (F, { col, tag }) => {
+    F.panel(col, { finish: 'satin' });
+    F.ears([[80, 25], [80, 96], [1120, 25], [1120, 96]]);
+    F.rect(66, 4, 512, 103, null, { r: 10, stroke: 'rgba(240,240,236,0.55)', sw: 1.4 });
+    ['26', '23', '20', '17', '14', '12', '10', '9', '8', '7', '6', '5', '4', '3', '2', '1'].forEach((t, k) => {
+      const x = 137 + k * 18.8;
+      label(F, t, x, 11, WHITE, 4.6); F.led(x, 23, k < 4 ? '#ff3b30' : k < 10 ? '#ffc022' : '#6fe03a', 3.6);
+    });
+    label(F, 'GAIN REDUCTION', 280, 37, WHITE, 6.6);
+    F.text('Distressor', 152, 55, 17, WHITE, { italic: true, font: 'serif', max: 126 });
+    F.button(242, 56, 37, 18, '#3b3d42'); label(F, 'BY', 280, 56, WHITE, 5.6); F.led(296, 56, '#ff3b30', 3.4); label(F, 'PASS', 318, 56, WHITE, 5.6);
+    // the little sine wave by the distortion lamps
+    const c = F.p.c, k0 = F.k;
+    c.strokeStyle = WHITE; c.lineWidth = 1.4 * k0; c.beginPath();
+    c.moveTo(343 * k0, 46 * k0); c.bezierCurveTo(350 * k0, 28 * k0, 356 * k0, 28 * k0, 360 * k0, 46 * k0); c.bezierCurveTo(364 * k0, 64 * k0, 370 * k0, 64 * k0, 376 * k0, 46 * k0); c.stroke();
+    F.line(340, 46, 379, 46, WHITE, 1);
+    F.offled(386, 39, '#ff3b30', 3.2); label(F, 'REDLINE', 413, 39, WHITE, 4.8); F.offled(386, 56, '#ffc022', 3.2); label(F, '1% THD', 411, 56, WHITE, 4.8);
+    const ratios = [['Brit', 167], ['2:1', 194], ['3:1', 222], ['4:1', 251], ['6:1', 279], ['10:1', 307], ['20:1', 336], ['NUKE', 365]];
+    ratios.forEach(([t, x], k) => { label(F, t, x, 77, WHITE, 4.6); if (k === 7) F.led(x, 89, '#3aa0ff', 4); else if (k === 3) F.led(x, 89, '#ffc022', 3.4); else F.offled(x, 89, '#ffc022', 3.4); });
+    label(F, '1:1', 167, 99, WHITE, 4.4); label(F, 'Opto', 307, 99, WHITE, 4.4); label(F, 'RATIO', 262, 102, WHITE, 6.4);
+    F.button(405, 79, 37, 19, '#9fa4ac'); label(F, 'RATIO', 405, 98, WHITE, 5.8);
+    label(F, 'HP', 452, 22, WHITE, 5); label(F, 'Link', 456, 56, WHITE, 5);
+    c.strokeStyle = WHITE; c.lineWidth = 1.4 * k0; c.beginPath(); c.moveTo(440 * k0, 43 * k0); c.bezierCurveTo(447 * k0, 43 * k0, 447 * k0, 33 * k0, 452 * k0, 33 * k0); c.bezierCurveTo(457 * k0, 33 * k0, 457 * k0, 43 * k0, 464 * k0, 43 * k0); c.stroke();
+    ['#6fe03a', '#ffc022', '#ff3b30'].forEach((cl, k) => { F.offled(483, 22 + k * 17, cl, 3.2); });
+    F.led(483, 22, '#ffc022', 3.2);
+    F.button(468, 79, 37, 19, '#9fa4ac'); label(F, 'DETECTOR', 468, 98, WHITE, 5.4);
+    ['HP', 'Dist 2', 'Dist 3'].forEach((t, k) => { label(F, t, 516, 22 + k * 17, WHITE, 5); F.offled(547, 22 + k * 17, k ? '#ffc022' : '#6fe03a', 3.2); });
+    F.led(547, 39, '#ffc022', 3.2);
+    F.button(531, 79, 37, 19, '#9fa4ac'); label(F, 'AUDIO', 531, 98, WHITE, 5.4);
+    // the four big dials with their labels and index lines
+    [[618, 586, 'INPUT', 150], [745, 708, 'ATTACK', 130], [867, 833, 'RELEASE', 180], [995, 962, 'OUTPUT', 165]].forEach(([x, lx, t, turn]) => {
+      label(F, t, lx, 10, WHITE, 6.4);
+      F.line(lx + t.length * 2.9 + 4, 10, x, 10, WHITE, 1.4); F.line(x, 10, x, 22, WHITE, 1.4);
+      F.knob(x, 64, 42, 'silver', { style: 'dial', a: turn, scale: false });
+    });
+    [[681, ['Stereo', 'Image Link'], 'Opto(10)', 808], [807, ['British', 'Mode (1:1)'], 'Opto(5)', 931]].forEach(([x, names, opto, ox]) => {
+      names.forEach((t, k) => label(F, t, x, 27 + k * 9, WHITE, 4.4));
+      F.led(x, 47, '#ff3b30', 3.4); F.toggle(x, 79, {});
+      label(F, opto, ox, 101, WHITE, 4.2);
+    });
+    label(F, 'POWER', 1083, 10, WHITE, 6.4); F.rocker(1084, 56, 32, 52, '#111113');
+    tag();
+  };
+  add('el8x', 'Compressors & gates', 'Distressor EL8X', 1, (F) => distressor(F, { col: '#111113', tag: () => F.text('EL8-X', 1149, 67, 10.5, '#f2d21c', { italic: true, max: 62 }) }), { find: 'empirical labs distressor el8 el8x compressor' });
+  add('el8xxx', 'Compressors & gates', 'Distressor EL8 XXX', 1, (F) => distressor(F, {
+    col: '#8b1a22',
+    tag: () => { label(F, 'ANNIVERSARY EDITION', 1147, 40, WHITE, 3.6); F.text('EL8', 1148, 58, 15, WHITE, { italic: true, max: 60 }); F.text('XXX', 1148, 79, 11, WHITE, { spacing: 2, max: 60 }); },
+  }), { find: 'empirical labs distressor el8 xxx anniversary 30th compressor' });
+
+  add('mike-e', 'Preamps & channel strips', 'Mike-E EL9 preamp & CompSat', 1, (F) => {
+    F.panel('#121215', { finish: 'satin' });
+    F.ears([[77, 14], [77, 95], [1147, 14], [1147, 95]]);
+    const blue = '#4b98dc';
+    [[66, 248], [318, 104], [426, 542], [972, 174]].forEach(([x, w]) => F.rect(x, 4, w, 102, null, { r: 10, stroke: blue, sw: 1.8 }));
+    // preamp
+    label(F, 'PREAMP', 196, 11, blue, 6.4); label(F, 'INST. IN', 112, 14, WHITE, 4.2); label(F, '(Hi-Z)', 112, 22, WHITE, 4.2); label(F, '(Auto Sense)', 118, 46, WHITE, 4.2);
+    F.jack(119, 72, 17); F.offled(153, 24, '#ff3b30', 3); label(F, 'Bad!', 154, 14, WHITE, 4.2); label(F, 'Clip', 154, 33, WHITE, 4.2); F.offled(156, 81, '#ff3b30', 3); label(F, 'Line', 156, 92, WHITE, 4.2);
+    ['10', '20', '25', '30', '35', '40', '45', '50', '55', '60'].forEach((t, k) => {
+      const x = 156 + k * 16.6, y = 58 - k * 4.5;
+      label(F, t, x, y - 8, WHITE, 3.8); if (k === 4) F.led(x, y, '#ffc022', 3); else F.offled(x, y, k < 4 ? '#35e06a' : '#ff3b30', 3);
+    });
+    label(F, 'GAIN (dB)', 238, 58, WHITE, 5);
+    [[206, '◀'], [266, '▶']].forEach(([x, t]) => { F.button(x, 75, 37, 21, '#9fa4ac'); label(F, t, x, 96, blue, 6); });
+    // phase, filter and phantom
+    label(F, 'PHASE', 392, 11, blue, 6.2); F.button(394, 31, 37, 19, '#9fa4ac');
+    F.circle(341, 24, 6, null, { stroke: WHITE, sw: 1.6 }); F.line(335, 30, 347, 18, WHITE, 1.6); label(F, '80Hz', 341, 41, WHITE, 4.6);
+    F.led(362, 24, '#35e06a', 3); F.offled(362, 41, '#ffc022', 3);
+    label(F, '48V!', 341, 73, WHITE, 6); label(F, '(Wait for', 341, 84, WHITE, 3.6); label(F, 'decay)', 341, 91, WHITE, 3.6); F.led(363, 73, '#ff3b30', 3.2);
+    F.button(394, 75, 37, 21, '#1d1e22'); label(F, 'PHANT', 394, 97, WHITE, 5.6);
+    // CompSat
+    label(F, 'CompSat', 570, 10, blue, 6.6); label(F, 'Toasty', 447, 16, WHITE, 4.6); F.offled(447, 28, '#ff3b30', 3); label(F, 'Warm', 446, 56, WHITE, 4.6); F.led(446, 47, '#ffc022', 3);
+    label(F, 'DRIVE', 453, 97, WHITE, 5.8); eliDial(F, 505, 62, 39, 150);
+    F.led(559, 24, '#ffc022', 3); label(F, 'HF Emphasis', 594, 24, WHITE, 4.6); F.led(559, 43, '#ff3b30', 3); label(F, 'Link Comp', 590, 43, WHITE, 4.6);
+    F.button(582, 73, 37, 20, '#9fa4ac'); label(F, 'COMP MODE', 584, 97, WHITE, 5.4);
+    ['20', '16', '13', '10', '8', '5', '3', '1'].forEach((t, k) => { const x = 653 + k * 31.8; label(F, t, x, 13, WHITE, 4.2); F.offled(x, 23, k < 6 ? '#ffc022' : '#35e06a', 3); });
+    [[640, 60, 'BYP', -13], [647, 47, '1:1', -13], [666, 36, '2:1', 0], [685, 36, '4:1', 0], [704, 47, '8:1', 12], [709, 60, 'Nuke', 16]].forEach(([x, y, t, d], k) => { if (k === 1) F.led(x, y, '#35e06a', 3); else F.offled(x, y, k === 5 ? '#3aa0ff' : '#ff3b30', 3); label(F, t, x + d, y - (d ? 2 : 9), WHITE, 3.8); });
+    label(F, 'Ratio', 674, 53, blue, 5); F.button(674, 73, 37, 20, '#1d1e22'); label(F, 'RATIO', 674, 97, WHITE, 5.8);
+    [[767, '.9mS'], [784, '8'], [803, '20'], [819, '100mS']].forEach(([x, t], k) => { if (!k) F.led(x, 49, '#35e06a', 3); else F.offled(x, k === 3 ? 47 : 37, '#ffc022', 3); label(F, t, x + (k === 3 ? 4 : 0), (k === 0 || k === 3) ? 39 : 27, WHITE, 3.8); });
+    label(F, 'mS', 785, 55, blue, 5); F.button(785, 73, 37, 20, '#9fa4ac'); label(F, 'ATTACK', 785, 97, WHITE, 5.8);
+    [[858, '.05'], [875, '.1'], [894, '.25'], [911, '.5']].forEach(([x, t], k) => { F.offled(x, (k === 0 || k === 3) ? 49 : 37, k === 3 ? '#ff3b30' : '#ffc022', 3); label(F, t, x, (k === 0 || k === 3) ? 39 : 27, WHITE, 3.8); });
+    label(F, 'Sec', 876, 55, blue, 5); F.button(876, 73, 37, 20, '#9fa4ac'); label(F, 'RELEASE', 878, 97, WHITE, 5.8);
+    F.knob(942, 46, 15, 'black', { a: -20, steps: 9, scaleCol: WHITE, scaleR: 1.3 }); label(F, 'Dry', 918, 70, WHITE, 3.8); label(F, 'Comp', 966, 70, WHITE, 3.8); label(F, 'MIX', 940, 83, WHITE, 5.4);
+    // output
+    label(F, 'OUT', 1052, 8, blue, 6.4); eliDial(F, 1025, 62, 39, 180);
+    F.rocker(1095, 46, 26, 46, '#111113'); label(F, 'POWER', 1094, 86, blue, 5.6);
+    F.text('Mike-e', 1167, 56, 9, blue, { italic: true, max: 52 });
+  }, { find: 'empirical labs mike-e el9 mikee preamp compressor saturation channel' });
 
   add('tg1', 'Compressors & gates', 'TG1 limiter', 2, (F) => {
     F.panel('#33454c', { finish: 'satin' });
@@ -1065,6 +1151,38 @@
     F.lamp(868, y(992), 13, '#ff4a22'); F.toggle(943, y(992), {}); label(F, 'POWER', 943, y(1028), WHITE, 6);
   }, { ref: 1061, find: 'heritage audio tubesessor optical tube compressor la-2a cl1b' });
 
+  // hammer-finish end plates: a speckled silver
+  const speckle = (F, x0, x1) => {
+    F.rect(x0, 0, x1 - x0, F.H, '#aeb2b8');
+    let n = 7 + x0;
+    const next = () => (n = (n * 75 + 74) % 65537) / 65537;
+    for (let i = 0; i < 520; i++) F.circle(x0 + 2 + next() * (x1 - x0 - 4), 2 + next() * (F.H - 4), 0.8 + next() * 1.5, i % 2 ? 'rgba(255,255,255,0.45)' : 'rgba(40,44,52,0.32)');
+  };
+  add('c2', 'Compressors & gates', 'C2 stereo compressor', 1, (F) => {
+    F.panel('#353a45', { finish: 'satin' });
+    speckle(F, 0, 74); speckle(F, 1126, 1200);
+    F.ears();
+    // a gain reduction meter at the start of each channel
+    [80, 582].forEach((x, i) => {
+      F.rect(x, 3, 112, 105, '#0b0c0e', { r: 7, stroke: 'rgba(255,255,255,0.16)', sw: 1.4 });
+      F.vu(x + 9, 14, 94, 62, { face: 'black', label: 'GR', bezel: 2, needle: i ? -0.42 : -0.55, needleCol: '#f2f4f6' });
+      label(F, 'gain reduction', x + 56, 92, FAINT, 5.2);
+    });
+    [228, 730].forEach((x0, ch) => {
+      ['THRESHOLD', 'ATTACK', 'RELEASE', 'RATIO', 'MAKE UP'].forEach((t, k) => {
+        const x = x0 + k * 64;
+        F.knob(x, 56, 23, 'smoke', { a: [[-40, -70, 10, -20, 35], [-25, -55, -10, 15, 20]][ch][k], style: 'skirt', steps: 9, scaleCol: 'rgba(236,238,240,0.7)', scaleR: 1.2 });
+        label(F, t, x, 99, WHITE, 5.2);
+      });
+    });
+    label(F, 'C2  stereo compressor', 858, 13, WHITE, 6.4); label(F, 'channel 1', 356, 13, FAINT, 5.4);
+    const key = (x, y, col, t, lit) => { F.button(x, y, 36, 37, col, { lit }); label(F, t, x, y, '#1b1c1f', 5); };
+    key(544, 33, '#e8463a', 'IN', true); key(544, 75, '#6fe06c', 'S/C', true);
+    key(1050, 33, '#c9cac4', 'IN', false); key(1050, 75, '#6fe06c', 'S/C', true);
+    key(1092, 33, '#c9cac4', 'CRUSH', false); key(1092, 75, '#e8463a', 'LINK', true);
+    screwsAt(F, [[1122, 22], [1122, 89]], '#17181a');
+  }, { find: 'smart research alan smart c2 stereo bus compressor crush' });
+
   add('td4', 'Compressors & gates', 'Transient Designer 4', 1, (F) => {
     const y = (v) => v - 1085;
     F.panel('#18181a', { finish: 'matte' });
@@ -1083,6 +1201,8 @@
       F.button(306 + dx, y(1147), 18, 18, '#3ab6ff', { lit: true }); label(F, 'LINK', 306 + dx, y(1124), WHITE, 5);
     });
     F.led(967, y(1098), '#ff3b30', 4); label(F, 'PWR', 981, y(1098), WHITE, 5);
+    // the maker's badge, left blank
+    F.rect(944, 30, 42, 36, '#0d0d0f', { r: 3, stroke: 'rgba(255,255,255,0.22)', sw: 1.2 });
     label(F, 'Model 2220', 998, y(1163), FAINT, 4.6);
   }, { ref: 1061, find: 'spl transient designer 4 2220' });
 
@@ -2115,6 +2235,24 @@
     542: { name: '542 tape emulator', draw: (F, x) => module(F, x, SILVER, '542', 'TAPE|EMULATOR', [['knob', 0.34, 0.245, 'maroon', 30], ['text', 0.34, 0.33, 'TRIM'], ['led', 0.76, 0.2], ['btn', 0.76, 0.365, '#3a3d44', 'TAPE FX'], ['ladder', 0.82, 0.42, null, 9], ['curve', 0, 0.39], ['knob', 0.34, 0.47, 'navy', -35], ['text', 0.34, 0.555, 'SATURATION'], ['btn', 0.5, 0.605, null, '15 30 IPS'], ['knob', 0.34, 0.68, 'navy', 50], ['text', 0.34, 0.76, 'BLEND'], ['btn', 0.76, 0.74, '#3a3d44', 'SILK'], ['curve', 0, 0.79], ['knob', 0.34, 0.855, 'white', -15], ['text', 0.34, 0.935, 'TEXTURE'], ['ladder', 0.82, 0.8, null, 6]]) },
     543: { name: '543 compressor', draw: (F, x) => module(F, x, SILVER, '543', 'MONO|COMPRESSOR', [['knob', 0.34, 0.195, 'black', -30], ['text', 0.34, 0.265, 'THRESHOLD'], ['btn', 0.76, 0.2, null, 'S/C HPF'], ['ladder', 0.82, 0.28, null, 8], ['knob', 0.34, 0.35, 'white', 30], ['text', 0.34, 0.43, 'RATIO'], ['btn', 0.76, 0.46, null, 'FF FB'], ['knob', 0.34, 0.51, 'white', -10], ['text', 0.34, 0.59, 'ATTACK'], ['btn', 0.76, 0.56, null, 'RMS PK'], ['knob', 0.34, 0.67, 'white', 45], ['text', 0.34, 0.745, 'RELEASE'], ['ladder', 0.82, 0.62, null, 8], ['btn', 0.66, 0.77, '#3a3d44', 'IN'], ['knob', 0.34, 0.85, 'maroon', -50], ['text', 0.34, 0.93, 'MAKE-UP']]) },
     551: { name: '551 inductor EQ', draw: (F, x) => module(F, x, DARK, '551', 'INDUCTOR|EQ', [['knob', 0.34, 0.235, 'maroon', 10], ['led', 0.76, 0.205, '#2fe05a'], ['btn', 0.76, 0.28, '#3a3d44', 'EQ IN'], ['btn', 0.2, 0.33, null, 'HF PEAK'], ['knob', 0.64, 0.39, 'navy', -30], ['knob', 0.34, 0.5, 'maroon', 25], ['btn', 0.76, 0.54, null, 'MF HI-Q'], ['curve', 0, 0.605], ['btn', 0.2, 0.63, null, 'LF PEAK'], ['knob', 0.64, 0.675, 'navy', 40], ['knob', 0.34, 0.8, 'maroon', -35], ['btn', 0.76, 0.87, '#3a3d44', 'HPF']]) },
+    'el-pump': { name: 'Pump compressor (EL-P)', draw: (F, x0) => {
+      const W = SLOT, H = F.H, X = (v) => x0 + v * (W / 184), Y = (v) => v * (H / 600);
+      F.rect(x0 + 1, 4, W - 2, H - 8, '#101013', { r: 2 });
+      F.text('PUMP', X(48), Y(18), 9, '#4db4ea', { max: W * 0.45 });
+      const knob = (v, r, a) => { for (let i = 0; i <= 10; i++) { const t = ((-135 + i * 27) * Math.PI) / 180; label(F, String(i), X(77) + Math.sin(t) * (r + 9), Y(v) - Math.cos(t) * (r + 9), '#f2f3f4', 3.4); } F.knob(X(77), Y(v), r, 'black', { a, scale: false, style: 'skirt' }); };
+      knob(78, 15, -60); label(F, 'IN', X(112), Y(122), '#4db4ea', 5);
+      label(F, 'RATIO', X(68), Y(152), '#f2f3f4', 4.6); F.button(X(124), Y(152), 13, 13, '#f0efe8', { round: 8 });
+      knob(205, 11, -30); label(F, 'ATT', X(130), Y(176), '#4db4ea', 4.6); label(F, 'mS', X(77), Y(238), '#f2f3f4', 3.6);
+      F.led(X(58), Y(257), '#2fe05a', 2.6); F.led(X(84), Y(257), '#ff3b30', 2.6); F.button(X(124), Y(257), 13, 13, '#f0efe8', { round: 8 });
+      knob(312, 11, 40); label(F, 'REL', X(130), Y(298), '#4db4ea', 4.6); label(F, 'Opto', X(118), Y(326), '#4db4ea', 3.6); label(F, 'Sec', X(77), Y(344), '#f2f3f4', 3.6);
+      knob(412, 12, -10); label(F, 'AtMod', X(124), Y(377), '#4db4ea', 4.4);
+      F.button(X(124), Y(453), 14, 14, '#f0efe8', { round: 8 }); label(F, 'BYP', X(92), Y(453), '#4db4ea', 4.6);
+      knob(525, 15, 25); label(F, 'OUT', X(128), Y(479), '#4db4ea', 5);
+      [112, 150, 196, 232, 270, 310, 368, 420, 482].forEach((v, i) => F.led(X(22), Y(v), i < 3 ? '#2fe05a' : i < 5 ? '#ffc022' : '#ff5a30', 2.8));
+      label(F, 'GR', X(154), Y(62), '#f2f3f4', 4.6);
+      [80, 118, 138, 172, 210, 250, 292, 330, 370, 408, 444, 490, 534].forEach((v, i) => F.led(X(154), Y(v), i < 6 ? '#ff3b30' : i < 9 ? '#ffc022' : '#2fe05a', 2.8));
+      label(F, 'EL-P', X(148), Y(578), '#4db4ea', 5.4);
+    } },
     blank: { name: 'Blank plate', draw: (F, x) => { F.rect(x + 1, 4, SLOT - 2, F.H - 8, '#26282e', { r: 2 }); [[0.5, 0.035], [0.5, 0.965]].forEach(([u, v]) => F.circle(x + u * SLOT, v * F.H, 5, '#9ea3aa')); } },
     empty: { name: 'Empty slot', draw: (F, x) => { F.rect(x + SLOT / 2 - 6, F.H * 0.2, 12, F.H * 0.6, '#2b59b8', { r: 3 }); for (let i = 0; i < 14; i++) F.rect(x + SLOT / 2 - 3, F.H * 0.22 + i * F.H * 0.04, 6, 4, '#d9b24a'); } },
   };
@@ -2133,8 +2271,14 @@
   add('r10', '500 series', 'R10 rack, 10 modules', 3, r10(R10_DEFAULT), { find: 'rupert neve designs r10 500 series lunchbox 511 517 535 542 543 551' });
   const R10 = LIST[LIST.length - 1];
   R10.slots = R10_DEFAULT;
-  // "r10:511.511.blank..." is the ten slot rack with those modules in it
+  // "r10:511.511.blank..." is the ten slot rack with those modules in it, and
+  // "io-sdrack~p.p.d..." a desk rack with those option cards (see io.js)
   const byId = (id) => {
+    const t = String(id).indexOf('~');
+    if (t > 0) {
+      const u = LIST.find((x) => x.id === String(id).slice(0, t));
+      return u && u.config ? u.config.unit(String(id)) : u;
+    }
     const [base, mods] = String(id).split(':');
     const u = LIST.find((x) => x.id === base);
     if (!u || mods === undefined || !u.slots) return u;

@@ -40,6 +40,7 @@
     white: ['#b9b8b2', '#f4f2ec', '#222222'],
     blue: ['#1c4f86', '#2f74c0', '#ffffff'],
     sky: ['#2b7fa8', '#46b0d8', '#ffffff'],
+    smoke: ['#53575d', '#8b9096', '#141518'],
     green: ['#155d36', '#22a05c', '#ffffff'],
     purple: ['#4a2668', '#7b42a8', '#ffffff'],
     yellow: ['#a57a0d', '#e0b020', '#111111'],
@@ -184,6 +185,25 @@
           }
           P.circle(x, y, r * 0.76, P.radial(x, y, r * 0.76, [[0, '#ffffff'], [0.6, cap], [1, skirt]]));
           P.line(x + Math.sin(a) * r * 0.15, y - Math.cos(a) * r * 0.15, x + Math.sin(a) * r * 0.74, y - Math.cos(a) * r * 0.74, ptr, r * 0.13);
+        } else if (style === 'dial') {
+          // a clear numbered dial turning under a fixed index, with a cream cap
+          // that has a black ring; o.a is how far the dial has turned (deg)
+          const turn = o.a !== undefined ? o.a : 150;
+          const at = (d, rr) => [x + Math.sin((d * PI) / 180) * rr, y - Math.cos((d * PI) / 180) * rr];
+          P.circle(x, y, r, P.radial(x, y, r, [[0, '#ffffff'], [0.78, '#e9e9e4'], [1, '#babcb7']]), { stroke: 'rgba(0,0,0,0.4)', sw: r * 0.025 });
+          for (let i = 0; i <= 50; i++) {
+            const d = turn - 6 * i, long = i % 5 === 0;
+            const [x1, y1] = at(d, r * 0.97), [x2, y2] = at(d, r * (long ? 0.83 : 0.89));
+            P.line(x1, y1, x2, y2, '#1c1c1c', r * (long ? 0.04 : 0.02));
+          }
+          for (let n = 0; n <= 10; n++) {
+            const d = turn - 30 * n, [tx, ty] = at(d, r * 0.71);
+            P.text(String(n), tx, ty, r * 0.13, '#151515', { angle: ((d % 360) + 360) % 360 || 360 });
+          }
+          P.circle(x + r * 0.03, y + r * 0.07, r * 0.57, 'rgba(0,0,0,0.3)');
+          P.circle(x, y, r * 0.56, P.radial(x - r * 0.1, y - r * 0.14, r * 0.66, [[0, '#fbfaf5'], [0.75, '#e3e0d4'], [1, '#aeaba0']]));
+          P.circle(x, y, r * 0.45, '#161617');
+          P.circle(x, y, r * 0.36, P.radial(x - r * 0.08, y - r * 0.1, r * 0.44, [[0, '#fdfcf7'], [1, '#d8d4c4']]));
         } else if (style === 'cream') {
           P.circle(x, y, r, P.radial(x, y, r, [[0, '#fbf8ee'], [0.8, '#ddd6c2'], [1, '#a59d88']]));
           for (let i = 0; i < 21; i++) {
@@ -199,7 +219,7 @@
           if (style === 'ring') P.circle(x, y, cr * 0.99, null, { stroke: '#cfd2d6', sw: r * 0.1 });
           P.line(x + Math.sin(a) * cr * (o.dot ? 0.6 : 0.08), y - Math.cos(a) * cr * (o.dot ? 0.6 : 0.08), x + Math.sin(a) * r * 0.94, y - Math.cos(a) * r * 0.94, ptr, r * (o.dot ? 0.2 : 0.14));
         }
-        knobs.push({ x, y, r: style === 'cream' ? r * 0.55 : style === 'chicken' ? r * 0.7 : r * 0.86, col: style === 'cream' ? '#19191b' : style === 'metal' ? '#c9ccd0' : cap });
+        knobs.push({ x, y, r: style === 'cream' || style === 'dial' ? r * 0.55 : style === 'chicken' ? r * 0.7 : r * 0.86, col: style === 'cream' ? '#19191b' : style === 'dial' ? '#e6e3d8' : style === 'metal' ? '#c9ccd0' : cap });
         if (o.label) P.text(o.label, x, y + (o.labelAt || r * 1.62), o.size || 0.12, o.labelCol || o.scaleCol || '#e8e8e4', { max: r * 3.6 });
       },
       led(x, y, col, r = 0.07, on = true) {
@@ -239,7 +259,7 @@
         ['20', '10', '7', '5', '3', '0', '3+'].forEach((s, i) => { const t = -0.72 + i * 0.243; P.text(s, cx + Math.sin(t) * (R + mh * 0.2), cy - Math.cos(t) * (R + mh * 0.2), mh * 0.075, ink, { bold: false }); });
         P.text(o.label || 'VU', cx, y + mh * 0.68, mh * 0.13, ink, { font: 'serif' });
         const t = (o.needle !== undefined ? o.needle : -0.25 + rnd() * 0.35);
-        P.line(cx, cy, cx + Math.sin(t) * (R + mh * 0.14), cy - Math.cos(t) * (R + mh * 0.14), '#141414', 0.028);
+        P.line(cx, cy, cx + Math.sin(t) * (R + mh * 0.14), cy - Math.cos(t) * (R + mh * 0.14), o.needleCol || '#141414', 0.028);
         P.rect(x, y + mh * 0.86, mw, mh * 0.14, o.foot || 'rgba(20,20,22,0.85)');
         P.rect(x, y, mw, mh, P.grad(x, y, x + mw * 0.3, y + mh, [[0, 'rgba(255,255,255,0.22)'], [0.45, 'rgba(255,255,255,0)'], [1, 'rgba(0,0,0,0.08)']]));
         c.restore();

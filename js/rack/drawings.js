@@ -198,7 +198,10 @@
     const fixed = cols.reduce((a, [, c]) => a + c, 0);
     const widths = cols.map(([, c]) => c || w - fixed);
     let y = M + 27;
-    const lh = Math.min(6.4, (PH - M - 14 - y) / Math.max(1, rows.length + 1));
+    // desk racks get a second line saying which cards are fitted
+    const fitted = rows.filter(({ it }) => it.unit.cards).length;
+    const lh = Math.min(6.4, (PH - M - 14 - y) / Math.max(1, rows.length + 1 + fitted * 0.72));
+    const nameX = x + widths.slice(0, cols.findIndex((c) => c[0] === 'Equipment')).reduce((a, b) => a + b, 0) + 1.5;
     const size = Math.min(3.4, lh * 0.58);
     const put = (cells, bold, fill) => {
       let cx = x;
@@ -215,6 +218,10 @@
       const at = u.u > 1 ? `${it.u + 1}–${it.u + u.u}` : String(it.u + 1);
       const cells = [at, ...(r.bays === 2 ? [b ? 'Right' : 'Left'] : []), u.name, `${it.b ? 'Back' : 'Front'}${it.unit.faceIO ? `, I/O ${it.b !== it.t ? 'back' : 'front'}` : ''}`, `${u.u}U`, u.half ? (it.s ? 'Half, right' : 'Half, left') : 'Full', `${it.about ? '~' : ''}${it.depth} mm`];
       put(cells, false, RC().fit(r.sp, it.depth).level === 'bad' ? '#b3261e' : '#111');
+      if (u.cards) {
+        y += lh * 0.72;
+        s += txt(nameX, y, clip(u.cards, Math.floor((x + w - nameX) / (size * 0.85 * 0.5))), size * 0.85, { fill: '#555' });
+      }
       s += line(x, y + lh * 0.3, x + w, y + lh * 0.3, 0.12, '#bbb');
       y += lh;
     });
