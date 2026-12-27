@@ -112,7 +112,7 @@
     });
     (state.worlds || []).forEach((w) => (out += plotLock(w.x + w.w / 2 - 13 * px, w.y - w.d / 2 + 13 * px, !!w.lock, px, 'world', w.id, 9)));
     const e = state.eng;
-    if (e && (e.show || engTab())) (e.boxes || []).forEach((b) => {
+    if (e && (e.show || tab === 'engineer')) (e.boxes || []).forEach((b) => {
       const d = getDef(boxRef(b.ch));
       out += plotLock(b.x + d.w / 2 + 7 * px, b.y - d.d / 2 - 7 * px, !!b.lock, px, 'box', b.id, 8);
     });
@@ -1040,7 +1040,7 @@
     // (a press on a locked box must not steer the cable plugged into it)
     if (!sbEl && !e.target.closest('[data-h]') && (!under || isStaging(under))) {
       const hit = runAt(p, (e.pointerType === 'touch' ? 16 : 7) / view.s);
-      if (hit && (engTab() || handId(hit.key))) {
+      if (hit && (tab === 'engineer' || handId(hit.key))) {
         drag = { mode: 'route', key: hit.key, start: p, sx: e.clientX, sy: e.clientY, moved: false, leg: hit.seg, idx: null, pick: true, locked: allLocked() };
         return;
       }
@@ -1121,7 +1121,7 @@
       }
       if (e.pointerType === 'mouse' && !laying && !placingPerf && !placingMW && !placingPatch) {
         const near = !e.target.closest('.item, [data-rh], [data-sbox], [data-h], [data-lockbtn]') && runAt(p, 7 / view.s);
-        svg.style.cursor = near && (engTab() || handId(near.key)) ? 'grab' : '';
+        svg.style.cursor = near && (tab === 'engineer' || handId(near.key)) ? 'grab' : '';
       }
       updateHud(p);
       return;
@@ -1805,12 +1805,8 @@
 
   /* ---------------------------------------------------------------- panel */
 
-  const TAB_TITLES = { stage: 'Stage', risers: 'Risers', gear: 'Equipment', monitors: 'Monitors', inputs: 'Channel List', patch: 'Patch', engineer: 'Audio I/O · stage boxes', info: 'Show Info' };
+  const TAB_TITLES = { stage: 'Stage', risers: 'Risers', gear: 'Equipment', monitors: 'Monitors', inputs: 'Channel List', engineer: 'Patch', info: 'Show Info' };
   const RISER_CAT = 'Staging & Risers';
-  // the two tabs where stage boxes and cables are shown and worked on
-  function engTab() {
-    return tab === 'engineer' || tab === 'patch';
-  }
 
   // Phones: the rail and drawer slide away into the left edge
   const phoneMq = window.matchMedia('(max-width: 700px)');
@@ -1922,7 +1918,6 @@
     else if (tab === 'inputs') body.innerHTML = inputsPanel() + inUnits('engineer', () => engineerPanel('chans'));
     else if (tab === 'monitors') body.innerHTML = sw('engineer', () => monitorsPanel() + engineerPanel('monitors'));
     else if (tab === 'engineer') body.innerHTML = sw('engineer', () => engineerPanel('io'));
-    else if (tab === 'patch') body.innerHTML = sw('engineer', patchPanel);
     else if (tab === 'info') body.innerHTML = infoPanel();
     else body.innerHTML = '';
     // the inspector card floats over the plot while something is selected
@@ -3432,7 +3427,7 @@
     if (t.id === 'mkN') t.value = SP.stage.marks(state.stage).count;
     pendingCommit = false;
     // keep focus in text boxes: don't rebuild the panel for typed values
-    const rebuild = t.type === 'checkbox' || t.tagName === 'SELECT' || (tab === 'patch' && t.type === 'color');
+    const rebuild = t.type === 'checkbox' || t.tagName === 'SELECT' || (tab === 'engineer' && t.type === 'color');
     commit({ quiet: true });
     renderScene();
     if (rebuild) renderPanel();
@@ -4498,16 +4493,16 @@
   }
 
   function cableMarkup(hair, interactive) {
-    if (!state.eng && !engTab()) { if (interactive) drawnRuns = []; return ''; }
+    if (!state.eng && tab !== 'engineer') { if (interactive) drawnRuns = []; return ''; }
     return inUnits('engineer', () => cableMarkup_(hair, interactive));
   }
   // Every run that shows: the XLRs you laid always do; boxes and automatic runs
   // follow the two show settings (and always show in Audio I/O).
   function shownRuns(plan, hair, interactive) {
     const e = eng();
-    const show = e.show || engTab();
+    const show = e.show || tab === 'engineer';
     // templates show their stage boxes without the cable runs
-    const auto = show && (e.runs !== false || (interactive && engTab()));
+    const auto = show && (e.runs !== false || (interactive && tab === 'engineer'));
     const lab = e.labels || 'boxes';
     const all = lab === 'all';
     const tint = (b) => (b && b.colour && b.colour.toLowerCase() !== '#1a1a1c' ? b.colour : '');
@@ -4547,7 +4542,7 @@
       return halo + `<path d="${d}" fill="none" stroke="${r.col}" stroke-width="${f(r.w)}"${r.dash ? ` stroke-dasharray="${r.dash}"` : ''} stroke-linejoin="round" opacity="${r.stripe || r.plugs ? 1 : 0.85}"/>` + core + plugs + (r.label ? lenTag(mid, r.label, r.col) : '');
     };
     let s = '<g class="cables" pointer-events="none">' + runs.map(line).join('') + '</g>';
-    if (!(e.show || engTab())) return s;
+    if (!(e.show || tab === 'engineer')) return s;
     plan.looms.forEach((r) => {
       const b = r.box;
       const over = r.used > r.cap;
@@ -4607,7 +4602,7 @@
   // what an XLR dropped at a point plugs into: a stage box, a piece, or nothing
   function endAt(p, tol) {
     const e = eng();
-    if (e.show || engTab()) {
+    if (e.show || tab === 'engineer') {
       const b = e.boxes.find((x) => { const d = getDef(boxRef(x.ch)); return Math.abs(p.x - x.x) <= Math.max(d.w / 2 + 1, tol) && Math.abs(p.y - x.y) <= Math.max(d.d / 2 + 1, tol); });
       if (b) return { box: b.id };
     }
@@ -4769,7 +4764,7 @@
     }
     if (!selRun || laying) return out;
     const run = drawnRuns.find((r) => r.key === selRun.key);
-    if (!run || (!engTab() && !handId(run.key))) return out;
+    if (!run || (tab !== 'engineer' && !handId(run.key))) return out;
     const hand = !!handId(run.key);
     const dot = (id, x, y, r, fill, title) => `<g data-rh="${id}" style="cursor:grab"><title>${title}</title><circle cx="${f(x)}" cy="${f(y)}" r="${f(14 * px)}" fill="transparent"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(r * px)}" fill="${fill}" stroke="#1d8fd8" stroke-width="${f(2 * px)}"/></g>`;
     // a small dot in the middle of each long leg makes a new turn
@@ -4794,7 +4789,7 @@
     } else if (selRun) {
       const run = drawnRuns.find((r) => r.key === selRun.key);
       const hand = run && handId(run.key);
-      if (run && (hand || engTab())) {
+      if (run && (hand || tab === 'engineer')) {
         const len = run.len != null ? run.len : null;
         html = `<span>${run.key.startsWith('box:') ? 'Box link' : 'XLR'}${len != null ? ' · ' + inUnits('engineer', () => fmtLen(len)) : ''} · drag to steer it</span><button type="button" data-run="straight">${hand ? 'Straighten' : 'Auto route'}</button>${hand ? '<button type="button" data-run="delete">Delete</button>' : ''}<button type="button" data-run="done">Done</button>`;
       }
@@ -4829,7 +4824,7 @@
     return end.x < 0 || end.x > state.stage.w || end.y < 0 || end.y > state.stage.d ? 'Off stage' : 'A spot on stage';
   }
 
-  // part: 'io' (stage boxes, patch bay, pull list), 'chans' (box and patch per channel), 'monitors' (monitor world and sends)
+  // part: 'io' (the Patch tab: patch bay, stage boxes, patch list, pull list), 'chans' (box and patch per channel), 'monitors' (monitor world and sends)
   // a channel's patch: box name and socket ("Kit 1-1"), or a home run
   const socketLabel = (r) => (r.box ? `${r.box.name}-${r.patch}` : r.hand || r.c.box === 'home' ? 'Home run' : '');
   function boxOptions(p, r, auto = (b) => 'Auto' + (b ? ': ' + b.name : '')) {
@@ -4842,23 +4837,18 @@
     return r * 0.299 + g * 0.587 + b * 0.114 < 120 ? '#ffffff' : '#111111';
   }
 
-  // Patch (Mike, 27 Dec): every channel, its box in that box's colour, the patch
-  // and the cable length
-  function patchPanel() {
-    const p = cablePlan();
+  // the patch list on the Patch tab (Mike, 27 Dec): every channel, its box in
+  // that box's colour, the patch and the cable length
+  function patchList(p) {
     const paint = (b) => (b && b.colour ? ` style="background:${esc(b.colour)};color:${inkOn(b.colour)}"` : '');
-    const boxes = p.looms.map((l) => `<span class="pt-box" data-sb="${l.box.id}"><input type="color" data-swatches data-sbf="colour" value="${l.box.colour || '#1a1a1c'}" title="Colour for ${esc(l.box.name)}" aria-label="Colour for ${esc(l.box.name)}" class="sb-colour"/>${esc(l.box.name)} <span class="muted${l.used > l.cap ? ' over' : ''}">${l.used}/${l.cap}</span></span>`).join('');
     const rows = p.inputs.map((r) => {
       const box = r.hand ? `<i>by hand</i>` : `<select data-chbox="1" aria-label="Box for channel ${r.ch}"${paint(r.box)}>${boxOptions(p, r, () => 'Auto')}</select>`;
       const cable = r.hand ? r.hand.cable : r.cable;
       return `<tr data-chb="${r.c.id}"><td class="num">${r.ch}</td><td class="pt-src"${r.off ? ' title="Not on the plot, so no cable length"' : ''}>${esc(r.name)}</td><td>${box}</td><td class="pt-patch"${paint(r.box)}>${esc(socketLabel(r)) || '<span class="muted">–</span>'}</td><td class="pt-len">${cable ? `<b>${cable.label}</b>` : '<span class="muted">–</span>'}</td></tr>`;
     }).join('');
-    const get = state.channels.length ? '<div class="btn-row"><button data-act="patchXlsx" class="primary">Download Excel</button><button data-act="patchPdf" class="primary">Download PDF</button></div>' : '';
-    return `<div class="h3-row"><h3>Patch · ${p.inputs.length}</h3></div>
-      ${p.boxes.length ? `<div class="pt-boxes">${boxes}</div>` : '<p class="muted" style="font-size:12px;margin:0 0 6px">No stage boxes yet, so nothing is patched.</p>'}
-      <div class="btn-row"><button data-act="sbAdd">+ Add stage box</button></div>
-      ${p.inputs.length ? `<table class="list pt-table"><thead><tr><th>Ch</th><th>Source</th><th>Box</th><th>Patch</th><th>Cable</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="empty">Channels show here once there are inputs on the channel list.</p>'}
-      ${get}`;
+    const get = state.channels.length ? '<div class="btn-row"><button data-act="patchXlsx">Download Excel</button><button data-act="patchPdf">Download PDF</button></div>' : '';
+    return `<div class="h3-row"><h3>Patch list · ${p.inputs.length}</h3></div>
+      ${p.inputs.length ? `${get}<table class="list pt-table"><thead><tr><th>Ch</th><th>Source</th><th>Box</th><th>Patch</th><th>Cable</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="empty">Channels show here once there are inputs on the channel list.</p>'}`;
   }
 
   function engineerPanel(part = 'io') {
@@ -4899,6 +4889,7 @@
       <div class="h3-row"><h3>Stage boxes · ${p.boxes.length}</h3>${p.boxes.length ? '<button class="clear-all" data-act="clearBoxes">Clear all</button>' : ''}</div>
       ${p.boxes.length ? `<table class="list sb-table"><thead><tr><th>Colour</th><th>Box</th><th>Inputs</th><th>Used</th><th>Connect to ${p.pb ? 'patch bay' : 'mon world'}</th><th></th></tr></thead><tbody>${boxRows}</tbody></table>` : '<p class="empty">No stage boxes yet, so nothing is cabled.</p>'}
       <div class="btn-row"><button data-act="sbAdd" class="primary">+ Add stage box</button><button data-act="xlrStart" title="Lay an XLR from one point to another, turning where you tap">Run an XLR</button></div>
+      ${patchList(p)}
       ${p.hand.length ? fold('ioHand', 'XLRs you’ve run · ' + p.hand.length, `<table class="list"><tbody>${handRows}</tbody></table>`, true) : ''}
       ${p.looms.length && p.dest ? `<p class="muted" style="font-size:12px;margin:4px 0 0">Box links in all: ${loomTotal} ${unit}.</p>` : ''}
       ${fold('ioPatch', 'Cable runs', `      <p class="muted" style="font-size:12px;margin:6px 0 0">Drag any cable on the plot to send it a different way. Tap one to see its dots, and double-tap a dot to take that turn out.</p>
