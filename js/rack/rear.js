@@ -271,7 +271,7 @@
   const quarter = (p, x, y, draw) => { const c = p.c; c.save(); c.translate(x, y); c.rotate(Math.PI / 2); draw(); c.restore(); };
 
   // mains outlets and inlets as on UPS backs: C13 (set upright), C19, C20
-  function c13(p, x, y, col = '#141518') {
+  function c13up(p, x, y, col = '#141518') {
     p.rect(x - 0.38, y - 0.53, 0.76, 1.06, '#2a2b2f', { r: 0.08, stroke: '#08080a', sw: 0.03 });
     const c = p.c;
     c.beginPath();
@@ -356,7 +356,7 @@
         case 'line': p.line(x, y, X(c), Y(d), spec.ink || 'rgba(225,228,232,0.6)', 0.025); break;
         case 'box': p.rect(x, y, c * kx, d * ky, null, { r: 0.08, stroke: spec.ink || 'rgba(225,228,232,0.6)', sw: 0.02 }); break;
         case 'hex': hexVents(p, x, y, c * kx, d * ky); break;
-        case 'c13': c13(p, x, y, c); break;
+        case 'c13': c13up(p, x, y, c); break;
         case 'c19': c19(p, x, y); break;
         case 'c20': c20(p, x, y); break;
         case 'breaker': breaker(p, x, y); break;
@@ -368,6 +368,31 @@
         case 'dc': p.circle(x, y, 0.21, p.radial(x, y, 0.21, [[0, '#f0f1f3'], [0.6, '#a9adb3'], [1, '#55585d']])); p.circle(x, y, 0.12, '#0a0a0b'); p.circle(x, y, 0.035, '#c9ccd1'); break;
         case 'plate': p.rect(x, y, c * kx, d * ky, e || '#2b2d32', { r: 0.04, stroke: '#55595f', sw: 0.02 }); break;
         case 'slots': for (let k = 0; k < 3; k++) p.rect(x, y + (d * ky * k) / 3, c * kx, (d * ky) / 6, '#050506', { r: 0.03 }); break;
+        // a help-page code square: c wide, white modules on the dark plate
+        case 'qr': {
+          const m = (c * kx) / 11;
+          for (let j = 0; j < 11; j++) for (let i = 0; i < 11; i++) {
+            // three corner markers, each a small ring with a blank margin
+            const eye = [[0, 0], [8, 0], [0, 8]].find(([u, v]) => i >= u - 1 && i <= u + 3 && j >= v - 1 && j <= v + 3);
+            const du = eye ? i - eye[0] : 0, dv = eye ? j - eye[1] : 0;
+            const on = eye ? du >= 0 && du < 3 && dv >= 0 && dv < 3 && !(du === 1 && dv === 1) : (i * 7 + j * 3 + i * j) % 5 < 2;
+            if (on) p.rect(x + i * m, y + j * m, m * 1.04, m * 1.04, '#e4e5e1');
+          }
+          break;
+        }
+        // a small computer seen from behind, c by d, painted e; and its
+        // figure-of-eight mains socket
+        case 'mac': p.rect(x, y, c * kx, d * ky, p.grad(0, y, 0, y + d * ky, [[0, e[0]], [0.1, e[1]], [1, e[2]]]), { r: 0.28, stroke: '#3c3e42', sw: 0.03 }); break;
+        case 'c7':
+          p.rect(x - 0.38, y - 0.21, 0.76, 0.42, '#141518', { r: 0.2 });
+          [-0.13, 0.13].forEach((dx) => { p.circle(x + dx, y, 0.12, '#050506', { stroke: '#4a4d53', sw: 0.02 }); p.circle(x + dx, y, 0.04, '#c9ccd1'); });
+          break;
+        // a knurled captive screw, big enough to turn by hand
+        case 'thumb':
+          p.circle(x, y, 0.25, p.radial(x - 0.05, y - 0.06, 0.3, [[0, '#f2f3f5'], [0.55, '#b4b8bf'], [1, '#61656c']]), { stroke: '#2e3035', sw: 0.04 });
+          p.circle(x, y, 0.15, '#c4c7cd', { stroke: '#7d818a', sw: 0.015 });
+          p.line(x - 0.09, y + 0.09, x + 0.09, y - 0.09, '#54585f', 0.045);
+          break;
         case 'fan': fan(p, x, y, c * kx); break;
         case 'tbolt': {
           p.rect(x - 0.34, y - 0.44, 0.68, 0.88, '#e9e9e4', { r: 0.02 });
@@ -390,7 +415,7 @@
     'orbit-5057': { kind: 'sum', db: 2 }, 'satellite-5059': { kind: 'sum', db: 2 }, mbc: { kind: 'digital' },
     'rmp-d8': { kind: 'multi', ch: 8, net: true }, '1073opx': { kind: 'multi', ch: 8 },
     'ua-1176': { ch: 1, terminals: true }, wa2a: { ch: 1, terminals: true }, kt2a: { ch: 1 }, wa76: { ch: 1 }, cl1b: { ch: 1 }, 'neve-2254': { ch: 1 }, p5045: { ch: 2 }, 'dbx-160a': { ch: 1 }, 'dbx-160sl': { ch: 2 }, el8x: { ch: 1 }, el8xxx: { ch: 1 }, 'mike-e': { kind: 'strip' }, comp2a: { ch: 1 }, herchild: { ch: 1 },
-    'dbx-266xs': { ch: 2 }, ds201: { ch: 2 }, mdx4600: { kind: 'quad' }, c2: { ch: 2, scXlr: true },
+    'dbx-266xs': { ch: 2 }, ds201: { ch: 2 }, mdx4600: { kind: 'quad' }, c2: { ch: 2, scXlr: true }, gml8900: { ch: 2, dc: 'PSU IN' },
     lm44: { kind: 'dsp', ins: 4, outs: 4 }, lm26: { kind: 'dsp', ins: 2, outs: 6 }, lmx48: { kind: 'dsp', ins: 4, outs: 8 }, lmx88: { kind: 'dsp', ins: 8, outs: 8 }, pa2: { kind: 'dsp', ins: 2, outs: 6, plain: true },
     m7: { kind: 'fx', wc: true }, h9000: { kind: 'fx', wc: true, net: true, midi: true }, pcm96: { kind: 'fx', wc: true, midi: true }, m350: { kind: 'fx', midi: true },
     'amp-d80': { kind: 'amp', out: 4 }, 'amp-d40': { kind: 'amp', out: 4 }, 'amp-d20': { kind: 'amp', out: 4 }, 'amp-la12x': { kind: 'amp', out: 4, nl8: true }, 'amp-la8': { kind: 'amp', out: 4, nl8: true }, 'amp-la4x': { kind: 'amp', out: 4 }, 'amp-la716': { kind: 'amp', out: 2, multi: true }, 'amp-plm20000q': { kind: 'amp', out: 4 }, 'amp-x8': { kind: 'amp', out: 8 }, 'amp-x4': { kind: 'amp', out: 4 },
@@ -1057,10 +1082,10 @@
       xlr(p, L + 0.45, y, false, 'MIC IN');
       xlr(p, L + 1.55, y, false, 'LINE IN');
       xlr(p, L + 2.65, y, true, 'LINE OUT');
-      jack(p, L + 3.7, h * 0.32, 'INS SEND');
-      jack(p, L + 3.7, h * 0.72, 'INS RTN');
-      jack(p, L + 4.6, y, 'LINK');
-      p.vents(L + 5.4, h * 0.22, 4.2, h * 0.5);
+      // one unit high has no room to stack two jacks with their names
+      if (h < 2) { jack(p, L + 3.75, y, 'SEND'); jack(p, L + 4.55, y, 'RTN'); jack(p, L + 5.35, y, 'LINK'); }
+      else { jack(p, L + 3.7, h * 0.32, 'INS SEND'); jack(p, L + 3.7, h * 0.72, 'INS RTN'); jack(p, L + 4.6, y, 'LINK'); }
+      p.vents(L + 5.9, h * 0.22, 3.7, h * 0.5);
       lug(p, L + 10.3, y);
       if (!half) serial(p, L + 11, h / 2 - 0.3, unit.name);
       iec(p, R - 1.55, y);
@@ -1082,9 +1107,8 @@
       if (R - 2.6 - x > 4.6) serial(p, x + 0.6, h / 2 - 0.3, unit.name);
       lug(p, R - 2.7, y);
     } else if (!half) {
-      jack(p, x + 0.1, h * 0.32, 'SC IN');
-      jack(p, x + 0.1, h * 0.72, 'LINK');
-      x += 0.9;
+      if (h < 2) { jack(p, x + 0.2, y, 'SC IN'); jack(p, x + 1.05, y, 'LINK'); x += 1.75; }
+      else { jack(p, x + 0.1, h * 0.32, 'SC IN'); jack(p, x + 0.1, h * 0.72, 'LINK'); x += 0.9; }
       if (spec.terminals) {
         p.rect(x, h * 0.25, 2.4, h * 0.45, '#111214', { stroke: '#4a4d53', sw: 0.02 });
         for (let i = 0; i < 8; i++) p.screw(x + 0.18 + i * 0.29, h * 0.47, 0.085, '#c9a54a');
@@ -1094,6 +1118,16 @@
       if (R - 2.6 - x > 2) { p.vents(x + 0.3, h * 0.22, R - 3.3 - x - 0.3, h * 0.5); }
       if (R - 2.6 - x > 4.6) serial(p, x + 0.6, h / 2 - 0.3, unit.name);
       lug(p, R - 2.7, y);
+    }
+    if (spec.dc) {
+      // power comes from an outside supply: a multipin socket, not a mains inlet
+      const dx = R - 1.4;
+      p.circle(dx, y, 0.46, p.radial(dx, y, 0.46, [[0, '#f0f1f3'], [0.55, '#a9adb3'], [1, '#55585d']]));
+      p.circle(dx, y, 0.3, '#0a0a0b');
+      for (let i = 0; i < 6; i++) { const t = (i / 6) * Math.PI * 2; p.circle(dx + Math.sin(t) * 0.17, y - Math.cos(t) * 0.17, 0.04, '#c9a54a'); }
+      p.circle(dx, y, 0.04, '#c9a54a');
+      label(p, spec.dc, dx, Math.min(h - 0.2, y + 0.66));
+      return;
     }
     iec(p, R - (half ? 0.8 : 1.55), y, 'AC IN', !half);
   }

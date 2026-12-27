@@ -1283,6 +1283,299 @@
     F.text('VCA', 62, 52, 15, '#d8262c', { bold: true, italic: true });
   }, { find: 'warm audio bus-comp vca bus compressor ssl g' });
 
+  /* -------------------------------------------- the 8900 gain control */
+
+  // knobs as on the unit: a black fluted collar, a glossy coloured cap and a
+  // grey pointer; positions are taken from a front-on picture (1917 px = 19in)
+  const G8900 = 1200 / 1917;
+  const GLOSS = { red: ['#ff7468', '#d8221a', '#8a0f0a'], yellow: ['#fff29a', '#f5c606', '#a67b00'], green: ['#57a866', '#1f7d30', '#0d4617'], white: ['#ffffff', '#e9e9e6', '#aeb0ac'] };
+  const capKnob = (F, x, y, R, capR, col, deg) => {
+    const p = F.p, k = F.k;
+    F.circle(x + R * 0.1, y + R * 0.18, R * 1.04, 'rgba(0,0,0,0.55)');
+    F.circle(x, y, R, p.radial(x * k, y * k, R * k, [[0, '#3a3b3f'], [0.7, '#17181a'], [1, '#060607']]));
+    for (let i = 0; i < 36; i++) {
+      const t = (i / 36) * Math.PI * 2, u = Math.sin(t), v = -Math.cos(t);
+      F.line(x + u * R * 0.82, y + v * R * 0.82, x + u * R * 0.99, y + v * R * 0.99, i % 2 ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.75)', R * 0.07);
+    }
+    F.circle(x, y, capR * 1.1, '#0b0b0c');
+    const [hi, mid, lo] = GLOSS[col];
+    F.circle(x, y, capR, p.radial(x * k, y * k, capR * k, [[0, hi], [0.55, mid], [1, lo]]), { stroke: 'rgba(0,0,0,0.45)', sw: 0.8 });
+    F.circle(x - capR * 0.32, y - capR * 0.36, capR * 0.16, 'rgba(255,255,255,0.38)');
+    // the pointer flag on the collar
+    const t = (deg * Math.PI) / 180, at = (rr, d = 0) => [(x + Math.sin(t + d) * rr) * k, (y - Math.cos(t + d) * rr) * k];
+    const c = p.c;
+    c.fillStyle = '#c3c6ca';
+    c.beginPath(); c.moveTo(...at(R * 1.3)); c.lineTo(...at(R * 0.98, 0.17)); c.lineTo(...at(R * 0.98, -0.17)); c.closePath(); c.fill();
+    p.knobs.push({ x: x * k, y: y * k, r: R * k, col: '#17181a' });
+  };
+  add('gml8900', 'Compressors & gates', '8900 dynamic gain control', 2, (F) => {
+    const S = G8900, W = '#eef0ee';
+    F.panel('#111113', { finish: 'satin' });
+    F.ears([]);
+    // screw heads let into the panel
+    [[253, 420], [956, 418], [1660, 416], [333, 661], [956, 661], [1581, 660]].forEach(([u, v]) => {
+      const x = u * S, y = (v - 366) * S;
+      F.circle(x, y, 10.5, '#050506', { stroke: 'rgba(255,255,255,0.14)', sw: 0.9 });
+      F.circle(x, y, 4.6, '#232427');
+    });
+    // one channel, measured on a picture twice as big as the panel's left side
+    const channel = (dx, title) => {
+      const X = (u) => (u / 2 + 150 + dx) * S, Y = (v) => (v / 2) * S;
+      const text = (t, u, v, size, o) => F.text(t, X(u), Y(v), size, W, o);
+      text(title, 748, 56, 8.6);
+      [['−20', 340], ['15', 445], ['10', 543], ['5', 643], ['0 dB', 750], ['5', 845], ['10', 946], ['15', 1045], ['+20', 1140]].forEach(([t, u]) => text(t, u, 111, 5.6));
+      // forty-segment gain and loss bar
+      F.rect(X(338), Y(132), X(1145) - X(338), Y(56), '#45494e', { r: 1, stroke: '#000', sw: 1 });
+      for (let i = 0; i < 40; i++) {
+        const x = X(343) + (i * (X(1140) - X(343))) / 40;
+        F.rect(x, Y(137), 3.1, Y(44), i === 19 ? '#f4f27a' : '#98937f');
+        if (i && i % 10 === 0) F.line(x - 0.9, Y(132), x - 0.9, Y(188), '#101012', 1);
+      }
+      text('LOSS', 493, 209, 4.6); text('GAIN CONTROL', 743, 226, 5.8); text('GAIN', 997, 207, 4.6);
+      text('IN', 97, 218, 5.6); text('SIDECHAIN', 260, 218, 5.6);
+      F.button(X(84), Y(275), 21, 21, '#ff2b30', { lit: true });
+      F.button(X(247), Y(275), 21, 21, '#73777d');
+      text('RATIO', 563, 272, 5.8);
+      [[471, '#ff3b30'], [532, '#ff9d22'], [592, '#2fbf7a']].forEach(([u, c]) => F.offled(X(u), Y(297), c, 4));
+      F.led(X(652), Y(297), '#c8ff1f', 4);
+      text('P', 887, 270, 5.6); text('F', 946, 270, 5.6); text('S', 1007, 270, 5.6);
+      [[885, '#ff3b30'], [945, '#ff9d22'], [1007, '#2fbf7a']].forEach(([u, c]) => F.offled(X(u), Y(295), c, 4));
+      // headings, with the dual-knob sign between the two names
+      const sign = (u, v) => { F.line(X(u - 24), Y(v), X(u + 24), Y(v), W, 1); F.circle(X(u), Y(v), 4.2, '#111113', { stroke: W, sw: 1 }); F.circle(X(u), Y(v), 1.4, W); };
+      text('THRESHOLD', 178, 343, 5.8);
+      text('TIMING', 482, 343, 5.8); sign(560, 343); text('REL HYST.', 660, 343, 5.8);
+      text('CREST FACTOR', 947, 341, 5.8); text('FAST', 888, 373, 5.2); sign(945, 373); text('PEAK', 1005, 373, 5.2);
+      text('OUTPUT', 1237, 340, 5.8); sign(1332, 340); text('RATIO', 1414, 340, 5.8);
+      // scales: a thin open ring, a tick towards each figure
+      const scale = (cu, cv, marks) => {
+        const x = X(cu), y = Y(cv), R = 28;
+        for (let a = -142; a < 142; a += 8) {
+          const t0 = (a * Math.PI) / 180, t1 = (Math.min(142, a + 8) * Math.PI) / 180;
+          F.line(x + Math.sin(t0) * R, y - Math.cos(t0) * R, x + Math.sin(t1) * R, y - Math.cos(t1) * R, 'rgba(238,240,238,0.75)', 0.8);
+        }
+        marks.forEach(([t, u, v, tick]) => {
+          const mx = X(u), my = Y(v), d = Math.hypot(mx - x, my - y) || 1, ux = (mx - x) / d, uy = (my - y) / d;
+          if (tick !== false) F.line(x + ux * R, y + uy * R, x + ux * Math.min(d - 4, R + 8), y + uy * Math.min(d - 4, R + 8), W, 1);
+          F.text(t, mx, my, t.length > 2 ? 3.9 : 4.4, W);
+        });
+      };
+      scale(176, 500, [['10', 163, 380], ['5', 62, 457], ['15', 295, 457], ['2', 55, 540], ['18', 297, 542], ['0', 93, 603], ['20', 260, 603]]);
+      scale(548, 497, [['1.5', 461, 393, false], ['15', 462, 422], ['20', 441, 460], ['30', 431, 530], ['40', 442, 556], ['60', 454, 580], ['1', 451, 600, false], ['70', 478, 606], ['10', 537, 379], ['2', 604, 362, false], ['5', 612, 387], ['3', 677, 412], ['2.4', 683, 446], ['4', 703, 471, false], ['5', 705, 520], ['6', 693, 565], ['1.2', 645, 606], ['7', 672, 599, false]]);
+      scale(947, 497, [['', 945, 400], ['5', 839, 440], ['15', 1061, 445], ['2', 828, 548], ['18', 1065, 556], ['0', 863, 602], ['20', 1035, 602]]);
+      scale(1326, 497, [['1.8', 1277, 362, false], ['3', 1294, 383], ['2', 1350, 358, false], ['5', 1353, 381], ['3', 1400, 375], ['4', 1435, 400, false], ['8', 1428, 420], ['10', 1458, 476], ['5', 1475, 508], ['12', 1458, 534], ['10', 1471, 557, false], ['20', 1455, 585], ['14', 1408, 606], ['∞', 1434, 605, false], ['0', 1230, 424, false], ['1', 1247, 408], ['1.3', 1199, 428, false], ['-1', 1210, 450], ['-3', 1205, 517], ['-5', 1222, 575], ['1.1', 1218, 603, false], ['-6', 1249, 603]]);
+      text('dB', 175, 617, 5.2); text('ms', 561, 613, 5.2); text('dB', 946, 613, 5.2); text('dB', 1332, 611, 5.2);
+      F.line(X(488), Y(610), X(478), Y(632), W, 1); F.line(X(478), Y(632), X(436), Y(632), W, 1); text('OFF', 449, 646, 4);
+      F.line(X(1262), Y(610), X(1248), Y(630), W, 1); F.line(X(1248), Y(630), X(1206), Y(630), W, 1); text('SOFT', 1227, 643, 4);
+      capKnob(F, X(176), Y(500), 25, 20.5, 'red', -40);
+      capKnob(F, X(548), Y(497), 25, 14.5, 'yellow', -45);
+      capKnob(F, X(947), Y(497), 25, 14.5, 'green', 27);
+      capKnob(F, X(1326), Y(497), 24.5, 14.5, 'white', -52);
+    };
+    channel(0, 'LEFT CHANNEL');
+    channel(861, 'RIGHT CHANNEL');
+    F.text('STEREO COUPLE', 957 * S, 105 * S, 5.6, W);
+    F.button(957 * S, 137 * S, 21, 21, '#ff2b30', { lit: true });
+    F.text('MODEL 8900', 1470 * S, 336 * S, 6.4, W, { italic: true });
+    F.text('DYNAMIC GAIN CONTROL - SERIES III', 1672 * S, 336 * S, 6.4, W, { italic: true, max: 150 });
+  }, { find: 'gml george massenburg labs 8900 series 3 compressor limiter dynamic range controller loudness' });
+
+  // the Fatso as Kush make it: copper front, cream dials and rocker keys;
+  // positions from a straightened picture of the front
+  add('ubk-fatso', 'Compressors & gates', 'UBK Fatso', 1, (F) => {
+    const p = F.p, k = F.k, ink = '#f2ecdd';
+    F.panel('#8a5b31', { finish: 'satin' });
+    F.ears([]);
+    [[77, 21.6], [77, 93], [1118, 24.6], [1118, 87.6]].forEach(([x, y]) => p.screw(x * k, y * k, 8 * k, '#2c2c2e'));
+    // a rocker key in its black surround, with the raised pill on its face
+    const key = (x, y, col) => {
+      const [hi, lo] = col === 'grey' ? ['#c9c5d2', '#8e8a99'] : ['#3a3b40', '#151518'];
+      F.rect(x - 23, y - 12.5, 46, 25, '#0e0c0b', { r: 2 });
+      F.rect(x - 20.5, y - 10.5, 41, 21, p.grad(0, (y - 10.5) * k, 0, (y + 10.5) * k, [[0, hi], [1, lo]]), { r: 2 });
+      F.rect(x - 11, y - 3.5, 22, 7, 'rgba(255,255,255,0.14)', { r: 3.5, stroke: 'rgba(0,0,0,0.35)', sw: 0.7 });
+    };
+    const lamp = (x, y, col, on) => (on ? F.led(x, y, col, 3.4) : F.offled(x, y, col, 3.4));
+    const channel = (dx) => {
+      const X = (x) => x + dx;
+      const line = (x1, y1, x2, y2) => F.line(X(x1), y1, X(x2), y2, ink, 0.9);
+      F.knob(X(111), 59.4, 48.5, 'silver', { style: 'dial', a: 240, scale: false });
+      F.knob(X(511), 59.4, 48.5, 'silver', { style: 'dial', a: 48, scale: false });
+      line(114, 6.6, 162, 6.6); line(114, 6.6, 114, 10); line(162, 6.6, 162, 11);
+      F.text('IN', X(166), 14, 5, ink);
+      line(469, 6.6, 510, 6.6); line(469, 6.6, 469, 10); line(510, 6.6, 510, 10);
+      F.text('OUT', X(459), 14.4, 5, ink);
+      [['SPLAT', 28.5, '#2fbf6a'], ['SMOOTH', 42.6, '#ffb02a'], ['SPANK', 56.4, '#ff3b30']].forEach(([t, y, c], i) => { F.text(t, X(172), y, 5.2, ink, { align: 'left' }); lamp(X(212), y, c, i === 1); });
+      line(212, 39, 212, 35.4); line(212, 35.4, 232, 35.4); line(232, 35.4, 232, 45.6);
+      F.text('GLUE', X(241), 50.4, 5.2, ink);
+      key(X(191), 78.6, 'grey');
+      // gain reduction, two rows: 1 to 15 above and 1 to 20 below
+      const red = '#ff3b30', amb = '#ffb02a', grn = '#2fd06a';
+      [['15', 227, red], ['12', 256, red], ['10', 283.5, red], ['7', 312, amb], ['5', 340, amb], ['3', 368, grn], ['2', 396, grn], ['1', 424.5, grn]].forEach(([t, x, c]) => { F.text(t, X(x), 12.6, 4.8, ink); lamp(X(x), 21.6, c, false); });
+      [['20', 229.5, red], ['15', 257, red], ['10', 285, red], ['7', 313.5, amb], ['5', 341, amb], ['3', 370, grn], ['2', 397.5, grn], ['1', 426, grn]].forEach(([t, x, c], i) => { lamp(X(x), 90.6, c, i > 4); F.text(t, X(x), 101.4, 4.8, ink); });
+      [[272, 62, grn], [279, 48.6, grn], [290, 40.5, grn], [303.6, 37.5, amb], [316.5, 40.5, amb], [328.5, 48.6, red], [335.4, 62, red]].forEach(([x, y, c], i) => lamp(X(x), y, c, i < 2));
+      F.text('WARMTH', X(303.6), 54.3, 4.6, ink);
+      key(X(303.6), 70.8, 'grey');
+      line(326, 78, 370, 78); line(370, 78, 370, 73.5);
+      F.text('ROAST', X(367.5), 39, 5.2, ink); F.text('COMFY', X(368), 54, 5.2, ink); F.text('LINKED', X(370), 69.6, 5.2, ink);
+      lamp(X(393), 36.6, red, false); lamp(X(393.6), 51.6, amb, true); lamp(X(393.6), 67.5, red, false);
+      F.text('TRAFO', X(431), 33.6, 4.6, ink); F.text('BYPASS', X(429.6), 45, 4.6, ink);
+      lamp(X(450), 31.2, grn, true); lamp(X(450.6), 46.5, red, false);
+      key(X(433.5), 70.2, 'black');
+    };
+    channel(0);
+    channel(498);
+    F.text('Fatso', 563, 104, 9.5, ink, { font: 'cond' });
+    F.rect(1062, 28, 46, 60, '#0c0b0a', { r: 3 });
+    F.rocker(1085, 58, 32, 50);
+  }, { find: 'kush audio ubk fatso fatso jr dual channel compressor tape warmth saturation' });
+
+  // Lil FrEQ: white-boxed sections, black pointer knobs and two numbered
+  // dials; positions from the maker's front picture, halves at 3x
+  add('lil-freq', 'Equalisers', 'Lil FrEQ', 1, (F) => {
+    const p = F.p, k = F.k, ink = '#eef0f2', blue = '#8cc2f2', bg = '#1b1c1f';
+    F.panel(bg, { finish: 'matte' });
+    F.ears([]);
+    [[79.5, 23.6], [79.5, 85], [1121, 23.6], [1121, 86]].forEach(([x, y]) => p.screw(x * k, y * k, 7.5 * k, '#2a2a2c'));
+    // left half L(), right half R(): picture positions to panel positions
+    const L = (x) => x * 0.3009 - 1.7, R = (x) => x * 0.3009 + 600, Y = (y) => y * 0.3009 + 2.5;
+    const outline = (pts) => {
+      const c = p.c;
+      c.strokeStyle = 'rgba(238,240,242,0.92)'; c.lineWidth = 1.3 * k; c.lineJoin = 'round';
+      c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x * k, y * k) : c.moveTo(x * k, y * k))); c.closePath(); c.stroke();
+    };
+    const box = (x0, x1) => F.rect(x0, Y(10), x1 - x0, Y(340) - Y(10), null, { r: 7, stroke: 'rgba(238,240,242,0.92)', sw: 1.3 });
+    // the input and output boxes leave a gap in their top line for the title
+    const gapBox = (x0, x1, g0, g1) => {
+      const c = p.c, y0 = Y(10), y1 = Y(340), r = 7;
+      c.strokeStyle = 'rgba(238,240,242,0.92)'; c.lineWidth = 1.3 * k;
+      c.beginPath(); c.moveTo(g1 * k, y0 * k);
+      c.arcTo(x1 * k, y0 * k, x1 * k, y1 * k, r * k); c.arcTo(x1 * k, y1 * k, x0 * k, y1 * k, r * k);
+      c.arcTo(x0 * k, y1 * k, x0 * k, y0 * k, r * k); c.arcTo(x0 * k, y0 * k, x1 * k, y0 * k, r * k);
+      c.lineTo(g0 * k, y0 * k); c.stroke();
+    };
+    gapBox(L(225), L(830), L(450), L(600));
+    outline([[L(838), Y(10)], [L(1004), Y(10)], [L(1004), Y(135)], [L(1134), Y(135)], [L(1134), Y(340)], [L(838), Y(340)]]);
+    outline([[L(1012), Y(10)], [L(1300), Y(10)], [L(1300), Y(340)], [L(1142), Y(340)], [L(1142), Y(128)], [L(1012), Y(128)]]);
+    box(L(1310), L(1695));
+    box(L(1705), R(90));
+    box(R(100), R(488));
+    // the top band reaches into the de-ess box, which steps round it
+    outline([[R(496), Y(10)], [R(786), Y(10)], [R(786), Y(140)], [R(850), Y(140)], [R(884), Y(174)], [R(884), Y(340)], [R(496), Y(340)]]);
+    outline([[R(794), Y(10)], [R(1096), Y(10)], [R(1096), Y(340)], [R(894), Y(340)], [R(894), Y(168)], [R(860), Y(132)], [R(794), Y(132)]]);
+    gapBox(R(1104), R(1788), R(1438), R(1544));
+    [['INPUT', L(525), 20], ['OUT', R(1491), 20], ['Hi-Pass', L(928), 40], ['Shelf', L(1080), 40], ['LF', L(1582), 40], ['Lo Mid', L(1960), 40], ['Hi Mid', R(392), 40], ['HF', R(735), 40], ['DS', R(840), 40]]
+      .forEach(([t, x, y]) => F.text(t, x, Y(y), 9.4, blue));
+    const T = (t, x, y, size = 4.6, col = ink) => F.text(t, x, y, size, col);
+    const dot = (x, y, r = 8.4) => F.dot(x, y, r, '#e9e7de');
+    const led = (x, y, col, on) => (on ? F.led(x, y, col, 3.2) : F.offled(x, y, col, 3.2));
+    const knob = (x, y, r, a) => F.knob(x, y, r, 'black', { a, scale: false });
+    // figures round a knob, each with its tick towards the figure
+    const marks = (x, y, r, list) => list.forEach(([t, mx, my]) => {
+      const d = Math.hypot(mx - x, my - y) || 1, ux = (mx - x) / d, uy = (my - y) / d;
+      if (d > r + 7) F.line(x + ux * (r + 1.5), y + uy * (r + 1.5), x + ux * Math.min(d - 4.5, r + 7), y + uy * Math.min(d - 4.5, r + 7), ink, 0.9);
+      F.text(t, mx, my, t.length > 3 ? 3.7 : 4.2, ink);
+    });
+    const at = (f, list) => list.map(([t, x, y]) => [t, f(x), Y(y)]);
+
+    // input: instrument switch and jack, clip lamp and the big dial
+    T('Inst.', L(405), Y(42), 4.8); dot(L(400), Y(100)); led(L(348), Y(128), '#ffb02a', false);
+    T('In', L(405), Y(160), 4.8);
+    F.circle(L(400), Y(250), 19.5, p.radial(L(400) * k, Y(250) * k, 19.5 * k, [[0, '#ffffff'], [0.55, '#c6c9cd'], [1, '#6d7076']]));
+    F.circle(L(400), Y(250), 12.5, '#2b2d31'); F.circle(L(400), Y(250), 7.5, '#050506');
+    T('Bad!', L(490), Y(102), 4.6); T('Clip', L(485), Y(160), 4.6); led(L(488), Y(130), '#ff3b30', false);
+    F.knob(L(668), Y(188), 47, 'silver', { style: 'dial', a: 150, scale: false });
+    F.line(L(668), Y(10), L(668), Y(30), ink, 1);
+
+    // high-pass: its corner lamps and the two step keys
+    T('In', L(862), Y(96), 4.8); dot(L(920), Y(100));
+    [['30Hz', 890, 316, 852, 290, '#b7ff2a', 1], ['60', 848, 226, 878, 245, '#2fd06a', 0], ['80', 882, 189, 908, 208, '#ffb02a', 0], ['100', 922, 163, 950, 188, '#ffb02a', 0], ['140', 985, 156, 998, 183, '#ff7a22', 1], ['200', 1045, 156, 1045, 182, '#ff7a22', 1], ['270', 1100, 156, 1092, 182, '#ff3b30', 0], ['330', 1140, 212, 1136, 182, '#ff3b30', 0]]
+      .forEach(([t, tx, ty, x, y, c, on]) => { T(t, L(tx), Y(ty), 4.2); led(L(x), Y(y), c, on); });
+    T('30', L(852), Y(265), 4.2);
+    T('HP', L(1025), Y(212), 6, blue);
+    [965, 1068].forEach((x, i) => {
+      dot(L(x), Y(256), 12);
+      const c = p.c, sx = i ? 1 : -1, ax = L(x), ay = Y(320);
+      c.strokeStyle = blue; c.lineWidth = 2 * k; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo((ax + sx * 13) * k, ay * k); c.lineTo((ax - sx * 9) * k, (ay - 6) * k); c.lineTo((ax - sx * 9) * k, (ay + 6) * k); c.closePath(); c.stroke();
+    });
+
+    // shelves: two small knobs, high above low
+    dot(L(1058), Y(103)); led(L(1127), Y(130), '#2fd06a', false); T('In', L(1112), Y(96), 4.8);
+    knob(L(1208), Y(100), 14.5, 0);
+    marks(L(1208), Y(100), 14.5, at(L, [['-2', 1175, 24], ['2', 1262, 24], ['-4', 1143, 55], ['4', 1291, 52], ['-6', 1135, 96], ['6', 1295, 96], ['8', 1293, 132], ['-10', 1166, 160], ['10dB', 1258, 160]]));
+    knob(L(1208), Y(265), 14.5, 0);
+    marks(L(1208), Y(265), 14.5, at(L, [['-2', 1180, 190], ['2', 1262, 190], ['4', 1291, 222], ['6', 1295, 260], ['8', 1293, 298], ['10', 1170, 328], ['10', 1262, 328]]));
+    const shelf = (x, y, s) => { F.line(x - 7, y + s * 3, x - 2, y + s * 3, ink, 1); F.line(x - 2, y + s * 3, x + 2, y - s * 3, ink, 1); F.line(x + 2, y - s * 3, x + 7, y - s * 3, ink, 1); };
+    shelf(L(1215), Y(158), 1); shelf(L(1215), Y(326), -1);
+
+    // four parametric bands: gain above, width and frequency below
+    const curve = (x, y, wide) => { const w = wide ? 6 : 3.5; F.line(x - w, y + 4, x, y - 3, ink, 0.9); F.line(x, y - 3, x + w, y + 4, ink, 0.9); };
+    const gainMarks = (cx, f) => marks(cx, Y(100), 20, at(f, [['-2', 1355, 28], ['2dB', 1470, 26], ['-4', 1328, 55], ['4', 1492, 55], ['-7', 1322, 95], ['7', 1498, 95], ['-11', 1326, 138], ['11', 1494, 138], ['-14', 1350, 172], ['+14dB', 1442, 172]].map(([t, x, y]) => [t, x - 1398, y])).map(([t, dx, y]) => [t, cx + (dx - f(0)) / 1, y]));
+    // gain knobs: the same ring of figures for each band
+    const GAIN = [['-2', -43, 28], ['2dB', 72, 26], ['-4', -70, 55], ['4', 94, 55], ['-7', -76, 95], ['7', 100, 95], ['-11', -72, 138], ['11', 96, 138], ['-14', -48, 172], ['+14dB', 44, 172]];
+    [L(1398), L(1800), R(200), R(598)].forEach((cx, i) => {
+      knob(cx, Y(100), 18, 0);
+      // the top band's switch lamp takes the place of its 11
+      marks(cx, Y(100), 18, GAIN.filter(([t]) => i < 3 || t !== '11').map(([t, dx, y]) => [t, cx + dx * 0.3009, Y(y)]));
+    });
+    T('DS', L(1325), Y(156), 3.8);
+    const BW = [['.3', -68, 287], ['.5', -62, 221], ['.7', 20, 186], ['1', 66, 216], ['2', 84, 302]];
+    const BW_HF = [['.3', -84, 287], ['.5', -80, 217], ['.7', 12, 186], ['1', 70, 218], ['1.5', 84, 243], ['2', 68, 302]];
+    [[L(1400), 100], [L(1800), 96], [R(200), 102], [R(600), 0]].forEach(([cx, a], i) => {
+      knob(cx, Y(268), 13, a);
+      marks(cx, Y(268), 13, (i < 3 ? BW : BW_HF).map(([t, dx, y]) => [t, cx + dx * 0.3009, Y(y)]));
+      T('BW', cx - 66 * 0.3009, Y(190), 4); T('.1', cx - 68 * 0.3009, Y(326), 4); T('oct', cx + 8 * 0.3009, Y(327), 4);
+      curve(cx - 42 * 0.3009, Y(322), false); curve(cx + 62 * 0.3009, Y(322), true);
+    });
+    knob(L(1590), Y(264), 18, 64);
+    marks(L(1590), Y(264), 18, at(L, [['40', 1515, 325], ['60', 1497, 251], ['80', 1503, 221], ['100', 1515, 192], ['200', 1556, 158], ['250Hz', 1622, 158], ['300', 1672, 189], ['400', 1706, 247], ['500', 1698, 295], ['600', 1684, 326]]));
+    knob(R(8), Y(268), 18, -8);
+    marks(R(8), Y(268), 18, [['100', L(1885), Y(326)], ['300', L(1868), Y(190)], ['500', R(-50), Y(165)], ['800Hz', R(30), Y(161)], ['1k', R(70), Y(188)], ['1.2', R(78), Y(213)], ['2k', R(76), Y(292)], ['2.7', R(68), Y(326)]]);
+    T('1.5k', R(98), Y(250), 4);
+    knob(R(395), Y(262), 18, 22);
+    marks(R(395), Y(262), 18, at(R, [['400', 318, 326], ['600', 286, 262], ['1k', 304, 198], ['2k', 346, 170], ['3k', 391, 158], ['3.5k', 450, 167], ['4k', 470, 194], ['5k', 488, 225], ['6k', 489, 262], ['8k', 477, 300], ['10k', 462, 327]]));
+    knob(R(785), Y(262), 18, 30);
+    marks(R(785), Y(262), 18, at(R, [['900', 697, 326], ['1k', 690, 298], ['2k', 699, 204], ['4k', 735, 166], ['6.5k', 798, 154], ['8k', 855, 185], ['9k', 868, 212], ['10k', 878, 236], ['12k', 883, 262], ['15', 872, 292], ['20k', 868, 326]]));
+    // band switches and lamps
+    [['In', 1558, 98, 1558, 130, 1648, 103, L], ['In', 1953, 98, 1953, 130, 45, 103, null], ['In', 350, 96, 348, 130, 440, 103, R], ['', 688, 98, 688, 130, 740, 103, R]].forEach(([t, tx, ty, lx, ly, bx, by, f]) => {
+      const g = f || L;
+      if (t) T(t, g(tx), Y(ty), 4.8);
+      led(g(lx), Y(ly), '#b7ff2a', true);
+      dot(f ? f(bx) : R(bx), Y(by));
+    });
+
+    // de-ess and high-frequency limit
+    led(R(787), Y(130), '#3aa8ff', true);
+    dot(R(832), Y(100));
+    T('Thrsh', R(922), Y(28), 4.6);
+    knob(R(1002), Y(100), 14.5, 0);
+    marks(R(1002), Y(100), 14.5, at(R, [['0', 1000, 27], ['3', 1040, 27], ['6', 920, 53], ['-6', 1074, 53], ['10', 898, 96], ['-10', 1080, 96], ['20', 928, 157], ['-20', 1050, 157]]));
+    led(R(893), Y(66), '#2fd06a', false); led(R(893), Y(140), '#ffb02a', false); led(R(1097), Y(130), '#ff3b30', false);
+    knob(R(1002), Y(262), 14.5, -4);
+    marks(R(1002), Y(262), 14.5, at(R, [['830', 928, 326], ['1k', 918, 290], ['2k', 925, 218], ['3k', 945, 188], ['5k', 986, 174], ['6k', 1040, 186], ['7k', 1066, 218], ['8k', 1079, 256], ['10k', 1076, 291]]));
+    T('F', R(988), Y(326), 4.4);
+    led(R(893), Y(212), '#ff7a22', true); led(R(893), Y(288), '#ff3b30', false); led(R(1097), Y(222), '#ff7a22', true);
+    T('Dynamics', R(1112), Y(319), 4.6, blue);
+
+    // bypass, limiter, the output dial and power
+    T('BYP ALL', R(1172), Y(38), 4.2, blue); dot(R(1165), Y(103), 12);
+    T('HF LIM', R(1166), Y(198), 4.2, blue); dot(R(1162), Y(247), 9.6);
+    F.knob(R(1381), Y(188), 46, 'silver', { style: 'dial', a: 150, scale: false });
+    F.line(R(1381), Y(12), R(1381), Y(34), ink, 1);
+    F.rect(R(1620) - 20, Y(175) - 25, 40, 50, '#0c0d0f', { r: 3 });
+    F.rocker(R(1620), Y(173), 28, 40);
+    T('POWER', R(1622), Y(301), 6.2, blue);
+    F.text('Lil FrEQ', 1170, 72, 9.5, blue, { italic: true, angle: -10, max: 56 });
+  }, {
+    find: 'empirical labs lil freq el-q elq equalizer equaliser parametric de-esser',
+    rear: {
+      kind: 'layout', src: 110,
+      parts: [['inlet', 88, 55], ['text', 305, 22, 'Model ELQ', 7], ['text', 305, 40, 'FUSE AND VOLTAGE SELECT ARE INSIDE UNIT.', 4.6], ['text', 305, 52, 'UNPLUG AC AND REMOVE TOP COVER.', 4.6], ['text', 305, 64, 'USE .5 AMP 5x20mm FUSE.', 4.6], ['text', 305, 76, 'CAUTION: DANGEROUS VOLTAGES', 4.6],
+        ['text', 482, 40, 'Class A', 5], ['text', 482, 52, 'Output', 5], ['text', 482, 64, '(BAL)', 5], ['xlrm', 539, 55], ['vtext', 586, 55, 'Transformer', 5.5],
+        ['text', 727, 40, 'Lil FrEQ', 13], ['text', 815, 14, 'OUTPUT', 7], ['jack', 861, 55], ['xlrm', 930, 55], ['text', 858, 96, 'UNBAL', 4.6], ['text', 930, 96, 'BAL', 4.6],
+        ['vtext', 973, 55, 'FLOAT UNUSED PINS', 4.4], ['text', 1076, 14, 'Balanced INPUT', 7], ['jack', 1043, 55], ['xlrf', 1119, 55], ['text', 1062, 100, 'PIN 2 HOT TO JACK TIP', 4.4]],
+    },
+  });
+
   /* ------------------------------------------------------ reverb & effects */
 
   add('m7', 'Reverb & effects', 'M7 stereo reverb', 1, (F) => {

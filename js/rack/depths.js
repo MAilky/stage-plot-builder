@@ -9,7 +9,7 @@
   const A = 0; // about
   const D = {
     // Rupert Neve Designs
-    'srv-titan': [392, P], 'srv-extremec': [284, P], 'srv-axisscope': [284, P], 'srv-axisproton': [210, A],
+    'srv-titan': [392, P], 'srv-extremec': [284, P], 'srv-axisscope': [284, P], 'srv-axisproton': [210, A], 'fa-transform': [360, P], 'sonnet-mini-1u': [213, P], 'sonnet-mini-2u': [132, P],
     'shelford-channel': [260, P], p5025: [235, A], 'diode-comp': [210, P], 'newton-channel': [206, P],
     p5211: [235, A], p5045: [235, A], 'portico2-mbp': [235, A], mbt: [235, A], 'orbit-5057': [229, P],
     'satellite-5059': [203, P], mbc: [235, P], optofet: [210, P], 'rmp-d8': [260, A], p5033: [241, A], r10: [191, P],
@@ -24,7 +24,7 @@
     buscomp: [277, P], fusion: [277, A], busplus: [277, A], api2500: [229, A], fatso: [216, A], el8x: [216, A],
     d1968: [200, A], d1973: [315, P], d1978: [202, P], d1970: [270, P], d1976: [202, P], ds201: [200, A],
     tg1: [200, A], rs124: [200, A], zener: [220, A], numu: [178, P], elop: [178, P], ha609: [255, A], tubesessor: [153, P],
-    herchild: [230, A], successor: [200, A], td4: [237, P], iron: [300, P], spl2230: [237, P], c2: [216, A], el8xxx: [216, A], 'mike-e': [216, A],
+    herchild: [230, A], successor: [200, A], td4: [237, P], iron: [300, P], spl2230: [237, P], c2: [216, A], el8xxx: [216, A], 'mike-e': [216, A], gml8900: [216, P], 'ubk-fatso': [216, A], 'lil-freq': [216, A],
     mdx2600: [149, P], mdx4600: [200, A], b369: [159, P], 'warm-buscomp': [190, A], xpressor: [214, P], alpha: [260, A],
     omnipressor: [226, P], comp2a: [220, A], comp54: [220, A], lin76: [152, P], wa1b: [184, P], creme: [250, P],
     ngbus: [250, A], ngtube: [250, A], scl2: [152, P], provla3: [234, P], 'vt-737': [305, P], ta1vp: [128, P],
