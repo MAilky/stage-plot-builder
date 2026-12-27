@@ -17,7 +17,7 @@
   const S = window.SP && window.SP.models;
   if (!S) return;
   const T = window.THREE;
-  const { mm, std, MAT, add, boxB, cyl, profileX, M, photoTex } = S.util;
+  const { mm, std, MAT, add, boxB, cyl, profileX, M, photoTex, canvasTex, rng } = S.util;
   const PI = Math.PI;
 
   // front: height of the panel's front edge; wrist: padded rest depth in front of
@@ -254,23 +254,159 @@
   };
   S.deskMounts = MOUNTS;
 
+  /* -------------------------------------------- external screens */
+
+  // External screens beside the desk (Mike, 27 Dec): one on the left and one on
+  // the right (as the engineer sits), each showing what it is used for.
+  const SCREENS = { overview: ['OVERVIEW', '#1f5fc4'], plugins: ['PLUGINS', '#7340c9'], record: ['RECORD', '#b3232c'], rf: ['RF', '#1b7a3a'] };
+  const SW = 20, SH = 12, GAP = 1.5;
+  // where a screen stands, in desk inches: x out from the centre, z towards the operator
+  const screenAt = (w, d) => ({ x: w / 2 + GAP + SW / 2, z: -d * 0.08 });
+  S.deskScreenAt = screenAt;
+  S.deskScreenKinds = Object.fromEntries(Object.entries(SCREENS).map(([k, v]) => [k, v[0]]));
+
+  function screenTex(kind) {
+    return canvasTex('deskScreen|' + kind, 640, 384, (c, W, H) => {
+      const [name, colour] = SCREENS[kind];
+      const r = rng(kind.length * 7 + name.charCodeAt(0));
+      c.fillStyle = '#0c1016';
+      c.fillRect(0, 0, W, H);
+      // the title bar, big enough to read on the plot
+      c.fillStyle = colour;
+      c.fillRect(0, 0, W, 96);
+      c.fillStyle = '#ffffff';
+      c.font = 'bold 66px Helvetica, Arial, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(name, W / 2, 50);
+      const top = 104;
+      if (kind === 'overview') {
+        for (let row = 0; row < 2; row++) {
+          const y = top + row * 138;
+          for (let i = 0; i < 24; i++) {
+            const x = 8 + i * 26;
+            c.fillStyle = '#171d27'; c.fillRect(x, y, 22, 132);
+            c.fillStyle = ['#2f7ddb', '#c9a227', '#2ea043', '#d1495b'][Math.floor(i / 6) % 4]; c.fillRect(x, y, 22, 10);
+            const lvl = 20 + r() * 80;
+            c.fillStyle = lvl > 84 ? '#e3b341' : '#3fb950'; c.fillRect(x + 4, y + 112 - lvl, 5, lvl);
+            c.fillStyle = '#3a4250'; c.fillRect(x + 14, y + 20, 2, 92);
+            c.fillStyle = '#d8dde6'; c.fillRect(x + 10, y + 24 + r() * 76, 10, 7);
+          }
+        }
+      } else if (kind === 'plugins') {
+        for (let i = 0; i < 6; i++) {
+          const x = 10 + (i % 3) * 210, y = top + Math.floor(i / 3) * 140;
+          c.fillStyle = ['#202734', '#2a2320', '#1e2a27'][i % 3]; c.fillRect(x, y, 200, 130);
+          c.fillStyle = '#3a4252'; c.fillRect(x, y, 200, 16);
+          if (i % 3 === 0) {
+            c.strokeStyle = '#e3b341'; c.lineWidth = 4; c.beginPath();
+            for (let k = 0; k <= 20; k++) c.lineTo(x + 10 + k * 9, y + 72 + Math.sin(k * 0.55 + i) * 24 * r());
+            c.stroke();
+          } else if (i % 3 === 1) {
+            for (let k = 0; k < 8; k++) {
+              c.fillStyle = '#11141a'; c.beginPath(); c.arc(x + 30 + (k % 4) * 46, y + 50 + Math.floor(k / 4) * 46, 17, 0, PI * 2); c.fill();
+              c.strokeStyle = '#d8dde6'; c.lineWidth = 3; c.beginPath(); c.moveTo(x + 30 + (k % 4) * 46, y + 50 + Math.floor(k / 4) * 46); const a = 2 + r() * 4; c.lineTo(x + 30 + (k % 4) * 46 + Math.cos(a) * 15, y + 50 + Math.floor(k / 4) * 46 + Math.sin(a) * 15); c.stroke();
+            }
+          } else {
+            c.strokeStyle = '#4ac9e3'; c.lineWidth = 4; c.beginPath(); c.moveTo(x + 14, y + 118); c.lineTo(x + 90, y + 62); c.quadraticCurveTo(x + 112, y + 46, x + 188, y + 40); c.stroke();
+            c.fillStyle = '#3fb950'; c.fillRect(x + 160, y + 60, 14, 60);
+          }
+        }
+      } else if (kind === 'record') {
+        for (let i = 0; i < 10; i++) {
+          const y = top + i * 25;
+          c.fillStyle = i % 2 ? '#131a23' : '#161e29'; c.fillRect(0, y, W, 24);
+          c.fillStyle = '#2b3442'; c.fillRect(4, y + 3, 76, 18);
+          c.fillStyle = ['#4ac9e3', '#3fb950', '#e3b341', '#d1495b', '#a371f7'][i % 5];
+          let a = 4;
+          for (let x = 90; x < 510; x += 4) {
+            if (r() < 0.04) a = r() < 0.5 ? 1.5 : 3 + r() * 8;
+            const hh = a * (0.4 + r() * 0.6);
+            c.fillRect(x, y + 12 - hh, 3, hh * 2);
+          }
+        }
+        c.fillStyle = '#f85149'; c.fillRect(510, top, 3, 250);
+        c.fillStyle = '#10151d'; c.fillRect(W - 112, top + 6, 104, 70);
+        c.fillStyle = '#f85149'; c.beginPath(); c.arc(W - 86, top + 30, 13, 0, PI * 2); c.fill();
+        c.fillStyle = '#e6edf3'; c.font = 'bold 22px Menlo, monospace'; c.fillText('01:12:46', W - 60, top + 62);
+      } else {
+        const gx = 12, gy = top + 6, gw = 440, gh = 262;
+        c.strokeStyle = '#1f2a36'; c.lineWidth = 2;
+        for (let i = 0; i <= 8; i++) { c.beginPath(); c.moveTo(gx + (i * gw) / 8, gy); c.lineTo(gx + (i * gw) / 8, gy + gh); c.stroke(); }
+        for (let i = 0; i <= 5; i++) { c.beginPath(); c.moveTo(gx, gy + (i * gh) / 5); c.lineTo(gx + gw, gy + (i * gh) / 5); c.stroke(); }
+        const peaks = [40, 86, 128, 190, 236, 300, 356, 402];
+        c.strokeStyle = '#3fb950'; c.lineWidth = 3; c.beginPath();
+        for (let x = 0; x <= gw; x += 3) {
+          let v = 16 + r() * 16;
+          peaks.forEach((p, i) => { const k = Math.abs(x - p); if (k < 8) v = Math.max(v, (150 + (i % 3) * 30) * (1 - k / 9)); });
+          c.lineTo(gx + x, gy + gh - v);
+        }
+        c.stroke();
+        for (let i = 0; i < 8; i++) {
+          const y = gy + i * 33;
+          c.fillStyle = '#171d27'; c.fillRect(466, y, 166, 28);
+          c.fillStyle = '#e6edf3'; c.font = 'bold 18px Menlo, monospace'; c.textAlign = 'left'; c.fillText(`${(470 + i * 6.275 + r()).toFixed(3)}`, 474, y + 15);
+          c.fillStyle = '#3fb950'; c.fillRect(576, y + 9, 20 + r() * 30, 10);
+        }
+      }
+    });
+  }
+
+  // one monitor: standing on the table, or on its own floor stand
+  function screen(g, kind, x, z, yaw, y0, floor) {
+    const sc = new T.Group();
+    sc.position.set(x, 0, z);
+    g.add(sc);
+    const dark = std(0x17181b, 0.55, 0.2, { key: 'screenBody' });
+    if (floor) {
+      cyl(sc, 4.8, 5.2, 0.6, MAT.satin(), 0, 0, -2, 32);
+      cyl(sc, 0.8, 0.8, y0 + 3, MAT.satin(), 0, 0, -2.6, 16);
+    } else {
+      boxB(sc, 9, 0.5, 6, dark, 0, y0, -2);
+      boxB(sc, 2, 4.6, 0.9, dark, 0, y0, -3);
+    }
+    const head = new T.Group();
+    head.position.set(0, y0 + 5.4, 0);
+    head.rotation.y = yaw;
+    sc.add(head);
+    const tilt = new T.Group();
+    tilt.rotation.x = -0.66; // leaning back, so the plan can read it
+    head.add(tilt);
+    add(tilt, new T.BoxGeometry(SW, SH, 0.9), dark, 0, 0, -0.6);
+    const face = new T.MeshBasicMaterial({ map: screenTex(kind), toneMapped: false });
+    const m = add(tilt, new T.PlaneGeometry(SW - 0.9, SH - 0.9), M('deskScreenMat|' + kind, () => face), 0, 0, 0.02);
+    m.castShadow = false;
+  }
+
+  function screens(g, o, w, d, y0, floor) {
+    const s = o.screens || {};
+    const at = screenAt(w, d);
+    if (SCREENS[s.l]) screen(g, s.l, -at.x, at.z, 0.32, y0, floor);
+    if (SCREENS[s.r]) screen(g, s.r, at.x, at.z, -0.32, y0, floor);
+  }
+
   // What the desk sits on (Mike, 16 Dec): a table, or a single or double 12U rack
   // case. Builds it under the desk and returns the height the desk starts at.
   S.deskMount = (g, o, w, h, d) => {
     const mount = o.mount || (o.table ? 'table' : 'none');
+    const sc = o.screens || {};
     if (mount === 'rack1' || mount === 'rack2') {
       const M2 = MOUNTS[mount];
+      screens(g, o, w, d, M2.h, true);
       const sub = new T.Group();
       S.registry.rackcase.build(sub, { bays: mount === 'rack2' ? 2 : 1, castors: true }, M2.w, M2.h, M2.d);
       sub.position.z = Math.min(0, d / 2 - M2.d / 2 - 2); // operator side flush-ish with the desk front
       g.add(sub);
       return M2.h;
     }
-    if (mount !== 'table') return 0;
+    if (mount !== 'table') { screens(g, o, w, d, 0, false); return 0; }
     const th = o.table || 30;
-    boxB(g, w + 6, 1.4, d + 4, std(0x73767c, 0.72, 0, { key: 'tableTop' }), 0, th - 1.4, 0);
-    [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => cyl(g, 0.9, 0.9, th - 1.4, MAT.satin(), sx * (w / 2), 0, sz * (d / 2 - 1), 10)));
-    boxB(g, w, 1.2, 1, MAT.satin(), 0, 6, -d / 2 + 1);
+    // the table grows to hold any screens beside the desk
+    const L = SCREENS[sc.l] ? SW + GAP + 1 : 0, R = SCREENS[sc.r] ? SW + GAP + 1 : 0;
+    boxB(g, w + 6 + L + R, 1.4, d + 4, std(0x73767c, 0.72, 0, { key: 'tableTop' }), (R - L) / 2, th - 1.4, 0);
+    [-(w / 2) - L, w / 2 + R].forEach((x) => [-1, 1].forEach((sz) => cyl(g, 0.9, 0.9, th - 1.4, MAT.satin(), x, 0, sz * (d / 2 - 1), 10)));
+    boxB(g, w + L + R, 1.2, 1, MAT.satin(), (R - L) / 2, 6, -d / 2 + 1);
+    screens(g, o, w, d, th, false);
     return th;
   };
 

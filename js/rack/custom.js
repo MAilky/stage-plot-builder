@@ -19,7 +19,7 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const clean = (d) => {
     if (!d || !/^cu-[a-z0-9]{4,20}$/.test(d.id)) return null;
-    return {
+    const out = {
       id: d.id,
       name: String(d.name || 'My unit').slice(0, 40),
       u: clamp(Math.round(+d.u) || 1, 1, 12),
@@ -28,6 +28,9 @@
       ears: d.ears !== false,
       img: typeof d.img === 'string' && /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(d.img) ? d.img : null,
     };
+    // a power distro (distro.js) is a list of parts rather than a picture
+    if (d.kind === 'distro') return SP.distro ? { ...out, ...SP.distro.clean(d), depth: clamp(Math.round(+d.depth) || 320, 20, 900) } : null;
+    return out;
   };
 
   // a plain back with the mains inlet, for the rear view
@@ -48,9 +51,11 @@
 
   function register(d) {
     lib.set(d.id, d);
+    const distro = d.kind === 'distro';
     const entry = {
-      id: d.id, group: GROUP, name: d.name, u: d.u, half: d.half, find: 'custom my own unit', faceIO: false, rev: false, custom: true,
-      rear: backOf(d), draw: (p) => paintUnit(p, d),
+      id: d.id, group: distro ? 'Mains distros' : GROUP, name: d.name, u: d.u, half: d.half, find: distro ? 'mains distro power custom' : 'custom my own unit', faceIO: false, rev: false, custom: true,
+      rear: distro ? { kind: 'custom', draw: (p) => SP.distro.rear(p, d) } : backOf(d),
+      draw: distro ? (p) => SP.distro.front(p, d) : (p) => paintUnit(p, d),
     };
     const i = R.LIST.findIndex((x) => x.id === d.id);
     if (i >= 0) R.LIST[i] = entry;
@@ -71,6 +76,20 @@
     try { localStorage.setItem(KEY, JSON.stringify([...lib.values()].filter((d) => !d.temp))); return true; } catch (e) { return false; }
   }
   try { JSON.parse(localStorage.getItem(KEY) || '[]').map(clean).filter(Boolean).forEach(register); } catch (e) { /* none kept */ }
+
+  const newId = () => `cu-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  function add(def) {
+    const d = clean(def);
+    if (!d) return false;
+    register(d);
+    return save();
+  }
+  function remove(id) {
+    lib.delete(id); pics.delete(id); originals.delete(id);
+    const i = R.LIST.findIndex((x) => x.id === id);
+    if (i >= 0) R.LIST.splice(i, 1);
+    save(); forget(id);
+  }
 
   // a unit a plot needs that this browser has never seen
   const byId = R.byId;
@@ -280,10 +299,7 @@
       if (act === 'del') {
         if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again to delete'; return; }
         const { id, onDelete } = st;
-        lib.delete(id); pics.delete(id); originals.delete(id);
-        const i = R.LIST.findIndex((x) => x.id === id);
-        if (i >= 0) R.LIST.splice(i, 1);
-        save(); forget(id); dlg.close();
+        remove(id); dlg.close();
         if (onDelete) onDelete(id);
         return;
       }
@@ -363,10 +379,11 @@
   }
 
   function open(id, onSave, onDelete) {
-    if (!dlg) build();
     const old = id ? lib.get(id) : null;
+    if (old && old.kind === 'distro') return SP.distro.open(id, onSave, onDelete);
+    if (!dlg) build();
     st = {
-      id: old ? old.id : `cu-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+      id: old ? old.id : newId(),
       old, onSave, onDelete,
       u: old ? old.u : 1, half: old ? old.half : false, ears: old ? old.ears : true,
       img: null, rot: 0, s: 1, cx: 0, cy: 0, dirty: false,
@@ -393,5 +410,5 @@
     }
   }
 
-  SP.customUnits = { GROUP, open, merge, used, get: (id) => lib.get(id), all: () => [...lib.values()] };
+  SP.customUnits = { GROUP, open, merge, used, add, remove, newId, get: (id) => lib.get(id), all: () => [...lib.values()] };
 })();

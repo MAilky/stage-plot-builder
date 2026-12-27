@@ -1783,4 +1783,6 @@
     cee(F, 960, 400, 66, '#c0282c'); label(F, '32A 3PH', 960, 486, WHITE, 8);
     for (let i = 0; i < 6; i++) { cee(F, 190 + i * 164, 580, 44); label(F, '16A ' + (i + 1), 190 + i * 164, 642, WHITE, 7); }
   }, opt('mains distro 63a three phase cee commando ceeform power distribution'));
+  // shared with the distro builder (distro.js)
+  SP.mainsArt = { uk, cee, tru1, mcb, rcd, readout, neon, screw };
 })();

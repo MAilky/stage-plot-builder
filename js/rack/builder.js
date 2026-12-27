@@ -202,7 +202,8 @@
         const hay = fold(`${u.name} ${u.group} ${u.find}`);
         return words.every((w) => hay.includes(w));
       }
-      return st.group === 'All' || u.group === st.group;
+      // 'Your own units' also lists the distros you have built
+      return st.group === 'All' || u.group === st.group || (u.custom && SP.customUnits && st.group === SP.customUnits.GROUP);
     });
     $('rkbGroups').innerHTML = ['All', ...SP.rackUnits.GROUPS].map((g) => `<button type="button" data-group="${esc(g)}" class="${!words.length && g === st.group ? 'on' : ''}">${esc(g)}</button>`).join('');
     const groups = SP.rackUnits.GROUPS.filter((g) => list.some((u) => u.group === g));
@@ -210,7 +211,8 @@
     // your own units carry an edit button beside them
     const row = (u) => (u.custom ? `<div class="rkb-own">${item(u)}<button type="button" class="rkb-edit" data-edit="${esc(u.id)}" title="Edit ${esc(u.name)}" aria-label="Edit ${esc(u.name)}">✎</button></div>` : item(u));
     const make = SP.customUnits && !words.length && (st.group === 'All' || st.group === SP.customUnits.GROUP) ? '<button type="button" class="rkb-make" data-make="1">+ Make your own unit</button>' : '';
-    $('rkbList').innerHTML = make + (groups.map((g) => `<h4>${esc(g)}</h4>` + list.filter((u) => u.group === g).map(row).join('')).join('') || (make ? '' : '<p class="muted">Nothing matches that search.</p>'));
+    const power = SP.distro && !words.length && ['All', 'Mains distros', SP.customUnits.GROUP].includes(st.group) ? '<button type="button" class="rkb-make" data-distro="1">+ Build a power distro</button>' : '';
+    $('rkbList').innerHTML = make + power + (groups.map((g) => `<h4>${esc(g)}</h4>` + list.filter((u) => u.group === g).sort((a, b) => !!b.custom - !!a.custom).map(row).join('')).join('') || (make ? '' : '<p class="muted">Nothing matches that search.</p>'));
     watch($('rkbList'));
   }
 
@@ -773,6 +775,7 @@
         if (b.dataset.group) { st.group = b.dataset.group; st.q = ''; $('rkbSearch').value = ''; drawCatalogue(); $('rkbList').scrollTop = 0; return; }
         if (b.dataset.add) return add(b.dataset.add);
         if (b.dataset.make) return SP.customUnits.open(null, (id) => { drawCatalogue(); add(id); });
+        if (b.dataset.distro) return SP.distro.open(null, (id) => { drawCatalogue(); add(id); });
         if (b.dataset.edit) return SP.customUnits.open(b.dataset.edit, () => { drawCatalogue(); drawRack(); }, (id) => { [0, 1].forEach((i) => { st.r.bays[i] = st.r.bays[i].filter((e) => e.r !== id); }); st.sel = null; drawCatalogue(); drawRack(); });
         if (b.dataset.act) return act(b.dataset.act, +b.dataset.to || 0);
         if (b.dataset.pickbay !== undefined) { st.bay = +b.dataset.pickbay; st.sel = null; st.target = null; return drawRack(); }

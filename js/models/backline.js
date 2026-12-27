@@ -158,6 +158,8 @@
 
   S.define('rug', {
     build(g, o, w, h, d) {
+      // a rug somebody has designed (js/rugs.js); otherwise the standard one
+      if (o.rug && SP.rugs) return SP.rugs.build(S, g, o, w, h, d);
       const key = 'rug|' + (o.pattern || 'persian');
       const t = canvasTex(key, 512, 512, (c, cw, ch) => {
         const r = rng(o.pattern === 'plain' ? 2 : 11);

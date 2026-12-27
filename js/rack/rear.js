@@ -615,6 +615,7 @@
     const tall = h > 3;
     const row = tall ? h * 0.36 : y, row2 = tall ? h * 0.72 : y;
     if (kind === 'layout') { layout(p, spec, x0, x1, h); return; }
+    if (kind === 'custom') { spec.draw(p); return; } // a distro's own back panel
     if (kind === 'stage') {
       const small = h <= 3.6, line = small ? y : h * 0.18;
       let x = L + 0.5;

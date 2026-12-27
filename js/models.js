@@ -504,8 +504,30 @@
     return t;
   }
   const photosReady = () => photoPending === 0 && fontPending === 0;
+  // a picture a model paints into its own canvas (a rug's logo). Returns it if it is
+  // decoded; if not, returns null and calls redraw when it is, like a desk photo.
+  const painted = new Map();
+  function modelImage(src, redraw) {
+    let im = painted.get(src);
+    if (!im) {
+      im = new Image();
+      painted.set(src, im);
+      im.src = src;
+    }
+    if (im.complete && im.naturalWidth) return im;
+    photoPending++;
+    const done = () => {
+      if (--photoPending > 0) return;
+      planCache.clear();
+      thumbCache.clear();
+      window.dispatchEvent(new Event('sp:models-ready'));
+    };
+    im.addEventListener('load', () => { redraw(im); done(); }, { once: true });
+    im.addEventListener('error', done, { once: true });
+    return null;
+  }
 
-  const U = { mm, rng, std, MAT, tex, burstTex, canvasTex, noise, add, box, boxB, cyl, rod, sphere, torus, rbox, rrectShape, profileX, plane, plate, lathe, paintedPlate, paintedFace, M, photoTex, badge };
+  const U = { mm, rng, std, MAT, tex, burstTex, canvasTex, noise, add, box, boxB, cyl, rod, sphere, torus, rbox, rrectShape, profileX, plane, plate, lathe, paintedPlate, paintedFace, M, photoTex, modelImage, badge };
 
   /* ----------------------------------------------------------- registry */
 
@@ -679,9 +701,10 @@
       scene.environment = environment(renderer, 'plan');
       const g = make(def, it, 'plan');
       satinForPlan(g);
-      // a model that is allowed to reach past its footprint (a boom stand) is framed whole
+      // a model that is allowed to reach past its footprint (a boom stand, or external
+      // screens beside a mixing desk) is framed whole
       let w = it.w, d = it.d;
-      if (REG[def.model].frame === 'model') {
+      if (REG[def.model].frame === 'model' || (o.screens && (o.screens.l || o.screens.r))) {
         g.updateMatrixWorld(true);
         const bb = new T.Box3().setFromObject(g);
         w = Math.max(w, 2 * Math.max(-bb.min.x, bb.max.x) + 1);

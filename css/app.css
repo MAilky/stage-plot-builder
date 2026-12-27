@@ -909,3 +909,31 @@ details.fold > summary:hover h3 { color: #141416; }
   .own-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .own-name { grid-column: 1 / -1; }
 }
+
+/* power distro builder (Mike, 27 Dec) */
+.dlg-distro { width: min(880px, 96vw); }
+.dist-form { grid-template-columns: minmax(0, 1.6fr) minmax(0, .7fr) minmax(0, 1.2fr) minmax(0, 1.5fr); }
+.dist-views { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0 0; }
+.dist-views figure { margin: 0; min-width: 0; }
+.dist-views figcaption { font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin-bottom: 4px; }
+.dist-views [data-view] { background: #26272b; border-radius: 6px; padding: 4px; }
+.dist-views canvas { display: block; width: 100%; height: auto; }
+.dist-grow { margin: 6px 0 0; }
+.dist-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 8px; }
+.dist-sides h3 { margin: 4px 0; font-size: 13px; }
+.dist-sides select { width: 100%; }
+.dist-list { list-style: none; margin: 0 0 6px; padding: 0; }
+.dist-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; align-items: center; padding: 3px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.dist-list li.none { display: block; }
+.dist-list .qty { display: inline-flex; align-items: center; gap: 6px; }
+.dist-list .qty b { min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
+.dist-list .qty button { width: 30px; padding: 2px 0; }
+.dist-list .x { border-color: transparent; background: none; padding: 2px 8px; }
+@media (max-width: 760px) {
+  .dlg-distro { width: 100vw; }
+  .dist-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dist-start { grid-column: 1 / -1; }
+  .dist-views { grid-template-columns: 1fr; gap: 6px; }
+  .dist-sides { grid-template-columns: 1fr; gap: 6px; }
+  .dist-list .qty button { width: 36px; padding: 5px 0; }
+}

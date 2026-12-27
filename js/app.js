@@ -322,6 +322,12 @@
       b.y1 = Math.min(b.y1, a.y1);
       b.x2 = Math.max(b.x2, a.x2);
       b.y2 = Math.max(b.y2, a.y2 + (it.showLabel ? state.settings.labelSize * 2.5 : 0));
+      if (it.mo && it.mo.screens) screenSpots(it).forEach((p) => {
+        b.x1 = Math.min(b.x1, p.x - 14);
+        b.y1 = Math.min(b.y1, p.y - 14);
+        b.x2 = Math.max(b.x2, p.x + 14);
+        b.y2 = Math.max(b.y2, p.y + 14);
+      });
     });
     ((state.eng && state.eng.xlr) || []).forEach((r) => [r.a, ...(r.via || []), r.b].forEach((q) => {
       if (q.x == null) return;
@@ -518,6 +524,11 @@
       out += `<rect x="${f(it.x - lw / 2)}" y="${f(a.y2 + size * 0.2)}" width="${f(lw)}" height="${f(size * 1.3)}" rx="${f(size * 0.3)}" fill="#fff" fill-opacity="0.85"/>`;
       out += SP.artUtil.text(it.x, a.y2 + size * 0.85, it.label, size, { fill: it.labelColour });
     }
+    if (s.showLabels) screenSpots(it).forEach((p) => {
+      const sz = size * 0.8, lw = p.name.length * sz * 0.6 + sz * 0.6;
+      out += `<rect x="${f(p.x - lw / 2)}" y="${f(p.y - sz * 0.7)}" width="${f(lw)}" height="${f(sz * 1.4)}" rx="${f(sz * 0.3)}" fill="#fff" fill-opacity="0.92" stroke="#111" stroke-width="${f(sz * 0.08)}"/>`;
+      out += SP.artUtil.text(p.x, p.y, p.name, sz, { fill: '#111' });
+    });
     if (s.showChannels) {
       const ch = channelNumbers(it.id);
       if (ch) {
@@ -1836,7 +1847,8 @@
       <label class="check"><input type="checkbox" id="pFlip" ${it.flip ? 'checked' : ''}/> Mirror (left/right)</label>
       ${def.kitSetup || (def.model === 'drumkit' && it.mo && it.mo.fixed) ? kitSetupPanel(it) : ''}
       ${def.model === 'drumkit' ? kitLookPanel(it, def) : ''}
-      ${isDesk(def) ? deskMountPanel(it, def) : ''}
+      ${def.model === 'rug' && SP.rugs ? SP.rugs.panel(it, state.skins, esc) : ''}
+      ${isDesk(def) ? deskMountPanel(it, def) + deskScreenPanel(it, def) : ''}
       ${def.bend ? barrierBendPanel(it, def) : ''}
       ${barrierLinkPanel(it)}
       ${it.rack ? rackPanel(it) : ''}
@@ -2203,6 +2215,33 @@
     it.h = deskH + (MT[mount] || { h: 0 }).h;
   }
 
+  // External screens beside a desk (Mike, 27 Dec): left and right, each labelled
+  const SCREEN_KINDS = [['', 'None'], ['overview', 'Overview'], ['plugins', 'Plugins'], ['record', 'Record'], ['rf', 'RF']];
+  const screensOf = (it, def) => ({ ...((def.mo || {}).screens || {}), ...((it.mo || {}).screens || {}) });
+  function deskScreenPanel(it, def) {
+    const sc = screensOf(it, def);
+    const pick = (id, label, v) => `<label class="fld"><span class="lbl">${label}</span><select id="${id}">${SCREEN_KINDS.map(([k, n]) => `<option value="${k}"${k === (v || '') ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
+    return `<h3>External screens</h3><div class="row">${pick('pScreenL', 'Left screen', sc.l)}${pick('pScreenR', 'Right screen', sc.r)}</div>`;
+  }
+  function setScreen(it, side, kind) {
+    const def = getDef(it.ref);
+    const sc = { ...screensOf(it, def), [side]: kind };
+    it.mo = { ...(it.mo || {}), screens: sc };
+    if (!sc.l && !sc.r) delete it.mo.screens;
+  }
+  // where each screen stands on the plan, with its name
+  function screenSpots(it) {
+    const def = getDef(it.ref);
+    if (!isDesk(def) || !SP.models || !SP.models.deskScreenAt) return [];
+    const sc = screensOf(it, def);
+    const at = SP.models.deskScreenAt(it.w, it.d);
+    const t = (it.rot * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t);
+    return [['l', -1], ['r', 1]].filter(([k]) => sc[k]).map(([k, side]) => {
+      const lx = (it.flip ? -side : side) * at.x, ly = at.z;
+      return { x: it.x + lx * c - ly * s, y: it.y + lx * s + ly * c, name: SCREEN_KINDS.find((n) => n[0] === sc[k])[1] };
+    });
+  }
+
   // Drum kit look: shell finish, front head colour and a logo on the kick skin
   const KIT_FINISHES = [
     ['black', 'Piano black', '#0d0d0d'], ['white', 'Arctic white', '#f2efe6'], ['oyster', 'White pearl', 'linear-gradient(135deg,#f4f1ea,#d8d2c4,#f4f1ea)'],
@@ -2251,6 +2290,32 @@
       renderAll();
     };
     img.src = src;
+  }
+  function keepSkin(url) {
+    state.skins = state.skins || {};
+    const have = Object.keys(state.skins).find((k) => state.skins[k] === url);
+    if (have) return have;
+    const id = uid('skin');
+    state.skins[id] = url;
+    return id;
+  }
+  // undo keeps copies of the plot, so a heavy picture is packed down first
+  function lighter(url, img) {
+    if (url.length < 350000 || !img) return url;
+    const k = Math.min(1, 800 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.naturalWidth * k));
+    c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const webp = c.toDataURL('image/webp', 0.86); // keeps a see-through background
+    if (webp.startsWith('data:image/webp')) return webp;
+    const png = c.toDataURL('image/png');
+    return png.length < 700000 ? png : c.toDataURL('image/jpeg', 0.86);
+  }
+  function useRugDesign(it, d) {
+    if (!d) return;
+    SP.rugs.put(it, { ...d.rug, logo: d.picture ? keepSkin(d.picture) : null });
+    registerSkins();
   }
   // the 3D models read skins from the same table as the desk photos
   function registerSkins() {
@@ -2985,6 +3050,15 @@
     const num = () => parseFloat(t.value);
     const ok = () => Number.isFinite(num());
     if (/^mk/.test(t.id) && (t.dataset.mk != null || (t.id === 'mkN' && ok()))) markInput(t);
+    if (/^pRug/.test(t.id)) {
+      if (it && t.type === 'text') {
+        SP.rugs.set(it, t);
+        clearTimeout(rugTimer);
+        rugTimer = setTimeout(renderScene, 350);
+        pendingCommit = true;
+      }
+      return;
+    }
     switch (t.id) {
       case 'pFill': if (it) it.o = { ...(it.o || {}), fill: t.value }; break;
       case 'pLabelCol': if (it) it.labelColour = t.value; break;
@@ -3115,11 +3189,19 @@
     pendingCommit = true;
   });
   let pendingCommit = false;
+  let rugTimer = 0;
   panel.addEventListener('change', (e) => {
     const t = e.target;
     const it = sel.size === 1 ? getItem([...sel][0]) : null;
     const s = state.settings;
     switch (t.id) {
+      case 'pRugSaved': if (it && t.value !== '') useRugDesign(it, SP.rugs.saved()[+t.value]); break;
+      case 'pRugStyle': case 'pRugMain': case 'pRugAccent': case 'pRugInk': case 'pRugText': case 'pRugSub':
+      case 'pRugFit': case 'pRugLogoSize': case 'pRugShape': case 'pRugFringe': case 'pRugSize':
+        clearTimeout(rugTimer);
+        if (it) SP.rugs.set(it, t);
+        break;
+      case 'pScreenL': case 'pScreenR': if (it) setScreen(it, t.id === 'pScreenL' ? 'l' : 'r', t.value); break;
       case 'pShowLabel': if (it) it.showLabel = t.checked; break;
       case 'pAspect': if (it) it.aspect = t.checked; break;
       case 'pFlip': if (it) it.flip = t.checked; break;
@@ -3398,6 +3480,28 @@
       case 'editPerf': if (items[0]) editPerformer(items[0]); return;
       case 'kitLogo': { const it = items[0]; if (!it) return; const head = ((it.mo || {}).reso) || '#111111'; return pickImage((url) => setSkin(it, url, head), 1600); }
       case 'kitLogoRemove': { const it = items[0]; if (it && it.mo) delete it.mo.logo; break; }
+      case 'rugLogo': {
+        const it = items[0];
+        if (!it) return;
+        return pickImage((url, img) => {
+          SP.rugs.put(it, { logo: keepSkin(lighter(url, img)) });
+          registerSkins();
+          commit();
+          renderAll();
+        }, 1000);
+      }
+      case 'rugLogoRemove': { const it = items[0]; if (it) SP.rugs.put(it, { logo: null }); break; }
+      case 'rugSave': case 'rugForget': {
+        const it = items[0];
+        if (!it) return;
+        const logo = SP.rugs.of(it.mo).logo;
+        const pic = (logo && state.skins && state.skins[logo]) || null;
+        if (el.dataset.act === 'rugForget') SP.rugs.forget(it, pic);
+        else toast(SP.rugs.save(it, pic) ? 'Design saved in this browser' : 'This browser is out of room for that design');
+        renderPanel();
+        return;
+      }
+      case 'rugReset': { const it = items[0]; if (it && it.mo) delete it.mo.rug; break; }
     }
     commit();
   }
@@ -4939,7 +5043,10 @@
     if (s.skins && Object.keys(s.skins).length) dropped = true;
     delete s.skins;
     delete s.skinSrc;
-    (s.items || []).forEach((it) => { if (it.mo && it.mo.logo) delete it.mo.logo; });
+    (s.items || []).forEach((it) => {
+      if (it.mo && it.mo.logo) delete it.mo.logo;
+      if (it.mo && it.mo.rug) it.mo.rug.logo = null;
+    });
     Object.values(s.custom || {}).forEach((d) => { if (isPic(d.img)) { d.img = null; dropped = true; } });
     s.customUnits = SP.customUnits.used(state);
     Object.values(s.customUnits).forEach((d) => { if (isPic(d.img)) { s.customUnits[d.id] = { ...d, img: null }; dropped = true; } });
@@ -4967,7 +5074,7 @@
     try {
       const { url, dropped } = await makeShareLink();
       $('shareUrl').value = url;
-      $('shareNote').textContent = (dropped ? 'Pictures you added (backdrop photo, venue plan, logos, kick drum logo, your own rack front plates) are not included. ' : '') + 'The link holds a copy of the plot as it is now. Change the plot later and you need a new link.';
+      $('shareNote').textContent = (dropped ? 'Pictures you added (backdrop photo, venue plan, logos, kick drum logo, rug artwork, your own rack front plates) are not included. ' : '') + 'The link holds a copy of the plot as it is now. Change the plot later and you need a new link.';
       $('shareUrl').select();
     } catch (e) {
       $('shareUrl').value = '';
