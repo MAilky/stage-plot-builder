@@ -555,7 +555,7 @@
       const cap = o.units || Math.max(1, Math.floor((body - mm(sleeve ? 40 : 141)) / U + 0.01));
       const railTop = y1 - mm(sleeve ? 20 : 70.5);
       const zF = d / 2 - mm(sleeve ? 50 : 80);
-      const zR = Math.max(-d / 2 + 1.2, d / 2 - mm(sleeve ? 430 : 690));
+      const zR = Math.max(-d / 2 + 1.2, o.rackRails ? zF - mm(o.rackRails) : d / 2 - mm(sleeve ? 430 : 690));
       const side = mm(sleeve ? 28.7 : 57.7);
       const cxs = bays === 2 ? [-w / 2 + side + mm(241.3), w / 2 - side - mm(241.3)] : [0];
 

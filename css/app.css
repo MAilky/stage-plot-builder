@@ -780,6 +780,8 @@ details.fold > summary:hover h3 { color: #141416; }
 .rkb-addfirst { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); display: none; }
 .rkb-side { margin: 0 auto 10px; }
 .rkb-side svg { display: block; width: 100%; height: auto; }
+.rkb-rack.fit .rkb-bays, .rkb-rack.fit .rkb-side { height: 100%; margin-bottom: 0; }
+.rkb-rack.fit .rkb-side svg { height: 100%; }
 .rkb-3d { display: grid; justify-items: center; gap: 4px; }
 .rkb-3d canvas { touch-action: none; cursor: grab; }
 .rkb-3d p { margin: 0; font-size: 11px; color: #c9ccd2; }

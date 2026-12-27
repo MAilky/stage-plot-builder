@@ -36,16 +36,32 @@
   const surface = (k) => `url(#rkc${texOf(k) ? 'Tex-' + texOf(k) : 'Lam'})`;
   const styleFor = (cap, style) => (style === 'sleeve' || style === 'shock' ? style : cap <= 6 ? 'sleeve' : 'shock');
 
-  function spec(cap, bays, style) {
+  /*
+   * The case depth and the gap between the front and rear rails can be set
+   * (Mike, 27 Dec); left alone they are 5 Star's. front: how far back the front
+   * rail sits; back: what a standard case leaves behind the rear rail; inner:
+   * the lost space at the back of the case; least: the least left behind the
+   * rear rail when the rails are set wide apart.
+   */
+  const DEPTH_MIN = 300, DEPTH_MAX = 1200, RAILS_MIN = 100, RAILS_MAX = 1120;
+  const DEEP = { shock: { D: 798, front: 80, back: 108, inner: 28, least: 50 }, sleeve: { D: 500, front: 50, back: 70, inner: 20, least: 30 } };
+  const within = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  // opts: { depth, rails } in mm, either left out for the standard
+  function spec(cap, bays, style, opts) {
     const s = styleFor(cap, style);
     const n = bays === 2 ? 2 : 1;
+    const std = DEEP[s];
+    const D = opts && opts.depth ? within(Math.round(opts.depth), DEPTH_MIN, DEPTH_MAX) : std.D;
+    const auto = D - std.front - std.back;
+    const rails = opts && opts.rails ? within(Math.round(opts.rails), RAILS_MIN, D - std.front - std.least) : auto;
+    const depths = { D, railFront: std.front, railRear: std.front + rails, clear: D - std.front - std.inner, auto, std: std.D, custom: D !== std.D || rails !== std.D - std.front - std.back };
     if (s === 'shock') {
       // outer box, plus the 12 mm wooden topper and the castors under it
       const side = 57.7, mid = 45.4, body = cap * U + 141, castor = 127, lid = 12;
-      return { style: s, cap, bays: n, side, mid, lid, top: 70.5, W: side * 2 + RW * n + mid * (n - 1), body, castor, H: lid + body + castor, D: 798, railFront: 80, railRear: 690, clear: 690 };
+      return { style: s, cap, bays: n, side, mid, lid, top: 70.5, W: side * 2 + RW * n + mid * (n - 1), body, castor, H: lid + body + castor, ...depths };
     }
     const side = 28.7, mid = 33.4, body = cap * U + 40;
-    return { style: s, cap, bays: n, side, mid, lid: 0, top: 20, W: side * 2 + RW * n + mid * (n - 1), body, castor: 0, H: body, D: 500, railFront: 50, railRear: 430, clear: 430 };
+    return { style: s, cap, bays: n, side, mid, lid: 0, top: 20, W: side * 2 + RW * n + mid * (n - 1), body, castor: 0, H: body, ...depths };
   }
   // where bay b's opening starts across, from the left of the front view
   const bayX = (sp, b) => sp.side + b * (RW + sp.mid);
@@ -55,8 +71,9 @@
   const PLUGS = 80; // room behind a unit for its connectors
   function fit(sp, mm, back) {
     const rails = sp.railRear - sp.railFront, far = back ? 'front' : 'back';
-    if (mm > sp.clear) return { level: 'bad', text: `${Math.round(mm - sp.clear)} mm too deep for this case` };
-    if (mm > sp.clear - PLUGS) return { level: 'warn', text: 'no room for plugs behind it' };
+    const clear = back ? sp.railRear : sp.clear;
+    if (mm > clear) return { level: 'bad', text: `${Math.round(mm - clear)} mm too deep for this case` };
+    if (mm > clear - PLUGS) return { level: 'warn', text: 'no room for plugs behind it' };
     if (mm > rails) return { level: 'warn', text: `${Math.round(mm - rails)} mm past the ${far} rails` };
     return { level: 'ok', text: `${Math.round(rails - mm)} mm short of the ${far} rails` };
   }
@@ -200,14 +217,16 @@
     s += rect(0, TOP + oy + f, D, body - 2 * f, '#0e0f11');
     if (shock) {
       s += rect(26, oy, D - 52, TOP + 2, '#222225', 'rx="4"');
-      [150, D - 150].forEach((x) => {
+      const foam = within(D * 0.25, 60, 150);
+      [foam, D - foam].forEach((x) => {
         s += rect(x - 46, TOP + oy + f, 92, yTop - 14 - (TOP + oy + f), 'url(#rkcFoam)', 'rx="8"');
         s += rect(x - 46, yTop + cap * U + 14, 92, TOP + oy + body - f - (yTop + cap * U + 14), 'url(#rkcFoam)', 'rx="8"');
       });
       // where the slam doors slide in, front and back
       [railFront - 44, railRear + 36].forEach((x) => (s += rect(x, TOP + oy + f, 9, body - 2 * f, '#55585e', 'opacity="0.35"')));
       // the castors
-      [110, D - 110].forEach((x, i) => (s += castor(x, TOP + oy + body + 1, i === 0)));
+      const wheel = within(D * 0.2, 56, 110);
+      [wheel, D - wheel].forEach((x, i) => (s += castor(x, TOP + oy + body + 1, i === 0)));
       s += rect(18, TOP + oy + body - 1, D - 36, 14, '#141416', 'rx="2"');
     }
     // inner sleeve top and bottom
@@ -306,5 +325,5 @@
     return { W, H: Math.max(H, yd + 52), svg: s };
   }
 
-  SP.rackCase = { U, RW, COLOURS, colourOf, texOf, styleFor, spec, bayX, fit, endView, sideView, PLUGS };
+  SP.rackCase = { U, RW, COLOURS, colourOf, texOf, styleFor, spec, bayX, fit, endView, sideView, PLUGS, DEPTH_MIN, DEPTH_MAX, RAILS_MIN, RAILS_MAX };
 })();

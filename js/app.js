@@ -2848,7 +2848,7 @@
     return {
       total: used[0] + used[1], cap, bays, over, mixes: sum('iem', 'spectera'), rxCh: sum('rx'), ampCh: sum('amp'),
       ...caseSize(sp),
-      mo: { open: true, custom: rows.slice(0, bays), sleeve, castors: !sleeve, units: tall, bays, colour: r.colour || 'black' },
+      mo: { open: true, custom: rows.slice(0, bays), sleeve, castors: !sleeve, units: tall, bays, colour: r.colour || 'black', rackD: undefined, rackRails: undefined },
     };
   }
   // a case's outside size in inches

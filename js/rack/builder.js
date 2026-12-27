@@ -118,7 +118,9 @@
       bays[1] = [];
       sortBay(bays[0]);
     }
-    // a rack can come from a file, so its name and height are checked too
+    // a rack can come from a file, so its name and sizes are checked too
+    const size = (v, lo, hi) => (+v > 0 ? Math.max(lo, Math.min(hi, Math.round(+v))) : 0);
+    const depth = size(r && r.depth, RC().DEPTH_MIN, RC().DEPTH_MAX), rails = size(r && r.rails, RC().RAILS_MIN, RC().RAILS_MAX);
     return {
       type: 'custom',
       name: String((r && r.name) || '').slice(0, 40),
@@ -126,6 +128,9 @@
       wide,
       style: r && (r.style === 'sleeve' || r.style === 'shock') ? r.style : 'auto',
       colour: (r && r.colour) || 'black',
+      // the case depth and rail spacing, only where they are not the standard
+      ...(depth ? { depth } : {}),
+      ...(rails ? { rails } : {}),
       v: 2,
       bays,
     };
@@ -145,7 +150,7 @@
     return { rack: r, bays: n, items, used, need, cap, style: RC().styleFor(cap, r.style), over: !!r.units && need > r.units, total: used.reduce((a, b) => a + b, 0), count: items.reduce((a, l) => a + l.length, 0) };
   }
   const layout = (r) => measure(tidy(r));
-  const caseOf = (l, rows = l.cap) => RC().spec(rows, l.bays, l.style);
+  const caseOf = (l, rows = l.cap) => RC().spec(rows, l.bays, l.style, l.rack);
 
   // sizes in the app's inches, and the options for the 3D rack
   function build(r) {
@@ -158,7 +163,7 @@
       w: inch(sp.W),
       d: inch(sp.D),
       h: inch(sp.H),
-      mo: { open: true, custom: l.items.map((list) => list.map((it) => flags(it, { r: it.r, u: it.u, s: it.s }))), sleeve: l.style === 'sleeve', castors: l.style === 'shock', units: l.cap, bays: l.bays, colour: l.rack.colour, label: l.rack.name },
+      mo: { open: true, custom: l.items.map((list) => list.map((it) => flags(it, { r: it.r, u: it.u, s: it.s }))), sleeve: l.style === 'sleeve', castors: l.style === 'shock', units: l.cap, bays: l.bays, colour: l.rack.colour, label: l.rack.name, rackD: sp.custom ? sp.D : undefined, rackRails: sp.custom ? sp.railRear - sp.railFront : undefined },
     };
   }
 
@@ -371,7 +376,7 @@
       if (!deep || d.mm > deep.mm) deep = { mm: d.mm, about: d.about, name: unit(it.r).name };
     }));
     const kind = sp.style === 'shock' ? 'shock-mounted case' : 'sleeve case';
-    let text = `${l.cap}U ${l.bays === 2 ? 'double-wide ' : ''}${kind}, ${Math.round(sp.W)} × ${sp.D} × ${Math.round(sp.H)} mm. ${l.total}U used${rear ? `, ${rear} on the back` : ''}. Deepest: ${deep.name}, ${deep.about ? 'about ' : ''}${deep.mm} mm.`;
+    let text = `${l.cap}U ${l.bays === 2 ? 'double-wide ' : ''}${kind}, ${Math.round(sp.W)} × ${sp.D} × ${Math.round(sp.H)} mm${sp.custom ? `, ${sp.railRear - sp.railFront} mm between the rails` : ''}. ${l.total}U used${rear ? `, ${rear} on the back` : ''}. Deepest: ${deep.name}, ${deep.about ? 'about ' : ''}${deep.mm} mm.`;
     if (l.over) text += ` It does not fit ${st.r.units}U, so the case is ${l.cap}U.`;
     if (bad) text += ` ${bad} unit${bad > 1 ? 's are' : ' is'} too deep for this case.`;
     else if (past) text += ` ${past} unit${past > 1 ? 's reach' : ' reaches'} past the other rails.`;
@@ -379,9 +384,35 @@
     return text;
   }
 
+  // the depth and rail boxes: empty means the standard, shown greyed
+  function sizeBoxes(l) {
+    const sp = caseOf(l);
+    $('rkbDepth').value = st.r.depth ? sp.D : '';
+    $('rkbDepth').placeholder = sp.std;
+    $('rkbRails').value = st.r.rails ? sp.railRear - sp.railFront : '';
+    $('rkbRails').placeholder = sp.auto;
+  }
+  // a depth or rail spacing typed in; emptied, it goes back to the standard
+  function setSize(key, value) {
+    const n = Math.round(+value || 0);
+    const [lo, hi] = key === 'depth' ? [RC().DEPTH_MIN, RC().DEPTH_MAX] : [RC().RAILS_MIN, RC().RAILS_MAX];
+    if (n > 0) st.r[key] = Math.max(lo, Math.min(hi, n));
+    else delete st.r[key];
+    let note = n > 0 && st.r[key] !== n ? `${key === 'depth' ? 'Depth' : 'Rail spacing'} set to ${st.r[key]} mm` : '';
+    // the rails can only be as far apart as the case holds
+    const sp = caseOf(measure(st.r)), room = sp.railRear - sp.railFront;
+    if (st.r.rails && st.r.rails !== room) {
+      st.r.rails = room;
+      note = `${room} mm is the most a ${sp.D} mm case holds between the rails`;
+    }
+    drawRack();
+    if (note) flash(note);
+  }
+
   function drawRack() {
     const l = measure(st.r);
     if (st.bay >= l.bays) st.bay = 0;
+    sizeBoxes(l);
     const d = $('dlgRack');
     d.querySelectorAll('.rkb-bar .rkb-views button').forEach((x) => {
       const on = x.dataset.side !== undefined ? editing() && +x.dataset.side === st.side : x.dataset.view === st.view;
@@ -389,6 +420,8 @@
       x.setAttribute('aria-pressed', on);
     });
     $('rkbRack').classList.toggle('three', st.view === '3d');
+    // one side view shows whole, so the rail and depth sizes under it are seen
+    $('rkbRack').classList.toggle('fit', st.view === 'side' && l.bays === 1);
     if (st.view === 'side') drawSide(l);
     else if (st.view === '3d') {
       st.sp = caseOf(l);
@@ -842,7 +875,9 @@
     });
     d.addEventListener('change', (e) => {
       const t = e.target;
-      if (t.id === 'rkbU') { st.r.units = +t.value; drawRack(); } else if (t.id === 'rkbStyle') { st.r.style = t.value; drawRack(); } else if (t.id === 'rkbWide') {
+      if (t.id === 'rkbDepth') setSize('depth', t.value);
+      else if (t.id === 'rkbRails') setSize('rails', t.value);
+      else if (t.id === 'rkbU') { st.r.units = +t.value; drawRack(); } else if (t.id === 'rkbStyle') { st.r.style = t.value; drawRack(); } else if (t.id === 'rkbWide') {
         const was = st.r.wide;
         st.r.wide = +t.value;
         if (was === 2 && st.r.wide === 1) st.r = keyed(tidy(st.r));

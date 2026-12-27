@@ -75,7 +75,7 @@
     }).filter(Boolean));
     const bottom = Math.max(0, ...items.flat().map((r) => r.u + r.unit.u));
     const cap = Math.max(mo.units || 2, bottom);
-    return { name, sp: RC().spec(cap, bays, mo.sleeve ? 'sleeve' : 'shock'), colour: mo.colour || 'black', cap, bays, items, it };
+    return { name, sp: RC().spec(cap, bays, mo.sleeve ? 'sleeve' : 'shock', { depth: mo.rackD, rails: mo.rackRails }), colour: mo.colour || 'black', cap, bays, items, it };
   }
 
   /* ------------------------------------------------------- the views */
@@ -181,7 +181,7 @@
       });
       y += tall + TITLE + 6;
     });
-    const tooDeep = r.items.flat().filter((it) => RC().fit(r.sp, it.depth).level === 'bad');
+    const tooDeep = r.items.flat().filter((it) => RC().fit(r.sp, it.depth, it.b).level === 'bad');
     const notes = [];
     if (tooDeep.length) notes.push(`Too deep for this case: ${clip([...new Set(tooDeep.map((it) => it.unit.name))].join(', '), 90)}`);
     if (clashes(r).length) notes.push(`Front and back units that run into each other: ${clip(clashes(r).join(', '), 90)}`);
@@ -218,7 +218,7 @@
       const u = it.unit;
       const at = u.u > 1 ? `${it.u + 1}–${it.u + u.u}` : String(it.u + 1);
       const cells = [at, ...(r.bays === 2 ? [b ? 'Right' : 'Left'] : []), u.name, `${it.b ? 'Back' : 'Front'}${it.unit.faceIO ? `, I/O ${it.b !== it.t ? 'back' : 'front'}` : ''}`, `${u.u}U`, u.half ? (it.s ? 'Half, right' : 'Half, left') : 'Full', `${it.about ? '~' : ''}${it.depth} mm`];
-      put(cells, false, RC().fit(r.sp, it.depth).level === 'bad' ? '#b3261e' : '#111');
+      put(cells, false, RC().fit(r.sp, it.depth, it.b).level === 'bad' ? '#b3261e' : '#111');
       if (u.cards) {
         y += lh * 0.72;
         s += txt(nameX, y, clip(u.cards, Math.floor((x + w - nameX) / (size * 0.85 * 0.5))), size * 0.85, { fill: '#555' });

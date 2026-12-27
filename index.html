@@ -204,6 +204,8 @@
           <label class="fld"><span class="lbl">Width</span><select id="rkbWide"><option value="1">Single</option><option value="2">Double</option></select></label>
           <label class="fld"><span class="lbl">Case</span><select id="rkbStyle"><option value="auto">Auto</option><option value="shock">Shock mounted, on castors</option><option value="sleeve">Sleeve rack</option></select></label>
           <div class="fld rkb-colfld"><span class="lbl">Case colour</span><button type="button" id="rkbColBtn" class="rkb-colbtn" aria-haspopup="dialog" title="The colour of the outside of the case"><span class="rkb-chip" id="rkbChip" aria-hidden="true"></span><span id="rkbColName">Black</span></button></div>
+          <label class="fld" title="The outside depth of the case. Leave it empty for the standard one."><span class="lbl">Case depth, mm</span><input type="number" id="rkbDepth" min="300" max="1200" step="1" inputmode="numeric" autocomplete="off"/></label>
+          <label class="fld" title="From the front rails to the rear rails. Leave it empty for the standard spacing."><span class="lbl">Between rails, mm</span><input type="number" id="rkbRails" min="100" max="1120" step="1" inputmode="numeric" autocomplete="off"/></label>
         </div>
         <div class="rkb-bar">
           <div class="rkb-seg"><span class="lbl">Mount on</span><div class="rkb-views rkb-sides" role="group" aria-label="Side of the rack to mount equipment on"><button type="button" data-side="0" class="on" aria-pressed="true">Front of rack</button><button type="button" data-side="1" aria-pressed="false">Back of rack</button></div></div>
