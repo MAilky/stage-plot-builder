@@ -300,26 +300,54 @@
     };
   }
 
+  // fit a w x h picture into the room the preview has
+  function fit(el, view, W, H) {
+    const maxW = Math.max(160, view.clientWidth - 34), maxH = Math.max(160, view.clientHeight - 34);
+    const k = Math.min(maxW / W, maxH / H);
+    el.style.width = W * k + 'px';
+    el.style.height = H * k + 'px';
+    return k;
+  }
+
   function preview() {
     const o = opts();
+    $('exGo').textContent = goLabel();
     $('exDpiWrap').style.display = o.format === 'png' ? '' : 'none';
     $('exOrientWrap').style.display = o.layout === 'plot' && o.paper === 'fit' ? 'none' : '';
     if (o.simple && app.needsGreys()) app.makeGreys().then(() => $('dlgExport').open && preview());
     const { W, H, pages } = buildPages(o);
-    const maxW = 640, maxH = 340;
-    const k = Math.min(maxW / W, maxH / H);
     const el = $('exPreview');
-    el.style.width = W * k + 'px';
-    el.style.height = H * k + 'px';
+    const k = fit(el, $('exView'), W, H);
     el.innerHTML = wrapSvg(W, H, pages[0], { w: W * k, h: H * k });
   }
 
   ['exFormat', 'exPaper', 'exOrient', 'exLists', 'exDpi', 'exGrid'].forEach((id) => $(id).addEventListener('change', preview));
+  const goLabel = () => 'Download ' + $('exFormat').value.toUpperCase();
 
   // the PDF libraries are big, so they load when an export first needs them
   SP.loadPdf = () => SP.models.loadScript('vendor/jspdf.umd.min.js').then(() => SP.models.loadScript('vendor/svg2pdf.umd.min.js'));
 
-  $('btnExport').onclick = () => {
+  /* ---------------------------------------- what to export: the three tabs */
+
+  let pane = 'plot';
+  const all = (q) => [...document.querySelectorAll('#dlgExport ' + q)];
+  const one = (q) => document.querySelector('#dlgExport ' + q);
+  const say = (msg) => ($('exNote').textContent = msg || '');
+  const plural = (n, word, words = word + 's') => `${n} ${n === 1 ? word : words}`;
+
+  function showPane(p) {
+    pane = p;
+    say('');
+    all('[data-ex]').forEach((b) => { b.classList.toggle('on', b.dataset.ex === p); b.setAttribute('aria-selected', b.dataset.ex === p); });
+    all('[data-pane]').forEach((el) => (el.hidden = el.dataset.pane !== p));
+    all('[data-foot]').forEach((el) => (el.hidden = el.dataset.foot !== p));
+    if (p === 'list') listPane();
+    else if (p === 'racks') racksPane();
+    else preview();
+  }
+
+  // options from last time
+  function restore() {
     let saved = null;
     try {
       saved = JSON.parse(localStorage.getItem('spb.export') || 'null');
@@ -333,23 +361,161 @@
     setLayout();
     if (!$('exOrient').value) $('exOrient').value = 'landscape';
     if (!$('exPaper').value) $('exPaper').value = 'A3';
-    preview();
-    $('dlgExport').showModal();
-    SP.loadPdf().catch(() => {});
-    // pictures still on their way: draw the preview again once they're in
-    if (!SP.models.photosReady()) SP.models.idle().then(() => $('dlgExport').open && preview());
-  };
-
-  $('exGo').onclick = async () => {
-    const o = opts();
+  }
+  function remember() {
     const keep = {};
     ['exFormat', 'exPaper', 'exOrient', 'exLists', 'exDpi'].forEach((k) => (keep[k] = $(k).value));
-    keep.exGrid = $('exGrid').checked;
+    ['exGrid', 'exChanSheet', 'exBoxSheet'].forEach((k) => (keep[k] = $(k).checked));
     keep.inc = Object.fromEntries(incs().map((el) => [el.dataset.inc, el.checked]));
     keep.look = lookNow();
     try {
       localStorage.setItem('spb.export', JSON.stringify(keep));
     } catch (e) {}
+  }
+
+  // p: 'plot', 'list' or 'racks'
+  function open(p = 'plot') {
+    restore();
+    if (!$('dlgExport').open) $('dlgExport').showModal();
+    showPane(p);
+    SP.loadPdf().catch(() => {});
+    // pictures still on their way: draw the preview again once they're in
+    if (!SP.models.photosReady()) SP.models.idle().then(() => $('dlgExport').open && pane === 'plot' && preview());
+  }
+  $('btnExport').onclick = () => open('plot');
+  $('dlgExport').addEventListener('click', (e) => {
+    const t = e.target.closest('[data-ex]');
+    if (t) showPane(t.dataset.ex);
+  });
+  window.addEventListener('resize', () => {
+    if (!$('dlgExport').open) return;
+    if (pane === 'plot') preview();
+    else if (pane === 'racks') rackPreview();
+  });
+
+  /* ------------------------------------------ the channel and patch list */
+
+  function listPane() {
+    const d = app.patchData();
+    const rows = d.rows, n = rows.length;
+    $('exListSum').textContent = n ? plural(n, 'channel') + (d.boxes.length ? ' on ' + plural(d.boxes.length, 'stage box', 'stage boxes') : ', no stage boxes yet')
+      : 'The channel list is empty. Add mics, drums or DIs to the plot, or upload a list on the Channel List tab.';
+    $('exBoxSheet').disabled = !(d.boxes.length || d.homeruns.length);
+    listPreview(d);
+  }
+  // a box colour with writing that reads on it
+  const paint = (c) => {
+    if (!c) return '';
+    const [r, g, b] = [1, 3, 5].map((k) => parseInt(String(c).slice(k, k + 2), 16));
+    return ` style="background:${esc(c)};color:${r * 0.299 + g * 0.587 + b * 0.114 < 120 ? '#fff' : '#111'}"`;
+  };
+  function listPreview(d = app.patchData()) {
+    const listOn = $('exChanSheet').checked, boxesOn = $('exBoxSheet').checked && !$('exBoxSheet').disabled;
+    let html = '';
+    if (d.rows.length && listOn) {
+      html += `<div class="ex-sheet"><h4>${esc([d.artist, d.title || 'Channel List'].filter(Boolean).join(' · '))}</h4><table><thead><tr><th>Ch</th><th>Patch</th><th>Source</th><th>Mic / DI</th><th>Stand</th></tr></thead><tbody>${
+        d.rows.map((r) => `<tr><td class="n">${r.n}</td><td class="p"${paint(r.colour)}>${esc(r.patch || '')}</td><td>${esc(r.source)}</td><td>${esc(r.mic)}</td><td>${esc(r.stand)}</td></tr>`).join('')
+      }</tbody></table></div>`;
+    }
+    if (d.rows.length && boxesOn) {
+      const tables = d.boxes.map((b) => {
+        const on = d.rows.filter((r) => r.box === b.id);
+        const ways = Math.max(b.ways, ...on.map((r) => r.socket || 0));
+        const lines = Array.from({ length: ways }, (_, i) => `<tr><td class="p">${esc(b.name)}-${i + 1}</td><td>${esc(on.filter((r) => r.socket === i + 1).map((r) => r.source).join(' / '))}</td></tr>`);
+        return `<table><thead><tr><th colspan="2"${paint(b.colour)}>${esc(b.name)}</th></tr></thead><tbody>${lines.join('')}</tbody></table>`;
+      });
+      if (d.homeruns.length) tables.push(`<table><thead><tr><th colspan="2">Home runs</th></tr></thead><tbody>${d.homeruns.map((h) => `<tr><td class="p">${esc(h.label)}</td><td>${esc(h.source)}</td></tr>`).join('')}</tbody></table>`);
+      html += `<div class="ex-sheet"><h4>Stage box patch</h4><div class="ex-boxes">${tables.map((t) => `<div>${t}</div>`).join('')}</div></div>`;
+    }
+    $('exListPreview').innerHTML = html;
+    listButtons();
+  }
+  function listButtons() {
+    const any = app.state.channels.length > 0;
+    const sheet = $('exChanSheet').checked || ($('exBoxSheet').checked && !$('exBoxSheet').disabled);
+    one('[data-exdl="xlsx"]').disabled = one('[data-exdl="pdf"]').disabled = !any || !sheet;
+    one('[data-exdl="csv"]').disabled = one('[data-exdl="lines"]').disabled = !any;
+    const p = app.cablePlan();
+    one('[data-exdl="cables"]').disabled = !(p.boxes.length || p.hand.length || p.sends.length);
+  }
+  ['exChanSheet', 'exBoxSheet'].forEach((id) => $(id).addEventListener('change', () => { remember(); listPreview(); }));
+
+  /* --------------------------------------------------------------- racks */
+
+  const pickedRacks = () => all('[data-rackpick]').filter((i) => i.checked).map((i) => i.dataset.rackpick);
+  function racksPane() {
+    const list = SP.rackDrawings.list();
+    $('exRackList').innerHTML = list.length
+      ? list.map((r) => `<div class="ex-rack"><label class="ex-inc"><input type="checkbox" data-rackpick="${esc(r.id)}" checked /><span><b>${esc(r.name)}</b><small>${r.cap}U${r.bays === 2 ? ' double wide' : ''} · ${plural(r.count, 'item')}</small></span></label>${r.file ? `<button type="button" data-rackfile="${esc(r.id)}" title="Save this rack as a file the Rack Builder can open again">Rack file</button>` : ''}</div>`).join('')
+      : '<p class="muted" style="font-size:12.5px;margin:0">No racks on the plot yet. Build one in the Rack Builder and add it to the plot, then export it here.</p>';
+    rackButtons();
+    rackPreview();
+  }
+  function rackButtons() {
+    const none = !pickedRacks().length;
+    one('[data-exdl="rack-pdf"]').disabled = one('[data-exdl="rack-xlsx"]').disabled = none;
+  }
+  // the first ticked rack's drawing page
+  async function rackPreview() {
+    const id = pickedRacks()[0], view = $('exRackPreview');
+    if (!id) return void (view.innerHTML = '');
+    await SP.models.idle();
+    if (pane !== 'racks' || pickedRacks()[0] !== id) return;
+    const page = SP.rackDrawings.preview(id);
+    view.innerHTML = '<div class="ex-preview"></div>';
+    const el = view.firstChild;
+    fit(el, view, page.W, page.H);
+    el.innerHTML = page.svg;
+  }
+  $('exRackList').addEventListener('change', (e) => {
+    if (!e.target.matches('[data-rackpick]')) return;
+    rackButtons();
+    rackPreview();
+  });
+
+  /* ------------------------------------------------------------ downloads */
+
+  // the channel list and rack downloads keep the window open, so more than
+  // one can be saved in a visit
+  const lists = {
+    xlsx: () => app.downloadPatch('xlsx', sheetParts(), say),
+    pdf: () => app.downloadPatch('pdf', sheetParts(), say),
+    csv: () => (app.downloadCSV(), say('Channel list saved to your downloads')),
+    cables: () => (app.downloadCableCSV(), say('Cable list saved to your downloads')),
+    lines: () => (app.downloadLines(), say('Lines list saved to your downloads')),
+    'rack-pdf': () => SP.rackDrawings.exportPDF(null, say, pickedRacks()),
+    'rack-xlsx': () => SP.rackDrawings.exportList(pickedRacks(), say),
+  };
+  const sheetParts = () => ({ list: $('exChanSheet').checked, boxes: $('exBoxSheet').checked });
+  $('dlgExport').addEventListener('click', async (e) => {
+    const file = e.target.closest('[data-rackfile]');
+    if (file) {
+      const it = app.getItem(file.dataset.rackfile);
+      if (it && it.rack) { SP.rackBuilder.saveRack(it.rack); say('Rack file saved to your downloads'); }
+      return;
+    }
+    const b = e.target.closest('[data-exdl]');
+    if (!b || b.disabled) return;
+    if (b.dataset.exdl === 'newrack') {
+      $('dlgExport').close();
+      app.openRackBuilder();
+      return;
+    }
+    remember();
+    b.disabled = true;
+    try {
+      await lists[b.dataset.exdl]();
+    } catch (err) {
+      console.error(err);
+      say('Export failed: ' + err.message);
+    } finally {
+      b.disabled = false;
+    }
+  });
+
+  $('exGo').onclick = async () => {
+    const o = opts();
+    remember();
     const btn = $('exGo');
     btn.disabled = true;
     btn.textContent = 'Working…';
@@ -367,7 +533,7 @@
       app.toast('Export failed: ' + err.message);
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Download';
+      btn.textContent = goLabel();
     }
   };
 
@@ -426,5 +592,5 @@
     app.download(new Blob([wrapSvg(W, H, pages[0])], { type: 'image/svg+xml' }), name + '.svg');
   }
 
-  SP.exporter = { buildPages, PAPER };
+  SP.exporter = { buildPages, PAPER, open };
 })();

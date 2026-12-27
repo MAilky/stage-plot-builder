@@ -270,10 +270,57 @@
     return out.map(wrapPage);
   }
 
+  // the racks on the plot, for the Export window
+  const onPlot = (ids) => app.state.items.filter((i) => (i.rack || i.patch) && (!ids || ids.includes(i.id)));
+  function list() {
+    return onPlot().map((it) => {
+      const r = rackData(it);
+      return { id: it.id, name: r.name, cap: r.cap, bays: r.bays, count: r.items.flat().length, file: !!(it.rack && it.rack.type === 'custom') };
+    });
+  }
+  // one rack's drawing page on screen
+  function preview(id) {
+    const it = onPlot([id])[0];
+    return { W: PW, H: PH, svg: it ? wrapPage(drawingPage(rackData(it), app.state, '')) : '' };
+  }
+
+  // what is in the racks as a spreadsheet: rack by rack, then totals to pack
+  function exportList(ids, say = app.toast) {
+    const racks = onPlot(ids).map(rackData);
+    if (!racks.length) return say('There are no racks to list.');
+    const all = { l: 'thin', r: 'thin', t: 'thin', b: 'thin' };
+    const cell = (v, more) => ({ v, border: all, ...more });
+    const head = (cols) => cols.map((v) => cell(v, { b: true, fill: 'D9D9D9' }));
+    const rows = [], totals = new Map();
+    racks.forEach((r) => {
+      rows.push([{ v: `${r.name} · ${r.cap}U${r.bays === 2 ? ' double wide' : ''}`, b: true, size: 12 }]);
+      rows.push(head(['U', 'Position', 'Equipment', 'Height', 'Depth (mm)']));
+      r.items.forEach((units, b) => units.slice().sort((a, c) => a.u - c.u || a.s - c.s).forEach((it) => {
+        const u = it.unit;
+        const name = u.cards ? `${u.name}: ${u.cards}` : u.name;
+        const where = [r.bays === 2 ? (b ? 'Right bay' : 'Left bay') : '', it.b ? 'Back' : 'Front', u.half ? (it.s ? 'right half' : 'left half') : ''].filter(Boolean).join(', ');
+        rows.push([cell(u.u > 1 ? `${it.u + 1}-${it.u + u.u}` : String(it.u + 1), { align: 'center' }), cell(where), cell(name), cell(`${u.u}U`, { align: 'center' }),
+          cell(it.depth ? `${it.about ? '~' : ''}${Math.round(it.depth)}` : '', { align: 'center' })]);
+        totals.set(name, (totals.get(name) || 0) + 1);
+      }));
+      if (!r.items.flat().length) rows.push([cell(''), cell(''), cell('Nothing in this rack yet')]);
+      rows.push([]);
+    });
+    const sum = [head(['Equipment', 'Quantity']), ...[...totals].sort((a, b) => a[0].localeCompare(b[0])).map(([n, q]) => [cell(n), cell(q, { align: 'center' })])];
+    const sheets = [
+      { name: 'Racks', widths: [8, 22, 60, 8, 12], rows, onePage: false },
+      { name: 'Totals', widths: [60, 10], rows: sum },
+    ];
+    const what = racks.length === 1 ? `Rack Equipment (${racks[0].name})` : 'Rack Equipment';
+    app.download(new Blob([SP.xlsxWrite(sheets, { font: 'Arial', size: 10 })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), app.fileBase(what) + '.xlsx');
+    say('Equipment list saved to your downloads');
+  }
+
   // only: a single rack, which need not be on the plot. say: where to report
-  // (the rack builder's own note, as the app's is hidden behind it)
-  async function exportPDF(only, say = app.toast) {
-    const state = only ? { ...app.state, items: [only] } : app.state;
+  // (the rack builder's own note, as the app's is hidden behind it). ids: just
+  // these racks from the plot
+  async function exportPDF(only, say = app.toast, ids) {
+    const state = only ? { ...app.state, items: [only] } : ids ? { ...app.state, items: onPlot(ids) } : app.state;
     if (!state.items.some((i) => i.rack || i.patch)) return say('There are no racks on this plot yet. Add one from Equipment, then Racks & cases.');
     say(only ? 'Drawing the rack…' : 'Drawing the racks…');
     await new Promise((res) => setTimeout(res, 60)); // let the toast show first
@@ -295,18 +342,19 @@
       } finally {
         holder.remove();
       }
-      const own = only && only.label && only.label !== 'Rack' ? ` (${only.label})` : '';
-      const name = app.fileBase(only ? 'Rack Build' + own : 'Rack Drawings');
+      const one = only || (ids && state.items.length === 1 && state.items[0]);
+      const own = one && one.label && one.label !== 'Rack' ? ` (${one.label})` : '';
+      const name = app.fileBase(one ? 'Rack Build' + own : 'Rack Drawings');
       doc.setProperties({ title: name, creator: 'Stage Plot Builder' });
       app.download(doc.output('blob'), name + '.pdf');
-      say(only ? 'Rack drawing saved to your downloads' : 'Rack drawings saved to your downloads');
+      say(one ? 'Rack drawing saved to your downloads' : 'Rack drawings saved to your downloads');
     } catch (err) {
       console.error(err);
       say('Export failed: ' + err.message);
     }
   }
 
-  SP.rackDrawings = { pages, exportPDF };
+  SP.rackDrawings = { pages, exportPDF, exportList, list, preview };
   const btn = document.getElementById('btnRackDrawings');
-  if (btn) btn.onclick = () => exportPDF();
+  if (btn) btn.onclick = () => SP.exporter.open('racks');
 })();

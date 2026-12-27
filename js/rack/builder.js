@@ -1019,11 +1019,15 @@
     }).catch(() => flash('That file could not be read'));
   }
 
-  function saveFile() {
-    const rack = tidy(st.r);
-    rack.name = rack.name.trim();
+  // a rack as a file the builder can open again (also from the Export window)
+  function saveRack(r) {
+    const rack = tidy(r);
+    rack.name = (rack.name || '').trim();
     const out = { type: FILE_TYPE, v: 1, rack, customUnits: SP.customUnits ? SP.customUnits.used({ items: [{ rack }] }) : {} };
     SP.app.download(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }), SP.app.fileBase(rack.name ? `Rack Build (${rack.name})` : 'Rack Build') + '.rack.json');
+  }
+  function saveFile() {
+    saveRack(st.r);
     st.saved = current();
     flash('Rack saved to your downloads');
   }
@@ -1062,5 +1066,5 @@
     if (file) load(file.data, file.name);
   }
 
-  SP.rackBuilder = { open, build, layout, tidy, freeAt, isRackFile };
+  SP.rackBuilder = { open, build, layout, tidy, freeAt, isRackFile, saveRack };
 })();

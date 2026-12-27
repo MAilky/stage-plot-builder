@@ -215,11 +215,13 @@
     });
   }
 
+  // data.parts { list, boxes } can leave out the channel list or the box patch
   async function sheets(data) {
+    const want = data.parts || {};
     const logo = await pngOf(data.logo);
-    const list = [listSheet(data, logo)];
-    if (data.boxes.length || data.homeruns.length) list.push(boxSheet(data));
-    return list;
+    const list = want.list === false ? [] : [listSheet(data, logo)];
+    if (want.boxes !== false && (data.boxes.length || data.homeruns.length)) list.push(boxSheet(data));
+    return list.length ? list : [listSheet(data, logo)];
   }
 
   async function xlsx(data) {
@@ -345,7 +347,7 @@
     const { jsPDF } = root.jspdf;
     const doc = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'portrait', compress: true });
     list.forEach((sh, i) => drawSheet(doc, sh, i === 0));
-    doc.setProperties({ title: [data.artist, data.title, 'Channel List'].filter(Boolean).join(' - '), creator: 'Stage Plot Builder' });
+    doc.setProperties({ title: [data.artist, data.title, data.parts && data.parts.list === false ? 'Patch List' : 'Channel List'].filter(Boolean).join(' - '), creator: 'Stage Plot Builder' });
     return doc.output('blob');
   }
 

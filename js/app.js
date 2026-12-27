@@ -1915,7 +1915,7 @@
     const body = $('drawerBody');
     const sw = (a, html) => (a === 'stage' || a === 'engineer' ? unitRow(a) : `<div class="units-bar">${unitSwitch(a)}</div>`) + inUnits(a, () => html());
     if (tab === 'stage') body.innerHTML = sw('stage', stagePanel);
-    else if (tab === 'inputs') body.innerHTML = inputsPanel() + inUnits('engineer', () => engineerPanel('chans'));
+    else if (tab === 'inputs') body.innerHTML = inputsPanel();
     else if (tab === 'monitors') body.innerHTML = sw('engineer', () => monitorsPanel() + engineerPanel('monitors'));
     else if (tab === 'engineer') body.innerHTML = sw('engineer', () => engineerPanel('io'));
     else if (tab === 'info') body.innerHTML = infoPanel();
@@ -2028,9 +2028,9 @@
       ${paPanel(it, def)}
       ${it.patch ? patchPanel(it) : ''}
       ${fold('itemSize', 'Size and height', sizeBody)}
-      ${nCh ? `<h3>Inputs</h3><p class="muted" style="font-size:12px;margin:0">Adds ${nCh} channel${nCh > 1 ? 's' : ''} (${channelNumbers(it.id)}) to the input list. <a role="button" tabindex="0" class="linkish" data-act="gotoInputs">Edit inputs</a></p>` : ''}
+      ${nCh ? `<h3>Inputs</h3><p class="muted" style="font-size:12px;margin:0">Adds ${nCh} channel${nCh > 1 ? 's' : ''} (${channelNumbers(it.id)}) to the channel list. <a role="button" tabindex="0" class="linkish" data-act="gotoInputs">Edit channel list</a></p>` : ''}
       <h3>Arrange</h3>
-      <div class="btn-row"><button data-act="dup">Duplicate</button><button data-act="${it.lock ? 'unlock' : 'lock'}">${padIcon(!!it.lock)} ${it.lock ? 'Unlock' : 'Lock'}</button><button data-act="addinput" title="Add an input for this item">+ Input</button><button data-act="del" class="danger">Delete</button></div>
+      <div class="btn-row"><button data-act="dup">Duplicate</button><button data-act="${it.lock ? 'unlock' : 'lock'}">${padIcon(!!it.lock)} ${it.lock ? 'Unlock' : 'Lock'}</button><button data-act="addinput" data-item="1" title="Add an input for this item">+ Input</button><button data-act="del" class="danger">Delete</button></div>
       <div class="layer-row"><span class="lbl">Layer</span><button data-act="back" title="Send to back ( [ )">⤓</button><button data-act="down" title="Send backward">↓</button><button data-act="up" title="Bring forward">↑</button><button data-act="front" title="Bring to front ( ] )">⤒</button></div>`;
   }
 
@@ -2435,38 +2435,96 @@
       <div class="kit-swatches">${KIT_FINISHES.map(([v, n, bg]) => `<button class="kit-sw${v === f ? ' on' : ''}" data-act="kitFinish" data-v="${v}" title="${n}" style="background:${bg}"></button>`).join('')}</div>
       <p class="muted" style="font-size:12px;margin:2px 0 8px">${esc((KIT_FINISHES.find((x) => x[0] === f) || [0, 'Custom'])[1])}</p>
       <div class="row one"><label class="fld"><span class="lbl">Kick drum front head</span><select id="pKitHead">${KIT_HEADS.map(([v, n]) => `<option value="${v}"${v === head ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
-      ${o.logo && state.skins && state.skins[o.logo] ? `<img class="logo-prev kit-logo" src="${state.skins[o.logo]}" alt="Kick drum logo"/>` : ''}
-      <div class="btn-row"><button data-act="kitLogo">${o.logo ? 'Replace drum skin logo' : 'Load image for drum skin'}</button>${o.logo ? '<button data-act="kitLogoRemove" class="danger">Remove</button>' : ''}</div>
-      <p class="muted" style="font-size:12px;margin:0">The logo goes on the kick drum's front head. See it in the 3D view.</p>`;
+      ${headControls(o)}
+      <div class="btn-row"><button data-act="kitLogo">${o.logo ? 'Replace drum skin image' : 'Load image for drum skin'}</button>${o.logo ? '<button data-act="kitLogoRemove" class="danger">Remove</button>' : ''}</div>
+      <p class="muted" style="font-size:12px;margin:0">The image goes on the kick drum's front head. See it on the drum in the 3D view.</p>`;
   }
-  // make the round skin picture: head colour with the logo fitted inside the circle
-  function makeSkin(img, headHex) {
+  // The kick's front head with its picture: a round preview, and sliders for the
+  // picture's size, stretch and place (Mike, 27 Dec: "so it fits").
+  function headControls(o) {
+    const skin = o.logo && state.skins && state.skins[o.logo];
+    if (!skin) return '';
+    const src = state.skinSrc && state.skinSrc[o.logo];
+    if (src) headSource(src, (img) => setTimeout(() => showHeadFit(o.logoFit || headBox(img, 'fit'))));
+    const slider = (k, label, min, max) => `<label class="kf-row"><span>${label}</span><input type="range" data-kfit="${k}" min="${min}" max="${max}" step="1"/><output></output></label>`;
+    return `<img class="kit-head-prev" src="${skin}" alt="The kick drum's front head"/>${src ? `
+      <div class="kit-fit">${slider('s', 'Size', 10, 300)}${slider('w', 'Width', 5, 300)}${slider('h', 'Height', 5, 300)}${slider('x', 'Left / right', -75, 75)}${slider('y', 'Up / down', -75, 75)}</div>
+      <div class="btn-row"><button data-act="kitHeadFit" data-v="fit" title="The whole image, clear of the hoop">Fit</button><button data-act="kitHeadFit" data-v="fill" title="Cover the whole head, keeping the image's shape">Fill the head</button><button data-act="kitHeadFit" data-v="stretch" title="Squash or stretch the image to the head exactly">Stretch to fill</button></div>` : ''}`;
+  }
+  // where the picture sits, as fractions of the head's width; x and y from the middle
+  function headBox(img, how) {
+    if (how === 'stretch') return { w: 1, h: 1, x: 0, y: 0 };
+    const a = img.naturalWidth / img.naturalHeight || 1;
+    const long = how === 'fill' ? Math.max(a, 1 / a) : 0.684; // 'fit' keeps clear of the hoop
+    return { w: a >= 1 ? long : long * a, h: a >= 1 ? long / a : long, x: 0, y: 0 };
+  }
+  const headSources = new Map(); // picture -> its decoded <img>
+  function headSource(src, fn) {
+    let img = headSources.get(src);
+    if (!img) {
+      img = new Image();
+      img.src = src;
+      headSources.set(src, img);
+    }
+    if (img.complete && img.naturalWidth) fn(img);
+    else img.addEventListener('load', () => fn(img), { once: true });
+  }
+  function withHead(it, fn) {
+    const o = it && it.mo, src = o && o.logo && state.skinSrc && state.skinSrc[o.logo];
+    if (src) headSource(src, (img) => fn(img, o, src));
+  }
+  // the fit with one slider moved
+  function dragHeadFit(o, img, el) {
+    const b = { ...(o.logoFit || headBox(img, 'fit')) };
+    const v = +el.value / 100, k = el.dataset.kfit;
+    if (k === 's') {
+      const f = v / Math.max(b.w, b.h);
+      b.w *= f;
+      b.h *= f;
+    } else b[k] = v;
+    return b;
+  }
+  // put the fit on the sliders (leaving the one being dragged where it is)
+  function showHeadFit(fit, held) {
+    const v = { s: Math.max(fit.w, fit.h), w: fit.w, h: fit.h, x: fit.x, y: fit.y };
+    document.querySelectorAll('#inspectBody [data-kfit]').forEach((el) => {
+      const k = el.dataset.kfit, n = Math.round(v[k] * 100);
+      if (el !== held) el.value = n;
+      el.nextElementSibling.textContent = k === 'x' || k === 'y' ? n : n + '%';
+    });
+  }
+  // make the round skin picture: head colour with the picture placed on it
+  function makeSkin(img, headHex, fit) {
     const S = 512;
     const c = document.createElement('canvas');
     c.width = c.height = S;
     const g = c.getContext('2d');
     g.fillStyle = headHex || '#111111';
     g.fillRect(0, 0, S, S);
-    const r = S * 0.36; // keep clear of the hoop
-    const k = Math.min((2 * r) / img.naturalWidth, (2 * r) / img.naturalHeight) * 0.95;
-    const w = img.naturalWidth * k, h = img.naturalHeight * k;
-    g.drawImage(img, (S - w) / 2, (S - h) / 2, w, h);
+    const b = fit || headBox(img, 'fit');
+    g.drawImage(img, S * (0.5 + b.x - b.w / 2), S * (0.5 + b.y - b.h / 2), S * b.w, S * b.h);
     return c.toDataURL('image/jpeg', 0.9);
   }
   function setSkin(it, src, head) {
-    const img = new Image();
-    img.onload = () => {
+    headSource(src, (img) => {
       state.skins = state.skins || {};
+      const old = it.mo && it.mo.logo;
       const id = uid('skin');
-      state.skins[id] = makeSkin(img, head);
+      state.skins[id] = makeSkin(img, head, it.mo && it.mo.logoFit);
       state.skinSrc = state.skinSrc || {};
       state.skinSrc[id] = src;
       it.mo = { ...(it.mo || {}), logo: id };
+      dropSkin(old);
       registerSkins();
       commit();
       renderAll();
-    };
-    img.src = src;
+    });
+  }
+  // a head picture nothing uses any more (undo keeps its own copy of the plot)
+  function dropSkin(id) {
+    if (!id || !state.skins || JSON.stringify([state.items, clipboard]).includes(`"${id}"`)) return;
+    delete state.skins[id];
+    if (state.skinSrc) delete state.skinSrc[id];
   }
   function keepSkin(url) {
     state.skins = state.skins || {};
@@ -2606,16 +2664,16 @@
         const it = c.itemId ? getItem(c.itemId) : null;
         const hl = it && sel.has(it.id) ? ' class="hl"' : '';
         return `<tr data-ch="${c.id}"${hl}><td class="num">${i + 1}</td>
-        <td><input data-f="name" value="${esc(c.name)}" title="${esc(c.name)}"/></td>
+        <td><input data-f="name" value="${esc(c.name)}" title="${esc(c.name)}" placeholder="Source"/></td>
         <td><input data-f="mic" value="${esc(c.mic)}" title="${esc(c.mic)}" placeholder="Mic / DI"/></td>
         <td><input data-f="stand" value="${esc(c.stand)}" title="${esc(c.stand)}" placeholder="Stand"/></td>
         <td class="meta">${c.group ? `<span class="ch-grp">${esc(c.group)}</span>` : ''}${it ? `<span class="src" data-pick="${it.id}">${esc(it.label || getDef(it.ref).name)}</span>` : ''}</td>
         <td class="act"><button data-mv="-1" title="Move up">↑</button><button data-mv="1" title="Move down">↓</button><button data-rm title="Remove">×</button></td></tr>`;
       })
       .join('');
-    return `<div class="h3-row"><h3>Input list · ${state.channels.length} channel${state.channels.length === 1 ? '' : 's'}</h3>${state.channels.length ? '<button class="clear-all" data-act="clearChans">Clear all</button>' : ''}</div>
+    return `<div class="h3-row"><h3>Channel List · ${state.channels.length} channel${state.channels.length === 1 ? '' : 's'}</h3>${state.channels.length ? '<button class="clear-all" data-act="clearChans">Clear all</button>' : ''}</div>
       ${state.channels.length ? `<table class="list ch-list"><thead><tr><th>#</th><th>Source</th><th>Mic/DI</th><th>Stand</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="empty">Inputs appear here when you add mics, drums, amps, keys or DIs. You can also add them by hand.</p>'}
-      <div class="btn-row"><button data-act="addinput">+ Add input</button><button data-act="sortInputs" title="Order by position on stage, left to right">Order left → right</button><button data-act="csvInputs">Download CSV</button>${state.channels.length ? '<button data-act="patchXlsx">Download Excel</button><button data-act="patchPdf">Download PDF</button>' : ''}${orch && state.channels.length ? '<button data-act="xlsxLines" title="A lines list with the patch, mics, stands and totals">Lines list (Excel)</button>' : ''}</div>`;
+      <div class="btn-row"><button data-act="addinput">+ Add input</button><button data-act="sortInputs" title="Order by position on stage, left to right">Order left → right</button><button data-act="chanUpload" title="Text PDF, Excel, CSV or TSV only, no photos or scans. Columns like Ch, Name, Mic, Stand, Box / Sat, Patch and Colour are picked up. Undo puts the old list back.">Upload channel list…</button>${state.channels.length ? '<button data-act="exportList" title="Excel, PDF or CSV">Export channel list…</button>' : ''}</div>`;
   }
 
   function monitorsPanel() {
@@ -3230,6 +3288,15 @@
     const it = sel.size === 1 ? getItem([...sel][0]) : null;
     const num = () => parseFloat(t.value);
     const ok = () => Number.isFinite(num());
+    if (t.dataset.kfit) {
+      withHead(it, (img, o) => {
+        const fit = dragHeadFit(o, img, t);
+        showHeadFit(fit, t);
+        const prev = $('inspectBody').querySelector('.kit-head-prev');
+        if (prev) prev.src = makeSkin(img, o.reso || '#111111', fit);
+      });
+      return;
+    }
     if (/^mk/.test(t.id) && (t.dataset.mk != null || (t.id === 'mkN' && ok()))) markInput(t);
     if (/^pRug/.test(t.id)) {
       if (it && t.type === 'text') {
@@ -3375,6 +3442,16 @@
     const t = e.target;
     const it = sel.size === 1 ? getItem([...sel][0]) : null;
     const s = state.settings;
+    if (t.dataset.kfit) {
+      withHead(it, (img, o, src) => {
+        it.mo = { ...o, logoFit: dragHeadFit(o, img, t) };
+        setSkin(it, src, o.reso || '#111111');
+        // the card has been rebuilt: keep the keyboard on the same slider
+        const el = document.querySelector(`#inspectBody [data-kfit="${t.dataset.kfit}"]`);
+        if (el) el.focus({ preventScroll: true });
+      });
+      return;
+    }
     switch (t.id) {
       case 'pRugSaved': if (it && t.value !== '') useRugDesign(it, SP.rugs.saved()[+t.value]); break;
       case 'pRugStyle': case 'pRugMain': case 'pRugAccent': case 'pRugInk': case 'pRugText': case 'pRugSub':
@@ -3563,8 +3640,10 @@
       case 'realsize': items.forEach((i) => { const d = getDef(i.ref); i.w = d.w; i.d = d.d; i.h = d.h || 0; }); break;
       case 'gotoInputs': return setTab('inputs');
       case 'addinput': {
-        const it = items.length === 1 ? items[0] : null;
-        state.channels.push({ id: uid('c'), itemId: it ? it.id : null, name: it ? it.label : 'New input', mic: '', stand: '', notes: '' });
+        // added by hand: just the next channel number, and never auto patched (Mike, 27 Dec).
+        // Only the button on an item's card ties the channel to that item.
+        const it = el.dataset.item && items.length === 1 ? items[0] : null;
+        state.channels.push({ id: uid('c'), itemId: it ? it.id : null, name: it ? it.label : '', mic: '', stand: '', notes: '', noAuto: true });
         if (tab !== 'inputs') setTab('inputs');
         break;
       }
@@ -3584,10 +3663,7 @@
         state.channels.sort((a1, b1) => pos(a1) - pos(b1) || idx.get(a1.id) - idx.get(b1.id));
         break;
       }
-      case 'csvInputs': return downloadCSV();
-      case 'patchXlsx': return downloadPatch('xlsx');
-      case 'patchPdf': return downloadPatch('pdf');
-      case 'xlsxLines': return orch.downloadLines();
+      case 'exportList': return SP.exporter.open('list');
       case 'orchSec': { const o = items[0] && items[0].orch; if (o) sel = new Set(orch.of(o.id).filter((i) => i.orch.sec === o.sec).map((i) => i.id)); renderAll(); return; }
       case 'orchAll': { const o = items[0] && items[0].orch; if (o) sel = new Set(orch.of(o.id).map((i) => i.id)); renderAll(); return; }
       case 'orchEdit': { const o = items[0] && items[0].orch; if (o) orch.open({ oid: o.id }); return; }
@@ -3666,8 +3742,28 @@
       case 'logoRemove': state.info.logo = null; break;
       case 'kitFinish': { const it = items[0]; if (it) it.mo = { ...(it.mo || {}), finish: el.dataset.v }; break; }
       case 'editPerf': if (items[0]) editPerformer(items[0]); return;
-      case 'kitLogo': { const it = items[0]; if (!it) return; const head = ((it.mo || {}).reso) || '#111111'; return pickImage((url) => setSkin(it, url, head), 1600); }
-      case 'kitLogoRemove': { const it = items[0]; if (it && it.mo) delete it.mo.logo; break; }
+      case 'kitLogo': {
+        const it = items[0];
+        if (!it) return;
+        const head = ((it.mo || {}).reso) || '#111111';
+        // a new picture starts at "Fit"
+        return pickImage((url, img) => { if (it.mo) delete it.mo.logoFit; setSkin(it, lighter(url, img), head); }, 1600);
+      }
+      case 'kitHeadFit':
+        return withHead(items[0], (img, o, src) => {
+          items[0].mo = { ...o, logoFit: headBox(img, el.dataset.v) };
+          setSkin(items[0], src, o.reso || '#111111');
+        });
+      case 'kitLogoRemove': {
+        const it = items[0];
+        if (it && it.mo) {
+          const old = it.mo.logo;
+          delete it.mo.logo;
+          delete it.mo.logoFit;
+          dropSkin(old);
+        }
+        break;
+      }
       case 'rugLogo': {
         const it = items[0];
         if (!it) return;
@@ -4390,7 +4486,9 @@
     // nothing is cabled until there is a stage box (Mike, 25 Dec)
     const cabled = boxes.length > 0;
     const routes = e.routes || {};
-    const channelsOn = (id) => state.channels.filter((c) => c.itemId === id).length;
+    // added by hand and not given a box yet: a number on the list, with no patch and no cable
+    const unpatched = (c) => c.noAuto && !c.box;
+    const channelsOn = (id) => state.channels.filter((c) => c.itemId === id && !unpatched(c)).length;
     // runs laid by hand. One from a piece into a box, the patch bay or monitor
     // world takes the place of that piece's automatic run.
     const hand = [];
@@ -4418,6 +4516,7 @@
     state.channels.forEach((c, i) => {
       const src = c.itemId && getItem(c.itemId);
       if (src && isBox(src)) return;
+      if (unpatched(c)) { inputs.push({ c, ch: i + 1, name: c.name, src: src || null, box: null, manual: false, patch: null, pts: null, len: 0, cable: null, off: !src }); return; }
       const home = c.box === 'home';
       let box = c.box && !home ? boxes.find((b) => b.id === c.box) : null;
       const manual = !!box || home;
@@ -4824,12 +4923,12 @@
     return end.x < 0 || end.x > state.stage.w || end.y < 0 || end.y > state.stage.d ? 'Off stage' : 'A spot on stage';
   }
 
-  // part: 'io' (the Patch tab: patch bay, stage boxes, patch list, pull list), 'chans' (box and patch per channel), 'monitors' (monitor world and sends)
+  // part: 'io' (the Patch tab: patch bay, stage boxes, patch list, pull list) or 'monitors' (monitor world and sends)
   // a channel's patch: box name and socket ("Kit 1-1"), or a home run
   const socketLabel = (r) => (r.box ? `${r.box.name}-${r.patch}` : r.hand || r.c.box === 'home' ? 'Home run' : '');
-  function boxOptions(p, r, auto = (b) => 'Auto' + (b ? ': ' + b.name : '')) {
+  function boxOptions(p, r) {
     const opt = (v, name, on) => `<option value="${v}"${on ? ' selected' : ''}>${esc(name)}</option>`;
-    return opt('', auto(!r.manual && r.box), false) + p.boxes.map((b) => opt(b.id, b.name, r.manual && r.box === b)).join('') + (p.boxes.length ? opt('home', 'Home run', r.c.box === 'home') : '');
+    return opt('', r.c.noAuto ? 'Not patched' : 'Auto', false) + p.boxes.map((b) => opt(b.id, b.name, r.manual && r.box === b)).join('') + (p.boxes.length ? opt('home', 'Home run', r.c.box === 'home') : '');
   }
   // black or white writing on a box colour
   function inkOn(hex) {
@@ -4842,11 +4941,11 @@
   function patchList(p) {
     const paint = (b) => (b && b.colour ? ` style="background:${esc(b.colour)};color:${inkOn(b.colour)}"` : '');
     const rows = p.inputs.map((r) => {
-      const box = r.hand ? `<i>by hand</i>` : `<select data-chbox="1" aria-label="Box for channel ${r.ch}"${paint(r.box)}>${boxOptions(p, r, () => 'Auto')}</select>`;
+      const box = r.hand ? `<i>by hand</i>` : `<select data-chbox="1" aria-label="Box for channel ${r.ch}"${paint(r.box)}>${boxOptions(p, r)}</select>`;
       const cable = r.hand ? r.hand.cable : r.cable;
       return `<tr data-chb="${r.c.id}"><td class="num">${r.ch}</td><td class="pt-src"${r.off ? ' title="Not on the plot, so no cable length"' : ''}>${esc(r.name)}</td><td>${box}</td><td class="pt-patch"${paint(r.box)}>${esc(socketLabel(r)) || '<span class="muted">–</span>'}</td><td class="pt-len">${cable ? `<b>${cable.label}</b>` : '<span class="muted">–</span>'}</td></tr>`;
     }).join('');
-    const get = state.channels.length ? '<div class="btn-row"><button data-act="patchXlsx">Download Excel</button><button data-act="patchPdf">Download PDF</button></div>' : '';
+    const get = state.channels.length ? '<div class="btn-row"><button data-act="exportList" title="Excel, PDF or CSV">Export patch list…</button></div>' : '';
     return `<div class="h3-row"><h3>Patch list · ${p.inputs.length}</h3></div>
       ${p.inputs.length ? `${get}<table class="list pt-table"><thead><tr><th>Ch</th><th>Source</th><th>Box</th><th>Patch</th><th>Cable</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="empty">Channels show here once there are inputs on the channel list.</p>'}`;
   }
@@ -4857,8 +4956,6 @@
     const unit = U() === 'm' ? 'm' : 'ft';
     const cab = (c) => (c ? `<b>${c.label}</b>` : '<span class="muted">–</span>');
     const boxRows = p.looms.map((r) => `<tr data-sb="${r.box.id}" class="${r.used > r.cap ? 'hl' : ''}"><td class="sb-col"><input type="color" data-swatches data-sbf="colour" value="${r.box.colour || '#1a1a1c'}" title="Box and cable colour" class="sb-colour"/></td><td><input data-sbf="name" value="${esc(r.box.name)}" style="width:4.5em"/></td><td><select data-sbf="ch">${BOX_SIZES.map((n) => `<option value="${n}"${r.box.ch === n ? ' selected' : ''}>${n}</option>`).join('')}</select></td><td>${r.used}/${r.cap}</td><td><label class="sb-link" title="Run a link from this box to ${p.pb ? 'the patch bay' : 'monitor world'}"><input type="checkbox" data-sbf="link" ${r.on ? 'checked' : ''}/> ${r.on ? (r.cable ? cab(r.cable) : 'Yes') : 'Connect'}</label></td><td class="sb-end">${lockButton('sbLock', r.box.lock, 'this box', r.box.id)}<button class="icon-btn" data-act="sbDel" data-id="${r.box.id}" title="Remove this box">×</button></td></tr>`).join('');
-    const boxOpts = (r) => boxOptions(p, r);
-    const inRows = p.inputs.map((r) => `<tr data-chb="${r.c.id}"><td class="num">${r.ch}</td><td>${r.c.colour ? `<span class="ch-dot" style="background:${esc(r.c.colour)}"></span>` : ''}${esc(r.name)}${r.off ? ' <span class="muted" title="Not on the plot, so no cable length">·&nbsp;not on plot</span>' : ''}</td><td><select data-chbox="1">${boxOpts(r)}</select></td><td>${esc(socketLabel(r)) || '<span class="muted">–</span>'}</td><td>${cab(r.hand ? r.hand.cable : r.cable)}</td></tr>`).join('');
     const sendRows = p.sends.map((r) => `<tr><td class="num">M${r.mix}</td><td>${esc(r.name)}</td><td>${r.pts ? fmtLen(r.len) : '<span class="muted">–</span>'}</td><td>${cab(r.cable)}</td></tr>`).join('');
     const handRows = p.hand.map((h) => `<tr><td><button class="link-btn" data-act="xlrPick" data-id="${h.run.id}" title="Show it on the plot">${esc(endName(h.a, p))} → ${esc(endName(h.b, p))}</button></td><td>${h.count > 1 ? h.count + ' × ' : ''}${cab(h.cable)}</td><td><button class="icon-btn" data-act="xlrDel" data-id="${h.run.id}" title="Remove this XLR">×</button></td></tr>`).join('');
     const pull = Object.entries(p.pull)
@@ -4867,7 +4964,6 @@
       .join('');
     const total = p.inputs.concat(p.sends).reduce((s, r) => s + (r.cable ? r.cable.size * r.cable.n : 0), 0) + p.hand.reduce((s, h) => s + h.cable.size * h.cable.n * h.count, 0);
     const loomTotal = p.looms.filter((r) => r.on && r.cable).reduce((s, r) => s + r.cable.size * r.cable.n, 0);
-    const unpatched = p.inputs.filter((r) => !r.box).length;
     const intro = '<p class="muted" style="font-size:12px;margin:0 0 6px">Nothing is cabled until you add a stage box. Drag the boxes where they sit and each input runs into its nearest one, then on to the patch bay or monitor world. Drag any cable to steer it.</p>';
     const pi = p.pb && p.pb.it;
     const patchSec = `<div class="h3-row"><h3>Patch bay</h3></div>${pi ? `<p style="margin:0 0 6px"><b>${esc(pi.label)}</b><br/><span class="muted" style="font-size:12px">${pi.patch.ways}-way${pi.patch.split > 1 ? ', split to ' + pi.patch.to.slice(0, pi.patch.split).map(esc).join(', ') : ', no split'}. Click it on the plot to move, rotate or change it.</span></p>
@@ -4878,12 +4974,6 @@
       <div class="btn-row"><button data-act="engPlace"${p.mwA.lock ? ' disabled' : ''}>Click on the plot to move it</button><button data-act="gotoStage">Size and height…</button>${lockButton('worldLock', p.mwA.lock, 'monitor world', p.mwA.id)}</div>` : `<p class="empty">No monitor world yet. It goes downstage left, against the stage, 8 ft wide and 12 ft deep.</p><div class="btn-row"><button data-act="worldAdd" data-kind="monitor" class="primary">+ Add monitor world</button></div>`)}
       ${monGearPanel()}
       ${fold('mSends', 'Monitor sends · ' + p.sends.length, p.sends.length ? `<table class="list"><thead><tr><th>Mix</th><th>To</th><th>Run</th><th>Cable</th></tr></thead><tbody>${sendRows}</tbody></table>` : `<p class="empty">${p.mw ? 'Wedges and fills with a mix show here.' : 'Add monitor world to work out the sends.'}</p>`)}
-`;
-    if (part === 'chans') return `
-      <div class="h3-row"><h3>Channel list · ${p.inputs.length}</h3>${state.channels.length ? '<button class="clear-all" data-act="clearChans">Clear all</button>' : ''}</div>
-      <div class="btn-row"><button data-act="chanUpload" title="Text PDF, Excel, CSV or TSV only, no photos or scans. Columns like Ch, Name, Mic, Stand, Box / Sat, Patch and Colour are picked up.">Upload channel list…</button></div>
-      <p class="muted" style="font-size:12px;margin:2px 0 6px">A spreadsheet (Excel, CSV) or a PDF saved from one, with headings like Ch, Name, Mic, Box, Patch. Not photos or scans. Undo puts the old list back.</p>
-      ${p.inputs.length ? `<table class="list"><thead><tr><th>Ch</th><th>Source</th><th>Box</th><th>Patch</th><th>Cable</th></tr></thead><tbody>${inRows}</tbody></table>${unpatched ? '' : ''}` : '<p class="empty">Inputs on the input list that belong to a piece on the plot show here.</p>'}
 `;
     return `${intro}${patchSec}
       <div class="h3-row"><h3>Stage boxes · ${p.boxes.length}</h3>${p.boxes.length ? '<button class="clear-all" data-act="clearBoxes">Clear all</button>' : ''}</div>
@@ -4995,17 +5085,19 @@
       return { title: state.title || '', artist: state.info.band || '', logo: state.info.logo || '', rows, boxes, links, homeruns };
     });
   }
-  async function downloadPatch(kind) {
-    if (!state.channels.length) return toast('The channel list is empty');
+  // parts: { list, boxes } picks the channel list, the stage box patch or both
+  async function downloadPatch(kind, parts, say = toast) {
+    if (!state.channels.length) return say('The channel list is empty');
+    const what = parts && parts.list === false ? 'Patch List' : 'Channel List';
     try {
-      const data = patchData();
-      const name = fileBase('Channel List');
+      const data = { ...patchData(), parts };
+      const name = fileBase(what);
       if (kind === 'xlsx') download(new Blob([await SP.patchSheet.xlsx(data)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name + '.xlsx');
       else download(await SP.patchSheet.pdf(data), name + '.pdf');
-      toast('Channel list saved to your downloads');
+      say(`${what === 'Patch List' ? 'Patch' : 'Channel'} list saved to your downloads`);
     } catch (err) {
       console.error(err);
-      toast('Sorry, the channel list could not be made: ' + err.message);
+      say('Sorry, the list could not be made: ' + err.message);
     }
   }
 
@@ -5613,6 +5705,13 @@
     download,
     toast,
     areYouSure,
+    // for the Export window
+    patchData,
+    downloadPatch,
+    downloadCSV,
+    downloadCableCSV,
+    downloadLines: () => orch && orch.downloadLines(),
+    openRackBuilder: () => openRackBuilder(),
   };
 
   // Boot
