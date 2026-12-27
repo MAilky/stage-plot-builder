@@ -413,6 +413,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid rgba(17,17,19,.12
 input[type=range], input[type=checkbox], input[type=radio] { accent-color: #111113; }
 
 .ex-include { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 12px; margin: 10px 0 4px; background: #fafafb; }
+.ex-look { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 10px 0 8px; }
+.ex-look b { font-size: 12px; letter-spacing: 1.3px; text-transform: uppercase; color: #55555c; }
 .ex-inc-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .ex-inc-head b { font-size: 12px; letter-spacing: 1.3px; text-transform: uppercase; color: #55555c; }
 .ex-inc-head span { display: flex; gap: 6px; }

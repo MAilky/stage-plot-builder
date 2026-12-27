@@ -744,9 +744,50 @@
         over = g(w * 0.25, h * 0.7, A.musicstand(w * 0.5, h * 0.28, sw * 0.8, {}));
         fo.by = h * 0.38; fo.reach = h * 0.12; fo.armSpread = 0.7;
         break;
+      case 'viola':
+        fo.by = h * 0.38;
+        over = place('stringed', 9, 26, { body: 'violin', bodyStart: 0.4, neck: 0.18, head: 0.2, tuners: 4, fholes: true, headShape: 'scroll', frets: 0 }, 150, w * 0.68, h * 0.6, w * 0.5, h * 0.8);
+        break;
+      case 'flute':
+        // held out to the player's right (the viewer's left)
+        fo.by = h * 0.32; fo.reach = h * 0.24; fo.armSpread = 0.3;
+        over = place('flute', 2.6, 27, {}, 96, cx - w * 0.14, h * 0.56, w * 0.85, h * 0.4);
+        break;
+      case 'clarinet': case 'oboe':
+        fo.by = h * 0.3; fo.reach = h * 0.24; fo.armSpread = 0.08;
+        over = place('wind', 4, 25, { bell: 'flare', mouth: true }, 0, cx, h * 0.68, w * 0.5, h * 0.62);
+        break;
+      case 'bassoon':
+        fo.by = h * 0.36;
+        over = place('bassoon', 7, 40, {}, 25, cx + 3, h * 0.58, w, h * 0.75);
+        break;
+      case 'horn':
+        fo.by = h * 0.32; fo.armSpread = 0.3;
+        over = place('horn', 15, 15, {}, 0, cx - 4, h * 0.7, w * 0.6, h * 0.5);
+        break;
+      case 'thorn': case 'baritone': case 'euph':
+        fo.by = h * 0.28; fo.armSpread = 0.4;
+        over = place('lowbrass', 12, 18, { valves: 3 }, 0, cx, h * 0.7, w * 0.6, h * 0.55);
+        break;
+      case 'tuba':
+        fo.by = h * 0.26; fo.armSpread = 0.45;
+        over = place('lowbrass', 17, 24, { valves: 4 }, 0, cx, h * 0.66, w * 0.75, h * 0.66);
+        break;
+      case 'harp':
+        fo.by = h * 0.3; fo.chair = true; fo.armSpread = 0.2;
+        over = place('harp', 16, 30, {}, 0, cx + w * 0.18, h * 0.66, w * 0.6, h * 0.66);
+        break;
+      // hands forward to something that is its own piece on the plot
+      case 'pianist': case 'mallets': case 'sticks': case 'rigless':
+        fo.by = h * 0.4; fo.reach = h * 0.3; fo.armSpread = 0.3;
+        break;
       default:
         fo.arms = false;
         fo.by = h / 2;
+    }
+    if (o.wheels) {
+      const bw = Math.min(w * 0.85, 22), wl = Math.min(22, h * 0.8), y = Math.max(0, (fo.by ?? h * 0.42) - wl * 0.35);
+      under += rect(cx - bw / 2 - 2.8, y, 2.4, wl, st(sw * 0.7), 1) + rect(cx + bw / 2 + 0.4, y, 2.4, wl, st(sw * 0.7), 1);
     }
     return under + figure(w, h, sw, fo) + over;
   };

@@ -149,7 +149,7 @@
       k = Math.min((W - 2 * m) / bw, (H - 2 * m) / bh);
     }
     const ox = (W - bw * k) / 2, oy = (H - bh * k) / 2;
-    const scene = app.sceneMarkup({ hair: Math.max(0.12, Math.min(W, H) * 0.0006) / k, grid: o.grid, interactive: false, idp: 'x', hide: o.hide });
+    const scene = app.sceneMarkup({ hair: Math.max(0.12, Math.min(W, H) * 0.0006) / k, grid: o.grid, interactive: false, idp: 'x', hide: o.hide, simple: o.simple });
     const page = `<rect x="0" y="0" width="${f(W)}" height="${f(H)}" fill="#fff"/><g transform="translate(${f(ox)} ${f(oy)}) scale(${k.toFixed(6)}) translate(${f(-b.x1)} ${f(-b.y1)})">${scene}</g>`;
     return { W, H, pages: [page], ratio: Math.round(25.4 / k) };
   }
@@ -189,7 +189,7 @@
     const k = Math.min(plotBox.w / bw, plotBox.h / bh); // mm per real inch
     const ox = plotBox.x + (plotBox.w - bw * k) / 2;
     const oy = plotBox.y + (plotBox.h - bh * k) / 2;
-    const scene = app.sceneMarkup({ hair: 0.12 / k, grid: o.grid, interactive: false, idp: 'x', hide: o.hide });
+    const scene = app.sceneMarkup({ hair: 0.12 / k, grid: o.grid, interactive: false, idp: 'x', hide: o.hide, simple: o.simple });
 
     let page = `<rect x="0" y="0" width="${f(W)}" height="${f(H)}" fill="#fff"/>`;
     if (o.header) page += header(W, H, m, hh, state);
@@ -272,6 +272,17 @@
     preview();
   });
 
+  // realistic pictures, or simple black and white drawings
+  const looks = () => [...document.querySelectorAll('#dlgExport [data-look]')];
+  const lookNow = () => (looks().find((b) => b.classList.contains('on')) || {}).dataset?.look || 'real';
+  const setLook = (v) => looks().forEach((b) => { b.classList.toggle('on', b.dataset.look === v); b.setAttribute('aria-pressed', b.dataset.look === v); });
+  $('dlgExport').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-look]');
+    if (!b) return;
+    setLook(b.dataset.look);
+    preview();
+  });
+
   function opts() {
     return {
       layout: layout(),
@@ -281,6 +292,7 @@
       lists: $('exLists').value,
       dpi: +$('exDpi').value,
       grid: $('exGrid').checked,
+      simple: lookNow() === 'simple',
       header: inc('header'),
       incLists: inc('lists'),
       scaleBar: inc('scale'),
@@ -292,6 +304,7 @@
     const o = opts();
     $('exDpiWrap').style.display = o.format === 'png' ? '' : 'none';
     $('exOrientWrap').style.display = o.layout === 'plot' && o.paper === 'fit' ? 'none' : '';
+    if (o.simple && app.needsGreys()) app.makeGreys().then(() => $('dlgExport').open && preview());
     const { W, H, pages } = buildPages(o);
     const maxW = 640, maxH = 340;
     const k = Math.min(maxW / W, maxH / H);
@@ -316,6 +329,7 @@
       if (el && k !== 'exLayout') el.type === 'checkbox' ? (el.checked = v) : (el.value = v);
     });
     if (saved && saved.inc) incs().forEach((el) => { if (el.dataset.inc in saved.inc) el.checked = saved.inc[el.dataset.inc]; });
+    setLook(saved && saved.look === 'simple' ? 'simple' : 'real');
     setLayout();
     if (!$('exOrient').value) $('exOrient').value = 'landscape';
     if (!$('exPaper').value) $('exPaper').value = 'A3';
@@ -332,6 +346,7 @@
     ['exFormat', 'exPaper', 'exOrient', 'exLists', 'exDpi'].forEach((k) => (keep[k] = $(k).value));
     keep.exGrid = $('exGrid').checked;
     keep.inc = Object.fromEntries(incs().map((el) => [el.dataset.inc, el.checked]));
+    keep.look = lookNow();
     try {
       localStorage.setItem('spb.export', JSON.stringify(keep));
     } catch (e) {}
@@ -340,7 +355,8 @@
     btn.textContent = 'Working…';
     try {
       const name = o.layout === 'plot' ? `${app.fileBase()} - plot only${o.paper === 'fit' ? '' : ' ' + o.paper}` : `${app.fileBase()} - ${o.paper}`;
-      await SP.models.idle();
+      if (o.simple) await app.makeGreys();
+      else await SP.models.idle();
       if (o.format === 'pdf') await exportPDF(o, name);
       else if (o.format === 'png') await exportPNG(o, name);
       else exportSVG(o, name);

@@ -645,6 +645,10 @@
     let s = rect(0, 0, w, h, st(sw), 0.5) + line(0, h * 0.07, w, h * 0.07, ln(sw * 0.5)) + line(0, h * 0.93, w, h * 0.93, ln(sw * 0.5));
     s += rect(-w * 0.07, h * 0.42, w * 0.07, h * 0.16, st(sw * 0.6, INK));
     const lab = w * 0.14, all = cols + ret, cx = (w - lab - w * 0.02) / all, cz = (h * 0.84) / rows;
+    // the box colour on its cheeks and label strip, as the cable runs are read by it
+    if (/^#[0-9a-f]{6}$/i.test(o.stripe || '') && o.stripe.toLowerCase() !== '#1a1a1c') {
+      s += [[0, 0, w, h * 0.07], [0, h * 0.93, w, h * 0.07], [0, h * 0.07, lab * 0.8, h * 0.86]].map((r) => rect(...r, st(sw * 0.5, o.stripe))).join('');
+    }
     for (let r = 0; r < rows; r++) for (let c = 0; c < all; c++) {
       if (c < cols && r * cols + c >= n) continue;
       const x = lab + cx * (c + 0.5), y = h * 0.08 + cz * (r + 0.5), R = Math.min(cx, cz) * 0.36;

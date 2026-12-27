@@ -523,10 +523,67 @@
   }
 
   const artCache = new Map();
+  // Black and white (Mike, 27 Dec, in Export): every piece as its line drawing.
+  // Players hold what they play, a piece with no drawing of its own gets a box
+  // with its name in, and custom pictures are turned grey.
+  const greys = new Map();
+  // a PDF can't filter a picture, so grey copies of custom ones are made first
+  function makeGreys() {
+    const urls = [...new Set(state.items.map((i) => getDef(i.ref).img).filter((u) => u && !greys.has(u)))];
+    return Promise.all(urls.map((url) => new Promise((done) => {
+      const im = new Image();
+      const keep = (v) => { greys.set(url, v); done(); };
+      im.onload = () => {
+        try {
+          const c = document.createElement('canvas');
+          c.width = im.naturalWidth || 400;
+          c.height = im.naturalHeight || 400;
+          const g = c.getContext('2d');
+          g.drawImage(im, 0, 0, c.width, c.height);
+          const d = g.getImageData(0, 0, c.width, c.height), px = d.data;
+          for (let i = 0; i < px.length; i += 4) px[i] = px[i + 1] = px[i + 2] = 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2];
+          g.putImageData(d, 0, 0);
+          keep(c.toDataURL('image/png'));
+        } catch (e) { keep(url); } // a picture the page may not read stays as it is
+      };
+      im.onerror = () => keep(url);
+      im.src = url;
+    })));
+  }
+  const needsGreys = () => state.items.some((i) => { const u = getDef(i.ref).img; return u && !greys.has(u); });
+  function simpleArt(def, it) {
+    if (def.model === 'person' && SP.performers) {
+      const c = SP.performers.resolve({ ...(def.mo || {}), ...(it.mo || {}) });
+      let inst = c.inst;
+      // a kit, keys or congas already on the plot are not drawn twice
+      if (c.noRig && inst === 'drums') inst = 'sticks';
+      if (c.noRig && (inst === 'keys' || inst === 'perc')) inst = 'rigless';
+      const sz = SP.performers.size(c);
+      const w = Math.max(it.w, sz.w), d = Math.max(it.d, sz.d);
+      return `<g transform="translate(${f((it.w - w) / 2)} ${f((it.d - d) / 2)})">${SP.drawArt('player', w, d, { inst, seated: c.stance === 'sit', wheels: c.stance === 'wheels', female: c.sex === 'f' })}</g>`;
+    }
+    if (def.img) return `<image href="${esc(greys.get(def.img) || def.img)}" x="0" y="0" width="${f(it.w)}" height="${f(it.d)}" preserveAspectRatio="none"/>`;
+    const named = def.art === 'box' || !SP.art[def.art];
+    if (named) {
+      const labelled = it.showLabel && state.settings.showLabels;
+      return SP.drawArt('box', it.w, it.d, { ...it.o, label: labelled ? '' : (it.label || def.name).replace(/\s*\(.*\)$/, '') });
+    }
+    let art = SP.drawArt(def.art, it.w, it.d, def.art === 'stagebox' ? { ...it.o, stripe: (it.mo || {}).stripe } : it.o);
+    // external screens beside a desk (their names are drawn with the labels)
+    if (isDesk(def) && SP.models && SP.models.deskScreenAt) {
+      const sc = screensOf(it, def), at = SP.models.deskScreenAt(it.w, it.d);
+      [['l', -1], ['r', 1]].forEach(([k, side]) => {
+        if (sc[k]) art += `<rect x="${f(it.w / 2 + side * at.x - 10)}" y="${f(it.d / 2 + at.z - 2)}" width="20" height="4" rx="0.6" fill="#fff" stroke="#111" stroke-width="0.8"/>`;
+      });
+    }
+    return art;
+  }
+
   function itemArt(it) {
     const def = getDef(it.ref);
+    if (state.settings.planStyle === 'outline') return simpleArt(def, it);
     // real-product gear: a top-down picture of its 3D model (js/models.js)
-    if (def.model && SP.models && state.settings.planStyle !== 'outline') {
+    if (def.model && SP.models) {
       const url = SP.models.planImage(def, it);
       if (url) {
         const frame = SP.models.frameOf(url);
@@ -551,7 +608,8 @@
   }
 
   function itemMarkup(it) {
-    const e = eff(it);
+    // a line drawing keeps to its own footprint: no reaching booms to make room for
+    const e = state.settings.planStyle === 'outline' ? it : eff(it);
     const inner = `<g transform="translate(${f(-e.w / 2)} ${f(-e.d / 2)})">${itemArt(e)}</g>`;
     const flip = it.flip ? ' scale(-1 1)' : '';
     return `<g transform="translate(${f(it.x)} ${f(it.y)}) rotate(${f(it.rot)})${flip}">${inner}</g>`;
@@ -658,13 +716,14 @@
   function sceneMarkup(opts) {
     const s = state.settings;
     const hide = opts.hide || {};
-    const keep = [s.showLabels, s.showChannels];
+    const keep = [s.showLabels, s.showChannels, s.planStyle];
     if (hide.labels) s.showLabels = false;
     if (hide.numbers) s.showChannels = false;
+    if (opts.simple) s.planStyle = 'outline';
     try {
       return sceneMarkup_(opts, hide);
     } finally {
-      [s.showLabels, s.showChannels] = keep;
+      [s.showLabels, s.showChannels, s.planStyle] = keep;
     }
   }
   // opts.part draws half of it: 'under' is the stage and its surroundings,
@@ -3750,16 +3809,18 @@
     let s = '';
     const st = state.stage;
     const sd = state.set;
+    const mono = state.settings.planStyle === 'outline';
     if (sd && sd.drape) {
       const dw = sd.drapeW || st.w + 24, dm = DROP_MATS[sd.mat || 'black'] || DROP_MATS.black;
-      const col = '#' + dm[1].toString(16).padStart(6, '0');
+      const col = mono ? '#222' : '#' + dm[1].toString(16).padStart(6, '0');
       s += `<rect x="${f(st.w / 2 - dw / 2)}" y="-5" width="${f(dw)}" height="5" fill="${col}"/>`;
       s += `<text x="${f(st.w * 0.12)}" y="-10" font-family="Helvetica, Arial, sans-serif" font-size="6" font-weight="bold" text-anchor="middle" fill="#333">${esc(dm[0].toUpperCase())}</text>`;
     }
     if (sd && sd.wall) {
       const ww = sd.wallW || st.w, wx = sd.wallX != null ? sd.wallX : st.w / 2;
-      s += `<rect x="${f(wx - ww / 2)}" y="${f(WALL_Z - 1.5)}" width="${f(ww)}" height="3" fill="#2a4a6a"/>`;
-      s += `<text x="${f(wx)}" y="-12" font-family="Helvetica, Arial, sans-serif" font-size="6" font-weight="bold" text-anchor="middle" fill="#2a4a6a">VIDEO WALL</text>`;
+      const wc = mono ? '#333' : '#2a4a6a';
+      s += `<rect x="${f(wx - ww / 2)}" y="${f(WALL_Z - 1.5)}" width="${f(ww)}" height="3" fill="${wc}"/>`;
+      s += `<text x="${f(wx)}" y="-12" font-family="Helvetica, Arial, sans-serif" font-size="6" font-weight="bold" text-anchor="middle" fill="${wc}">VIDEO WALL</text>`;
     }
     const r = state.rig;
     trussLines().forEach(([k, lab, y]) => {
@@ -5405,6 +5466,8 @@
     },
     get state() { return state; },
     sceneMarkup,
+    makeGreys,
+    needsGreys,
     templateScene,
     itemArt,
     fitMics: () => (micFit = findMicFits()),
