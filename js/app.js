@@ -58,6 +58,71 @@
     return SP.libraryById[ref] || customLib[ref] || state.custom[ref] || BUILTIN[ref] || BUILTIN.area;
   }
   const getItem = (id) => state.items.find((i) => i.id === id);
+
+  /* ------------------------------------------------------------ padlocks */
+  // A padlock fixes where something stands (Mike, 27 Dec). Items keep it.lock,
+  // off-stage areas and stage boxes .lock, the video wall and custom backdrop
+  // set.wallLock and set.band.lock.
+  const padGlyph = (on) => `<rect x="5" y="11" width="14" height="10" rx="2"${on ? '' : ' fill="none"'}/><path fill="none" d="${on ? 'M8 11V7.5a4 4 0 0 1 8 0V11' : 'M8 11V7.5a4 4 0 0 1 7.6-1.7'}"/>`;
+  const padIcon = (on) => `<svg class="pad" viewBox="0 0 24 24" aria-hidden="true">${padGlyph(on)}</svg>`;
+  const lockButton = (act, on, what, id) => `<button type="button" class="icon-btn lock-btn${on ? ' on' : ''}" data-act="${act}"${id ? ` data-id="${id}"` : ''} aria-pressed="${!!on}" title="${on ? 'Unlock' : 'Lock'} ${what}">${padIcon(on)}</button>`;
+  const lockables = () => [...state.items, ...(state.worlds || []), ...((state.eng && state.eng.boxes) || [])];
+  function allLocked() {
+    const sd = state.set || {};
+    const list = lockables();
+    return !!list.length && list.every((o) => o.lock) && (!sd.wall || !!sd.wallLock) && (!(sd.band && sd.band.img) || !!sd.band.lock);
+  }
+  function lockAll(on) {
+    lockables().forEach((o) => (o.lock = on));
+    const sd = state.set;
+    if (!sd) return;
+    sd.wallLock = on && !!sd.wall;
+    if (sd.band) sd.band.lock = on;
+  }
+  // a padlock tapped on the plot or the card: 'sel' is everything selected
+  function toggleLock(what, id) {
+    if (what === 'sel') {
+      const items = [...sel].map(getItem).filter(Boolean);
+      const on = !items.every((i) => i.lock);
+      items.forEach((i) => (i.lock = on));
+    } else {
+      const list = what === 'world' ? state.worlds : state.eng && state.eng.boxes;
+      const o = (list || []).find((x) => x.id === id);
+      if (!o) return;
+      o.lock = !o.lock;
+    }
+    commit();
+  }
+  // Padlocks on the plot are the same size on screen at any zoom. With `what`
+  // it is a button, without it only a badge saying the piece is locked.
+  function plotLock(x, y, on, px, what, id, r = 11) {
+    const k = (r * 1.35 * px) / 24;
+    const ink = on ? '#fff' : '#111113';
+    const art = `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r * px)}" fill="${on ? '#111113' : '#fff'}" stroke="${on ? '#fff' : '#111113'}" stroke-width="${f(1.25 * px)}"/>`
+      + `<g transform="translate(${f(x - 12 * k)} ${f(y - 12 * k)}) scale(${k.toFixed(5)})" fill="${ink}" stroke="${ink}" stroke-width="2.4" stroke-linecap="round">${padGlyph(on)}</g>`;
+    if (!what) return `<g class="lockmark" pointer-events="none">${art}</g>`;
+    return `<g class="lockbtn" data-lockbtn="${what}"${id ? ` data-id="${id}"` : ''}><title>${on ? 'Locked: click to unlock' : 'Click to lock in place'}</title><circle cx="${f(x)}" cy="${f(y)}" r="${f(Math.max(15, r + 4) * px)}" fill="transparent"/>${art}</g>`;
+  }
+  function lockOverlay(items, px) {
+    let out = '';
+    state.items.forEach((it) => {
+      if (!it.lock || sel.has(it.id)) return;
+      const a = aabb(it);
+      out += plotLock(a.x1, a.y1, true, px, null, null, 7); // (mix tags sit top right)
+    });
+    (state.worlds || []).forEach((w) => (out += plotLock(w.x + w.w / 2 - 13 * px, w.y - w.d / 2 + 13 * px, !!w.lock, px, 'world', w.id, 9)));
+    const e = state.eng;
+    if (e && (e.show || tab === 'engineer')) (e.boxes || []).forEach((b) => {
+      const d = getDef(boxRef(b.ch));
+      out += plotLock(b.x + d.w / 2 + 7 * px, b.y - d.d / 2 - 7 * px, !!b.lock, px, 'box', b.id, 8);
+    });
+    // the selection's own padlock goes last, so it is never covered
+    if (items.length) {
+      const b = selBounds(items);
+      out += plotLock(b.x1 - 16 * px, b.y1 - 16 * px, items.every((i) => i.lock), px, 'sel');
+    }
+    return out;
+  }
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const uid = (p) => p + (state.nextId++).toString(36);
 
@@ -724,6 +789,7 @@
         out += `<circle class="handle rot" data-h="grot" cx="${f(cx)}" cy="${f(b.y1 - 30 * px)}" r="${f(7 * px)}" stroke-width="${f(1.5 * px)}"><title>Drag to rotate the selection</title></circle>`;
       }
     }
+    if (!VIEW_ONLY) out += lockOverlay(items, px);
     if (drag && drag.mode === 'marquee' && drag.cur) {
       const x = Math.min(drag.start.x, drag.cur.x), y = Math.min(drag.start.y, drag.cur.y);
       out += `<rect class="marquee" x="${f(x)}" y="${f(y)}" width="${f(Math.abs(drag.cur.x - drag.start.x))}" height="${f(Math.abs(drag.cur.y - drag.start.y))}" stroke-width="${f(px)}"/>`;
@@ -864,7 +930,7 @@
     const rh = e.target.closest('[data-rh]');
     if (rh && selRun) {
       const [kind, n] = rh.dataset.rh.split(':');
-      drag = { mode: 'route', key: selRun.key, start: p, sx: e.clientX, sy: e.clientY, moved: false, leg: kind === 'm' ? +n : null, idx: kind === 'v' ? +n : null };
+      drag = { mode: 'route', key: selRun.key, start: p, sx: e.clientX, sy: e.clientY, moved: false, leg: kind === 'm' ? +n : null, idx: kind === 'v' ? +n : null, locked: allLocked() };
       return;
     }
     if (e.target.closest('[data-patch]') && eng().patch) {
@@ -881,20 +947,24 @@
       commit();
       return;
     }
+    const lk = e.target.closest('[data-lockbtn]');
+    if (lk) return toggleLock(lk.dataset.lockbtn, lk.dataset.id);
     const sbEl = e.target.closest('[data-sbox]');
     if (sbEl) {
       const b = eng().boxes.find((x) => x.id === sbEl.dataset.sbox);
-      if (b) {
+      // a locked box or area is part of the floor: the press carries on past it
+      if (b && !b.lock) {
         drag = { mode: 'mw', world: b, start: p, ox: b.x, oy: b.y, moved: false };
         return;
       }
     }
     // grab a cable to steer it (equipment wins over cables, except risers and rugs)
     const onItem = e.target.closest('.item'), under = onItem && getItem(onItem.dataset.id);
-    if (!e.target.closest('[data-h]') && (!under || isStaging(under))) {
+    // (a press on a locked box must not steer the cable plugged into it)
+    if (!sbEl && !e.target.closest('[data-h]') && (!under || isStaging(under))) {
       const hit = runAt(p, (e.pointerType === 'touch' ? 16 : 7) / view.s);
       if (hit && (tab === 'engineer' || handId(hit.key))) {
-        drag = { mode: 'route', key: hit.key, start: p, sx: e.clientX, sy: e.clientY, moved: false, leg: hit.seg, idx: null, pick: true };
+        drag = { mode: 'route', key: hit.key, start: p, sx: e.clientX, sy: e.clientY, moved: false, leg: hit.seg, idx: null, pick: true, locked: allLocked() };
         return;
       }
     }
@@ -905,7 +975,7 @@
     const wEl = e.target.closest('[data-world]');
     if (wEl && !e.target.closest('.item')) {
       const m = worlds().find((w) => w.id === wEl.dataset.world);
-      if (m) {
+      if (m && !m.lock) {
         drag = { mode: 'mw', world: m, start: p, ox: m.x, oy: m.y, moved: false };
         return;
       }
@@ -927,12 +997,17 @@
     if (g) {
       const id = g.dataset.id;
       const members = withGroups([id]);
-      if (e.shiftKey || e.ctrlKey || e.metaKey) {
+      const before = new Set(sel), adding = e.shiftKey || e.ctrlKey || e.metaKey;
+      if (adding) {
         if (sel.has(id)) members.forEach((m) => sel.delete(m));
         else members.forEach((m) => sel.add(m));
       } else if (!sel.has(id)) sel = members;
       const movers = [...sel].map(getItem).filter((i) => i && !i.lock);
-      drag = { mode: 'move', start: p, primary: getItem(id), origs: movers.map((i) => ({ it: i, x: i.x, y: i.y })), moved: false };
+      // locked gear still picks up with a click, but a drag from it works as it
+      // would on the floor: a box with the mouse, sliding the view with a finger
+      if (!getItem(id).lock) drag = { mode: 'move', start: p, primary: getItem(id), origs: movers.map((i) => ({ it: i, x: i.x, y: i.y })), moved: false };
+      else if (e.pointerType === 'touch') drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y };
+      else drag = { mode: 'marquee', start: p, cur: null, base: adding ? before : new Set(), slack: true };
       renderOverlay();
       // on a phone, building the inspector mid-touch upsets a pinch: wait for the finger to lift
       if (e.pointerType === 'touch') drag.panelLater = true;
@@ -968,7 +1043,7 @@
         return;
       }
       if (e.pointerType === 'mouse' && !laying && !placingPerf && !placingMW && !placingPatch) {
-        const near = !e.target.closest('.item, [data-rh], [data-sbox], [data-h]') && runAt(p, 7 / view.s);
+        const near = !e.target.closest('.item, [data-rh], [data-sbox], [data-h], [data-lockbtn]') && runAt(p, 7 / view.s);
         svg.style.cursor = near && (tab === 'engineer' || handId(near.key)) ? 'grab' : '';
       }
       updateHud(p);
@@ -1016,6 +1091,8 @@
     }
     if (drag.mode === 'route') {
       if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 5) return;
+      // with everything locked the cables stay put too: a drag slides the view
+      if (drag.locked) { drag = { mode: 'pan', sx: drag.sx, sy: drag.sy, vx: view.x, vy: view.y }; return; }
       steerRun(drag, p, e);
       drag.moved = true;
       renderScene();
@@ -1042,6 +1119,7 @@
       return;
     }
     if (drag.mode === 'marquee') {
+      if (drag.slack && !drag.cur && Math.hypot(p.x - drag.start.x, p.y - drag.start.y) * view.s < 4) return;
       drag.cur = p;
       const x1 = Math.min(drag.start.x, p.x), x2 = Math.max(drag.start.x, p.x);
       const y1 = Math.min(drag.start.y, p.y), y2 = Math.max(drag.start.y, p.y);
@@ -1229,7 +1307,7 @@
     const row = djRow(s).filter((u) => u.o !== it);
     const left = row[0].at - row[0].o.w / 2, right = row[row.length - 1].at + row[row.length - 1].o.w / 2;
     const [ax] = dropped ? inFrame(s, it.x, it.y) : [0];
-    if (isDJMixer(it) && row.length > 1 && !row.some((u) => isDJMixer(u.o))) {
+    if (isDJMixer(it) && row.length > 1 && !row.some((u) => isDJMixer(u.o) || u.o.lock)) {
       // a mixer goes in the middle of the players
       const list = row.map((u) => u.o);
       list.splice(Math.ceil(list.length / 2), 0, it);
@@ -1354,6 +1432,7 @@
         c.x += 24;
         c.y += 24;
         delete c.orch;
+        c.lock = false;
         state.items.push(c);
         ch.forEach((x) => state.channels.push({ ...x, id: uid('c'), itemId: c.id, orch: undefined }));
         mx.forEach((x) => state.mixes.push({ ...x, id: uid('m'), itemId: c.id }));
@@ -1372,7 +1451,7 @@
       } else if (items.length) {
         e.preventDefault();
         removeItems(items.filter((i) => !i.lock).map((i) => i.id));
-        if (items.some((i) => i.lock)) toast('Locked items stay put. Click Unlock in the item card first, then delete.');
+        if (items.some((i) => i.lock)) toast('Locked items stay put. Unlock them with the padlock, then delete.');
         commit();
       }
     } else if (e.key === 'Escape') {
@@ -1687,6 +1766,7 @@
     else setTab(b.dataset.tab);
   });
   $('drawerClose').onclick = () => setDrawer(false);
+  $('inspLock').onclick = () => toggleLock('sel');
   $('inspClose').onclick = () => {
     sel.clear();
     renderOverlay();
@@ -1736,7 +1816,7 @@
   });
 
   const numField = (id, label, inches, opts = {}) =>
-    `<label class="fld"><span class="lbl">${label}</span><span class="unit-in"><input type="number" id="${id}" step="${opts.step || (U() === 'm' ? 0.01 : 0.1)}" value="${fmtNum(inches)}"${opts.min !== undefined ? ` min="${opts.min}"` : ''}/><span class="unit-tag">${unitTag()}</span></span></label>`;
+    `<label class="fld"><span class="lbl">${label}</span><span class="unit-in"><input type="number" id="${id}" step="${opts.step || (U() === 'm' ? 0.01 : 0.1)}" value="${fmtNum(inches)}"${opts.min !== undefined ? ` min="${opts.min}"` : ''}${opts.off ? ' disabled' : ''}/><span class="unit-tag">${unitTag()}</span></span></label>`;
   const textField = (id, label, val, ph = '') =>
     `<label class="fld"><span class="lbl">${label}</span><input id="${id}" value="${esc(val || '')}" placeholder="${esc(ph)}"/></label>`;
 
@@ -1769,6 +1849,11 @@
     if (items.length) {
       $('inspTitle').textContent = items.length === 1 ? items[0].label || getDef(items[0].ref).name : selGroup(items) ? `Group of ${items.length}` : `${items.length} items selected`;
       $('inspUnits').innerHTML = unitSwitch('item');
+      const locked = items.every((i) => i.lock);
+      $('inspLock').innerHTML = padIcon(locked);
+      $('inspLock').classList.toggle('on', locked);
+      $('inspLock').setAttribute('aria-pressed', locked);
+      $('inspLock').title = locked ? 'Unlock position' : 'Lock position';
       $('inspectBody').innerHTML = inUnits('item', itemPanel);
     }
     updateHud();
@@ -1776,7 +1861,7 @@
 
   // 360° dial: the pointer shows which way the item's front faces on the plan
   // (straight down = towards the audience = 0°). Drag it round to rotate.
-  function dialPicker(rot) {
+  function dialPicker(rot, off) {
     let ticks = '';
     for (let d = 0; d < 360; d += 15) {
       const r1 = d % 90 === 0 ? 58 : d % 45 === 0 ? 62 : 65;
@@ -1788,7 +1873,7 @@
       const a = (d * Math.PI) / 180;
       return `<text x="${(-Math.sin(a) * 47).toFixed(1)}" y="${(Math.cos(a) * 47 + 4).toFixed(1)}">${t}</text>`;
     };
-    return `<div class="dial" data-dial title="Drag the pointer to rotate. Hold Shift for single degrees.">
+    return `<div class="dial${off ? ' off' : ''}" data-dial title="Drag the pointer to rotate. Hold Shift for single degrees.">
       <svg viewBox="-80 -80 160 160">
         <circle r="72" class="ring"/>${ticks}
         ${lbl(0, '0°')}${lbl(90, '90°')}${lbl(180, '180°')}${lbl(270, '270°')}
@@ -1809,20 +1894,21 @@
     if (items.length > 1) {
       const grouped = selGroup(items);
       const someGrouped = items.some((i) => i.group);
+      const allL = items.every((i) => i.lock), stuck = allL ? ' disabled' : '';
       return `<h3>${grouped ? 'Group' : 'Selection'}</h3>
       <div class="btn-row">${grouped ? '<button data-act="ungroup">Ungroup</button>' : '<button data-act="group" class="primary">Group</button>'}${!grouped && someGrouped ? '<button data-act="ungroup">Ungroup all</button>' : ''}</div>
       <p class="muted" style="font-size:12px;margin:2px 0 0">${grouped ? 'Click any piece to pick up the whole group. Ungroup to edit pieces on their own.' : 'Group these to move and turn them as one piece.'}</p>
       ${orchPanel(items)}
       <h3>Rotate as one</h3>
-      ${dialPicker(items[0].rot)}
-      <div class="btn-row" style="justify-content:center"><button data-act="rotL">⟲ ${state.settings.rotStep}°</button><button data-act="rot90L">⟲ 90°</button><button data-act="rot180">180°</button><button data-act="rot90R">⟳ 90°</button><button data-act="rotR">⟳ ${state.settings.rotStep}°</button></div>
+      ${dialPicker(items[0].rot, allL)}
+      <div class="btn-row" style="justify-content:center"><button data-act="rotL"${stuck}>⟲ ${state.settings.rotStep}°</button><button data-act="rot90L"${stuck}>⟲ 90°</button><button data-act="rot180"${stuck}>180°</button><button data-act="rot90R"${stuck}>⟳ 90°</button><button data-act="rotR"${stuck}>⟳ ${state.settings.rotStep}°</button></div>
       <h3>Align and space</h3>
-      <div class="btn-row"><button data-act="alignL">Align left</button><button data-act="alignC">Centre</button><button data-act="alignR">Align right</button></div>
-      <div class="btn-row"><button data-act="alignT">Align top</button><button data-act="alignM">Middle</button><button data-act="alignB">Align bottom</button></div>
-      <div class="btn-row"><button data-act="distH">Space evenly ↔</button><button data-act="distV">Space evenly ↕</button></div>
+      <div class="btn-row"><button data-act="alignL"${stuck}>Align left</button><button data-act="alignC"${stuck}>Centre</button><button data-act="alignR"${stuck}>Align right</button></div>
+      <div class="btn-row"><button data-act="alignT"${stuck}>Align top</button><button data-act="alignM"${stuck}>Middle</button><button data-act="alignB"${stuck}>Align bottom</button></div>
+      <div class="btn-row"><button data-act="distH"${stuck}>Space evenly ↔</button><button data-act="distV"${stuck}>Space evenly ↕</button></div>
       <h3>Arrange</h3>
       <div class="btn-row"><button data-act="front">To front</button><button data-act="back">To back</button></div>
-      <div class="btn-row"><button data-act="dup">Duplicate</button><button data-act="lock">Lock</button><button data-act="unlock">Unlock</button><button data-act="del" class="danger">Delete</button></div>`;
+      <div class="btn-row"><button data-act="dup">Duplicate</button><button data-act="lock"${stuck}>${padIcon(true)} Lock</button><button data-act="unlock"${items.some((i) => i.lock) ? '' : ' disabled'}>${padIcon(false)} Unlock</button><button data-act="del" class="danger">Delete</button></div>`;
     }
     const it = items[0];
     const def = getDef(it.ref);
@@ -1834,7 +1920,7 @@
       <div class="row">${numField('pH', 'Height', it.h, { min: 0 })}<span></span></div>
       <label class="check"><input type="checkbox" id="pAspect" ${it.aspect ? 'checked' : ''}/> Lock proportions when resizing</label>
       <div class="btn-row"><button data-act="realsize" title="Back to the library's real-world size">Reset to real size</button></div>`}
-      <div class="row">${numField('pE', it.autoStack === false ? 'Height off the deck' : 'Extra height', it.elev || 0, { min: 0 })}<span></span></div>
+      <div class="row">${numField('pE', it.autoStack === false ? 'Height off the deck' : 'Extra height', it.elev || 0, { min: 0, off: it.lock })}<span></span></div>
       <label class="check" title="Sits on top of whatever it is placed on: a riser, a table, a case, or a head on its cab"><input type="checkbox" id="pStack" ${it.autoStack !== false ? 'checked' : ''}/> Auto stack (sit on top of what's underneath)</label>`;
     return `
       ${def.model === 'person' ? '<div class="btn-row"><button data-act="editPerf" class="primary">Edit performer</button></div>' : ''}
@@ -1845,13 +1931,14 @@
       <div class="row"><label class="fld"><span class="lbl">Label colour</span><input type="color" id="pLabelCol" value="${it.labelColour || '#111111'}"/></label><span></span></div>
       ${it.ref === 'area' ? areaLookPanel(it) : ''}
       <h3>Position</h3>
-      <div class="row">${numField('pX', 'From stage right edge', it.x)}${numField('pY', 'From front edge', fromFront)}</div>
+      ${it.lock ? `<p class="muted lock-note">${padIcon(true)} Locked in place. Unlock it with the padlock to move it.</p>` : ''}
+      <div class="row">${numField('pX', 'From stage right edge', it.x, { off: it.lock })}${numField('pY', 'From front edge', fromFront, { off: it.lock })}</div>
       <h3>Rotation</h3>
-      ${dialPicker(it.rot)}
+      ${dialPicker(it.rot, it.lock)}
       <div class="row three">
-        <button data-act="rotL" title="Rotate anticlockwise">⟲ ${state.settings.rotStep}°</button>
-        <label class="fld"><span class="unit-in"><input type="number" id="pRot" step="1" value="${Math.round(it.rot * 10) / 10}"/><span class="unit-tag">°</span></span></label>
-        <button data-act="rotR" title="Rotate clockwise">⟳ ${state.settings.rotStep}°</button>
+        <button data-act="rotL"${it.lock ? ' disabled' : ''} title="Rotate anticlockwise">⟲ ${state.settings.rotStep}°</button>
+        <label class="fld"><span class="unit-in"><input type="number" id="pRot" step="1" value="${Math.round(it.rot * 10) / 10}"${it.lock ? ' disabled' : ''}/><span class="unit-tag">°</span></span></label>
+        <button data-act="rotR"${it.lock ? ' disabled' : ''} title="Rotate clockwise">⟳ ${state.settings.rotStep}°</button>
       </div>
       <label class="check"><input type="checkbox" id="pFlip" ${it.flip ? 'checked' : ''}/> Mirror (left/right)</label>
       ${def.kitSetup || (def.model === 'drumkit' && it.mo && it.mo.fixed) ? kitSetupPanel(it) : ''}
@@ -1866,7 +1953,7 @@
       ${fold('itemSize', 'Size and height', sizeBody)}
       ${nCh ? `<h3>Inputs</h3><p class="muted" style="font-size:12px;margin:0">Adds ${nCh} channel${nCh > 1 ? 's' : ''} (${channelNumbers(it.id)}) to the input list. <a role="button" tabindex="0" class="linkish" data-act="gotoInputs">Edit inputs</a></p>` : ''}
       <h3>Arrange</h3>
-      <div class="btn-row"><button data-act="dup">Duplicate</button><button data-act="${it.lock ? 'unlock' : 'lock'}">${it.lock ? 'Unlock' : 'Lock'}</button><button data-act="addinput" title="Add an input for this item">+ Input</button><button data-act="del" class="danger">Delete</button></div>
+      <div class="btn-row"><button data-act="dup">Duplicate</button><button data-act="${it.lock ? 'unlock' : 'lock'}">${padIcon(!!it.lock)} ${it.lock ? 'Unlock' : 'Lock'}</button><button data-act="addinput" title="Add an input for this item">+ Input</button><button data-act="del" class="danger">Delete</button></div>
       <div class="layer-row"><span class="lbl">Layer</span><button data-act="back" title="Send to back ( [ )">⤓</button><button data-act="down" title="Send backward">↓</button><button data-act="up" title="Bring forward">↑</button><button data-act="front" title="Bring to front ( ] )">⤒</button></div>`;
   }
 
@@ -2035,7 +2122,7 @@
       const ux = Math.cos(hr), uy = Math.sin(hr), nx = -uy, ny = ux;
       const mx = sx + (c / 2) * ux, my = sy + (c / 2) * uy;
       const k2 = (w / 2) * Math.sin(tr / 2); // the hinge sits this far off the chord (zero for straight)
-      it.x = mx - k2 * nx; it.y = my - k2 * ny; it.rot = h;
+      if (!it.lock) { it.x = mx - k2 * nx; it.y = my - k2 * ny; it.rot = h; }
       sx += c * ux; sy += c * uy;
       h += (t + tn) / 2;
     });
@@ -2208,7 +2295,7 @@
     for (let a = lo; a <= hi; a += step) opts.push(a);
     if (cur != null && !opts.includes(cur)) opts.push(cur);
     opts.sort((x, y) => x - y);
-    return `<h3>Angle</h3><div class="row one"><label class="fld"><span class="lbl">${def.mo.kind === 'flex' ? 'Corner angle' : 'Angle: + bends toward the audience, − toward the stage'}</span><select id="pBend">${opts.map((a) => `<option value="${a}"${a === cur ? ' selected' : ''}>${a > 0 && def.mo.kind !== 'flex' ? '+' : ''}${a}°</option>`).join('')}</select></label></div>`;
+    return `<h3>Angle</h3><div class="row one"><label class="fld"><span class="lbl">${def.mo.kind === 'flex' ? 'Corner angle' : 'Angle: + bends toward the audience, − toward the stage'}</span><select id="pBend"${it.lock ? ' disabled' : ''}>${opts.map((a) => `<option value="${a}"${a === cur ? ' selected' : ''}>${a > 0 && def.mo.kind !== 'flex' ? '+' : ''}${a}°</option>`).join('')}</select></label></div>`;
   }
   function deskMountPanel(it, def) {
     const cur = deskMountOf(it, def);
@@ -2333,8 +2420,8 @@
     Object.entries(state.skins || {}).forEach(([id, url]) => { if (!SP.deskPhotos['skin:' + id]) SP.deskPhotos['skin:' + id] = url; });
   }
 
-  const worldNum = (k, label, inches) =>
-    `<label class="fld"><span class="lbl">${label}</span><span class="unit-in"><input type="number" data-wf="${k}" step="${U() === 'm' ? 0.01 : 0.1}" value="${fmtNum(inches)}"/><span class="unit-tag">${unitTag()}</span></span></label>`;
+  const worldNum = (k, label, inches, off) =>
+    `<label class="fld"><span class="lbl">${label}</span><span class="unit-in"><input type="number" data-wf="${k}" step="${U() === 'm' ? 0.01 : 0.1}" value="${fmtNum(inches)}"${off ? ' disabled' : ''}/><span class="unit-tag">${unitTag()}</span></span></label>`;
 
   function marksSection() {
     const r = SP.stage.marks(state.stage), m = r.m;
@@ -2357,7 +2444,9 @@
   function stagePanel() {
     const s = state.settings, st = state.stage;
     const bg = state.bg;
+    const locked = allLocked();
     return `
+      <div class="btn-row lock-all"><button data-act="lockAll" aria-pressed="${locked}">${padIcon(locked)} ${locked ? 'Unlock everything' : 'Lock everything'}</button></div>
       <h3>Stage size</h3>
       <div class="row">${numField('sWU', 'Upstage width', SP.stage.dims(st).wUp, { min: 1 })}${numField('sWD', 'Downstage width', SP.stage.dims(st).wDown, { min: 1 })}</div>
       <div class="row">${numField('sD', 'Depth', st.d, { min: 1 })}<span></span></div>
@@ -2385,9 +2474,9 @@
       ${fold('stWorlds', 'Off-stage areas', `
       <p class="muted" style="font-size:12px;margin-top:0">Wings and worlds beside the stage, each with its own floor height. Drag them on the plot.</p>
       ${worlds().map((w) => `<div class="world-card" data-wid="${w.id}">
-        <div class="row" style="grid-template-columns:1fr auto"><input data-wf="label" value="${esc(w.label)}"/><button data-act="worldDel" data-id="${w.id}" class="danger" title="Remove">×</button></div>
-        <div class="row three">${worldNum('w', 'Width', w.w)}${worldNum('d', 'Depth', w.d)}${worldNum('h', 'Height', w.h)}</div>
-        <div class="row">${worldNum('lx', 'Edge from stage right', w.x - w.w / 2)}${worldNum('fy', 'Front edge from stage front', state.stage.d - w.y - w.d / 2)}</div>
+        <div class="row" style="grid-template-columns:1fr auto auto"><input data-wf="label" value="${esc(w.label)}"/>${lockButton('worldLock', w.lock, 'this area', w.id)}<button data-act="worldDel" data-id="${w.id}" class="danger" title="Remove">×</button></div>
+        <div class="row three">${worldNum('w', 'Width', w.w, w.lock)}${worldNum('d', 'Depth', w.d, w.lock)}${worldNum('h', 'Height', w.h, w.lock)}</div>
+        <div class="row">${worldNum('lx', 'Edge from stage right', w.x - w.w / 2, w.lock)}${worldNum('fy', 'Front edge from stage front', state.stage.d - w.y - w.d / 2, w.lock)}</div>
       </div>`).join('')}
       <div class="btn-row"><button data-act="worldAdd" data-kind="monitor">+ Monitor world</button><button data-act="worldAdd" data-kind="lighting">+ Lighting world</button><button data-act="worldAdd" data-kind="wingSR">+ SR wing</button><button data-act="worldAdd" data-kind="wingSL">+ SL wing</button><button data-act="worldAdd" data-kind="backwing">+ Upstage back wing</button><button data-act="worldAdd" data-kind="foh">+ FOH</button></div>`, worlds().length > 0)}
       ${fold('stBand', 'Custom backdrop (fabric, in front of the drape)', `
@@ -2398,9 +2487,9 @@
       <label class="check"><input type="checkbox" id="setDrape" ${setd().drape ? 'checked' : ''}/> Drape (upstage)</label>
       <div class="row"><label class="fld"><span class="lbl">Drape material</span><select id="setMat">${Object.entries(DROP_MATS).map(([k, m]) => `<option value="${k}"${(setd().mat || 'black') === k ? ' selected' : ''}>${m[0]}</option>`).join('')}</select></label>${numField('setDW', 'Drape width', setd().drapeW || state.stage.w + 24, { min: 1 })}</div>
       <div class="row">${numField('setH', 'Drape height', setd().height, { min: 1 })}<span></span></div>
-      <label class="check"><input type="checkbox" id="setWall" ${setd().wall ? 'checked' : ''}/> Video wall</label>
+      <div class="lock-line"><label class="check"><input type="checkbox" id="setWall" ${setd().wall ? 'checked' : ''}/> Video wall</label>${setd().wall ? lockButton('wallLock', setd().wallLock, 'the video wall') : ''}</div>
       <div class="row">${numField('setWW', 'Wall width', setd().wallW || state.stage.w, { min: 1 })}${numField('setWH', 'Wall height', setd().wallH || 12 * 12, { min: 1 })}</div>
-      <div class="row">${numField('setWX', 'Wall centre, from stage right', setd().wallX != null ? setd().wallX : state.stage.w / 2, { min: 0 })}${numField('setWB', 'Wall bottom, above the deck', (setd().wallB != null ? setd().wallB : 24), { min: 0 })}</div>
+      <div class="row">${numField('setWX', 'Wall centre, from stage right', setd().wallX != null ? setd().wallX : state.stage.w / 2, { min: 0, off: setd().wallLock })}${numField('setWB', 'Wall bottom, above the deck', (setd().wallB != null ? setd().wallB : 24), { min: 0, off: setd().wallLock })}</div>
       <div class="btn-row"><button data-act="backdropUpload">${setd().backdrop ? 'Replace wall picture' : 'Upload wall picture'}</button>${setd().backdrop ? '<button data-act="backdropRemove" class="danger">Remove picture</button>' : ''}</div>
       ${setd().backdrop ? `<img class="logo-prev" src="${setd().backdrop.img}" alt="Video wall picture"/>` : ''}
       <div class="row"><label class="fld"><span class="lbl">Picture fit</span><select id="setFit">${[['fit', 'Fit (whole picture, centred)'], ['fill', 'Fill (crop to cover)'], ['stretch', 'Stretch to the wall'], ['tile', 'Tile']].map(([v, n]) => `<option value="${v}"${setd().fit === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
@@ -3388,7 +3477,7 @@
       case 'lock': items.forEach((i) => (i.lock = true)); break;
       case 'unlock': items.forEach((i) => (i.lock = false)); break;
       case 'del':
-        if (items.some((i) => i.lock)) toast('Locked items stay put. Click Unlock first, then delete.');
+        if (items.some((i) => i.lock)) toast('Locked items stay put. Unlock them with the padlock, then delete.');
         removeItems(unlocked.map((i) => i.id));
         break;
       case 'realsize': items.forEach((i) => { const d = getDef(i.ref); i.w = d.w; i.d = d.d; i.h = d.h || 0; }); break;
@@ -3455,7 +3544,12 @@
       case 'patchSel': { const pi = patchItem(); if (pi) { sel = new Set([pi.id]); render(); } return; }
       case 'patchDel': { const pi = patchItem(); if (pi) state.items = state.items.filter((i) => i !== pi); break; }
       case 'routesReset': eng().boxes.forEach((b) => delete b.via); eng().routes = {}; break;
-      case 'engPlace': if (!monWorld()) addWorld('monitor'); placingMW = true; svg.style.cursor = 'crosshair'; toast('Click on the plot where monitor world goes'); return;
+      case 'lockAll': { const on = !allLocked(); lockAll(on); toast(on ? 'Everything is locked in place' : 'Everything is unlocked'); break; }
+      case 'worldLock': { const w = worlds().find((x) => x.id === el.dataset.id); if (w) w.lock = !w.lock; break; }
+      case 'sbLock': { const b = eng().boxes.find((x) => x.id === el.dataset.id); if (b) b.lock = !b.lock; break; }
+      case 'wallLock': setd().wallLock = !setd().wallLock; break;
+      case 'bandLock': { const b = setd().band; if (b) b.lock = !b.lock; break; }
+      case 'engPlace': if (monWorld() && monWorld().lock) return toast('Monitor world is locked. Unlock it with its padlock first.'); if (!monWorld()) addWorld('monitor'); placingMW = true; svg.style.cursor = 'crosshair'; toast('Click on the plot where monitor world goes'); return;
       case 'alignL': { const v = Math.min(...items.map((i) => bx(i).x1)); unlocked.forEach((i) => (i.x += v - bx(i).x1)); break; }
       case 'alignR': { const v = Math.max(...items.map((i) => bx(i).x2)); unlocked.forEach((i) => (i.x += v - bx(i).x2)); break; }
       case 'alignC': { const v = items.reduce((s, i) => s + i.x, 0) / items.length; unlocked.forEach((i) => (i.x = v)); break; }
@@ -3523,11 +3617,11 @@
   function bandPanel() {
     const b = state.set && state.set.band;
     if (!b || !b.img) return '<div class="btn-row"><button data-act="bandUpload">Upload backdrop picture</button></div>';
-    return `<div class="btn-row"><button data-act="bandUpload">Replace backdrop picture</button><button data-act="bandRemove" class="danger">Remove backdrop</button></div>
+    return `<div class="btn-row"><button data-act="bandUpload">Replace backdrop picture</button><button data-act="bandRemove" class="danger">Remove backdrop</button>${lockButton('bandLock', b.lock, 'the backdrop')}</div>
       <img class="logo-prev" src="${b.img}" alt="Custom backdrop picture"/>
       <div class="row">${numField('setBW', 'Width', b.w || state.stage.w, { min: 1 })}${numField('setBH', 'Height', b.h || 96, { min: 1 })}</div>
-      <div class="row">${numField('setBX', 'Centre, from stage right', b.x != null ? b.x : state.stage.w / 2, { min: 0 })}${numField('setBB', 'Bottom, above the deck', b.b || 0, { min: 0 })}</div>
-      <div class="row one">${numField('setBD', 'Distance downstage of the drape', b.dz != null ? b.dz : 4, { min: 0 })}</div>`;
+      <div class="row">${numField('setBX', 'Centre, from stage right', b.x != null ? b.x : state.stage.w / 2, { min: 0, off: b.lock })}${numField('setBB', 'Bottom, above the deck', b.b || 0, { min: 0, off: b.lock })}</div>
+      <div class="row one">${numField('setBD', 'Distance downstage of the drape', b.dz != null ? b.dz : 4, { min: 0, off: b.lock })}</div>`;
   }
   function pickImage(cb, maxPx) {
     const input = $('fileImage');
@@ -4025,7 +4119,7 @@
       boxes = res.boxes.map((b, i) => {
         const prev = e.boxes[i];
         const p = prev ? { x: prev.x, y: prev.y } : boxSpots(i + 1)[i];
-        return { id: uid('sb'), name: b.name, ch: b.ch, colour: b.colour || null, x: p.x, y: p.y };
+        return { id: uid('sb'), lock: !!(prev && prev.lock), name: b.name, ch: b.ch, colour: b.colour || null, x: p.x, y: p.y };
       });
     }
     const chans = res.channels.map((r) => {
@@ -4038,6 +4132,7 @@
     if (res.boxes.length) {
       const taken = [];
       boxes.forEach((b) => {
+        if (b.lock) return void taken.push({ x: b.x, y: b.y });
         const rows = res.channels.filter((r) => r.box === b.name);
         const votes = {};
         rows.forEach((r) => r.pos && (votes[r.pos.trim().toLowerCase()] = (votes[r.pos.trim().toLowerCase()] || 0) + 1));
@@ -4099,7 +4194,7 @@
     const bx = sboxes();
     const src = sourcesOnStage();
     if (!bx.length) return;
-    boxSpots(bx.length).forEach((p, i) => Object.assign(bx[i], p));
+    boxSpots(bx.length).forEach((p, i) => bx[i].lock || Object.assign(bx[i], p));
     if (src.length < 2) return;
     let groups = [];
     for (let r = 0; r < 12; r++) {
@@ -4111,14 +4206,14 @@
       });
       bx.forEach((b, i) => {
         const g = groups[i];
-        if (!g.length) return;
+        if (!g.length || b.lock) return;
         b.x = g.reduce((t, s) => t + s.x, 0) / g.length;
         b.y = g.reduce((t, s) => t + s.y, 0) / g.length;
       });
     }
     const st = state.stage;
     bx.forEach((b, i) => {
-      if (!groups[i].length) return;
+      if (!groups[i].length || b.lock) return;
       const top = Math.min(...groups[i].map((s) => s.y));
       b.y = Math.max(BOX_D, top - 30);
       b.x = Math.min(st.w - BOX_W / 2, Math.max(BOX_W / 2, b.x));
@@ -4650,7 +4745,7 @@
     const p = cablePlan();
     const unit = U() === 'm' ? 'm' : 'ft';
     const cab = (c) => (c ? `<b>${c.label}</b>` : '<span class="muted">–</span>');
-    const boxRows = p.looms.map((r) => `<tr data-sb="${r.box.id}" class="${r.used > r.cap ? 'hl' : ''}"><td class="sb-col"><input type="color" data-swatches data-sbf="colour" value="${r.box.colour || '#1a1a1c'}" title="Box and cable colour" class="sb-colour"/></td><td><input data-sbf="name" value="${esc(r.box.name)}" style="width:4.5em"/></td><td><select data-sbf="ch">${BOX_SIZES.map((n) => `<option value="${n}"${r.box.ch === n ? ' selected' : ''}>${n}</option>`).join('')}</select></td><td>${r.used}/${r.cap}</td><td><label class="sb-link" title="Run a link from this box to ${p.pb ? 'the patch bay' : 'monitor world'}"><input type="checkbox" data-sbf="link" ${r.on ? 'checked' : ''}/> ${r.on ? (r.cable ? cab(r.cable) : 'Yes') : 'Connect'}</label></td><td><button class="icon-btn" data-act="sbDel" data-id="${r.box.id}" title="Remove this box">×</button></td></tr>`).join('');
+    const boxRows = p.looms.map((r) => `<tr data-sb="${r.box.id}" class="${r.used > r.cap ? 'hl' : ''}"><td class="sb-col"><input type="color" data-swatches data-sbf="colour" value="${r.box.colour || '#1a1a1c'}" title="Box and cable colour" class="sb-colour"/></td><td><input data-sbf="name" value="${esc(r.box.name)}" style="width:4.5em"/></td><td><select data-sbf="ch">${BOX_SIZES.map((n) => `<option value="${n}"${r.box.ch === n ? ' selected' : ''}>${n}</option>`).join('')}</select></td><td>${r.used}/${r.cap}</td><td><label class="sb-link" title="Run a link from this box to ${p.pb ? 'the patch bay' : 'monitor world'}"><input type="checkbox" data-sbf="link" ${r.on ? 'checked' : ''}/> ${r.on ? (r.cable ? cab(r.cable) : 'Yes') : 'Connect'}</label></td><td class="sb-end">${lockButton('sbLock', r.box.lock, 'this box', r.box.id)}<button class="icon-btn" data-act="sbDel" data-id="${r.box.id}" title="Remove this box">×</button></td></tr>`).join('');
     const boxOpts = (r) => `<option value="">Auto${!r.manual && r.box ? ': ' + esc(r.box.name) : ''}</option>` + p.boxes.map((b) => `<option value="${b.id}"${r.manual && r.box === b ? ' selected' : ''}>${esc(b.name)}</option>`).join('');
     const inRows = p.inputs.map((r) => `<tr data-chb="${r.c.id}"><td class="num">${r.ch}</td><td>${r.c.colour ? `<span class="ch-dot" style="background:${esc(r.c.colour)}"></span>` : ''}${esc(r.name)}${r.off ? ' <span class="muted" title="Not on the plot, so no cable length">·&nbsp;not on plot</span>' : ''}</td><td><select data-chbox="1">${boxOpts(r)}</select></td><td>${r.box ? esc(r.box.name) + '-' + r.patch : r.hand ? '<i>by hand</i>' : '<span class="muted">–</span>'}</td><td>${cab(r.hand ? r.hand.cable : r.cable)}</td></tr>`).join('');
     const sendRows = p.sends.map((r) => `<tr><td class="num">M${r.mix}</td><td>${esc(r.name)}</td><td>${r.pts ? fmtLen(r.len) : '<span class="muted">–</span>'}</td><td>${cab(r.cable)}</td></tr>`).join('');
@@ -4669,7 +4764,7 @@
     const mwShort = '';
     if (part === 'monitors') return `
       ${fold('mWorld', 'Monitor world', p.mwA ? `<p style="margin:0 0 6px"><b>${esc(p.mwA.label)}</b> · ${fmtLen(p.mwA.w)} wide × ${fmtLen(p.mwA.d)} deep · ${p.mwA.h ? fmtLen(p.mwA.h) + ' high' : 'floor level'}</p>
-      <div class="btn-row"><button data-act="engPlace">Click on the plot to move it</button><button data-act="gotoStage">Size and height…</button></div>` : `<p class="empty">No monitor world yet. It goes downstage left, against the stage, 8 ft wide and 12 ft deep.</p><div class="btn-row"><button data-act="worldAdd" data-kind="monitor" class="primary">+ Add monitor world</button></div>`)}
+      <div class="btn-row"><button data-act="engPlace"${p.mwA.lock ? ' disabled' : ''}>Click on the plot to move it</button><button data-act="gotoStage">Size and height…</button>${lockButton('worldLock', p.mwA.lock, 'monitor world', p.mwA.id)}</div>` : `<p class="empty">No monitor world yet. It goes downstage left, against the stage, 8 ft wide and 12 ft deep.</p><div class="btn-row"><button data-act="worldAdd" data-kind="monitor" class="primary">+ Add monitor world</button></div>`)}
       ${monGearPanel()}
       ${fold('mSends', 'Monitor sends · ' + p.sends.length, p.sends.length ? `<table class="list"><thead><tr><th>Mix</th><th>To</th><th>Run</th><th>Cable</th></tr></thead><tbody>${sendRows}</tbody></table>` : `<p class="empty">${p.mw ? 'Wedges and fills with a mix show here.' : 'Add monitor world to work out the sends.'}</p>`)}
 `;

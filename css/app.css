@@ -129,6 +129,17 @@ button.ghost:hover { background: var(--accent-soft); border-color: transparent; 
 #canvas.panning { cursor: grabbing; }
 #canvas .item { cursor: move; }
 #canvas .item.locked { cursor: default; }
+#canvas .lockbtn { cursor: pointer; }
+/* padlocks */
+.pad { width: 15px; height: 15px; fill: currentColor; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; vertical-align: -2px; }
+.lock-btn { padding: 5px 6px; }
+.lock-btn.on { color: var(--ink); background: var(--accent-soft); }
+.lock-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lock-all button { width: 100%; }
+.lock-note { font-size: 12px; margin: 0 0 6px; }
+.dial.off { opacity: 0.4; pointer-events: none; }
+.sb-table td.sb-end { white-space: nowrap; padding-right: 0; }
+.sb-table .sb-end .icon-btn { padding: 4px 3px; }
 #canvas .handle { fill: #fff; stroke: var(--accent); cursor: nwse-resize; }
 #canvas .handle.rot { cursor: grab; }
 #canvas .sel-box { fill: none; stroke: var(--accent); stroke-dasharray: 4 3; pointer-events: none; }
