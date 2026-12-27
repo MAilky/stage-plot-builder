@@ -13,8 +13,8 @@
   const STYLES = [['short', 'Short'], ['medium', 'Medium'], ['long', 'Long'], ['tied', 'Tied up'], ['curly', 'Curly'], ['locs', 'Locs'], ['bald', 'Bald']];
   const HAIR_COLS = [['#15110e', 'Black'], ['#3b2a1c', 'Dark brown'], ['#6b4a2b', 'Brown'], ['#7d3b1c', 'Red'], ['#c59d5f', 'Blonde'], ['#9f9a92', 'Grey']];
   const TOP_COLS = [['#17171a', 'Black'], ['#e9e6e0', 'White'], ['#7a1f2b', 'Red'], ['#2b4a7a', 'Blue'], ['#2f5d3a', 'Green'], ['#4b2b5c', 'Purple']];
-  const PLAYS = [['none', 'Nothing'], ['vocal', 'Vocals'], ['electric', 'Electric guitar'], ['acoustic', 'Acoustic guitar'], ['bass', 'Bass'], ['keys', 'Keys'], ['drums', 'Drums'], ['perc', 'Percussion'], ['dj', 'DJ']];
-  const MORE = [['violin', 'Violin'], ['cello', 'Cello'], ['upright', 'Double bass'], ['trumpet', 'Trumpet'], ['trombone', 'Trombone'], ['sax', 'Saxophone'], ['accordion', 'Accordion'], ['mandolin', 'Mandolin'], ['banjo', 'Banjo'], ['reso', 'Resonator guitar'], ['pipes', 'Bagpipes'], ['hurdy', 'Hurdy-gurdy'], ['dulcimer', 'Dulcimer'], ['conductor', 'Conductor'], ['sticks', 'Drummer, no kit'], ['viola', 'Viola'], ['flute', 'Flute'], ['oboe', 'Oboe'], ['clarinet', 'Clarinet'], ['bassoon', 'Bassoon'], ['horn', 'French horn'], ['tuba', 'Tuba'], ['harp', 'Harp'], ['mallets', 'Percussionist'], ['pianist', 'Pianist'], ['choir', 'Choir singer']];
+  const PLAYS = [['none', 'Nothing'], ['vocal', 'Vocals'], ['electric', 'Electric guitar'], ['acoustic', 'Acoustic guitar'], ['bass', 'Bass'], ['keys', 'Keys'], ['sticks', 'Drums'], ['perc', 'Percussion'], ['dj', 'DJ']];
+  const MORE = [['violin', 'Violin'], ['cello', 'Cello'], ['upright', 'Double bass'], ['trumpet', 'Trumpet'], ['trombone', 'Trombone'], ['sax', 'Saxophone'], ['accordion', 'Accordion'], ['mandolin', 'Mandolin'], ['banjo', 'Banjo'], ['reso', 'Resonator guitar'], ['pipes', 'Bagpipes'], ['hurdy', 'Hurdy-gurdy'], ['dulcimer', 'Dulcimer'], ['conductor', 'Conductor'], ['viola', 'Viola'], ['flute', 'Flute'], ['oboe', 'Oboe'], ['clarinet', 'Clarinet'], ['bassoon', 'Bassoon'], ['horn', 'French horn'], ['tuba', 'Tuba'], ['harp', 'Harp'], ['mallets', 'Percussionist'], ['pianist', 'Pianist'], ['choir', 'Choir singer']];
 
   // whole outfits; f says whether to use the cut for a woman
   const plain = { hat: '', tie: '', lanyard: '', shoeCol: '' };
@@ -301,11 +301,13 @@
     if (state.sex !== 'f') extras.unshift(['beard', 'Beard', !!state.beard]);
     const outfit = outfitOf(state);
     const showMore = more || MORE.some(([id]) => id === state.inst);
+    // an older drummer with a kit still shows as Drums
+    const playing = sec('Playing', tiles('inst', showMore ? PLAYS.concat(MORE) : PLAYS, state.inst === 'drums' ? 'sticks' : state.inst) + (showMore ? '' : '<button type="button" class="pc-more" data-pc="more">More instruments</button>'));
     // a plain figure has nothing to choose but what it does
     if (state.sex === 'x')
       return (
         sec('Who', tiles('sex', F.SEXES)) +
-        sec('Playing', tiles('inst', showMore ? PLAYS.concat(MORE) : PLAYS) + (showMore ? '' : '<button type="button" class="pc-more" data-pc="more">More instruments</button>')) +
+        playing +
         sec('Position', tiles('stance', stances))
       );
     return (
@@ -313,7 +315,7 @@
       sec('Look', looks()) +
       sec('Hair', tiles('style', STYLES, styleOf(state.hair)) + swatches('hairCol', 'Hair', HAIR_COLS) + `<div class="pc-tiles pc-extras">${extras.map(([k, name, on]) => tile(`data-toggle="${k}"`, name, on)).join('')}</div>`) +
       sec('Clothes', `<div class="pc-tiles">${OUTFITS.map(([id, name]) => tile(`data-outfit="${id}"`, name, outfit && outfit[0] === id)).join('')}</div>` + swatches('topCol', 'Top', TOP_COLS)) +
-      sec('Playing', tiles('inst', showMore ? PLAYS.concat(MORE) : PLAYS) + (showMore ? '' : '<button type="button" class="pc-more" data-pc="more">More instruments</button>')) +
+      playing +
       sec('Position', tiles('stance', stances))
     );
   }
@@ -363,9 +365,14 @@
       if (touched.has('outfit') && outfit) wear(outfit[2](v === 'f'));
       dress();
     } else {
+      // picking what is already on changes nothing
+      if (k === 'inst' && (v === state.inst || (v === 'sticks' && state.inst === 'drums'))) return;
       state[k] = v;
       touched.add(k);
       if (k === 'inst') {
+        // keys, drums and percussion players come without the instrument (Mike,
+        // 27 Dec): the kit, board or drums are their own items on the plot
+        state.noRig = v === 'keys' || v === 'perc';
         normalise();
         dress();
         zoom = 1;

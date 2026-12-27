@@ -78,8 +78,11 @@
   }
 
   // "SB1-03", "A.12", "Sat 2 / 7", "2:5" -> box + socket
-  function splitPatch(v) {
+  function splitPatch(v, patchCol) {
     const s = String(v || '').trim();
+    // in a Patch column, a letter and a number is a box and a socket ("B 8", "G12")
+    const short = patchCol && /^([A-Za-z])\s*(\d{1,2})$/.exec(s);
+    if (short) return { box: short[1].toUpperCase(), patch: +short[2] };
     // "Red 1", "Sat 2 / 7", "A.12", "SB1-03"
     const m = /^(.*?[A-Za-z0-9])\s*[-./:]\s*(\d{1,2})$/.exec(s) || /^([A-Za-z][A-Za-z ]*?[A-Za-z])\s+(\d{1,2})$/.exec(s);
     if (m && !/^\d+$/.test(s)) return { box: m[1].trim(), patch: +m[2] };
@@ -97,7 +100,11 @@
   }
 
   function interpret(rows) {
-    rows = rows.map((r) => r.map((c) => (c == null ? '' : String(c).trim()))).filter((r) => r.some((c) => c));
+    rows = rows.map((r) => {
+      const out = r.map((c) => (c == null ? '' : String(c).trim()));
+      out.fills = r.fills; // cell colours, from a spreadsheet
+      return out;
+    }).filter((r) => r.some((c) => c));
     if (!rows.length) return { channels: [], boxes: [], warn: 'The file looks empty.' };
     let head = findHeader(rows);
     let map, start;
@@ -132,14 +139,19 @@
     rows.slice(start).forEach((r) => {
       const name = get(r, 'name');
       if (!name) return;
-      let box = '', patch = null, colour = null;
+      // the multi lines under our own patch sheet are not inputs
+      if (/^box link$/i.test(name) && isNaN(parseInt(get(r, 'ch'), 10))) return;
+      let box = '', patch = null, colour = null, home = false;
       const g = grid.find((col) => /^\d{1,2}$/.test(r[col.i] || ''));
       if (g) { box = g.name; patch = +r[g.i]; colour = g.colour; }
       else if (!grid.length) {
         const pv = get(r, 'patch'), bv = get(r, 'box');
-        const sp = splitPatch(pv) || splitPatch(bv);
+        // "HOME RUN", or a hard wire ("H/W 1"), goes past the stage boxes
+        const RUN = /^(home\s*-?\s*run|h\/w\s*\d*)$/i;
+        home = RUN.test(pv) || RUN.test(bv);
+        const sp = home ? null : splitPatch(pv, true) || splitPatch(bv);
         if (sp) { box = boxName(sp.box); patch = sp.patch; }
-        else {
+        else if (!home) {
           if (bv) box = boxName(bv);
           if (/^\d+$/.test(pv)) patch = +pv;
         }
@@ -149,7 +161,12 @@
       const gridText = grid.map((col) => r[col.i] || '').filter((v) => v && !/^\d{1,2}$/.test(v) && v.length > 3).join(' ');
       const notes = [ph && !/^(no|n|-|0|off)$/i.test(ph) ? '48V' : '', get(r, 'notes'), gridText].filter(Boolean).join(' · ');
       const unused = /\b(unused|not used|spare|may go away|tbc|n\/a)\b/i.test(name + ' ' + get(r, 'notes'));
-      channels.push({ ch: isNaN(chn) ? null : chn, name, mic: get(r, 'mic'), stand: get(r, 'stand'), notes, pos: get(r, 'pos'), box, patch, colour: colour || colourOf(get(r, 'colour')) || (box ? colourOf(box) : null), colourName: get(r, 'colour'), unused });
+      // the colour behind the patch label is the box's colour (unless the whole
+      // line is shaded, or it is only white)
+      const fill = (k) => (r.fills && map[k] !== undefined && r.fills[map[k]]) || '';
+      const at = map.patch !== undefined ? 'patch' : 'box';
+      const paint = box && fill(at) !== fill('name') && !/^f{6}$/i.test(fill(at)) ? colourOf(fill(at)) : null;
+      channels.push({ ch: isNaN(chn) ? null : chn, name, mic: get(r, 'mic'), stand: get(r, 'stand'), notes, pos: get(r, 'pos'), box, patch, home, colour: colour || colourOf(get(r, 'colour')) || paint || (box ? colourOf(box) : null), colourName: get(r, 'colour'), unused });
     });
     channels.sort((a, b) => (a.ch == null || b.ch == null ? 0 : a.ch - b.ch));
     // keep the file's channel numbers: fill gaps with spares, drop spares at the end
@@ -355,6 +372,18 @@
     return out;
   }
 
+  // hang each row's solid cell colours on it
+  function addFills(X, ws, rows) {
+    const from = X.utils.decode_range(ws['!ref']).s;
+    rows.forEach((row, i) => {
+      row.fills = row.map((v, j) => {
+        const cell = ws[X.utils.encode_cell({ r: from.r + i, c: from.c + j })];
+        const st = cell && cell.s;
+        return (st && st.patternType === 'solid' && st.fgColor && st.fgColor.rgb && String(st.fgColor.rgb).slice(-6)) || '';
+      });
+    });
+  }
+
   async function readFile(file) {
     const name = (file.name || '').toLowerCase();
     if (/\.pdf$/.test(name) || file.type === 'application/pdf') {
@@ -365,11 +394,13 @@
     if (/\.(jpe?g|png|heic|heif|gif|webp|tiff?|bmp)$/.test(name) || /^image\//.test(file.type)) throw new Error('Photos and scans can\'t be read. Upload a PDF saved from Excel, Numbers or Word, or the spreadsheet itself (Excel or CSV).');
     if (/\.(xlsx|xlsm|xls|ods|numbers)$/.test(name)) {
       const X = await loadXlsx();
-      const wb = X.read(await file.arrayBuffer(), { type: 'array' });
+      const wb = X.read(await file.arrayBuffer(), { type: 'array', cellStyles: true });
       // pick the sheet that looks most like a channel list
       let best = null;
       wb.SheetNames.forEach((sn) => {
-        const rows = X.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: false, defval: '' });
+        const ws = wb.Sheets[sn];
+        const rows = X.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
+        if (ws['!ref']) addFills(X, ws, rows);
         const r = interpret(rows);
         const score = r.channels.length + (r.header ? 20 : 0);
         if (!best || score > best.score) best = { score, r, sheet: sn };

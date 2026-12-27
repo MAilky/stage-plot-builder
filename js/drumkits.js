@@ -13,13 +13,15 @@
     fusion: { name: 'Fusion kit', rack: 3, floors: 1, crashes: 2, ride: true, china: false, splash: true, jazz: false, finish: 'natural' },
   };
 
-  // The channels a kit set-up needs.
+  // The channels a kit set-up needs (Mike, 27 Dec: kick in, kick out, then snare
+  // top and bottom). A jazz kit keeps one kick and one snare mic.
+  const kickMics = (n) => [[n + ' In', 'Condenser', ''], [n + ' Out', 'Dynamic', 'Short boom']];
+  const SNARES = [['Snare Top', 'Dynamic', 'Short boom'], ['Snare Bottom', 'Dynamic', 'Clip']];
   function kitInputs(o) {
     if (o.style === 'electronic') return [['E-kit L', 'DI', ''], ['E-kit R', 'DI', '']];
-    const rows = (o.kicks === 2 ? ['Kick R', 'Kick L'] : ['Kick']).map((n) => [n, 'Dynamic', 'Short boom']);
-    if (!o.jazz) rows.push(['Kick Sub', 'Dynamic', 'Short boom']);
-    rows.push(['Snare', 'Dynamic', 'Short boom']);
-    if (!o.jazz) rows.push(['Snare Bottom', 'Dynamic', 'Clip']);
+    const kicks = o.kicks === 2 ? ['Kick R', 'Kick L'] : ['Kick'];
+    const rows = o.jazz ? kicks.map((n) => [n, 'Dynamic', 'Short boom']) : [].concat(...kicks.map(kickMics));
+    rows.push(...(o.jazz ? [['Snare', 'Dynamic', 'Short boom']] : SNARES.map((r) => r.slice())));
     rows.push(['Hi-hat', 'Condenser', 'Short boom']);
     for (let i = 1; i <= (o.rack || 0); i++) rows.push([o.rack === 1 ? 'Rack Tom' : 'Tom ' + i, 'Dynamic', 'Clip']);
     for (let i = 1; i <= (o.floors || 0); i++) rows.push([o.floors === 1 ? 'Floor Tom' : 'Floor Tom ' + i, 'Dynamic', 'Clip']);
@@ -46,6 +48,12 @@
 
   // list the four kits first in Drums; the old ready-made kits drop out of the list
   const OLD = /^(kit-4|kit-5|kit-6|kit-lefty|kit-jazz|kit-e|rl-kit-.*|g-drum-kit-.*|g-electronic-drum-kit|Drum kit - .*)$/;
+  // they are still used by templates and plot import, so their mics are named the same way
+  Object.values(SP.libraryById).forEach((it) => {
+    const rows = it.inputs;
+    if (!OLD.test(it.id) || it.id === 'kit-jazz' || (it.mo && it.mo.jazz) || !rows || rows.length < 2 || rows[0][0] !== 'Kick' || rows[1][0] !== 'Snare') return;
+    it.inputs = [...kickMics('Kick'), ...SNARES.map((r) => r.slice()), ...rows.slice(2)];
+  });
   const keep = SP.library.filter((it) => !OLD.test(it.id));
   SP.library.length = 0;
   SP.library.push(...items, ...keep);

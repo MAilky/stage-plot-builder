@@ -962,11 +962,10 @@
   // work that would be lost: a rack with something in it, changed since it was
   // opened or saved to a file
   const unsaved = () => measure(st.r).count > 0 && current() !== st.saved;
-  const fileName = (name) => name.replace(/[\\/:*?"<>|]+/g, '').trim();
 
   // the builder's fields, from the rack it is holding
   function fields() {
-    $('rkbTitle').textContent = st.editing ? 'Edit the rack' : 'Rack builder';
+    $('rkbTitle').textContent = st.editing ? 'Edit the rack' : 'Rack Builder';
     $('rkbOk').textContent = st.editing ? 'Save rack' : 'Add to plot';
     $('rkbName').value = st.r.name;
     $('rkbU').value = String(st.r.units);
@@ -1024,7 +1023,7 @@
     const rack = tidy(st.r);
     rack.name = rack.name.trim();
     const out = { type: FILE_TYPE, v: 1, rack, customUnits: SP.customUnits ? SP.customUnits.used({ items: [{ rack }] }) : {} };
-    SP.app.download(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }), `${fileName(rack.name) || 'untitled'}.rack.json`);
+    SP.app.download(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }), SP.app.fileBase(rack.name ? `Rack Build (${rack.name})` : 'Rack Build') + '.rack.json');
     st.saved = current();
     flash('Rack saved to your downloads');
   }

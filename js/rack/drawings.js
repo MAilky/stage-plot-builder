@@ -295,7 +295,8 @@
       } finally {
         holder.remove();
       }
-      const name = only ? `${only.label.replace(/[\\/:*?"<>|]+/g, '').trim() || 'Rack'} - rack drawing` : `${app.fileBase()} - rack drawings`;
+      const own = only && only.label && only.label !== 'Rack' ? ` (${only.label})` : '';
+      const name = app.fileBase(only ? 'Rack Build' + own : 'Rack Drawings');
       doc.setProperties({ title: name, creator: 'Stage Plot Builder' });
       app.download(doc.output('blob'), name + '.pdf');
       say(only ? 'Rack drawing saved to your downloads' : 'Rack drawings saved to your downloads');

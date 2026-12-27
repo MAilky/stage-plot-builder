@@ -354,7 +354,7 @@
     btn.disabled = true;
     btn.textContent = 'Working…';
     try {
-      const name = o.layout === 'plot' ? `${app.fileBase()} - plot only${o.paper === 'fit' ? '' : ' ' + o.paper}` : `${app.fileBase()} - ${o.paper}`;
+      const name = app.fileBase('Stage Plot');
       if (o.simple) await app.makeGreys();
       else await SP.models.idle();
       if (o.format === 'pdf') await exportPDF(o, name);

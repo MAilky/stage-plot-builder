@@ -112,7 +112,7 @@
     });
     (state.worlds || []).forEach((w) => (out += plotLock(w.x + w.w / 2 - 13 * px, w.y - w.d / 2 + 13 * px, !!w.lock, px, 'world', w.id, 9)));
     const e = state.eng;
-    if (e && (e.show || tab === 'engineer')) (e.boxes || []).forEach((b) => {
+    if (e && (e.show || engTab())) (e.boxes || []).forEach((b) => {
       const d = getDef(boxRef(b.ch));
       out += plotLock(b.x + d.w / 2 + 7 * px, b.y - d.d / 2 - 7 * px, !!b.lock, px, 'box', b.id, 8);
     });
@@ -282,6 +282,24 @@
     if (def.mon) state.mixes.push({ id: uid('m'), itemId: it.id, name: `${it.label}`, notes: '' });
     if (ref === 'patch-split' && !it.patch) applyPatch(it, newPatch());
     return it;
+  }
+
+  // a drum kit's channels go to the top of the list, after any other kit's
+  // (Mike, 27 Dec: channel 1 is kick in)
+  const isKit = (def) => def.art === 'drumkit' || def.art === 'ekit' || def.model === 'drumkit' || def.model === 'ekit';
+  function kitFirst(it) {
+    if (!it || !isKit(getDef(it.ref))) return;
+    const mine = state.channels.filter((c) => c.itemId === it.id);
+    if (!mine.length) return;
+    const rest = state.channels.filter((c) => c.itemId !== it.id);
+    let at = 0;
+    while (at < rest.length) {
+      const other = rest[at].itemId && getItem(rest[at].itemId);
+      if (!other || !isKit(getDef(other.ref))) break;
+      at++;
+    }
+    rest.splice(at, 0, ...mine);
+    state.channels = rest;
   }
 
   function removeItems(ids) {
@@ -1022,7 +1040,7 @@
     // (a press on a locked box must not steer the cable plugged into it)
     if (!sbEl && !e.target.closest('[data-h]') && (!under || isStaging(under))) {
       const hit = runAt(p, (e.pointerType === 'touch' ? 16 : 7) / view.s);
-      if (hit && (tab === 'engineer' || handId(hit.key))) {
+      if (hit && (engTab() || handId(hit.key))) {
         drag = { mode: 'route', key: hit.key, start: p, sx: e.clientX, sy: e.clientY, moved: false, leg: hit.seg, idx: null, pick: true, locked: allLocked() };
         return;
       }
@@ -1103,7 +1121,7 @@
       }
       if (e.pointerType === 'mouse' && !laying && !placingPerf && !placingMW && !placingPatch) {
         const near = !e.target.closest('.item, [data-rh], [data-sbox], [data-h], [data-lockbtn]') && runAt(p, 7 / view.s);
-        svg.style.cursor = near && (tab === 'engineer' || handId(near.key)) ? 'grab' : '';
+        svg.style.cursor = near && (engTab() || handId(near.key)) ? 'grab' : '';
       }
       updateHud(p);
       return;
@@ -1400,6 +1418,7 @@
     const it = makeItem(ref, x, y);
     // risers, staging, rugs and areas go underneath gear
     const def = getDef(ref);
+    kitFirst(it);
     if (def.kitSetup) {
       applyKit(it, {});
       setTimeout(() => kitDialog(it), 60);
@@ -1641,7 +1660,7 @@
   const ORCH_WORDS = 'orchestra orchestral symphony quartet trio quintet ensemble strings chamber choir concert band brass big film pit pops'.split(' ');
   const orchSearch = (q) => q.length >= 3 && q.split(/\s+/).every((w) => ORCH_WORDS.some((x) => x.startsWith(w)));
   const createRow = `<div class="lib-row lib-create" role="button" tabindex="0" title="Choose sex, hair, clothes, instrument and pose"><span class="th"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="7" r="4"/><path d="M2.5 21c0-4.4 3.4-7.5 7.5-7.5s7.5 3.1 7.5 7.5"/><path d="M19 7v6M16 10h6"/></svg></span><span class="tx"><span class="nm">Create performer…</span><span class="sz">Look, instrument and pose</span></span></div>`;
-  const rackRow = `<div class="lib-row lib-create" role="button" tabindex="0" data-rackb="1" title="Pick outboard, amps, radio and patching, then drag them into order"><span class="th"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="1.5"/><path d="M4 8h16M4 13.5h16M7 5.2h1M10 5.2h1M7 10.7h1M10 10.7h1M14 16h4v3h-4z"/></svg></span><span class="tx"><span class="nm">Rack builder…</span><span class="sz">Fill a rack and put it in order</span></span></div>`;
+  const rackRow = `<div class="lib-row lib-create" role="button" tabindex="0" data-rackb="1" title="Pick outboard, amps, radio and patching, then drag them into order"><span class="th"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="1.5"/><path d="M4 8h16M4 13.5h16M7 5.2h1M10 5.2h1M7 10.7h1M10 10.7h1M14 16h4v3h-4z"/></svg></span><span class="tx"><span class="nm">Rack Builder…</span><span class="sz">Fill a rack and put it in order</span></span></div>`;
   const RACK_CAT = 'Racks & Cases';
   const RACK_WORDS = 'rack racks builder outboard preamp preamps compressor compressors gate gates equaliser equalizer eq reverb effects processor processors amp amps amplifier amplifiers radio receiver receivers iem patch panel drawer power conditioner 500 series neve avalon lake dbx bricasti lexicon eventide manley warm ssl api drawmer behringer d&b l-acoustics shure sennheiser powersoft 1176 1073 160a distressor'.split(' ');
   const rackSearch = (q) => q.length >= 2 && q.split(/\s+/).every((w) => RACK_WORDS.some((x) => x.startsWith(w)));
@@ -1708,6 +1727,7 @@
           if (phoneMq.matches) setDrawer(false);
         },
         download: (data, name, type) => download(new Blob([data], { type }), name),
+        fileBase: (what) => fileBase(what),
       })
     : null;
 
@@ -1769,8 +1789,6 @@
       editing: true,
       onDone(choice) {
         const cfg = { ...choice }, r = F.resolve(cfg);
-        // a different instrument brings its own rig again
-        if (r.inst !== F.resolve(before).inst) delete cfg.noRig;
         // a label that was never typed follows the new choice
         const auto = !it.label || it.label === getDef(it.ref).name || it.label === F.labelFor(F.resolve(before)) || it.label === before.who;
         it.ref = F.refFor(r);
@@ -1787,8 +1805,12 @@
 
   /* ---------------------------------------------------------------- panel */
 
-  const TAB_TITLES = { stage: 'Stage', risers: 'Risers', gear: 'Equipment', monitors: 'Monitors', inputs: 'Channel list', engineer: 'Audio I/O · stage boxes', info: 'Show info' };
+  const TAB_TITLES = { stage: 'Stage', risers: 'Risers', gear: 'Equipment', monitors: 'Monitors', inputs: 'Channel List', patch: 'Patch', engineer: 'Audio I/O · stage boxes', info: 'Show Info' };
   const RISER_CAT = 'Staging & Risers';
+  // the two tabs where stage boxes and cables are shown and worked on
+  function engTab() {
+    return tab === 'engineer' || tab === 'patch';
+  }
 
   // Phones: the rail and drawer slide away into the left edge
   const phoneMq = window.matchMedia('(max-width: 700px)');
@@ -1900,6 +1922,7 @@
     else if (tab === 'inputs') body.innerHTML = inputsPanel() + inUnits('engineer', () => engineerPanel('chans'));
     else if (tab === 'monitors') body.innerHTML = sw('engineer', () => monitorsPanel() + engineerPanel('monitors'));
     else if (tab === 'engineer') body.innerHTML = sw('engineer', () => engineerPanel('io'));
+    else if (tab === 'patch') body.innerHTML = sw('engineer', patchPanel);
     else if (tab === 'info') body.innerHTML = infoPanel();
     else body.innerHTML = '';
     // the inspector card floats over the plot while something is selected
@@ -2092,9 +2115,12 @@
       const at = state.channels.findIndex((c) => c.itemId === it.id);
       const old = state.channels.filter((c) => c.itemId === it.id);
       const rows = SP.drumKits.kitInputs({ ...o, style: o.style || (o.jazz ? 'jazz' : 'rock') });
+      // names from before 27 Dec carry over, with their mic and patch
+      const WAS = { 'Snare Top': 'Snare', 'Kick Out': 'Kick', 'Kick R Out': 'Kick R', 'Kick L Out': 'Kick L' };
       const fresh = rows.map(([name, mic, stand]) => {
-        const was = old.find((c) => c.name === name);
-        return was || { id: uid('c'), itemId: it.id, name, mic: mic || '', stand: stand || '', notes: '' };
+        const was = old.find((c) => c.name === name) || (WAS[name] && old.find((c) => c.name === WAS[name]));
+        if (was) return Object.assign(was, { name });
+        return { id: uid('c'), itemId: it.id, name, mic: mic || '', stand: stand || '', notes: '' };
       });
       state.channels = state.channels.filter((c) => c.itemId !== it.id);
       state.channels.splice(at < 0 ? state.channels.length : at, 0, ...fresh);
@@ -2594,7 +2620,7 @@
       .join('');
     return `<div class="h3-row"><h3>Input list · ${state.channels.length} channel${state.channels.length === 1 ? '' : 's'}</h3>${state.channels.length ? '<button class="clear-all" data-act="clearChans">Clear all</button>' : ''}</div>
       ${state.channels.length ? `<table class="list ch-list"><thead><tr><th>#</th><th>Source</th><th>Mic/DI</th><th>Stand</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="empty">Inputs appear here when you add mics, drums, amps, keys or DIs. You can also add them by hand.</p>'}
-      <div class="btn-row"><button data-act="addinput">+ Add input</button><button data-act="sortInputs" title="Order by position on stage, left to right">Order left → right</button><button data-act="csvInputs">Download CSV</button>${orch && state.channels.length ? '<button data-act="xlsxLines" title="A lines list with the patch, mics, stands and totals">Lines list (Excel)</button>' : ''}</div>`;
+      <div class="btn-row"><button data-act="addinput">+ Add input</button><button data-act="sortInputs" title="Order by position on stage, left to right">Order left → right</button><button data-act="csvInputs">Download CSV</button>${state.channels.length ? '<button data-act="patchXlsx">Download Excel</button><button data-act="patchPdf">Download PDF</button>' : ''}${orch && state.channels.length ? '<button data-act="xlsxLines" title="A lines list with the patch, mics, stands and totals">Lines list (Excel)</button>' : ''}</div>`;
   }
 
   function monitorsPanel() {
@@ -3406,7 +3432,7 @@
     if (t.id === 'mkN') t.value = SP.stage.marks(state.stage).count;
     pendingCommit = false;
     // keep focus in text boxes: don't rebuild the panel for typed values
-    const rebuild = t.type === 'checkbox' || t.tagName === 'SELECT';
+    const rebuild = t.type === 'checkbox' || t.tagName === 'SELECT' || (tab === 'patch' && t.type === 'color');
     commit({ quiet: true });
     renderScene();
     if (rebuild) renderPanel();
@@ -3564,6 +3590,8 @@
         break;
       }
       case 'csvInputs': return downloadCSV();
+      case 'patchXlsx': return downloadPatch('xlsx');
+      case 'patchPdf': return downloadPatch('pdf');
       case 'xlsxLines': return orch.downloadLines();
       case 'orchSec': { const o = items[0] && items[0].orch; if (o) sel = new Set(orch.of(o.id).filter((i) => i.orch.sec === o.sec).map((i) => i.id)); renderAll(); return; }
       case 'orchAll': { const o = items[0] && items[0].orch; if (o) sel = new Set(orch.of(o.id).map((i) => i.id)); renderAll(); return; }
@@ -4092,7 +4120,7 @@
       if (/drum/i.test(t)) {
         if (o.box) { const rz = put('riser-drum', map(o.box), 'Drums'); rz.w = Math.round(o.box.w / ppi); rz.d = Math.round(o.box.h / ppi); state.items.unshift(state.items.pop()); }
         const kitAt = o.pics.length ? map(o.pics.slice().sort((p, q) => q.w * q.h - p.w * p.h)[0]) : map(o.box || o.at);
-        put('kit-5', kitAt, null, { showLabel: false });
+        kitFirst(put('kit-5', kitAt, null, { showLabel: false }));
         placed++;
       } else if (/monitor\s*(desk|world|position|world)|mon\s*desk/i.test(t)) {
         const w = addWorld('monitor');
@@ -4186,7 +4214,7 @@
     const chans = res.channels.map((r) => {
       const b = r.box && boxes.find((x) => x.name === r.box);
       const m = r.spare ? null : match(r.name);
-      return { id: uid('c'), itemId: m ? m.itemId : null, name: r.name, mic: r.mic || (m && m.mic) || '', stand: r.stand || (m && m.stand) || '', notes: r.notes || (m && m.notes) || '', colour: r.colour || (m && m.colour) || null, box: b ? b.id : null, socket: b && r.patch ? r.patch : null, group: r.group || '' };
+      return { id: uid('c'), itemId: m ? m.itemId : null, name: r.name, mic: r.mic || (m && m.mic) || '', stand: r.stand || (m && m.stand) || '', notes: r.notes || (m && m.notes) || '', colour: r.colour || (m && m.colour) || null, box: b ? b.id : r.home ? 'home' : null, socket: b && r.patch ? r.patch : null, group: r.group || '', pos: r.pos || '' };
     });
     // a box goes where most of its channels are: the Position column first
     // ("Drums", "Off SR", "Keys Riser USL"), else the gear they matched on the plot
@@ -4395,8 +4423,9 @@
     state.channels.forEach((c, i) => {
       const src = c.itemId && getItem(c.itemId);
       if (src && isBox(src)) return;
-      let box = c.box && boxes.find((b) => b.id === c.box);
-      const manual = !!box;
+      const home = c.box === 'home';
+      let box = c.box && !home ? boxes.find((b) => b.id === c.box) : null;
+      const manual = !!box || home;
       const h = src && fed.get(src.id);
       if (h) {
         box = h.box;
@@ -4413,7 +4442,7 @@
         return;
       }
       if (!cabled) { inputs.push({ c, ch: i + 1, name: c.name, src, box: null, manual, patch: null, pts: null, len: 0, cable: null }); return; }
-      if (!box) {
+      if (!box && !home) {
         const byDist = boxes.slice().sort((p, q) => manhattan(src, p) - manhattan(src, q));
         box = byDist.find((b) => used.get(b.id) < b.ch) || byDist[0] || null;
       }
@@ -4469,16 +4498,16 @@
   }
 
   function cableMarkup(hair, interactive) {
-    if (!state.eng && tab !== 'engineer') { if (interactive) drawnRuns = []; return ''; }
+    if (!state.eng && !engTab()) { if (interactive) drawnRuns = []; return ''; }
     return inUnits('engineer', () => cableMarkup_(hair, interactive));
   }
   // Every run that shows: the XLRs you laid always do; boxes and automatic runs
   // follow the two show settings (and always show in Audio I/O).
   function shownRuns(plan, hair, interactive) {
     const e = eng();
-    const show = e.show || tab === 'engineer';
+    const show = e.show || engTab();
     // templates show their stage boxes without the cable runs
-    const auto = show && (e.runs !== false || (interactive && tab === 'engineer'));
+    const auto = show && (e.runs !== false || (interactive && engTab()));
     const lab = e.labels || 'boxes';
     const all = lab === 'all';
     const tint = (b) => (b && b.colour && b.colour.toLowerCase() !== '#1a1a1c' ? b.colour : '');
@@ -4518,7 +4547,7 @@
       return halo + `<path d="${d}" fill="none" stroke="${r.col}" stroke-width="${f(r.w)}"${r.dash ? ` stroke-dasharray="${r.dash}"` : ''} stroke-linejoin="round" opacity="${r.stripe || r.plugs ? 1 : 0.85}"/>` + core + plugs + (r.label ? lenTag(mid, r.label, r.col) : '');
     };
     let s = '<g class="cables" pointer-events="none">' + runs.map(line).join('') + '</g>';
-    if (!(e.show || tab === 'engineer')) return s;
+    if (!(e.show || engTab())) return s;
     plan.looms.forEach((r) => {
       const b = r.box;
       const over = r.used > r.cap;
@@ -4578,7 +4607,7 @@
   // what an XLR dropped at a point plugs into: a stage box, a piece, or nothing
   function endAt(p, tol) {
     const e = eng();
-    if (e.show || tab === 'engineer') {
+    if (e.show || engTab()) {
       const b = e.boxes.find((x) => { const d = getDef(boxRef(x.ch)); return Math.abs(p.x - x.x) <= Math.max(d.w / 2 + 1, tol) && Math.abs(p.y - x.y) <= Math.max(d.d / 2 + 1, tol); });
       if (b) return { box: b.id };
     }
@@ -4740,7 +4769,7 @@
     }
     if (!selRun || laying) return out;
     const run = drawnRuns.find((r) => r.key === selRun.key);
-    if (!run || (tab !== 'engineer' && !handId(run.key))) return out;
+    if (!run || (!engTab() && !handId(run.key))) return out;
     const hand = !!handId(run.key);
     const dot = (id, x, y, r, fill, title) => `<g data-rh="${id}" style="cursor:grab"><title>${title}</title><circle cx="${f(x)}" cy="${f(y)}" r="${f(14 * px)}" fill="transparent"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(r * px)}" fill="${fill}" stroke="#1d8fd8" stroke-width="${f(2 * px)}"/></g>`;
     // a small dot in the middle of each long leg makes a new turn
@@ -4765,7 +4794,7 @@
     } else if (selRun) {
       const run = drawnRuns.find((r) => r.key === selRun.key);
       const hand = run && handId(run.key);
-      if (run && (hand || tab === 'engineer')) {
+      if (run && (hand || engTab())) {
         const len = run.len != null ? run.len : null;
         html = `<span>${run.key.startsWith('box:') ? 'Box link' : 'XLR'}${len != null ? ' · ' + inUnits('engineer', () => fmtLen(len)) : ''} · drag to steer it</span><button type="button" data-run="straight">${hand ? 'Straighten' : 'Auto route'}</button>${hand ? '<button type="button" data-run="delete">Delete</button>' : ''}<button type="button" data-run="done">Done</button>`;
       }
@@ -4801,14 +4830,45 @@
   }
 
   // part: 'io' (stage boxes, patch bay, pull list), 'chans' (box and patch per channel), 'monitors' (monitor world and sends)
+  // a channel's patch: box name and socket ("Kit 1-1"), or a home run
+  const socketLabel = (r) => (r.box ? `${r.box.name}-${r.patch}` : r.hand || r.c.box === 'home' ? 'Home run' : '');
+  function boxOptions(p, r, auto = (b) => 'Auto' + (b ? ': ' + b.name : '')) {
+    const opt = (v, name, on) => `<option value="${v}"${on ? ' selected' : ''}>${esc(name)}</option>`;
+    return opt('', auto(!r.manual && r.box), false) + p.boxes.map((b) => opt(b.id, b.name, r.manual && r.box === b)).join('') + (p.boxes.length ? opt('home', 'Home run', r.c.box === 'home') : '');
+  }
+  // black or white writing on a box colour
+  function inkOn(hex) {
+    const [r, g, b] = [1, 3, 5].map((k) => parseInt(String(hex).slice(k, k + 2), 16));
+    return r * 0.299 + g * 0.587 + b * 0.114 < 120 ? '#ffffff' : '#111111';
+  }
+
+  // Patch (Mike, 27 Dec): every channel, its box in that box's colour, the patch
+  // and the cable length
+  function patchPanel() {
+    const p = cablePlan();
+    const paint = (b) => (b && b.colour ? ` style="background:${esc(b.colour)};color:${inkOn(b.colour)}"` : '');
+    const boxes = p.looms.map((l) => `<span class="pt-box" data-sb="${l.box.id}"><input type="color" data-swatches data-sbf="colour" value="${l.box.colour || '#1a1a1c'}" title="Colour for ${esc(l.box.name)}" aria-label="Colour for ${esc(l.box.name)}" class="sb-colour"/>${esc(l.box.name)} <span class="muted${l.used > l.cap ? ' over' : ''}">${l.used}/${l.cap}</span></span>`).join('');
+    const rows = p.inputs.map((r) => {
+      const box = r.hand ? `<i>by hand</i>` : `<select data-chbox="1" aria-label="Box for channel ${r.ch}"${paint(r.box)}>${boxOptions(p, r, () => 'Auto')}</select>`;
+      const cable = r.hand ? r.hand.cable : r.cable;
+      return `<tr data-chb="${r.c.id}"><td class="num">${r.ch}</td><td class="pt-src"${r.off ? ' title="Not on the plot, so no cable length"' : ''}>${esc(r.name)}</td><td>${box}</td><td class="pt-patch"${paint(r.box)}>${esc(socketLabel(r)) || '<span class="muted">–</span>'}</td><td class="pt-len">${cable ? `<b>${cable.label}</b>` : '<span class="muted">–</span>'}</td></tr>`;
+    }).join('');
+    const get = state.channels.length ? '<div class="btn-row"><button data-act="patchXlsx" class="primary">Download Excel</button><button data-act="patchPdf" class="primary">Download PDF</button></div>' : '';
+    return `<div class="h3-row"><h3>Patch · ${p.inputs.length}</h3></div>
+      ${p.boxes.length ? `<div class="pt-boxes">${boxes}</div>` : '<p class="muted" style="font-size:12px;margin:0 0 6px">No stage boxes yet, so nothing is patched.</p>'}
+      <div class="btn-row"><button data-act="sbAdd">+ Add stage box</button></div>
+      ${p.inputs.length ? `<table class="list pt-table"><thead><tr><th>Ch</th><th>Source</th><th>Box</th><th>Patch</th><th>Cable</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="empty">Channels show here once there are inputs on the channel list.</p>'}
+      ${get}`;
+  }
+
   function engineerPanel(part = 'io') {
     const e = eng();
     const p = cablePlan();
     const unit = U() === 'm' ? 'm' : 'ft';
     const cab = (c) => (c ? `<b>${c.label}</b>` : '<span class="muted">–</span>');
     const boxRows = p.looms.map((r) => `<tr data-sb="${r.box.id}" class="${r.used > r.cap ? 'hl' : ''}"><td class="sb-col"><input type="color" data-swatches data-sbf="colour" value="${r.box.colour || '#1a1a1c'}" title="Box and cable colour" class="sb-colour"/></td><td><input data-sbf="name" value="${esc(r.box.name)}" style="width:4.5em"/></td><td><select data-sbf="ch">${BOX_SIZES.map((n) => `<option value="${n}"${r.box.ch === n ? ' selected' : ''}>${n}</option>`).join('')}</select></td><td>${r.used}/${r.cap}</td><td><label class="sb-link" title="Run a link from this box to ${p.pb ? 'the patch bay' : 'monitor world'}"><input type="checkbox" data-sbf="link" ${r.on ? 'checked' : ''}/> ${r.on ? (r.cable ? cab(r.cable) : 'Yes') : 'Connect'}</label></td><td class="sb-end">${lockButton('sbLock', r.box.lock, 'this box', r.box.id)}<button class="icon-btn" data-act="sbDel" data-id="${r.box.id}" title="Remove this box">×</button></td></tr>`).join('');
-    const boxOpts = (r) => `<option value="">Auto${!r.manual && r.box ? ': ' + esc(r.box.name) : ''}</option>` + p.boxes.map((b) => `<option value="${b.id}"${r.manual && r.box === b ? ' selected' : ''}>${esc(b.name)}</option>`).join('');
-    const inRows = p.inputs.map((r) => `<tr data-chb="${r.c.id}"><td class="num">${r.ch}</td><td>${r.c.colour ? `<span class="ch-dot" style="background:${esc(r.c.colour)}"></span>` : ''}${esc(r.name)}${r.off ? ' <span class="muted" title="Not on the plot, so no cable length">·&nbsp;not on plot</span>' : ''}</td><td><select data-chbox="1">${boxOpts(r)}</select></td><td>${r.box ? esc(r.box.name) + '-' + r.patch : r.hand ? '<i>by hand</i>' : '<span class="muted">–</span>'}</td><td>${cab(r.hand ? r.hand.cable : r.cable)}</td></tr>`).join('');
+    const boxOpts = (r) => boxOptions(p, r);
+    const inRows = p.inputs.map((r) => `<tr data-chb="${r.c.id}"><td class="num">${r.ch}</td><td>${r.c.colour ? `<span class="ch-dot" style="background:${esc(r.c.colour)}"></span>` : ''}${esc(r.name)}${r.off ? ' <span class="muted" title="Not on the plot, so no cable length">·&nbsp;not on plot</span>' : ''}</td><td><select data-chbox="1">${boxOpts(r)}</select></td><td>${esc(socketLabel(r)) || '<span class="muted">–</span>'}</td><td>${cab(r.hand ? r.hand.cable : r.cable)}</td></tr>`).join('');
     const sendRows = p.sends.map((r) => `<tr><td class="num">M${r.mix}</td><td>${esc(r.name)}</td><td>${r.pts ? fmtLen(r.len) : '<span class="muted">–</span>'}</td><td>${cab(r.cable)}</td></tr>`).join('');
     const handRows = p.hand.map((h) => `<tr><td><button class="link-btn" data-act="xlrPick" data-id="${h.run.id}" title="Show it on the plot">${esc(endName(h.a, p))} → ${esc(endName(h.b, p))}</button></td><td>${h.count > 1 ? h.count + ' × ' : ''}${cab(h.cable)}</td><td><button class="icon-btn" data-act="xlrDel" data-id="${h.run.id}" title="Remove this XLR">×</button></td></tr>`).join('');
     const pull = Object.entries(p.pull)
@@ -4869,25 +4929,104 @@
     p.hand.forEach((h) => (csv += ['XLR', '', q(endName(h.a, p)), q(endName(h.b, p)), '', q(fmtLen(h.len)), q((h.count > 1 ? h.count + ' x ' : '') + h.cable.label)].join(',') + '\n'));
     csv += '\nPull list\nType,Length,Quantity\n';
     Object.entries(p.pull).sort().forEach(([k, n]) => { const [kind, size] = k.split('|'); csv += [q(kind), q(size + (U() === 'm' ? ' m' : ' ft')), n].join(',') + '\n'; });
-    download(new Blob([csv], { type: 'text/csv' }), fileBase() + ' - cable list.csv');
+    download(new Blob([csv], { type: 'text/csv' }), fileBase('Cable List') + '.csv');
   }
 
 
   function downloadCSV() {
     const q = (v) => `"${String(v || '').replace(/"/g, '""')}"`;
-    let csv = 'Ch,Source,Instrument,Mic/DI,Stand,Notes\n';
+    const patch = new Map(inUnits('engineer', cablePlan).inputs.map((r) => [r.c.id, r]));
+    let csv = 'Ch,Source,Instrument,Mic/DI,Stand,Patch,Cable,Notes\n';
     state.channels.forEach((c, i) => {
       const it = c.itemId && getItem(c.itemId);
-      csv += [i + 1, q(c.name), q(it ? it.label : ''), q(c.mic), q(c.stand), q(c.notes)].join(',') + '\n';
+      const r = patch.get(c.id), cable = r && (r.hand ? r.hand.cable : r.cable);
+      csv += [i + 1, q(c.name), q(it ? it.label : ''), q(c.mic), q(c.stand), q(r ? socketLabel(r) : ''), q(cable ? cable.label : ''), q(c.notes)].join(',') + '\n';
     });
-    download(new Blob([csv], { type: 'text/csv' }), fileBase() + ' - input list.csv');
+    download(new Blob([csv], { type: 'text/csv' }), fileBase('Channel List') + '.csv');
+  }
+
+  /* the channel list with its patch, as Excel or PDF (js/patchsheet.js) */
+
+  // mics and DIs that want 48 V
+  const PHANTOM = /condenser|\bactive\b|\bj48\b|\b(c ?(414|451|535|1000|214|519|12)|km ?1[6-9]\d|sm ?(27|81|94|98|137)|beta ?(87|91|98)a?|b(91|98)a?|e ?(865|901|908|914)|dpa|4011|4055|4099|mk ?4|ksm ?\d+|nt ?[1-9]|at ?(40|41|45)\d\d|ae ?\d{4}|u ?87|tlm ?\d+|ecm[- ]?\d+|pzm)/i;
+  // where on stage a source sits: USL, CS, DSR, OSR (off stage right)...
+  function stageSpot(it) {
+    if (!it) return '';
+    const st = state.stage;
+    if (it.x < 0) return 'OSR';
+    if (it.x > st.w) return 'OSL';
+    const deep = it.y < st.d / 3 ? 'US' : it.y > (st.d * 2) / 3 ? 'DS' : '';
+    const side = it.x < st.w / 3 ? 'R' : it.x > (st.w * 2) / 3 ? 'L' : 'C';
+    return deep ? deep + side : side === 'C' ? 'CS' : 'S' + side;
+  }
+  function patchData() {
+    return inUnits('engineer', () => {
+      const p = cablePlan();
+      const where = p.pb ? 'patch bay' : 'mon world';
+      const split = p.pb && p.pb.it.patch.split > 1;
+      const rows = p.inputs.map((r) => {
+        const c = r.c, cable = r.hand ? r.hand.cable : r.cable;
+        const mic = c.mic || '';
+        return {
+          n: r.ch,
+          // an imported list's own +48 column is kept at the front of the note
+          phantom: /^48V\b/.test(c.notes || '') || PHANTOM.test(mic),
+          patch: socketLabel(r) === 'Home run' ? 'HOME RUN' : socketLabel(r),
+          colour: (r.box && r.box.colour) || '',
+          box: r.box ? r.box.id : null,
+          socket: r.patch,
+          source: r.name,
+          mic,
+          stand: c.stand ? c.stand.toUpperCase() : /\bdi\b|\bxlr\b|line/i.test(mic) ? '-' : '',
+          position: r.src ? stageSpot(r.src) : c.pos || '',
+          cable: cable ? cable.label : '',
+          note: (c.notes || '').replace(/^48V( · |$)/, ''),
+        };
+      });
+      const boxes = p.looms.map((l) => ({
+        id: l.box.id,
+        name: l.box.name,
+        colour: l.box.colour || '',
+        ways: l.box.ch,
+        note: l.on && l.cable ? `${l.cable.label} to ${where}` : '',
+      }));
+      // the multis from the boxes, listed under the channels
+      const links = p.looms.filter((l) => l.on && l.cable).map((l) => ({
+        patch: l.box.name,
+        colour: l.box.colour || '',
+        source: 'Box link',
+        mic: `${l.box.ch}-way multi`,
+        position: stageSpot(l.box),
+        cable: l.cable.label,
+        note: `To ${where}`,
+      }));
+      const homeruns = rows.filter((r) => r.patch === 'HOME RUN').map((r) => ({ label: (split ? 'Split ' : 'Ch ') + r.n, source: r.source }));
+      return { title: state.title || '', artist: state.info.band || '', logo: state.info.logo || '', rows, boxes, links, homeruns };
+    });
+  }
+  async function downloadPatch(kind) {
+    if (!state.channels.length) return toast('The channel list is empty');
+    try {
+      const data = patchData();
+      const name = fileBase('Channel List');
+      if (kind === 'xlsx') download(new Blob([await SP.patchSheet.xlsx(data)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name + '.xlsx');
+      else download(await SP.patchSheet.pdf(data), name + '.pdf');
+      toast('Channel list saved to your downloads');
+    } catch (err) {
+      console.error(err);
+      toast('Sorry, the channel list could not be made: ' + err.message);
+    }
   }
 
   /* -------------------------------------------------------- file actions */
 
-  function fileBase() {
-    const t = [state.info.band, state.title].filter(Boolean).join(' - ') || 'stage plot';
-    return t.replace(/[\\/:*?"<>|]+/g, '').trim();
+  // every saved file says whose it is, what it is and when (Mike, 27 Dec):
+  // "Artist - Channel List - 27-12-2026 18.05"
+  function fileBase(what = 'Stage Plot') {
+    const d = new Date(), two = (n) => String(n).padStart(2, '0');
+    const when = `${two(d.getDate())}-${two(d.getMonth() + 1)}-${d.getFullYear()} ${two(d.getHours())}.${two(d.getMinutes())}`;
+    const clean = (t) => String(t || '').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim();
+    return [clean(state.info.band || state.title), clean(what), when].filter(Boolean).join(' - ');
   }
   // When the app runs inside a Claude artifact, files go through its save prompt.
   let saver;
@@ -4916,7 +5055,7 @@
     const used = new Set(state.items.map((i) => i.ref));
     state.custom = Object.fromEntries(Object.entries({ ...state.custom, ...customLib }).filter(([k]) => used.has(k)));
     const out = { ...state, customUnits: SP.customUnits.used(state) };
-    download(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }), fileBase() + '.stageplot.json');
+    download(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }), fileBase('Stage Plot') + '.stageplot.json');
     toast('Plot saved to your downloads');
   };
   $('btnOpen').onclick = () => $('fileOpen').click();
@@ -5046,6 +5185,7 @@
       if (over.w) over.w *= 12;
       if (over.d) over.d *= 12;
       const it = makeItem(ref, x * 12, y * 12, over);
+      kitFirst(it);
       if (extra.label) state.mixes.forEach((m) => m.itemId === it.id && (m.name = extra.label));
       return it;
     };

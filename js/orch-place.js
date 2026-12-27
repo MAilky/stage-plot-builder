@@ -382,7 +382,7 @@
       if (leads) extras.push(['XLR Y split lead', leads]);
       const title = state.title || (state.info && state.info.band) || 'Lines list';
       const data = SP.xlsxWrite(O.lineSheets(title, rows, outputs, extras));
-      app.download(data, `${title.replace(/[^\w\- ]+/g, '').trim() || 'lines'} - lines list.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      app.download(data, app.fileBase('Lines List') + '.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     }
 
     return { open, remove, build, lines, downloadLines, of };

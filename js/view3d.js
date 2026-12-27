@@ -751,7 +751,7 @@
     if (dirty) build();
     placeCamera();
     renderer.render(scene, camera);
-    renderer.domElement.toBlob((b) => b && app.download(b, app.fileBase() + ' - 3D.png'), 'image/png');
+    renderer.domElement.toBlob((b) => b && app.download(b, app.fileBase('Stage Plot 3D') + '.png'), 'image/png');
   }
 
   function show(on) {
