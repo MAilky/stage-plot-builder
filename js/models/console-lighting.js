@@ -248,6 +248,16 @@
       for (let i = 0; i < 8; i++) F(c, x + w * (0.01 + i * 0.124), y + h * 0.86, w * 0.11, h * 0.12, i % 3 === 0 ? '#c0353a' : '#2a303d');
     },
     // Hog's LCD function keys: four coloured cells each
+    fkeys(c, x, y, w, h, r) {
+      F(c, x, y, w, h, '#353941');
+      const col = ['#8e6ae0', '#c0392b', '#2e6fd0', '#8e6ae0'][Math.floor(r() * 4)];
+      F(c, x + w * 0.08, y + h * 0.1, w * (0.4 + r() * 0.45), h * 0.3, col);
+      c.fillStyle = '#f2f3f5';
+      c.beginPath();
+      c.moveTo(x + w * 0.16, y + h * 0.56); c.lineTo(x + w * 0.38, y + h * 0.72); c.lineTo(x + w * 0.16, y + h * 0.88);
+      c.closePath();
+      c.fill();
+    },
     keys(c, x, y, w, h, r) {
       F(c, x, y, w, h, '#0a0b0e');
       for (let j = 0; j < 2; j++)
@@ -558,9 +568,204 @@
     ],
   };
 
+  // Arena, Tiger Touch II and Quartz have pale surfaces. Their parts are placed
+  // in pixels of each surface straightened from a photo; sx and sy are mm a pixel.
+  const AK = { white: { c: '#efede6' }, grey: { c: '#6d7177' }, dark: { c: '#44474e' }, blue: { c: '#2e6fd0' }, red: { c: '#c4242c' } };
+  function paleKit(sx, sy) {
+    const A = (v) => v * sx, B = (v) => v * sy;
+    const k = (P, x, y, w, h, o) => {
+      if (o === AK.white) P.rect(A(x) - 0.7, B(y) - 0.7, A(w) + 1.4, B(h) + 1.6, '#8e9298', 2); // edged, to show on the pale surface
+      key(P, A(x + w / 2), B(y + h / 2), A(w), B(h), o);
+    };
+    const keys = (P, xs, y, w, h, o) => xs.forEach((x) => k(P, x, y, w, h, o));
+    const grid = (P, x, y, cols, rows, px, py, w, h, o) => {
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) k(P, x + c * px, y + r * py, w, h, o);
+    };
+    // a fader centred on x, its slot running from y down len
+    const fader = (P, x, y, len, cap = '#4a4d54') => faders(P, A(x) - 10, B(y), 1, 20, B(len), { cap, line: '#e9ebef', pos: () => 0.04 });
+    const wheel = (P, x, y, r) => dimpled(P, A(x), B(y), r, { top: '#d4d7dc', body: '#9a9ea5', dimple: '#7b7f86', collar: '#8b8f95', dots: [[0, -0.5]] });
+    return { A, B, k, keys, grid, fader, wheel };
+  }
+
+  // Arena: three blue label strips over each bank of playbacks, a 15.6 in
+  // touch screen, ten more faders and the three wheels. Photo 2000 x 800.
+  specs['lx-avo-arena'] = (() => {
+    const { A, B, k, keys, grid, fader, wheel } = paleKit(0.481, 0.4825);
+    const { white, grey, dark, blue: bluek, red: redk } = AK;
+    // groups of blue-over-grey select keys with a fader under each
+    const bank = (P, xs, ky) => xs.forEach((x) => {
+      k(P, x - 15, ky, 30, 33, bluek);
+      k(P, x - 15, ky + 34, 30, 33, grey);
+      fader(P, x, ky + 108, 150);
+    });
+    const strip = (P, x, y, w, h) => {
+      P.rect(A(x), B(y), A(w), B(h), '#5f646b', 3);
+      [0, 1, 2].forEach((i) => {
+        const x0 = A(x + 8 + (i * (w - 16)) / 3 + 4), y0 = B(y + 7), ww = A((w - 16) / 3 - 8), hh = B(h - 14);
+        P.lcd(x0, y0, ww, hh, { bg: '#8ea6e2' });
+        for (let j = 0; j < 5; j++) P.rect(x0 + 1.5 + j * (ww / 5), y0 + hh * 0.55, ww / 5 - 2.5, 1.1, 'rgba(20,30,70,0.75)');
+        P.rect(x0 + 2, y0 + 2.4, ww * 0.7, 1.1, 'rgba(20,30,70,0.6)');
+      });
+    };
+    return {
+      W: 1072, D: 428, H: 150, skin: { body: '#1b1c20', surface: '#dcdee1', cheek: '#74777d' },
+      cheek: { t: 55, lift: 10, col: '#74777d', metal: 0.6, rough: 0.38 },
+      rest: { d: 34, h: 38, col: '#6b6e74', full: true, gloss: true },
+      deck: [[34, 34], [404, 134]], rear: [[428, 128], [428, 60], [380, 0]], rearH: 56,
+      layouts: [
+        (P) => {
+          P.surface('#dcdee1');
+          P.text(A(96), B(17), 'Arena', 8, '#55585f', 'left', 700);
+          strip(P, 88, 33, 668, 70);
+          strip(P, 66, 372, 685, 74);
+          bank(P, [112, 155, 194, 232, 268, 341, 381, 417, 456, 494, 569, 607, 645, 683, 720], 127);
+          bank(P, [90, 130, 170, 210, 248, 325, 364, 401, 440, 478, 556, 595, 634, 672, 712], 470);
+          // the little page keys down the left edge
+          k(P, 36, 124, 36, 28, white); k(P, 34, 182, 38, 62, white);
+          k(P, 12, 470, 40, 34, white); k(P, 10, 528, 40, 62, white);
+          grid(P, 2, 640, 1, 2, 0, 32, 38, 32, dark);
+          // the main screen and the ten faders under it
+          screen(P, A(800), B(46), A(690), B(372), 'lx-pools', 11, { bezel: 8 });
+          keys(P, [795, 833], 466, 34, 34, white);
+          k(P, 814, 520, 30, 34, bluek);
+          fader(P, 827, 578, 150);
+          bank(P, [897, 940, 985, 1027, 1072, 1113, 1158, 1204, 1250, 1295], 470);
+          // the three optical wheels and the keys among them
+          wheel(P, 1470, 566, 23); wheel(P, 1390, 668, 23); wheel(P, 1553, 668, 23);
+          keys(P, [1353, 1390, 1427], 475, 36, 34, white);
+          keys(P, [1438, 1478], 728, 38, 34, white); k(P, 1456, 690, 38, 34, white);
+          // the column of keys beside the screen, the key switch and lamps
+          grid(P, 1527, 58, 1, 6, 0, 40, 38, 36, grey);
+          P.rect(A(1530), B(18), A(24), B(10), '#2e6fd0', 1);
+          P.rect(A(1537), B(408), A(22), B(38), '#0b0c0e', 1.5);
+          [412, 430, 447].forEach((y) => P.dot(A(1575), B(y), 1.6, '#9aa0a8'));
+          // the 7 in screen, its four rotary encoders and the keys below
+          screen(P, A(1610), B(27), A(312), B(160), 'lx-list', 12, { bezel: 6 });
+          [12, 60, 108, 158].forEach((y) => P.knob(A(1950), B(y + 4), 5.6, { h: 9, body: '#d9dbdf', top: '#f4f5f6', ptr: '#55585f' }));
+          P.dot(A(1968), B(240), 5.5, '#b4b8bf'); P.dot(A(1970), B(272), 2.6, '#33363d');
+          grid(P, 1614, 226, 9, 2, 35, 34, 30, 30, grey);
+          // the command keys, the keypad and the red keys
+          grid(P, 1618, 316, 7, 2, 36.6, 34, 33, 32, white);
+          grid(P, 1877, 318, 2, 2, 37, 34, 34, 32, grey);
+          k(P, 1620, 413, 34, 32, dark); k(P, 1620, 447, 34, 32, white);
+          grid(P, 1657, 413, 4, 2, 45, 34, 41, 32, white);
+          grid(P, 1882, 413, 2, 2, 37, 34, 34, 32, grey);
+          grid(P, 1718, 514, 4, 2, 37, 36, 34, 34, dark);
+          grid(P, 1625, 606, 2, 3, 38, 36, 35, 33, white); keys(P, [1625, 1663], 714, 35, 33, dark);
+          grid(P, 1714, 606, 4, 4, 37, 36, 34, 33, white);
+          k(P, 1648, 753, 36, 34, redk);
+          grid(P, 1890, 645, 2, 2, 38, 34, 36, 32, dark);
+          k(P, 1890, 713, 36, 32, grey); k(P, 1933, 715, 36, 32, redk);
+        },
+      ],
+    };
+  })();
+
+  // Tiger Touch II: a 15.6 in screen over ten playbacks, the three wheels, and
+  // ten more faders over the keys on the right. Photo 1800 x 1180.
+  specs['lx-avo-tiger2'] = (() => {
+    const { A, B, k, keys, grid, fader, wheel } = paleKit(0.325, 0.326);
+    const { white, grey, dark, blue: bluek, red: redk } = AK;
+    return {
+      W: 675, D: 435, H: 147, skin: { body: '#1b1c20', surface: '#dfe1e4', cheek: '#45484f' },
+      cheek: { t: 45, lift: 10, col: '#45484f', metal: 0.3, rough: 0.55 },
+      rest: { d: 40, h: 38, col: '#404349', full: true },
+      deck: [[40, 34], [424, 130]], rear: [[435, 124], [435, 56], [392, 0]], rearH: 52,
+      layouts: [
+        (P) => {
+          P.surface('#dfe1e4');
+          P.text(A(52), B(33), 'Tiger Touch II', 9, '#4b4e55', 'left', 700);
+          screen(P, A(56), B(62), A(998), B(556), 'lx-pools', 21, { bezel: 6 });
+          // ten playbacks and the master beneath the screen
+          keys(P, [40, 92], 706, 50, 46, white); k(P, 72, 774, 42, 52, bluek);
+          fader(P, 92, 868, 222, '#9a9ea5');
+          [192, 255, 320, 383, 448, 512, 577, 642, 707, 772].forEach((x) => {
+            k(P, x - 21, 700, 42, 52, bluek); k(P, x - 21, 755, 42, 48, grey);
+            fader(P, x, 868, 222, '#9a9ea5');
+          });
+          // keys and wheels in the middle
+          grid(P, 856, 692, 3, 1, 54, 0, 50, 50, white);
+          wheel(P, 1012, 815, 25); wheel(P, 893, 968, 25); wheel(P, 1132, 968, 25);
+          k(P, 998, 1008, 54, 50, white); keys(P, [973, 1028], 1063, 52, 48, white);
+          P.rect(A(1108), B(16), A(44), B(22), '#0b0c0e', 1.5);
+          grid(P, 1102, 68, 1, 9, 0, 40.6, 54, 37, white);
+          P.rect(A(1128), B(584), A(30), B(48), '#0b0c0e', 1.5);
+          [592, 610, 628].forEach((y) => P.dot(A(1170), B(y), 1.4, '#9aa0a8'));
+          // the right-hand faders and their keys
+          [1224, 1280, 1336, 1392, 1448, 1503, 1558, 1614, 1669, 1724].forEach((x) => {
+            fader(P, x - 10, 22, 165, '#33363d');
+            k(P, x - 21, 230, 40, 55, bluek); k(P, x - 21, 288, 40, 46, grey);
+            k(P, x - 21, 372, 40, 52, bluek);
+          });
+          grid(P, 1251, 462, 7, 2, 53.5, 52, 50, 48, white); k(P, 1572, 514, 50, 48, grey);
+          grid(P, 1642, 466, 2, 2, 55, 52, 51, 48, dark);
+          grid(P, 1251, 602, 6, 2, 53.5, 52, 50, 48, white); k(P, 1251, 602, 50, 48, dark);
+          grid(P, 1640, 606, 2, 2, 55, 52, 51, 48, dark);
+          grid(P, 1390, 750, 4, 2, 53.5, 52, 50, 49, dark);
+          grid(P, 1390, 884, 4, 4, 53.5, 53.5, 50, 50, white);
+          grid(P, 1251, 884, 2, 3, 53.5, 53.5, 50, 50, white); grid(P, 1251, 1046, 2, 1, 53.5, 0, 50, 48, dark);
+          k(P, 1278, 1100, 52, 48, redk);
+          grid(P, 1640, 940, 2, 3, 55, 52, 51, 49, dark); k(P, 1695, 1044, 51, 49, redk);
+        },
+      ],
+    };
+  })();
+
+  // Quartz: a small desk with its 12.1 in screen on the raised back half,
+  // three wheels, ten playbacks and the keypad in front. Photo 1200 x 1440,
+  // the screen half ending at y 815.
+  specs['lx-avo-quartz'] = (() => {
+    const { A, B, k, keys, grid, fader, wheel } = paleKit(0.292, 0.288);
+    const { white, grey, dark, blue: bluek, red: redk } = AK;
+    const Y = (v) => v - 815;
+    return {
+      W: 425, D: 466, H: 194, skin: { body: '#1b1c20', surface: '#dee0e3', cheek: '#666a70' },
+      cheek: { t: 38, lift: 14, col: '#666a70', metal: 0.55, rough: 0.4 },
+      rest: { d: 34, h: 42, col: '#5d6066', full: true, gloss: true },
+      deck: [[34, 38], [212, 70], [430, 164]], rear: [[462, 158], [466, 70], [424, 0]], rearH: 90,
+      layouts: [
+        (P) => {
+          P.surface('#dee0e3');
+          [122, 310, 500].forEach((x) => wheel(P, x, Y(900), 22));
+          keys(P, [186, 376, 568], Y(958), 44, 36, bluek);
+          [655, 704, 753, 802, 851, 900, 949, 998, 1047, 1096].forEach((x) => { k(P, x, Y(896), 40, 34, grey); k(P, x, Y(932), 40, 34, grey); });
+          grid(P, 62, Y(1018), 2, 2, 50, 38, 45, 35, dark);
+          grid(P, 184, Y(1018), 7, 2, 57, 38, 52, 35, white); k(P, 526, Y(1056), 52, 35, dark);
+          grid(P, 612, Y(1018), 6, 2, 57.5, 38, 52, 35, white); k(P, 612, Y(1018), 52, 35, dark);
+          grid(P, 984, Y(1018), 2, 2, 50, 38, 45, 35, dark);
+          [80, 136, 192, 248, 304, 360, 416, 472, 528, 581].forEach((x) => {
+            k(P, x - 23, Y(1113), 46, 40, bluek); k(P, x - 23, Y(1155), 46, 38, grey);
+            fader(P, x, Y(1222), 135);
+          });
+          grid(P, 642, Y(1122), 2, 2, 57, 38, 52, 35, white);
+          grid(P, 642, Y(1214), 2, 2, 57, 39, 52, 36, white);
+          grid(P, 642, Y(1294), 2, 1, 57, 0, 52, 34, dark);
+          k(P, 668, Y(1332), 60, 36, redk);
+          grid(P, 844, Y(1140), 4, 1, 58, 0, 54, 35, dark);
+          grid(P, 844, Y(1178), 4, 4, 58, 38, 54, 36, white);
+          grid(P, 844, Y(1332), 4, 1, 58, 0, 54, 34, dark);
+          k(P, 1112, Y(1308), 60, 42, redk);
+        },
+        (P) => {
+          P.surface('#dee0e3');
+          P.text(A(45), B(56), 'Quartz', 10, '#4b4e55', 'left', 700);
+          screen(P, A(76), B(108), A(812), B(680), 'lx-pools', 31, { bezel: 9 });
+          grid(P, 931, 94, 1, 7, 0, 76, 44, 70, grey);
+          // the sockets beside the screen: a lamp XLR, buttons, MIDI and USB
+          P.dot(A(1082), B(80), A(42), '#9a9ea5'); P.dot(A(1082), B(80), A(30), '#141416');
+          [[1070, 70], [1096, 76], [1078, 94]].forEach(([x, y]) => P.dot(A(x), B(y), A(5), '#c9ccd2'));
+          P.dot(A(1082), B(186), A(14), '#2b2d32'); P.dot(A(1139), B(186), A(14), '#2b2d32');
+          P.dot(A(1082), B(262), A(27), '#9a9ea5'); P.dot(A(1082), B(262), A(20), '#141416');
+          P.rect(A(1114), B(336), A(28), B(60), '#0b0c0e', 1);
+          P.rect(A(1118), B(346), A(8), B(40), '#2e6fd0', 0.5);
+        },
+      ],
+    };
+  })();
+
   /* ------------------------------------------------------------- Hog */
 
-  const HOG = { body: '#15171b', surface: '#1a1d22', cheek: '#1f3f91', key: '#14151a' };
+  const HOG = { body: '#15171b', surface: '#1a1d22', cheek: '#15161a', key: '#14151a' };
   const blue = { c: '#14151a', mark: '#6d8cff' };
   const RGB = ['#ff3b30', '#ff3b30', '#bf5af2', '#4c7dff', '#4c7dff', '#32d74b', '#ff9f0a', '#ffd60a', '#30d5c8', '#ff2d95'];
   const wheelHog = (P, x, y, r) => {
@@ -588,7 +793,7 @@
     if (lcd)
       for (let j = 0; j < 3; j++)
         for (let i = 0; i < 2; i++) {
-          screen(P, lcd + i * 40, 102 + j * 60, 32, 28, 'lx-keys', 1 + j * 2 + i, { bezel: 2, raise: 4 });
+          screen(P, lcd + i * 40, 102 + j * 60, 32, 28, 'lx-fkeys', 1 + j * 2 + i, { bezel: 2, raise: 4 });
           pad(P, lcd + i * 40, 136 + j * 60, 2, 1, 16, 18, blue);
         }
   }
@@ -629,6 +834,25 @@
       },
     ],
     pods: [{ x: 0, d: 500, h: 178, tilt: 80, w: 560, ht: 336, t: 34, bezel: 16, col: '#111216', post: 140, screen: { page: 'lx-wing', style: 'lx', seed: 'sheet' } }],
+    // the carrying handles either side of the screen
+    blocks: [[8, 112, 8], [672, 776, 750]].flatMap(([a, b, post]) => [
+      { pts: [[a, 504], [b, 504], [b, 534], [a, 534]], y0: 252, y1: 282, col: '#101115', bevel: 9 },
+      { pts: [[post, 504], [post + 26, 504], [post + 26, 534], [post, 534]], y0: 130, y1: 262, col: '#101115', bevel: 9 },
+    ]),
+  });
+  // Stage Hog: two dashboards on a raised back, with a mount at each rear corner
+  hog('lx-hog-stage', {
+    W: 737, D: 579, H: 202,
+    deck: [[74, 56], [378, 108], [556, 184]], rear: [[579, 176], [579, 0]], rearH: 120,
+    layouts: [
+      hogSurface,
+      (P) => {
+        P.surface(HOG.surface);
+        screen(P, P.w / 2 - 322, 24, 312, P.l - 52, 'lx-pools', 4, { bezel: 9 });
+        screen(P, P.w / 2 + 10, 24, 312, P.l - 52, 'lx-list', 5, { bezel: 9 });
+      },
+    ],
+    blocks: [[22, 62], [675, 715]].map(([a, b]) => ({ pts: [[a, 542], [b, 542], [b, 576], [a, 576]], y0: 170, y1: 202, col: '#1b1c21', bevel: 8 })),
   });
   // the Hog 4 family, older but still in most rental stock
   const HOG4 = { body: '#24272d', surface: '#2a2d33', cheek: '#16181c' };
@@ -644,6 +868,8 @@
     }
     if (o.ball) trackball(P, o.ball, 236, 22, '#c9ccd2');
   }
+  // the silver stripe along the bottom of each end
+  const stripes = (W, D) => [[-1.5, 3], [W - 3, W + 1.5]].map(([a, b]) => ({ pts: [[a, 60], [b, 60], [b, D - 40], [a, D - 40]], y0: 7, y1: 40, col: '#c3c7cd', metal: 0.55, rough: 0.35, bevel: 3 }));
   function hog4(id, o) {
     specs[id] = {
       W: o.W, D: o.D, H: o.H, skin: HOG4,
@@ -652,40 +878,117 @@
       deck: o.deck, rear: o.rear, rearH: o.rearH, rearD: o.rearD,
       layouts: [(P) => hog4Surface(P, o), (P) => P.surface('#1d1f24')],
       pods: o.pods,
+      blocks: stripes(o.W, o.D),
     };
   }
   const lidPod = (W, d, h, ht, list) => [{ x: 0, d, h, tilt: 72, w: W, ht, t: 30, bezel: 14, col: '#15171b', screen: { page: 'lx-wing', style: 'lx', seed: list } }];
   hog4('lx-hog4', { W: 1029, D: 724, H: 417, lcd: true, mid: 630, ball: 842, x: 40, deck: [[96, 66], [420, 130], [520, 150]], rear: [[724, 120], [724, 0]], pods: lidPod(940, 516, 152, 272, 'sheet,pools') });
-  hog4('lx-hog-fullboar', { W: 902, D: 610, H: 410, lcd: true, ball: 660, x: 14, deck: [[96, 66], [420, 130], [470, 144]], rear: [[610, 118], [610, 0]], pods: lidPod(852, 466, 146, 270, 'sheet,pools') });
-  hog4('lx-hog-road', { W: 678, D: 701, H: 430, x: 8, t: 16, deck: [[96, 66], [430, 140], [520, 162]], rear: [[701, 130], [701, 0]], pods: lidPod(560, 522, 164, 300, 'list') });
-  // HedgeHog 4X: ten manual faders and four wheels under a 12 in screen
-  specs['lx-hog-hedge'] = {
-    W: 527, D: 555, H: 290, skin: HOG4,
-    rest: { d: 62, h: 40, col: '#1b1c21' },
-    cheek: { t: 18, lift: 8, col: HOG4.cheek, metal: 0.5 },
-    deck: [[62, 44], [392, 92], [430, 100]], rear: [[555, 92], [555, 0]], rearH: 80,
+  // Full Boar 4, Road Hog 4 and HedgeHog 4X have their screens built into a
+  // sloped back half (the HedgeHog's nearly flat). Shapes from the maker's
+  // side drawings.
+  function hogSloped(id, o) {
+    specs[id] = {
+      W: o.W, D: o.D, H: o.H, skin: HOG4,
+      rest: { d: o.rest, h: o.restH, col: '#1b1c21' },
+      cheek: { t: o.t, lift: o.lift || 10, col: HOG4.cheek, metal: 0.5, rough: 0.4 },
+      deck: o.deck, rear: o.rear, rearH: o.rearH,
+      layouts: o.layouts.map((draw) => (P) => { P.surface(HOG4.surface); draw(P); }),
+      blocks: stripes(o.W, o.D),
+    };
+  }
+  const bigWheels = (P, x, y, n, pitch, r) => { for (let i = 0; i < n; i++) wheelHog(P, x + i * pitch, y, r); };
+  const keypad = (P, x, y, cw, ch) => pad(P, x, y, 4, 5, cw, ch, { ...blue, mark: null, labels: numbers.concat(['<', '>', 'Th', 'En']) });
+  hogSloped('lx-hog-fullboar', {
+    W: 902, D: 610, H: 244, t: 26, rest: 44, restH: 50,
+    deck: [[44, 52], [306, 104], [452, 228]], rear: [[484, 226], [568, 116], [610, 66], [610, 0]], rearH: 60,
     layouts: [
       (P) => {
-        P.surface(HOG4.surface);
-        pad(P, 10, 24, 1, 6, 18, 34, blue);
-        for (let g = 0; g < 2; g++) {
-          const gx = 34 + g * 96;
-          pad(P, gx, 112, 5, 3, 18, 20, blue);
-          faders(P, gx, 180, 5, 18, 96, { cap: '#1d1f25' });
-          pad(P, gx, 284, 5, 1, 18, 28, blue);
-        }
-        for (let i = 0; i < 4; i++) wheelHog(P, 56 + i * 44, 44, 17);
-        pad(P, 236, 22, 6, 3, 20, 22, blue);
-        pad(P, 236, 100, 4, 3, 20, 22, blue);
-        pad(P, 322, 100, 4, 3, 20, 22, blue);
-        pad(P, 236, 180, 3, 4, 21, 30, blue);
-        pad(P, 308, 180, 4, 4, 22, 30, { ...blue, mark: null, labels: numbers });
-        pad(P, 408, 100, 2, 7, 21, 30, blue);
+        // grand master and blackout, then the ten motorised playbacks
+        faders(P, 18, 84, 1, 30, 100, { cap: '#1d1f25', pos: () => 0.04 });
+        pad(P, 18, 200, 1, 2, 30, 26, blue);
+        pad(P, 16, 26, 2, 2, 22, 22, blue);
+        pad(P, 66, 30, 10, 3, 23, 22, { ...blue, kh: 0.66 });
+        faders(P, 66, 100, 10, 23, 98, { rgb: (i) => RGB[i], cap: '#1d1f25' });
+        pad(P, 66, 208, 10, 2, 23, 24, blue);
+        pad(P, 304, 30, 1, 8, 22, 26, blue);
+        // five encoders over the command keys and the keypad
+        bigWheels(P, 352, 40, 5, 48, 19);
+        pad(P, 334, 78, 3, 3, 22, 22, blue);
+        pad(P, 408, 78, 4, 3, 22, 22, blue);
+        pad(P, 334, 156, 3, 4, 22, 24, blue);
+        keypad(P, 408, 156, 22, 22);
+        pad(P, 506, 78, 2, 7, 22, 26, blue);
+        // the trackball with its keys, and the function keys with displays
+        pad(P, 566, 80, 4, 2, 24, 26, blue);
+        trackball(P, 614, 178, 26, '#c9ccd2');
+        pad(P, 556, 222, 5, 1, 24, 28, blue);
+        for (let j = 0; j < 3; j++)
+          for (let i = 0; i < 3; i++) {
+            screen(P, P.w - 148 + i * 46, 60 + j * 62, 36, 26, 'lx-fkeys', 1 + j * 3 + i, { bezel: 2, raise: 4 });
+            pad(P, P.w - 148 + i * 46, 92 + j * 62, 2, 1, 18, 18, blue);
+          }
       },
-      (P) => P.surface('#1d1f24'),
+      (P) => {
+        const w = 352, y = (P.l - 204) / 2 + 2;
+        screen(P, P.w / 2 - w - 14, y, w, 198, 'lx-sheet', 6, { bezel: 9 });
+        screen(P, P.w / 2 + 14, y, w, 198, 'lx-pools', 7, { bezel: 9 });
+      },
     ],
-    pods: lidPod(330, 428, 102, 200, 'list'),
-  };
+  });
+  hogSloped('lx-hog-road', {
+    W: 678, D: 701, H: 206, t: 20, rest: 40, restH: 40,
+    deck: [[40, 42], [252, 90], [548, 190]], rear: [[576, 188], [662, 104], [701, 66], [701, 0]], rearH: 62,
+    layouts: [
+      (P) => {
+        pad(P, 8, 22, 1, 6, 24, 28, blue);
+        pad(P, 40, 18, 10, 2, 24, 21, { ...blue, kh: 0.66 });
+        faders(P, 40, 64, 10, 24, 82, { rgb: (i) => RGB[i], cap: '#1d1f25' });
+        pad(P, 40, 154, 10, 2, 24, 24, blue);
+        bigWheels(P, 318, 34, 4, 56, 21);
+        pad(P, 292, 70, 3, 3, 21, 21, blue);
+        pad(P, 362, 70, 4, 3, 21, 21, blue);
+        pad(P, 292, 138, 3, 3, 21, 24, blue);
+        keypad(P, 362, 126, 21, 17);
+        pad(P, 456, 70, 4, 5, 24, 22, blue);
+        pad(P, P.w - 36, 20, 1, 7, 24, 28, blue);
+      },
+      (P) => {
+        const w = 480, y = (P.l - 276) / 2;
+        screen(P, (P.w - w) / 2 + 14, y + 4, w, 270, 'lx-pools', 8, { bezel: 9 });
+        pad(P, 22, P.l - 120, 1, 3, 30, 30, blue);
+        P.rect(24, 40, 22, 44, '#0b0c0e', 2);
+        P.dot(35, 52, 5, '#2e6fd0');
+      },
+    ],
+  });
+  // HedgeHog 4X: ten manual playbacks in two rows of five, four encoders and a
+  // 12 in screen set into the surface
+  hogSloped('lx-hog-hedge', {
+    W: 527, D: 555, H: 101, t: 20, rest: 40, restH: 36, lift: 6,
+    deck: [[40, 36], [292, 78], [478, 96]], rear: [[510, 92], [555, 56], [555, 0]], rearH: 44,
+    layouts: [
+      (P) => {
+        pad(P, 8, 24, 1, 6, 20, 30, blue);
+        pad(P, 40, 66, 5, 3, 22, 18, { ...blue, kh: 0.66 });
+        faders(P, 40, 124, 5, 22, 80, { cap: '#1d1f25' });
+        pad(P, 40, 214, 5, 1, 22, 26, blue);
+        bigWheels(P, 200, 36, 4, 54, 20);
+        pad(P, 164, 74, 3, 3, 21, 21, blue);
+        pad(P, 236, 74, 4, 3, 21, 21, blue);
+        pad(P, 164, 146, 3, 4, 21, 24, blue);
+        keypad(P, 236, 144, 21, 20);
+        pad(P, 330, 74, 4, 6, 22, 24, blue);
+        pad(P, P.w - 58, 24, 2, 7, 23, 26, blue);
+      },
+      (P) => {
+        pad(P, 40, 14, 5, 2, 22, 18, { ...blue, kh: 0.66 });
+        faders(P, 40, 58, 5, 22, 78, { cap: '#1d1f25' });
+        pad(P, 40, 150, 5, 1, 22, 24, blue);
+        screen(P, 176, 14, 262, 164, 'lx-pools', 9, { bezel: 8 });
+        pad(P, P.w - 36, 30, 1, 4, 24, 26, blue);
+      },
+    ],
+  });
 
   /* ------------------------------------------------------------ MagicQ */
 
