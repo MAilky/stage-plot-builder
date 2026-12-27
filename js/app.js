@@ -403,6 +403,7 @@
     const key = (it.h || def.h) + '|' + JSON.stringify(mo);
     if (!mouthCache.has(key)) {
       const g = SP.models.make(def, it, '3d');
+      if (!g) return null;
       if (mouthCache.size > 200) mouthCache.clear();
       mouthCache.set(key, (g && g.userData.mouth) || null);
     }
@@ -601,8 +602,24 @@
       [s.showLabels, s.showChannels] = keep;
     }
   }
+  // opts.part draws half of it: 'under' is the stage and its surroundings,
+  // 'over' the items and what sits on them (see templateScene)
   function sceneMarkup_(opts, hide) {
-    micFit = findMicFits();
+    if (opts.part !== 'under') micFit = findMicFits();
+    let out = opts.part === 'over' ? '' : stageMarkup(opts, hide);
+    if (opts.part === 'under') return out;
+    const hair = opts.hair;
+    const shown = (it) => !(hide.staging && isStaging(it)) && !(hide.people && isPerson(it));
+    state.items.filter(shown).forEach((it) => {
+      out += opts.interactive
+        ? `<g class="item${it.lock ? ' locked' : ''}" data-id="${it.id}">${itemMarkup(it)}</g>`
+        : itemMarkup(it);
+    });
+    if (!hide.cables) out += cableMarkup(hair, opts.interactive);
+    state.items.filter(shown).forEach((it) => (out += annotationMarkup(it)));
+    return out;
+  }
+  function stageMarkup(opts, hide) {
     const hair = opts.hair;
     const st = state.stage;
     const s = state.settings;
@@ -638,14 +655,6 @@
       out += dl(x, 0, x, st.d) + dl(x - tk, 0, x + tk, 0) + dl(x - tk, st.d, x + tk, st.d);
       out += `<g transform="translate(${f(x)} ${f(st.d / 2)}) rotate(${left ? -90 : 90})"><rect x="-30" y="-6" width="60" height="12" fill="#fff"/><text x="0" y="0" font-family="Helvetica, Arial, sans-serif" font-size="8" text-anchor="middle" dominant-baseline="central" fill="#333">${esc(fmtLen(st.d))}</text></g>`;
     }
-    const shown = (it) => !(hide.staging && isStaging(it)) && !(hide.people && isPerson(it));
-    state.items.filter(shown).forEach((it) => {
-      out += opts.interactive
-        ? `<g class="item${it.lock ? ' locked' : ''}" data-id="${it.id}">${itemMarkup(it)}</g>`
-        : itemMarkup(it);
-    });
-    if (!hide.cables) out += cableMarkup(hair, opts.interactive);
-    state.items.filter(shown).forEach((it) => (out += annotationMarkup(it)));
     return out;
   }
 
@@ -4937,18 +4946,37 @@
     if (!mics) state.channels = state.channels.filter((c) => !c.mic || c.mic === 'DI');
     sel.clear();
   }
+  // The drawing on a New plot card. Its items take seconds to render from their
+  // 3D models, so that layer ('over') is a ready-made picture made by
+  // tools/build-previews.js; the rest is drawn live, in the chosen units.
+  function templateScene(t, people, mics, part) {
+    const saved = state;
+    buildTemplate(t, people, mics);
+    const b = worldBounds(12);
+    const opts = { hair: (b.x2 - b.x1) / 300, grid: false, interactive: false, idp: 't' + t.id };
+    const out = {
+      box: [b.x1, b.y1, b.x2 - b.x1, b.y2 - b.y1].map(f),
+      under: part === 'over' ? '' : sceneMarkup({ ...opts, part: 'under' }),
+      over: part === 'under' ? '' : sceneMarkup({ ...opts, part: 'over' }),
+    };
+    state = saved;
+    return out;
+  }
   function renderTemplates() {
+    const variant = `${+SP.peoplePref.get()}${+SP.micsPref.get()}`;
     $('tplList').innerHTML = SP.templates
       .map((t) => {
-        const saved = state;
-        buildTemplate(t);
-        const b = worldBounds(12);
-        const mk = sceneMarkup({ hair: (b.x2 - b.x1) / 300, grid: false, interactive: false, idp: 't' + t.id });
-        state = saved;
-        return `<button class="tpl" data-tpl="${t.id}"><svg viewBox="${f(b.x1)} ${f(b.y1)} ${f(b.x2 - b.x1)} ${f(b.y2 - b.y1)}">${mk}</svg><b>${esc(t.name)}</b><span>${esc(t.desc)}</span></button>`;
+        const { box: [x, y, w, h], under } = templateScene(t, undefined, undefined, 'under');
+        const picture = t.id === 'blank' ? '' : `<image data-picture="${t.id}" href="assets/templates/${t.id}-${variant}.webp" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"/>`;
+        return `<button class="tpl" data-tpl="${t.id}"><svg viewBox="${x} ${y} ${w} ${h}">${under}${picture}</svg><b>${esc(t.name)}</b><span>${esc(t.desc)}</span></button>`;
       })
       .join('');
   }
+  // a card whose picture is missing draws its items itself
+  $('tplList').addEventListener('error', (e) => {
+    const id = e.target.getAttribute && e.target.getAttribute('data-picture');
+    if (id) e.target.outerHTML = templateScene(SP.templates.find((t) => t.id === id), undefined, undefined, 'over').over;
+  }, true);
   function previewTemplates() {
     const saved = JSON.stringify(state);
     renderTemplates();
@@ -4959,6 +4987,8 @@
     $('tplMics').checked = SP.micsPref.get();
     previewTemplates();
     $('dlgNew').showModal();
+    // a template is likely next, so fetch the performers' data now
+    if (SP.peoplePref.get()) SP.models.loadPeople().catch(() => {});
   };
   [['tplPeople', SP.peoplePref], ['tplMics', SP.micsPref]].forEach(([id, pref]) =>
     $(id).addEventListener('change', (e) => {
@@ -4969,11 +4999,16 @@
   $('tplList').addEventListener('click', (e) => {
     const b = e.target.closest('[data-tpl]');
     if (!b) return;
-    buildTemplate(SP.templates.find((t) => t.id === b.dataset.tpl));
-    $('plotTitle').value = '';
+    const t = SP.templates.find((t) => t.id === b.dataset.tpl);
     $('dlgNew').close();
-    commit();
-    fitView();
+    if (t.id !== 'blank') toast('Setting the stage…');
+    // let the window close first: drawing the items can take a moment
+    requestAnimationFrame(() => setTimeout(() => {
+      buildTemplate(t);
+      $('plotTitle').value = '';
+      commit();
+      fitView();
+    }));
   });
   document.querySelectorAll('dialog [data-close]').forEach((b) => (b.onclick = () => b.closest('dialog').close()));
 
@@ -5177,12 +5212,13 @@
 
   new ResizeObserver(() => renderCanvas()).observe(wrap);
 
-  // Desk photo textures decode after start-up: redraw the plan and the library pictures once they are in.
+  // Desk photos and body data load when first needed: once they are in, redraw
+  // the plan and any library pictures drawn without them.
   window.addEventListener('sp:models-ready', () => {
     renderCanvas();
-    document.querySelectorAll('img[data-mref][src]').forEach((i) => {
+    document.querySelectorAll('img[data-mref][data-stale], img[data-mref][data-fallback]').forEach((i) => {
       const n = i.cloneNode();
-      n.removeAttribute('src');
+      ['src', 'data-stale', 'data-fallback'].forEach((a) => n.removeAttribute(a));
       i.replaceWith(n);
     });
   });
@@ -5270,6 +5306,7 @@
     },
     get state() { return state; },
     sceneMarkup,
+    templateScene,
     itemArt,
     fitMics: () => (micFit = findMicFits()),
     eff,

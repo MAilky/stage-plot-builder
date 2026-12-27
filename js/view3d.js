@@ -581,7 +581,7 @@
       const h = Math.max(it.h || 0, 0.5);
       let top = base + h;
 
-      const model = def.model && SP.models && SP.models.has(def.model) ? SP.models.make(def, app.eff(it), '3d') : null;
+      const model = def.model && SP.models && SP.models.has(def.model) ? SP.models.make(def, app.eff(it), '3d', true) : null;
       if (model) {
         // detailed model of the real product (js/models/)
         inner.add(model);
@@ -744,8 +744,10 @@
   }
 
   window.addEventListener('sp:models-ready', () => render());
+  window.addEventListener('sp:people-ready', () => SP.view3d.changed());
 
-  function saveImage() {
+  async function saveImage() {
+    await SP.models.idle();
     if (dirty) build();
     placeCamera();
     renderer.render(scene, camera);

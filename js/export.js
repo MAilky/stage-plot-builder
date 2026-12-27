@@ -303,6 +303,9 @@
 
   ['exFormat', 'exPaper', 'exOrient', 'exLists', 'exDpi', 'exGrid'].forEach((id) => $(id).addEventListener('change', preview));
 
+  // the PDF libraries are big, so they load when an export first needs them
+  SP.loadPdf = () => SP.models.loadScript('vendor/jspdf.umd.min.js').then(() => SP.models.loadScript('vendor/svg2pdf.umd.min.js'));
+
   $('btnExport').onclick = () => {
     let saved = null;
     try {
@@ -318,6 +321,9 @@
     if (!$('exPaper').value) $('exPaper').value = 'A3';
     preview();
     $('dlgExport').showModal();
+    SP.loadPdf().catch(() => {});
+    // pictures still on their way: draw the preview again once they're in
+    if (!SP.models.photosReady()) SP.models.idle().then(() => $('dlgExport').open && preview());
   };
 
   $('exGo').onclick = async () => {
@@ -334,6 +340,7 @@
     btn.textContent = 'Working…';
     try {
       const name = o.layout === 'plot' ? `${app.fileBase()} - plot only${o.paper === 'fit' ? '' : ' ' + o.paper}` : `${app.fileBase()} - ${o.paper}`;
+      await SP.models.idle();
       if (o.format === 'pdf') await exportPDF(o, name);
       else if (o.format === 'png') await exportPNG(o, name);
       else exportSVG(o, name);
@@ -349,6 +356,7 @@
   };
 
   async function exportPDF(o, name) {
+    await SP.loadPdf();
     const { jsPDF } = window.jspdf;
     const { W, H, pages } = buildPages(o);
     const doc = new jsPDF({ orientation: W > H ? 'landscape' : 'portrait', unit: 'mm', format: [W, H], compress: true });

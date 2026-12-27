@@ -334,6 +334,8 @@
     // the builder window: a new one, or (with an id) the one already on the plot
     function open(opts = {}) {
       if (!SP.orchUI) return;
+      // players are sized from their models, so their data has to be in first
+      if (!SP.peopleData) return void SP.models.loadPeople().then(() => open(opts), () => {});
       const was = opts.oid && (S().orchestras || {})[opts.oid];
       const stage = S().stage;
       SP.orchUI.open({

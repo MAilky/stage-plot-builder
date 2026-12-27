@@ -1170,7 +1170,7 @@
     }
   }
 
-  S.define('person', { build: (g, o, w, h, d) => performer(g, o, w, h, d) });
+  S.define('person', { build: (g, o, w, h, d) => performer(g, o, w, h, d), ready: () => !!(window.SP && window.SP.peopleData), load: S.loadPeople });
 
   const ofLabel = (list, v) => (list.find((x) => x[0] === v) || list[0])[1];
   window.SP.performers = {

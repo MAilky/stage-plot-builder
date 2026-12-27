@@ -2,15 +2,13 @@
  * Mixing desks dressed with photos of the real surfaces.
  *
  * The worksurface pictures are Mike's own photos of each desk, straightened
- * panel by panel (assets/gear/desks, packed into js/models/desk-photos.js).
+ * panel by panel (assets/gear/desks, packed one desk to a file in js/desk-photos).
  * They are laid on a body built to the maker's published size, so the desk
  * shows its real fader banks, screens and colours in the plan and in 3D.
  *
  * Sizes (mm, W x D x H) from the makers' data sheets:
  *   DiGiCo Quantum 338   1595 x 805 x 482
  *   DiGiCo SD7 (Quantum) 1496 x 875 x 503
- *   A&H dLive S5000      1115.4 x 728.5 x 413
- *   A&H dLive C1500       485 x 665 x 325
  * The panel depths and slopes below are measured off the photos.
  */
 (function () {
@@ -26,7 +24,6 @@
   const DESKS = {
     q338: { W: 1595, D: 805, H: 482, cheek: 26, shape: 'q338', body: 0x1c1f25, cheekCol: 0x181a20, cheekMetal: 0.3, tex: 'q338' },
     sd7: { W: 1496, D: 875, H: 503, cheek: 42, shape: 'sd7', body: 0x222327, cheekCol: 0x202125, cheekMetal: 0.25, tex: 'sd7' },
-    s5000: { W: 1115.4, D: 728.5, H: 413, cheek: 26, front: 78, wrist: 110, low: [430, 8], up: [330, 55], backUp: 8, body: 0x1c1c1f, cheekCol: 0x2a2a2d, tex: 's5000' },
     // DiGiCo Quantum range, on the measured side shapes. Sizes from DiGiCo's
     // data sheets. (The SD range and the Quantum 225DS are drawn: console-digico.js.)
     q852: { W: 1767, D: 1075, H: 607, cheek: 30, shape: 'q852', body: 0x1c1f25, cheekCol: 0x181a20, tex: 'q852', led: '#3dff6a' },
@@ -39,18 +36,15 @@
     sd12: { W: 1124, D: 795, H: 389, cheek: 24, shape: 'q338', body: 0x1c1e22, cheekCol: 0x2a2d32, cheekMetal: 0.45, hoodCol: 0x8e9298, tex: 'sd12' },
     q5: { W: 1465, D: 838, H: 458, cheek: 34, shape: 'sd5', body: 0x16171a, cheekCol: 0x2b2e33, cheekMetal: 0.5, hoodCol: 0x8e9298, tex: 'q5' },
     s31: { W: 1023, D: 586, H: 295, cheek: 24, shape: 'srail', body: 0x17181c, cheekCol: 0x1d1f23, cheekMetal: 0.4, hoodCol: 0xa9adb3, tex: 's31' },
-    c1500: { W: 485, D: 665, H: 325, cheek: 20, front: 62, wrist: 120, low: [330, 10], up: [250, 55], backUp: 6, body: 0x1c1c1f, cheekCol: 0x2a2a2d, tex: 'c1500' },
   };
 
-  // Start decoding every picture now, so they are ready by the first draw.
-  Object.keys((window.SP && window.SP.deskPhotos) || {}).forEach((k) => photoTex(k));
-
-  const photoMat = (key) =>
-    M('deskphoto|' + key, () => {
-      const t = photoTex(key);
-      // unlit: the photo already carries the desk's own light, screens and LEDs
-      return new T.MeshBasicMaterial({ map: t, color: 0xe6e6e6, toneMapped: false });
-    });
+  // Each desk's pictures are in their own file (tools/build-desk-photos.js),
+  // loaded the first time that desk is drawn.
+  const photoMat = (key) => {
+    const t = photoTex(key, `js/desk-photos/${key.split('-')[0]}.js`);
+    // unlit: the photo already carries the desk's own light, screens and LEDs
+    return M('deskphoto|' + key, () => new T.MeshBasicMaterial({ map: t, color: 0xe6e6e6, toneMapped: false }));
+  };
 
   // A picture laid on the slope from (z1,y1) at the front edge up to (z2,y2), top of picture at the back.
   function panel(g, key, width, z1, y1, z2, y2, x = 0) {

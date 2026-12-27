@@ -484,6 +484,8 @@
    * for a new one); onDone gets the complete choice.
    */
   function open(start, opts = {}) {
+    // the figures are built from data that loads the first time it's needed
+    if (!SP.peopleData) return void SP.models.loadPeople().then(() => open(start, opts), () => {});
     if (!dlg) build();
     editing = !!opts.editing;
     done = opts.onDone;

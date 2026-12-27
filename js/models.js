@@ -475,35 +475,105 @@
     return m;
   }
 
-  // A texture from one of the packed desk photos (SP.deskPhotos, data URLs).
-  // Pictures decode in the background; once all are in, cached plan and
-  // library pictures are dropped and 'sp:models-ready' is sent so the app redraws.
+  // Pictures decode, and the big files (desk photos, the body data) load, in the
+  // background; once all are in, the pictures drawn meanwhile are dropped and
+  // 'sp:models-ready' is sent so the app redraws them.
   let photoPending = 0;
-  function photoTex(key) {
+  const stalePlans = new Set(), staleThumbs = new Set();
+  // a picture lacks something if a texture it uses hasn't decoded, a badge font
+  // isn't in, or a logo it paints was still loading
+  let late = 0;
+  function unfinished(g) {
+    let blank = fontPending > 0 || (photoPending > 0 && !!g.userData.late);
+    g.traverse((m) => [].concat(m.material || []).forEach((x) => (blank = blank || (!!x.map && !x.map.image))));
+    return blank;
+  }
+  function settle() {
+    if (--photoPending > 0) return;
+    stalePlans.forEach((k) => planCache.delete(k));
+    staleThumbs.forEach((k) => thumbCache.delete(k));
+    stalePlans.clear();
+    staleThumbs.clear();
+    window.dispatchEvent(new Event('sp:models-ready'));
+  }
+  const scripts = new Map();
+  // adds a script once; works from file:// as well
+  function loadScript(src) {
+    let p = scripts.get(src);
+    if (!p) {
+      p = new Promise((ok, fail) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = () => ok();
+        s.onerror = () => {
+          scripts.delete(src);
+          s.remove();
+          fail(new Error('could not load ' + src));
+        };
+        document.head.appendChild(s);
+      });
+      scripts.set(src, p);
+    }
+    return p;
+  }
+  // a file of model data, fetched the first time something needs it
+  const packs = new Map();
+  function loadPack(src) {
+    let p = packs.get(src);
+    if (!p) {
+      photoPending++;
+      p = loadScript(src);
+      packs.set(src, p);
+      // after whatever the caller does next (a picture to decode) has begun
+      p.then(() => setTimeout(settle), () => {
+        console.warn('could not load', src);
+        photoPending--;
+      });
+    }
+    return p;
+  }
+  // the performers' body data is big, so it loads the first time one is drawn
+  let people = null;
+  function loadPeople() {
+    if (!people) {
+      people = loadPack('js/models/people-data.js');
+      people.then(() => setTimeout(() => window.dispatchEvent(new Event('sp:people-ready'))), () => {});
+    }
+    return people;
+  }
+
+  // A texture from one of the packed desk photos (SP.deskPhotos, data URLs);
+  // `pack` is the script that holds it, if it isn't in yet.
+  function photoTex(key, pack) {
     let t = texCache.get('photo|' + key);
     if (t) return t;
-    const src = SP.deskPhotos && SP.deskPhotos[key];
     t = new T.Texture();
     if ('colorSpace' in t) t.colorSpace = T.SRGBColorSpace;
     t.anisotropy = 8;
     texCache.set('photo|' + key, t);
-    if (!src) return t;
-    const img = new Image();
-    photoPending++;
-    img.onload = () => {
-      t.image = img;
-      t.needsUpdate = true;
-      if (--photoPending === 0) {
-        planCache.clear();
-        thumbCache.clear();
-        window.dispatchEvent(new Event('sp:models-ready'));
-      }
+    const decode = () => {
+      const src = SP.deskPhotos && SP.deskPhotos[key];
+      if (!src) return;
+      const img = new Image();
+      photoPending++;
+      img.onload = () => {
+        t.image = img;
+        t.needsUpdate = true;
+        settle();
+      };
+      img.onerror = () => photoPending--;
+      img.src = src;
     };
-    img.onerror = () => photoPending--;
-    img.src = src;
+    if (pack && !(SP.deskPhotos && SP.deskPhotos[key])) loadPack(pack).then(decode, () => {});
+    else decode();
     return t;
   }
   const photosReady = () => photoPending === 0 && fontPending === 0;
+  // resolves once everything asked for so far is in (before an export, say)
+  const idle = () => new Promise((ok) => {
+    const look = () => (photosReady() ? ok() : setTimeout(look, 50));
+    look();
+  });
   // a picture a model paints into its own canvas (a rug's logo). Returns it if it is
   // decoded; if not, returns null and calls redraw when it is, like a desk photo.
   const painted = new Map();
@@ -516,14 +586,9 @@
     }
     if (im.complete && im.naturalWidth) return im;
     photoPending++;
-    const done = () => {
-      if (--photoPending > 0) return;
-      planCache.clear();
-      thumbCache.clear();
-      window.dispatchEvent(new Event('sp:models-ready'));
-    };
-    im.addEventListener('load', () => { redraw(im); done(); }, { once: true });
-    im.addEventListener('error', done, { once: true });
+    late++;
+    im.addEventListener('load', () => { redraw(im); settle(); }, { once: true });
+    im.addEventListener('error', settle, { once: true });
     return null;
   }
 
@@ -537,11 +602,132 @@
     REG[name] = def;
   }
 
+  // A copy of a model with the pieces that share a material joined into one
+  // mesh, so the 3D view draws far fewer of them and looks the same. See-through,
+  // instanced, skinned and line pieces stay as they are.
+  const joinedCache = new WeakMap();
+  function joined(proto) {
+    let out = joinedCache.get(proto);
+    if (out) return out;
+    out = new T.Group();
+    out.userData = proto.userData;
+    proto.updateMatrixWorld(true);
+    const toProto = proto.matrixWorld.clone().invert();
+    const buckets = new Map();
+    proto.traverseVisible((m) => {
+      if (!m.isMesh && !m.isLine && !m.isPoints && !m.isSprite) return;
+      const mats = [].concat(m.material).filter(Boolean), geo = m.geometry;
+      const at = toProto.clone().multiply(m.matrixWorld);
+      const keep = !m.isMesh || m.isInstancedMesh || m.isSkinnedMesh || Object.keys(geo.morphAttributes).length || geo.attributes.tangent || mats.some((x) => x.transparent);
+      if (keep) {
+        const copy = m.clone(false);
+        copy.matrixAutoUpdate = false;
+        copy.matrix.copy(at);
+        out.add(copy);
+        return;
+      }
+      const total = geo.index ? geo.index.count : geo.attributes.position.count;
+      const parts = Array.isArray(m.material) ? geo.groups.map((g) => [m.material[g.materialIndex], g.start, Math.min(g.count, total - g.start)]) : [[m.material, 0, total]];
+      const sig = Object.keys(geo.attributes).sort().map((n) => `${n}:${geo.attributes[n].itemSize}:${+geo.attributes[n].normalized}:${geo.attributes[n].array.constructor.name}`).join();
+      const range = geo.drawRange;
+      parts.forEach(([mat, start, count]) => {
+        const from = Math.max(start, range.start), to = Math.min(start + count, range.start + range.count, total);
+        if (!mat || !mat.visible || to - from < 3) return;
+        const noShadow = !!geo.userData.noShadow;
+        const key = mat.uuid + '|' + +noShadow + '|' + m.renderOrder + '|' + sig;
+        if (!buckets.has(key)) buckets.set(key, { mat, noShadow, order: m.renderOrder, pieces: [] });
+        buckets.get(key).pieces.push({ geo, at, from, to });
+      });
+    });
+    buckets.forEach((b) => {
+      const mesh = new T.Mesh(joinGeometry(b.pieces), b.mat);
+      mesh.geometry.userData.noShadow = b.noShadow;
+      mesh.renderOrder = b.order;
+      mesh.userData.shared = true;
+      mesh.castShadow = !b.noShadow;
+      mesh.receiveShadow = true;
+      out.add(mesh);
+    });
+    joinedCache.set(proto, out);
+    return out;
+  }
+  // one indexed geometry out of parts of several, each moved by its matrix
+  // (plain loops: a big plot has over a million vertices to move)
+  function joinGeometry(pieces) {
+    const index = new Uint32Array(pieces.reduce((n, p) => n + (p.to - p.from), 0));
+    let verts = 0, ni = 0;
+    const parts = pieces.map(({ geo, at, from, to }) => {
+      const src = geo.index && geo.index.array, count = geo.attributes.position.count;
+      const map = new Int32Array(count).fill(-1), list = new Int32Array(Math.min(count, to - from));
+      const base = verts, first = ni;
+      let n = 0;
+      for (let i = from; i < to; i++) {
+        const k = src ? src[i] : i;
+        if (map[k] < 0) {
+          map[k] = base + n;
+          list[n++] = k;
+        }
+        index[ni++] = map[k];
+      }
+      // a mirrored part turns its triangles inside out; turn them back
+      if (at.determinant() < 0) for (let i = first; i + 2 < ni; i += 3) [index[i + 1], index[i + 2]] = [index[i + 2], index[i + 1]];
+      verts += n;
+      return { geo, at, list, n, base };
+    });
+    const g = new T.BufferGeometry();
+    Object.keys(pieces[0].geo.attributes).forEach((name) => {
+      const a0 = pieces[0].geo.attributes[name], size = a0.itemSize;
+      const turned = name === 'position' || name === 'normal';
+      const out = new (turned ? Float32Array : a0.array.constructor)(verts * size);
+      parts.forEach(({ geo, at, list, n, base }) => {
+        const a = geo.attributes[name];
+        const plain = !a.isInterleavedBufferAttribute && (!turned || a.array instanceof Float32Array);
+        const src = plain ? a.array : null;
+        let o = base * size;
+        if (name === 'position') {
+          const e = at.elements;
+          for (let i = 0; i < n; i++, o += 3) {
+            const k = list[i];
+            const x = plain ? src[k * 3] : a.getX(k), y = plain ? src[k * 3 + 1] : a.getY(k), z = plain ? src[k * 3 + 2] : a.getZ(k);
+            out[o] = e[0] * x + e[4] * y + e[8] * z + e[12];
+            out[o + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+            out[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+          }
+        } else if (name === 'normal') {
+          const e = new T.Matrix3().getNormalMatrix(at).elements;
+          for (let i = 0; i < n; i++, o += 3) {
+            const k = list[i];
+            const x = plain ? src[k * 3] : a.getX(k), y = plain ? src[k * 3 + 1] : a.getY(k), z = plain ? src[k * 3 + 2] : a.getZ(k);
+            const u = e[0] * x + e[3] * y + e[6] * z, v = e[1] * x + e[4] * y + e[7] * z, w = e[2] * x + e[5] * y + e[8] * z;
+            const l = Math.sqrt(u * u + v * v + w * w) || 1;
+            out[o] = u / l;
+            out[o + 1] = v / l;
+            out[o + 2] = w / l;
+          }
+        } else if (plain) {
+          for (let i = 0; i < n; i++) for (let c = 0, k = list[i] * size; c < size; c++) out[o++] = src[k + c];
+        } else {
+          const { array, stride } = a.data;
+          for (let i = 0; i < n; i++) for (let c = 0, k = list[i] * stride + a.offset; c < size; c++) out[o++] = array[k + c];
+        }
+      });
+      g.setAttribute(name, new T.BufferAttribute(out, size, a0.normalized));
+    });
+    g.setIndex(new T.BufferAttribute(verts > 65535 ? index : new Uint16Array(index), 1));
+    return g;
+  }
+
   const protoCache = new Map();
-  // Build (or reuse) the model for a placed item. Returns a new Group the caller may move.
-  function make(def, it, pose = '3d') {
+  // Build (or reuse) the model for a placed item. Returns a new Group the caller
+  // may move; `join` asks for the copy with its pieces joined (see above).
+  function make(def, it, pose = '3d', join = false) {
     const mdl = REG[def.model];
     if (!mdl) return null;
+    // a model whose data isn't in yet asks for it, and is drawn once it arrives
+    if (mdl.ready && !mdl.ready()) {
+      mdl.load().catch(() => {});
+      return null;
+    }
     const o = { ...(def.mo || {}), ...(it.mo || {}) };
     // a crowd of players (an orchestra, a choir) is drawn with lighter hair
     if (def.model === 'person' && window.SP.app && SP.app.crowd) {
@@ -554,7 +740,9 @@
     let p = protoCache.get(key);
     if (!p) {
       p = new T.Group();
+      const before = late;
       mdl.build(p, o, w, h, d, pose);
+      if (late !== before) p.userData.late = true;
       p.traverse((m) => {
         if (m.isMesh) {
           m.userData.shared = true;
@@ -563,9 +751,14 @@
         }
       });
       protoCache.set(key, p);
-      if (protoCache.size > 300) protoCache.delete(protoCache.keys().next().value);
+      if (protoCache.size > 300) {
+        const [oldKey, old] = protoCache.entries().next().value;
+        protoCache.delete(oldKey);
+        const j = joinedCache.get(old);
+        if (j) j.traverse((m) => m.userData.shared && m.isMesh && m.geometry.dispose());
+      }
     }
-    return p.clone();
+    return (join ? joined(p) : p).clone();
   }
 
   // How big a model really comes out, and where its own spot is (a player's
@@ -695,11 +888,12 @@
     const o = { ...(def.mo || {}), ...(it.mo || {}) };
     const key = def.model + '|' + maxPx + '|' + [it.w, it.h || def.h, it.d].map((v) => (+v).toFixed(1)).join(',') + '|' + JSON.stringify(o);
     if (planCache.has(key)) return planCache.get(key);
-    let url = null;
+    let url = null, lacking = false;
     try {
       const { renderer, scene, cam, sun, catcher } = planRenderer();
       scene.environment = environment(renderer, 'plan');
       const g = make(def, it, 'plan');
+      if (!g) return null;
       satinForPlan(g);
       // a model that is allowed to reach past its footprint (a boom stand, or external
       // screens beside a mixing desk) is framed whole
@@ -749,6 +943,7 @@
       catcher.visible = true;
       renderer.render(scene, cam);
       scene.remove(g);
+      lacking = unfinished(g);
       // outline: a dark copy grown by a pixel or two, under the picture
       const c = document.createElement('canvas');
       c.width = pw;
@@ -767,6 +962,7 @@
     }
     if (!okUrl(url)) return null;
     planCache.set(key, url);
+    if (lacking) stalePlans.add(key);
     if (planCache.size > 400) {
       const oldest = planCache.keys().next().value;
       planFrames.delete(planCache.get(oldest));
@@ -784,7 +980,7 @@
     if (!REG[def.model]) return null;
     const key = def.id + '|' + px;
     if (thumbCache.has(key)) return thumbCache.get(key);
-    let url = null;
+    let url = null, lacking = false;
     try {
       const { renderer, scene } = planRenderer();
       scene.environment = environment(renderer);
@@ -796,6 +992,7 @@
       const desk = def.model === 'console' || def.model === 'deskphoto';
       const it = desk ? { ...def, h: Math.max(1, def.h - ((def.mo && def.mo.table) || 0)), mo: { ...def.mo, table: 0, mount: 'none' } } : def;
       const g = make(def, lod ? { ...it, mo: { ...it.mo, lod: 'thumb' } } : it, '3d');
+      if (!g) return null;
       scene.add(g);
       const box = new T.Box3().setFromObject(g);
       const sph = box.getBoundingSphere(new T.Sphere());
@@ -839,6 +1036,7 @@
       renderer.setClearColor(0x000000, 0);
       renderer.render(scene, cam);
       scene.remove(g);
+      lacking = unfinished(g);
       // the tile is drawn, so its textures can leave the graphics card
       if (lod) g.traverse((m) => m.material && m.material.map && m.material.map.dispose());
       sun.target.position.set(0, 0, 0);
@@ -857,6 +1055,7 @@
     }
     if (!okUrl(url)) return null;
     thumbCache.set(key, url);
+    if (lacking) staleThumbs.add(key);
     return url;
   }
 
@@ -935,6 +1134,44 @@
     }
   }, true);
 
+  // Library pictures are kept on the device between visits (IndexedDB) until the
+  // drawing code changes (js/art-version.js). Without it they're simply drawn.
+  const kept = (() => {
+    let db;
+    const open = () => db || (db = new Promise((ok) => {
+      try {
+        const req = indexedDB.open('spb-pictures', 1);
+        req.onupgradeneeded = () => req.result.createObjectStore('thumbs');
+        req.onerror = req.onblocked = () => ok(null);
+        req.onsuccess = () => {
+          try {
+            const s = req.result.transaction('thumbs', 'readwrite').objectStore('thumbs');
+            s.get('version').onsuccess = (e) => {
+              if (e.target.result !== SP.artVersion) {
+                s.clear();
+                s.put(SP.artVersion, 'version');
+              }
+              ok(req.result);
+            };
+          } catch (e) {
+            ok(null);
+          }
+        };
+      } catch (e) {
+        ok(null);
+      }
+    }));
+    const key = (def) => [def.id, def.w, def.d, def.h, JSON.stringify(def.mo || {})].join('|');
+    return {
+      get: (def) => open().then((d) => d && new Promise((ok) => {
+        const r = d.transaction('thumbs').objectStore('thumbs').get(key(def));
+        r.onsuccess = () => ok(r.result);
+        r.onerror = () => ok(null);
+      })).catch(() => null),
+      put: (def, url) => open().then((d) => d && d.transaction('thumbs', 'readwrite').objectStore('thumbs').put(url, key(def))).catch(() => {}),
+    };
+  })();
+
   // Library tiles use <img data-mref="item id">; fill them in when they come into view.
   function lazyThumbs() {
     if (!window.IntersectionObserver || !window.MutationObserver) return;
@@ -944,16 +1181,27 @@
         const img = e.target;
         io.unobserve(img);
         const def = SP.libraryById && SP.libraryById[img.dataset.mref];
-        const url = def && thumbImage(def);
-        if (url) img.src = url;
-        else if (def) fallbackThumb(img, def);
+        if (!def) return;
+        const draw = () => {
+          const url = thumbImage(def);
+          if (!url) return fallbackThumb(img, def);
+          img.src = url;
+          // only a finished picture is worth keeping; others are redrawn later
+          if (staleThumbs.has(def.id + '|160')) img.dataset.stale = '1';
+          else kept.put(def, url);
+        };
+        if (thumbCache.has(def.id + '|160')) draw();
+        else kept.get(def).then((url) => (url ? (img.src = url) : draw()));
       });
     });
-    const scan = (root) => root.querySelectorAll && root.querySelectorAll('img[data-mref]:not([src])').forEach((i) => io.observe(i));
+    const scan = (root) => {
+      if (root.matches && root.matches('img[data-mref]:not([src])')) io.observe(root);
+      if (root.querySelectorAll) root.querySelectorAll('img[data-mref]:not([src])').forEach((i) => io.observe(i));
+    };
     new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && scan(n)))).observe(document.documentElement, { childList: true, subtree: true });
     if (document.body) scan(document.body);
   }
   lazyThumbs();
 
-  SP.models = { define, make, measure, planImage, frameOf: (url) => planFrames.get(url), thumbImage, snapshot, environment, photosReady, has: (n) => !!REG[n], util: U, shared, registry: REG };
+  SP.models = { define, make, measure, planImage, frameOf: (url) => planFrames.get(url), thumbImage, snapshot, environment, photosReady, idle, loadScript, loadPeople, has: (n) => !!REG[n], util: U, shared, registry: REG };
 })();

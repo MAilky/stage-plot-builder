@@ -275,6 +275,8 @@
     app.toast('Drawing the racks…');
     await new Promise((res) => setTimeout(res, 60)); // let the toast show first
     try {
+      await SP.loadPdf();
+      await SP.models.idle();
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [PW, PH], compress: true });
       const holder = document.createElement('div');

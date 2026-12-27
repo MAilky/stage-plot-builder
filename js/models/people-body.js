@@ -7,8 +7,9 @@
  */
 (function () {
   const S = window.SP && window.SP.models;
-  const D = window.SP && window.SP.peopleData;
-  if (!S || !D) return;
+  if (!S) return;
+  // the body data (people-data.js) loads the first time a performer is drawn
+  let D = null;
   const T = window.THREE;
   const { add, rng } = S.util;
   const PI = Math.PI;
@@ -28,10 +29,17 @@
   };
   const u16 = (s) => new Uint16Array(bytes(s).buffer);
   const i16 = (s) => new Int16Array(bytes(s).buffer);
-  const B_ = {};
-  D.bones.forEach((b, i) => (B_[b] = i));
   const SIDES = ['l', 'r'];
   const FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky'];
+  // the joints, in the order the data lists them (tools/build-people.js)
+  const BONES = ['Root', 'pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head'];
+  SIDES.forEach((s) => {
+    BONES.push('clavicle_' + s, 'upperarm_' + s, 'lowerarm_' + s, 'hand_' + s);
+    FINGERS.forEach((f) => ['01', '02', '03'].forEach((n) => BONES.push(`${f}_${n}_${s}`)));
+    BONES.push('thigh_' + s, 'calf_' + s, 'foot_' + s, 'ball_' + s);
+  });
+  const B_ = {};
+  BONES.forEach((b, i) => (B_[b] = i));
 
   let topo = null;
   function topology() {
@@ -98,6 +106,10 @@
     const id = key + '|' + k.toFixed(3) + '|' + (mouthOpen ? 1 : 0) + '|' + (mix ? face : '') + (plain ? '|plain' : '');
     let B = bodyCache.get(id);
     if (B) return B;
+    if (!D) {
+      D = window.SP.peopleData;
+      if (D.bones.join() !== BONES.join()) console.error('people-data.js has a different skeleton from people-body.js');
+    }
     // the plain figure sits between the two, a little to the straighter side
     const list = plain ? [[D.bodies['m-avg'], 0.65], [D.bodies['f-avg'], 0.35]] : sources(key);
     const t = topology();
@@ -2796,5 +2808,5 @@
     return m;
   }
 
-  S.people = { body, figure, solve, surfaceZ, facts, HAIR_STYLES, TOPS, BOTTOMS, bones: B_, nBody: D.nBody };
+  S.people = { body, figure, solve, surfaceZ, facts, HAIR_STYLES, TOPS, BOTTOMS, bones: B_, get nBody() { return window.SP.peopleData.nBody; } };
 })();
