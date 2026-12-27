@@ -474,7 +474,21 @@ input[type=range], input[type=checkbox], input[type=radio] { accent-color: #1111
 .ex-rack { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
 .ex-rack .ex-inc { flex: 1; min-width: 0; }
 .ex-rack button { font-size: 12px; padding: 4px 9px; white-space: nowrap; }
+.ex-short { display: none; }
+/* the Show Pack's pages, small, in order */
+#exPackList { display: grid; gap: 6px; }
+.ex-wait { align-self: center; margin: 0 auto; text-align: center; font-size: 13px; }
+.ex-pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; align-items: end; }
+.ex-pages figure { margin: 0; }
+.ex-page { background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,0.22); }
+.ex-page svg { width: 100%; height: auto; display: block; }
+.ex-sheetpage { width: 60%; margin: 0 auto; display: flex; flex-direction: column; gap: 6px; align-items: center; justify-content: center; text-align: center; padding: 10px; font-size: 11.5px; color: var(--muted); }
+.ex-sheetpage b { color: #111; font-size: 12.5px; }
+.ex-pages figcaption { font-size: 11.5px; color: var(--muted); margin-top: 4px; text-align: center; }
 @media (max-width: 700px) {
+  .ex-long { display: none; }
+  .ex-short { display: inline; }
+  .ex-pages { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
   .dlg-export { width: 100vw; max-width: 100vw; height: 100vh; height: 100dvh; max-height: 100vh; max-height: 100dvh; border-radius: 0; margin: 0; }
   .ex-head { flex-wrap: wrap; gap: 8px; padding: 8px 10px; }
   .dlg-export .ex-head h2 { margin-right: auto; }

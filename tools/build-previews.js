@@ -25,7 +25,7 @@ const check = process.argv.includes('--check');
 // what an item looks like is decided by every script except these, which only
 // handle screens, files and exports (their effect on the cards is in the signature)
 const NOT_ART = new Set(['app.js', 'art-version.js', 'chanimport.js', 'config.js', 'dressing3d.js', 'export.js',
-  'importwizard.js', 'orch-plan.js', 'orch-ui.js', 'plotimage.js', 'plotimport.js', 'templates.js', 'view3d.js', 'xlsx-write.js', 'patchsheet.js']);
+  'importwizard.js', 'orch-plan.js', 'orch-ui.js', 'plotimage.js', 'plotimport.js', 'templates.js', 'view3d.js', 'xlsx-write.js', 'patchsheet.js', 'showpack.js']);
 
 function artVersion() {
   const files = [path.join(root, 'vendor', 'three.min.js')];

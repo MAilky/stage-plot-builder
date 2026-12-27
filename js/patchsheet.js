@@ -224,6 +224,13 @@
     return list.length ? list : [listSheet(data, logo)];
   }
 
+  // add the sheets as pages to a PDF measured in points (the Show Pack), and
+  // say how many pages that will be
+  async function append(doc, data) {
+    (await sheets(data)).forEach((sh) => drawSheet(doc, sh, false));
+  }
+  const pageCount = async (data) => (await sheets(data)).reduce((n, sh) => n + 1 + (sh.breaks || []).length, 0);
+
   async function xlsx(data) {
     return SP.xlsxWrite(await sheets(data), { font: 'Arial', size: 10 });
   }
@@ -351,5 +358,5 @@
     return doc.output('blob');
   }
 
-  SP.patchSheet = { sheets, xlsx, pdf };
+  SP.patchSheet = { sheets, xlsx, pdf, append, pageCount };
 })(typeof window !== 'undefined' ? window : globalThis);

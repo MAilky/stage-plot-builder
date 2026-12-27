@@ -130,8 +130,9 @@
     const P = {
       audience: [0, 1.05],
       top: [0, 0.02],
-      left: [-Math.PI / 2 + 0.25, 1.1],
-      right: [Math.PI / 2 - 0.25, 1.1],
+      // plot x runs from stage right, so stage left is the +x side
+      left: [Math.PI / 2 - 0.25, 1.1],
+      right: [-Math.PI / 2 + 0.25, 1.1],
       back: [Math.PI - 0.2, 1.05],
     }[name] || [0.35, 1.05];
     cam.theta = P[0];
@@ -523,6 +524,7 @@
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(st.w / 2, 0, st.d / 2);
     floor.receiveShadow = true;
+    floor.userData.floor = true;
     root.add(floor);
 
     // stage deck
@@ -708,6 +710,7 @@
           inner.add(foot);
         }
       }
+      g.userData.item = true;
       root.add(shade(g));
       const st3 = STYLE[def.art];
       if (!flown && (PLATFORM.has(def.art) || st3 === 'solid' || st3 === 'table' || st3 === 'stagepiece')) platforms.push({ it, top });
@@ -754,14 +757,16 @@
     renderer.domElement.toBlob((b) => b && app.download(b, app.fileBase('Stage Plot 3D') + '.png'), 'image/png');
   }
 
+  let viewed = false; // the camera is set the first time the 3D view is opened
   function show(on) {
     active = on;
     host.classList.toggle('show', on);
     document.getElementById('canvasWrap').classList.toggle('is3d', on);
     document.querySelectorAll('#viewSwitch button').forEach((b) => b.classList.toggle('on', (b.dataset.view === '3d') === on));
     if (on) {
-      if (!renderer) {
-        init();
+      if (!renderer) init();
+      if (!viewed) {
+        viewed = true;
         preset('audience');
       }
       dirty = true;
@@ -770,12 +775,78 @@
     svg2d.style.visibility = on ? 'hidden' : '';
   }
 
+  /* ----------------------------------------------- pictures for the Show Pack */
+
+  // Pictures of the whole plot from set angles, as JPEG data URLs. views is a
+  // list of [theta, phi] (as the camera buttons use); the camera backs off until
+  // the stage and everything on it is in shot. The 3D view on screen is left as
+  // it was.
+  async function snapshots(views, w, h) {
+    if (!renderer) init();
+    build(); // asks for any pictures and people still to load
+    await SP.models.idle();
+    await new Promise((ok) => setTimeout(ok, 40));
+    build();
+    await SP.models.idle();
+
+    // what has to be in the picture: the stage and what stands on it (and off
+    // it). A tall drape or lighting truss may run out of the top, as in a photo.
+    const box = new T.Box3();
+    root.updateMatrixWorld(true);
+    root.children.forEach((o) => { if (o.userData.item) box.expandByObject(o); });
+    const st = app.state.stage;
+    box.expandByPoint(new T.Vector3(0, 0, 0));
+    box.expandByPoint(new T.Vector3(st.w, SP.stage.dims(st).hUp + 84, st.d));
+    const mid = box.getCenter(new T.Vector3());
+    const corners = [];
+    for (let i = 0; i < 8; i++) corners.push(new T.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
+
+    const ratio = renderer.getPixelRatio();
+    const size = renderer.getSize(new T.Vector2());
+    const aspect = camera.aspect;
+    renderer.setPixelRatio(1);
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    const tanV = Math.tan((camera.fov * Math.PI) / 360), tanH = tanV * camera.aspect;
+    const flat = document.createElement('canvas');
+    flat.width = w;
+    flat.height = h;
+    const g = flat.getContext('2d');
+    try {
+      return views.map(([theta, phi]) => {
+        const dir = new T.Vector3(Math.sin(phi) * Math.sin(theta), Math.cos(phi), Math.sin(phi) * Math.cos(theta));
+        const side = new T.Vector3().crossVectors(dir.clone().negate(), camera.up).normalize();
+        const up = new T.Vector3().crossVectors(side, dir.clone().negate());
+        let r = 0;
+        corners.forEach((c) => {
+          const v = c.clone().sub(mid), back = -v.dot(dir);
+          r = Math.max(r, Math.abs(v.dot(side)) / tanH - back, Math.abs(v.dot(up)) / tanV - back);
+        });
+        camera.position.copy(mid).addScaledVector(dir, r * 1.04);
+        camera.lookAt(mid);
+        renderer.render(scene, camera);
+        g.fillStyle = '#fff';
+        g.fillRect(0, 0, w, h);
+        g.drawImage(renderer.domElement, 0, 0, w, h);
+        return flat.toDataURL('image/jpeg', 0.88);
+      });
+    } finally {
+      renderer.setPixelRatio(ratio);
+      renderer.setSize(size.x, size.y, false);
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+      render();
+    }
+  }
+
   document.getElementById('viewSwitch').addEventListener('click', (e) => {
     const b = e.target.closest('[data-view]');
     if (b) show(b.dataset.view === '3d');
   });
 
   SP.view3d = {
+    snapshots,
     changed() {
       dirty = true;
       render();

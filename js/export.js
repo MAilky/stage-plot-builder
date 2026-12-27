@@ -51,7 +51,7 @@
     }
     const band = info.band || state.title || 'Stage plot';
     s += txt(x, m + hh * 0.42, band, hh * 0.4, { bold: true });
-    const sub = [info.band ? state.title : '', info.date ? new Date(info.date + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : ''].filter(Boolean).join('  ·  ');
+    const sub = [info.band ? state.title : '', info.venue, info.date ? new Date(info.date + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : ''].filter(Boolean).join('  ·  ');
     s += txt(x, m + hh * 0.78, sub || 'Stage plot', hh * 0.2, { fill: '#444' });
     const right = [info.contact, info.phone, info.email].filter(Boolean);
     right.forEach((r, i) => (s += txt(W - m, m + hh * 0.3 + i * hh * 0.24, r, hh * 0.18, { anchor: 'end', fill: '#333' })));
@@ -343,6 +343,7 @@
     all('[data-foot]').forEach((el) => (el.hidden = el.dataset.foot !== p));
     if (p === 'list') listPane();
     else if (p === 'racks') racksPane();
+    else if (p === 'pack') SP.showPack.pane();
     else preview();
   }
 
@@ -364,7 +365,7 @@
   }
   function remember() {
     const keep = {};
-    ['exFormat', 'exPaper', 'exOrient', 'exLists', 'exDpi'].forEach((k) => (keep[k] = $(k).value));
+    ['exFormat', 'exPaper', 'exOrient', 'exLists', 'exDpi', 'exPackPaper'].forEach((k) => (keep[k] = $(k).value));
     ['exGrid', 'exChanSheet', 'exBoxSheet'].forEach((k) => (keep[k] = $(k).checked));
     keep.inc = Object.fromEntries(incs().map((el) => [el.dataset.inc, el.checked]));
     keep.look = lookNow();
@@ -373,9 +374,10 @@
     } catch (e) {}
   }
 
-  // p: 'plot', 'list' or 'racks'
+  // p: 'plot', 'list', 'racks' or 'pack'
   function open(p = 'plot') {
     restore();
+    SP.showPack.fresh(); // the plot may have changed since last time
     if (!$('dlgExport').open) $('dlgExport').showModal();
     showPane(p);
     SP.loadPdf().catch(() => {});
@@ -485,6 +487,8 @@
     lines: () => (app.downloadLines(), say('Lines list saved to your downloads')),
     'rack-pdf': () => SP.rackDrawings.exportPDF(null, say, pickedRacks()),
     'rack-xlsx': () => SP.rackDrawings.exportList(pickedRacks(), say),
+    pack: () => SP.showPack.download(say),
+    showinfo: () => ($('dlgExport').close(), app.openShowInfo()),
   };
   const sheetParts = () => ({ list: $('exChanSheet').checked, boxes: $('exBoxSheet').checked });
   $('dlgExport').addEventListener('click', async (e) => {
@@ -592,5 +596,6 @@
     app.download(new Blob([wrapSvg(W, H, pages[0])], { type: 'image/svg+xml' }), name + '.svg');
   }
 
-  SP.exporter = { buildPages, PAPER, open };
+  // the page tools are shared with the Show Pack (js/showpack.js)
+  SP.exporter = { buildPages, PAPER, open, txt, hline, clip, wrap, wrapSvg, niceBar, fit };
 })();
