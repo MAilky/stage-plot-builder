@@ -1457,7 +1457,7 @@
       // every word typed, in any order; accents and the times sign do not matter
       const fold = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/×/g, 'x').toLowerCase();
       const words = fold(q).split(/\s+/);
-      const hit = (d) => { const hay = fold(`${d.name} ${d.cat}`); return words.every((w) => hay.includes(w)) || fold(d.sub || '').includes(fold(q)); };
+      const hit = (d) => { const hay = fold(`${d.name} ${d.cat} ${d.find || ''}`); return words.every((w) => hay.includes(w)) || fold(d.sub || '').includes(fold(q)); };
       cats.forEach((cat) => {
         const list = all.filter((d) => d.cat === cat && hit(d));
         const make = cat === PERF_CAT && perfSearch(q);
@@ -2219,6 +2219,7 @@
   const SCREEN_KINDS = [['', 'None'], ['overview', 'Overview'], ['plugins', 'Plugins'], ['record', 'Record'], ['rf', 'RF']];
   const screensOf = (it, def) => ({ ...((def.mo || {}).screens || {}), ...((it.mo || {}).screens || {}) });
   function deskScreenPanel(it, def) {
+    if (/^lx-/.test((def.mo || {}).desk || '')) return ''; // lighting desks have their own screens
     const sc = screensOf(it, def);
     const pick = (id, label, v) => `<label class="fld"><span class="lbl">${label}</span><select id="${id}">${SCREEN_KINDS.map(([k, n]) => `<option value="${k}"${k === (v || '') ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
     return `<h3>External screens</h3><div class="row">${pick('pScreenL', 'Left screen', sc.l)}${pick('pScreenR', 'Right screen', sc.r)}</div>`;

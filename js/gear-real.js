@@ -203,6 +203,17 @@
   desk('b-wingc', 'Behringer WING Compact', 13, 'WING');
   desk('w-lv1', 'Waves LV1 Classic', 17, 'LV1');
 
+  // Lighting consoles (Mike, 27 Dec), drawn in js/models/console-lighting.js
+  C('Lighting & Rigging');
+  const lx = (id, name, range, maker) => {
+    const sp = kitDesks[id];
+    if (sp) R(id, `${name} (on ${sp.W > 700 ? 'FOH ' : ''}table)`, 'console', mm(sp.W), mm(sp.D), 30 + mm(sp.H), { desk: id, table: 30 }, { art: 'mixer', o: { ch: 12 }, range, find: `lighting desk console lx ${maker}` });
+  };
+  [['full', 'full-size'], ['light', 'light'], ['xt', 'compact XT'], ['compact', 'compact']].forEach(([k, n]) => lx('lx-ma3-' + k, 'grandMA3 ' + n, 'grandMA3 desks', 'ma lighting grand ma 3'));
+  [['d9-330', 'Diamond D9-330'], ['d9-215', 'Diamond D9-215'], ['d7-330', 'Diamond D7-330'], ['d7-215', 'Diamond D7-215'], ['t3', 'T3 playback wing']].forEach(([k, n]) => lx('lx-avo-' + k, n, 'Titan desks', 'avolites avo titan'));
+  [['lx-hog-tour', 'Tour Hog'], ['lx-hog-flex', 'Flex Hog'], ['lx-hog4', 'Hog 4'], ['lx-hog-fullboar', 'Full Boar 4'], ['lx-hog-road', 'Road Hog 4'], ['lx-hog-hedge', 'HedgeHog 4X']].forEach(([k, n]) => lx(k, n, 'Hog desks', 'etc high end systems whole hog'));
+  [['mq500', 'MQ500M+ Stadium'], ['mq250', 'MQ250M Stadium'], ['mq70', 'MQ70'], ['mq50', 'MQ50']].forEach(([k, n]) => lx('lx-' + k, 'MagicQ ' + n, 'MagicQ desks', 'chamsys magic q'));
+
   C('Cases & Furniture');
   // sizes from 5 Star's rack and trunk drawings (js/rack/case.js); `was` refits saved plots
   R('rack12-double', 'Rack case 12U double-wide, on castors (lid off)', 'rackcase', mm(1126), mm(798), mm(813), { bays: 2, open: true }, { art: 'case', free: true, o: { label: '12U ×2' }, was: [45, 24, 27] });

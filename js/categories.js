@@ -82,6 +82,8 @@
   Object.keys(SUBS).forEach((c) => { SP.subOrder[c] = [...new Set(SUBS[c].map(([, n]) => n))]; });
   // Staging & Risers: risers first, then thrusts and catwalks, stairs, then backdrops and panels (Mike, 23 Dec)
   SP.subOrder['Staging & Risers'] = ['Decks & risers', 'Thrusts & catwalks', 'Steps & stairs', 'Backdrops & panels', 'Other'];
+  // lighting desks sit with the lights, a section per family (Mike, 27 Dec)
+  SP.subOrder['Lighting & Rigging'] = ['Lights', 'grandMA3 desks', 'Titan desks', 'Hog desks', 'MagicQ desks', 'Effects & control', 'Truss & rigging', 'Other'];
   // Mixing desks are grouped by range (set on each item), in the order Mike listed them (24 Dec)
   SP.subOrder['Mixing Desks'] = ['Generic desks', 'Quantum series', 'SD and S series', 'dLive', 'SQ', 'Qu', 'Rivage PM', 'DM', 'CL and QL', 'TF', 'M7CL, LS9 and PM5D', 'Vi series', 'PRO series', 'HD96 and Heritage', 'S6L', 'Profile and SC48', 'X32 and M32', 'WING', 'LV1', 'Digital consoles'];
   const rules = [
@@ -119,7 +121,7 @@
     .replace(/\(\s*/g, '(')
     .replace(/^[\s\-–,]+|[\s\-–,]+$/g, '')
     .replace(/\s+-\s+/g, ' ')
-    .replace(/^[a-z](?![A-Z])/, (c) => c.toUpperCase()); // "dLive" keeps its small d
+    .replace(/^(?!grandMA)[a-z](?![A-Z])/, (c) => c.toUpperCase()); // "dLive" and "grandMA3" keep their small letters
   const keep = [];
   // crowd barriers are placed from the Stage section (Mike, 23 Dec), so they are not listed here
   SP.library.forEach((it) => { if (/^barrier/.test(it.id)) it.noList = true; });
