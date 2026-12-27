@@ -2253,6 +2253,29 @@
       [80, 118, 138, 172, 210, 250, 292, 330, 370, 408, 444, 490, 534].forEach((v, i) => F.led(X(154), Y(v), i < 6 ? '#ff3b30' : i < 9 ? '#ffc022' : '#2fe05a', 2.8));
       label(F, 'EL-P', X(148), Y(578), '#4db4ea', 5.4);
     } },
+    'el-ds': { name: 'DerrEsser (EL-DS)', draw: (F, x0) => {
+      const W = SLOT, H = F.H, X = (v) => x0 + v * (W / 184), Y = (v) => v * (H / 600), blue = '#4db4ea', white = '#f2f3f4';
+      F.rect(x0 + 1, 4, W - 2, H - 8, '#101013', { r: 2 });
+      [16, 584].forEach((v) => F.circle(X(91), Y(v), 4.5, '#3a3d44'));
+      // two knobs ringed with their own figures
+      const knob = (v, a, marks) => { marks.forEach(([t, u, y]) => label(F, t, X(u), Y(y), blue, 3.7)); F.knob(X(76), Y(v), 16, 'black', { a, scale: false }); };
+      knob(93, -122, [['0', 41, 137], ['1', 28, 123], ['2', 22, 99], ['3', 22, 74], ['4', 37, 53], ['5', 65, 41], ['6', 96, 43], ['7', 118, 66], ['8', 128, 88], ['9', 126, 114], ['10', 104, 138]]);
+      label(F, 'BAD!', X(23), Y(31), blue, 4.2); label(F, 'Thresh', X(147), Y(53), blue, 4.2); label(F, 'Byp', X(71), Y(147), blue, 4.2);
+      F.led(X(22), Y(58), '#ff3b30', 2.8);
+      [['1', 134, 153, '#2fe05a'], ['3', 188, 206, '#2fe05a'], ['6', 240, 258, '#2fe05a'], ['9', 294, 310, '#ffd022'], ['12', 345, 362, '#ffd022'], ['16', 396, 414, '#ff7a22'], ['20', 450, 468, '#ff3b30']]
+        .forEach(([t, v, led, c]) => { label(F, t, X(22), Y(v), blue, 3.7); F.led(X(22), Y(led), c, 2.8); });
+      F.circle(X(72), Y(181), 7.6, '#c9ccd1'); F.circle(X(72), Y(181), 5.4, '#0b0b0d');
+      [237, 340, 412].forEach((v) => F.button(X(72), Y(v), 13, 13, '#f0efe8', { round: 8 }));
+      [['IN (In)', 135, 174], ['BYP (Out)', 135, 190], ['HF', 133, 232], ['LIMITER', 134, 249], ['LISTEN', 134, 331], ['(All LEDs On)', 134, 348], ['HP (Out)', 138, 403], ['LP (In)', 136, 420]]
+        .forEach(([t, u, v]) => label(F, t, X(u), Y(v), blue, 3.7));
+      F.text('DerrEsser', X(111), Y(293), 8.4, white, { italic: true, max: W * 0.74 });
+      F.rect(X(40), Y(308), W * 0.73, Y(3), white);
+      F.line(X(72), Y(362), X(72), Y(388), blue, 2.2); F.line(X(66), Y(380), X(72), Y(388), blue, 2.2); F.line(X(78), Y(380), X(72), Y(388), blue, 2.2);
+      label(F, 'FREQ', X(153), Y(461), blue, 4.2);
+      knob(515, 128, [['830', 37, 551], ['1K', 27, 532], ['1.5', 21, 503], ['2K', 26, 483], ['3K', 50, 466], ['5K', 77, 460], ['6K', 105, 462], ['7K', 127, 484], ['8K', 136, 511], ['10K', 137, 533]]);
+      label(F, 'Hz', X(77), Y(560), blue, 4.2);
+      label(F, 'EL-DS', X(147), Y(580), white, 4.8);
+    } },
     blank: { name: 'Blank plate', draw: (F, x) => { F.rect(x + 1, 4, SLOT - 2, F.H - 8, '#26282e', { r: 2 }); [[0.5, 0.035], [0.5, 0.965]].forEach(([u, v]) => F.circle(x + u * SLOT, v * F.H, 5, '#9ea3aa')); } },
     empty: { name: 'Empty slot', draw: (F, x) => { F.rect(x + SLOT / 2 - 6, F.H * 0.2, 12, F.H * 0.6, '#2b59b8', { r: 3 }); for (let i = 0; i < 14; i++) F.rect(x + SLOT / 2 - 3, F.H * 0.22 + i * F.H * 0.04, 6, 4, '#d9b24a'); } },
   };
@@ -2268,7 +2291,7 @@
     label(F, 'CURRENT', px, 110, '#1d2733', 4.6); ['2400', '2000', '1600', '1200', '800', '400'].forEach((t, i) => { F.led(px - 20, 128 + i * 17, i ? '#2fe05a' : '#ff3b30', 4); label(F, t + 'mA', px + 14, 128 + i * 17, '#1d2733', 4.4); });
     F.circle(px, F.H - 54, 17, '#17181b', { stroke: '#8d9299', sw: 3 }); F.led(px, F.H - 82, '#2fe05a', 4.5); label(F, 'POWER', px, F.H - 26, '#1d2733', 5);
   };
-  add('r10', '500 series', 'R10 rack, 10 modules', 3, r10(R10_DEFAULT), { find: 'rupert neve designs r10 500 series lunchbox 511 517 535 542 543 551' });
+  add('r10', '500 series', 'R10 rack, 10 modules', 3, r10(R10_DEFAULT), { find: 'rupert neve designs r10 500 series lunchbox 511 517 535 542 543 551 empirical labs pump el-p derresser de-esser el-ds' });
   const R10 = LIST[LIST.length - 1];
   R10.slots = R10_DEFAULT;
   // "r10:511.511.blank..." is the ten slot rack with those modules in it, and
