@@ -181,7 +181,18 @@
   </dialog>
 
   <dialog id="dlgRack" class="dlg dlg-rack" data-view="rack">
-    <div class="rkb-head"><h2 id="rkbTitle">Rack builder</h2><button type="button" class="icon-btn" data-rkb="close" aria-label="Close">×</button></div>
+    <div class="rkb-head"><h2 id="rkbTitle">Rack builder</h2>
+      <div class="rkb-file">
+        <button type="button" id="rkbFileBtn" aria-haspopup="true" aria-expanded="false">File ▾</button>
+        <div class="menu-pop" id="rkbFileMenu" hidden>
+          <button type="button" data-rkfile="new">New rack</button>
+          <button type="button" data-rkfile="open">Open a rack file…</button>
+          <button type="button" data-rkfile="save">Save rack to a file</button>
+          <button type="button" data-rkfile="pdf">Export rack drawing (PDF)…</button>
+        </div>
+        <input type="file" id="rackFile" accept=".json,application/json" hidden />
+      </div>
+      <button type="button" class="icon-btn" data-rkb="close" aria-label="Close">×</button></div>
     <div class="rkb-tabs"><button type="button" data-tab="rack" id="rkbTabRack" class="on">Rack</button><button type="button" data-tab="add">Add equipment</button></div>
     <div class="rkb-main">
       <section class="rkb-left">

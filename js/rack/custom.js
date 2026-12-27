@@ -110,6 +110,8 @@
     });
     if (keep) save();
   }
+  // resolves once the front pictures of these units can be painted
+  const ready = (ids) => Promise.all(ids.map((id) => pics.get(id)).filter(Boolean).map((im) => im.decode().catch(() => {})));
   const used = (state) => {
     const out = {};
     (state.items || []).forEach((it) => ((it.rack && it.rack.bays) || []).forEach((list) => list.forEach((e) => {
@@ -410,5 +412,5 @@
     }
   }
 
-  SP.customUnits = { GROUP, open, merge, used, add, remove, newId, get: (id) => lib.get(id), all: () => [...lib.values()] };
+  SP.customUnits = { GROUP, open, merge, used, ready, add, remove, newId, get: (id) => lib.get(id), all: () => [...lib.values()] };
 })();

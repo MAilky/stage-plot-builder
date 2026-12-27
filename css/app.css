@@ -695,6 +695,8 @@ details.fold > summary:hover h3 { color: #141416; }
 .dlg-rack input { user-select: text; -webkit-user-select: text; }
 .rkb-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .rkb-head h2 { margin: 0; }
+.rkb-file { position: relative; margin-left: auto; }
+.rkb-file .menu-pop { z-index: 30; }
 .rkb-tabs { display: none; }
 .rkb-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); grid-template-rows: minmax(0, 1fr); gap: 14px; margin-top: 10px; }
 .rkb-left, .rkb-cat { display: flex; flex-direction: column; min-height: 0; min-width: 0; }

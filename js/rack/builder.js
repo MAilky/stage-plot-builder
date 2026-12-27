@@ -11,6 +11,10 @@
  * back; t: 1 fits its ears at the other end, only on units that allow it
  * (rev in js/rack/units.js). Both are left off otherwise. Older saves listed bare ids stacked from the top; they
  * are placed that way.
+ *
+ * File menu (Mike, 27 Dec): a rack saves to a file of its own,
+ *   { type: 'stageplot-rack', v: 1, rack, customUnits }
+ * with any units you made yourself inside it, and opens again as a new rack.
  */
 (function () {
   const SP = (window.SP = window.SP || {});
@@ -114,10 +118,11 @@
       bays[1] = [];
       sortBay(bays[0]);
     }
+    // a rack can come from a file, so its name and height are checked too
     return {
       type: 'custom',
-      name: (r && r.name) || '',
-      units: (r && r.units) || 0,
+      name: String((r && r.name) || '').slice(0, 40),
+      units: Math.max(0, Math.min(MAX_U, (r && r.units) | 0)),
       wide,
       style: r && (r.style === 'sleeve' || r.style === 'shock') ? r.style : 'auto',
       colour: (r && r.colour) || 'black',
@@ -757,6 +762,9 @@
     const d = $('dlgRack');
     d.addEventListener('click', (e) => {
       const b = e.target.closest('button');
+      if (b && b.id === 'rkbFileBtn') return fileMenu($('rkbFileMenu').hidden);
+      fileMenu(false);
+      if (b && b.dataset.rkfile) return fileActs[b.dataset.rkfile]();
       if (b) {
         if (b.id === 'rkbColBtn') return SP.swatches.isOpen(b) ? SP.swatches.close() : chooseColour();
         if (b.dataset.rkb === 'close') return d.close();
@@ -814,7 +822,14 @@
         reveal(unitEl(st.sel));
       }
     });
+    $('rackFile').addEventListener('change', () => {
+      const file = $('rackFile').files[0];
+      $('rackFile').value = '';
+      if (file) readFile(file);
+    });
     d.addEventListener('keydown', (e) => {
+      // Escape shuts the File menu first, not the whole builder
+      if (e.key === 'Escape' && !$('rkbFileMenu').hidden) { e.preventDefault(); fileMenu(false); $('rkbFileBtn').focus(); return; }
       const u = e.target.closest && e.target.closest('.rkb-unit');
       if (!u || !editing()) return;
       st.dragged = false;
@@ -904,28 +919,114 @@
     });
   }
 
-  // rack = the one being edited, or null for a new one. ok(r) gets the result.
-  function open(rack, ok) {
-    wire();
-    const d = $('dlgRack');
-    const r = keyed(tidy(rack || { units: 12 }));
-    st = { r, ok, bay: 0, sel: null, target: null, view: 'rack', side: 0, yaw: 0.55, pitch: 0.28, group: (st && st.group) || 'All', q: '', mods: false };
-    $('rkbTitle').textContent = rack ? 'Edit the rack' : 'Rack builder';
-    $('rkbOk').textContent = rack ? 'Save rack' : 'Add to plot';
+  /* ------------------------------------------------------------- files */
+
+  const FILE_TYPE = 'stageplot-rack';
+  const isRackFile = (data) => !!(data && data.type === FILE_TYPE && data.rack && Array.isArray(data.rack.bays));
+  const current = () => JSON.stringify(tidy(st.r));
+  // work that would be lost: a rack with something in it, changed since it was
+  // opened or saved to a file
+  const unsaved = () => measure(st.r).count > 0 && current() !== st.saved;
+  const fileName = (name) => name.replace(/[\\/:*?"<>|]+/g, '').trim();
+
+  // the builder's fields, from the rack it is holding
+  function fields() {
+    $('rkbTitle').textContent = st.editing ? 'Edit the rack' : 'Rack builder';
+    $('rkbOk').textContent = st.editing ? 'Save rack' : 'Add to plot';
     $('rkbName').value = st.r.name;
-    $('rkbSearch').value = '';
-    $('rkbU').innerHTML = `<option value="0">Fit the equipment</option>` + Array.from({ length: MAX_U }, (_, i) => `<option value="${i + 1}">${i + 1}U</option>`).join('');
     $('rkbU').value = String(st.r.units);
     $('rkbWide').value = String(st.r.wide);
     $('rkbStyle').value = st.r.style;
     drawColours();
+  }
+
+  // put another rack in the builder. It is a new one: the rack on the plot that
+  // was being edited, if any, stays as it was.
+  function swap(rack) {
+    Object.assign(st, { r: keyed(tidy(rack)), ok: st.okNew, editing: false, bay: 0, sel: null, target: null, view: 'rack', side: 0, mods: false });
+    st.saved = current();
+    fields();
+    $('dlgRack').dataset.view = 'rack';
+    tabs();
+    drawRack();
+    drawCatalogue();
+    $('rkbRack').scrollTop = $('dlgRack').querySelector('.rkb-left').scrollTop = 0;
+  }
+
+  const ask = (text, yes, label) => SP.app.areYouSure(text, yes, label);
+
+  function newRack() {
+    const go = () => swap({ units: 12 });
+    if (!unsaved()) return go();
+    ask('Start a new rack? What you have changed here is not saved to a file and will be lost.', go, 'Start new');
+  }
+
+  // data: what a rack file holds, already read
+  async function load(data, from) {
+    if (!isRackFile(data)) return flash(data && data.stage && data.items ? 'That is a stage plot. Open it from File at the top.' : 'That file is not a rack saved by this app.');
+    const token = st;
+    if (data.customUnits && SP.customUnits) {
+      SP.customUnits.merge(data.customUnits, true);
+      await SP.customUnits.ready(Object.keys(data.customUnits)); // their front pictures
+    }
+    if (st !== token || !$('dlgRack').open) return;
+    const listed = data.rack.bays.flat().filter(Boolean).length;
+    swap(data.rack);
+    const lost = listed - measure(st.r).count;
+    flash(lost > 0 ? `Opened, but ${lost} unit${lost > 1 ? 's in the file are' : ' in the file is'} not in this version of the app` : `Opened ${from}`);
+  }
+
+  function readFile(file) {
+    file.text().then((txt) => {
+      let data = null;
+      try { data = JSON.parse(txt); } catch (e) { /* not ours: said below */ }
+      if (!isRackFile(data) || !unsaved()) return load(data, file.name);
+      ask('Open this file? What you have changed here is not saved to a file and will be lost.', () => load(data, file.name), 'Open');
+    }).catch(() => flash('That file could not be read'));
+  }
+
+  function saveFile() {
+    const rack = tidy(st.r);
+    rack.name = rack.name.trim();
+    const out = { type: FILE_TYPE, v: 1, rack, customUnits: SP.customUnits ? SP.customUnits.used({ items: [{ rack }] }) : {} };
+    SP.app.download(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }), `${fileName(rack.name) || 'untitled'}.rack.json`);
+    st.saved = current();
+    flash('Rack saved to your downloads');
+  }
+
+  function drawing() {
+    const rack = tidy(st.r);
+    if (!measure(rack).count) return flash('Add some equipment first');
+    SP.rackDrawings.exportPDF({ ref: 'rack-custom', rack, mo: build(rack).mo, label: rack.name.trim() || 'Rack' }, flash);
+  }
+
+  function fileMenu(show) {
+    $('rkbFileMenu').hidden = !show;
+    $('rkbFileBtn').setAttribute('aria-expanded', String(!!show));
+  }
+  const fileActs = { new: newRack, open: () => $('rackFile').click(), save: saveFile, pdf: drawing };
+
+  // rack = the one being edited, or null for a new one. ok(r) gets the result;
+  // okNew(r) does if a new or opened rack takes its place. file: a rack file to
+  // start from, as { data, name }.
+  function open(rack, ok, okNew = ok, file = null) {
+    wire();
+    const d = $('dlgRack');
+    const r = keyed(tidy(rack || { units: 12 }));
+    st = { r, ok, okNew, editing: !!rack, bay: 0, sel: null, target: null, view: 'rack', side: 0, yaw: 0.55, pitch: 0.28, group: (st && st.group) || 'All', q: '', mods: false };
+    st.saved = current();
+    $('rkbSearch').value = '';
+    $('rkbU').innerHTML = `<option value="0">Fit the equipment</option>` + Array.from({ length: MAX_U }, (_, i) => `<option value="${i + 1}">${i + 1}U</option>`).join('');
+    fields();
+    fileMenu(false);
     d.dataset.view = 'rack'; // the rack first, then the catalogue
     tabs();
     d.showModal();
     drawRack();
     $('rkbRack').scrollTop = d.querySelector('.rkb-left').scrollTop = 0;
     drawCatalogue();
+    if (file) load(file.data, file.name);
   }
 
-  SP.rackBuilder = { open, build, layout, tidy, freeAt };
+  SP.rackBuilder = { open, build, layout, tidy, freeAt, isRackFile };
 })();

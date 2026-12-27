@@ -2422,9 +2422,10 @@
   }
 
   // Small "Are you sure?" pop-up for things that wipe a whole list.
-  function areYouSure(text, yes) {
+  function areYouSure(text, yes, label = 'Clear all') {
     const d = $('dlgSure');
     $('sureText').textContent = text;
+    $('sureYes').textContent = label;
     $('sureYes').onclick = () => { d.close(); yes(); };
     $('sureNo').onclick = () => d.close();
     d.showModal();
@@ -2883,9 +2884,9 @@
     d.showModal();
   }
   // The rack builder (Mike, 25 Dec): outboard, amps, radio and patching in any order.
-  function openRackBuilder(it) {
-    SP.rackBuilder.open(it ? it.rack : null, (r) => {
-      let item = it;
+  function openRackBuilder(it, file) {
+    const done = (target) => (r) => {
+      let item = target;
       if (!item) {
         const x = snapV(view.x + wrap.clientWidth / view.s / 2), y = snapV(view.y + wrap.clientHeight / view.s / 2);
         item = makeItem('rack-custom', x, y);
@@ -2894,7 +2895,8 @@
       } else applyRack(item, r);
       sel = new Set([item.id]);
       commit();
-    });
+    };
+    SP.rackBuilder.open(it ? it.rack : null, done(it), done(null), file);
   }
   function customRackPanel(it) {
     const r = it.rack;
@@ -4774,6 +4776,8 @@
     file.text().then((txt) => {
       try {
         const data = JSON.parse(txt);
+        // a rack file opens in the rack builder
+        if (SP.rackBuilder.isRackFile(data)) return openRackBuilder(null, { data, name: file.name });
         if (!data || !Array.isArray(data.items) || !data.stage) throw new Error('not a plot');
         loadState(data);
         commit();
@@ -5319,6 +5323,7 @@
     fileBase,
     download,
     toast,
+    areYouSure,
   };
 
   // Boot

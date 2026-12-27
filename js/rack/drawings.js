@@ -1,5 +1,6 @@
 /*
- * File menu > Export rack drawings: for every rack on the plot, a sheet with
+ * File menu > Export rack drawings: for every rack on the plot (or, from the
+ * rack builder's own File menu, just the one in it), a sheet with
  * its front, back and side drawn to scale (A3, sizes in mm), then a sheet with
  * its equipment list and a 3D view. Vector PDF, with the unit faces as images.
  */
@@ -269,10 +270,12 @@
     return out.map(wrapPage);
   }
 
-  async function exportPDF() {
-    const state = app.state;
-    if (!state.items.some((i) => i.rack || i.patch)) return app.toast('There are no racks on this plot yet. Add one from Equipment, then Racks & cases.');
-    app.toast('Drawing the racks…');
+  // only: a single rack, which need not be on the plot. say: where to report
+  // (the rack builder's own note, as the app's is hidden behind it)
+  async function exportPDF(only, say = app.toast) {
+    const state = only ? { ...app.state, items: [only] } : app.state;
+    if (!state.items.some((i) => i.rack || i.patch)) return say('There are no racks on this plot yet. Add one from Equipment, then Racks & cases.');
+    say(only ? 'Drawing the rack…' : 'Drawing the racks…');
     await new Promise((res) => setTimeout(res, 60)); // let the toast show first
     try {
       await SP.loadPdf();
@@ -292,13 +295,13 @@
       } finally {
         holder.remove();
       }
-      const name = `${app.fileBase()} - rack drawings`;
+      const name = only ? `${only.label.replace(/[\\/:*?"<>|]+/g, '').trim() || 'Rack'} - rack drawing` : `${app.fileBase()} - rack drawings`;
       doc.setProperties({ title: name, creator: 'Stage Plot Builder' });
       app.download(doc.output('blob'), name + '.pdf');
-      app.toast('Rack drawings saved to your downloads');
+      say(only ? 'Rack drawing saved to your downloads' : 'Rack drawings saved to your downloads');
     } catch (err) {
       console.error(err);
-      app.toast('Export failed: ' + err.message);
+      say('Export failed: ' + err.message);
     }
   }
 
