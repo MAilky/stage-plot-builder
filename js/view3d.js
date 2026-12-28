@@ -779,7 +779,7 @@
 
   // Pictures of the whole plot from set angles, as JPEG data URLs. views is a
   // list of [theta, phi] (as the camera buttons use); the camera backs off until
-  // the stage and everything on it is in shot. The 3D view on screen is left as
+  // the stage and everything on it is in shot (flown things may run off the top). The 3D view on screen is left as
   // it was.
   async function snapshots(views, w, h) {
     if (!renderer) init();
@@ -791,15 +791,22 @@
 
     // what has to be in the picture: the stage and what stands on it (and off
     // it). A tall drape or lighting truss may run out of the top, as in a photo.
-    const box = new T.Box3();
-    root.updateMatrixWorld(true);
-    root.children.forEach((o) => { if (o.userData.item) box.expandByObject(o); });
+    const points = [];
+    const corners = (b) => {
+      for (let i = 0; i < 8; i++) points.push(new T.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z));
+    };
     const st = app.state.stage;
-    box.expandByPoint(new T.Vector3(0, 0, 0));
-    box.expandByPoint(new T.Vector3(st.w, SP.stage.dims(st).hUp + 84, st.d));
-    const mid = box.getCenter(new T.Vector3());
-    const corners = [];
-    for (let i = 0; i < 8; i++) corners.push(new T.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
+    const deck = SP.stage.dims(st).hUp;
+    root.updateMatrixWorld(true);
+    root.children.forEach((o) => {
+      const b = o.userData.item && new T.Box3().setFromObject(o);
+      if (!b || b.isEmpty()) return;
+      // what is flown high may run out of the top rather than shrink the rest
+      b.max.y = Math.min(b.max.y, deck + 168);
+      b.min.y = Math.min(b.min.y, b.max.y);
+      corners(b);
+    });
+    corners(new T.Box3(new T.Vector3(0, 0, 0), new T.Vector3(st.w, deck + 84, st.d)));
 
     const ratio = renderer.getPixelRatio();
     const size = renderer.getSize(new T.Vector2());
@@ -808,7 +815,8 @@
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    const tanV = Math.tan((camera.fov * Math.PI) / 360), tanH = tanV * camera.aspect;
+    // half the field of view, less a little for a margin
+    const tanV = Math.tan((camera.fov * Math.PI) / 360) / 1.05, tanH = tanV * camera.aspect;
     const flat = document.createElement('canvas');
     flat.width = w;
     flat.height = h;
@@ -818,13 +826,21 @@
         const dir = new T.Vector3(Math.sin(phi) * Math.sin(theta), Math.cos(phi), Math.sin(phi) * Math.cos(theta));
         const side = new T.Vector3().crossVectors(dir.clone().negate(), camera.up).normalize();
         const up = new T.Vector3().crossVectors(side, dir.clone().negate());
-        let r = 0;
-        corners.forEach((c) => {
-          const v = c.clone().sub(mid), back = -v.dot(dir);
-          r = Math.max(r, Math.abs(v.dot(side)) / tanH - back, Math.abs(v.dot(up)) / tanV - back);
-        });
-        camera.position.copy(mid).addScaledVector(dir, r * 1.04);
-        camera.lookAt(mid);
+        // stand just far enough back, with what is in shot in the middle
+        const fit = (axis, tan) => {
+          let a = -Infinity, b = Infinity;
+          points.forEach((p) => {
+            const x = p.dot(axis), near = p.dot(dir) * tan;
+            a = Math.max(a, x + near);
+            b = Math.min(b, x - near);
+          });
+          return { mid: (a + b) / 2, dist: (a - b) / (2 * tan) };
+        };
+        const x = fit(side, tanH), y = fit(up, tanV);
+        camera.position.set(0, 0, 0).addScaledVector(side, x.mid).addScaledVector(up, y.mid).addScaledVector(dir, Math.max(x.dist, y.dist));
+        camera.lookAt(camera.position.clone().sub(dir));
+        // from behind, leave out the backdrop and the bars it hangs on
+        root.children.forEach((o) => { if (o.userData.backdrop) o.visible = dir.z > 0; });
         renderer.render(scene, camera);
         g.fillStyle = '#fff';
         g.fillRect(0, 0, w, h);
@@ -832,6 +848,7 @@
         return flat.toDataURL('image/jpeg', 0.88);
       });
     } finally {
+      root.children.forEach((o) => { if (o.userData.backdrop) o.visible = true; });
       renderer.setPixelRatio(ratio);
       renderer.setSize(size.x, size.y, false);
       camera.aspect = aspect;

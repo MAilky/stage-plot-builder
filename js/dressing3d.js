@@ -173,16 +173,19 @@
       const drape = new T.Mesh(curtainGeometry(T, W, Hh), dropMaterial(T, sd.mat || 'black'));
       drape.position.set(st.w / 2, H + Hh / 2, -4);
       drape.receiveShadow = true;
+      drape.userData.backdrop = true; // pictures taken from behind leave it out
       root.add(drape);
       // a truss bar across the top, with clips where the drape is hung
       const tm = new T.MeshStandardMaterial({ color: 0x8a9096, metalness: 0.7, roughness: 0.4 });
       const bar = truss(T, W + 12, { truss: tm });
       bar.position.set(st.w / 2, H + Hh + 6, -4);
+      bar.userData.backdrop = true;
       root.add(bar);
       const clip = new T.BoxGeometry(2.4, 2.4, 2.4);
       for (let k = 0; k <= FOLDS; k++) {
         const c = new T.Mesh(clip, tm);
         c.position.set(st.w / 2 - W / 2 + (k * W) / FOLDS, H + Hh + 0.6, -4);
+        c.userData.backdrop = true;
         root.add(c);
       }
     }
@@ -209,6 +212,7 @@
       band.position.set(b.x != null ? b.x : st.w / 2, SP.stage.deckAt(st, z) + (b.b || 0) + Hh / 2, z);
       band.castShadow = true;
       band.receiveShadow = true;
+      band.userData.backdrop = true;
       root.add(band);
     }
     if (sd.wall) {
@@ -232,15 +236,18 @@
       body.position.set(cx, bottom + Hh / 2, WALL_Z - DEPTH / 2);
       body.castShadow = true;
       body.receiveShadow = true;
+      body.userData.backdrop = true;
       root.add(body);
       // black rigging bar along the top, hung from the front of the wall
       const barMat = new T.MeshStandardMaterial({ color: 0x111113, metalness: 0.5, roughness: 0.5 });
       const rigBar = truss(T, W + 12, { truss: barMat });
       rigBar.position.set(cx, bottom + Hh + 6, WALL_Z - DEPTH / 2);
+      rigBar.userData.backdrop = true;
       root.add(rigBar);
       // the picture sits on the front face, centred on the box
       screen.position.set(cx, bottom + Hh / 2, WALL_Z + 0.1);
       screen.receiveShadow = true;
+      screen.userData.backdrop = true;
       root.add(screen);
     }
   }

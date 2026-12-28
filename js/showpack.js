@@ -206,7 +206,8 @@
     state.items.forEach((i) => {
       const def = app.getDef(i.ref);
       if (def.art === 'person' || def.model === 'person' || i.ref === 'text' || i.ref === 'area') return;
-      const name = def.name || i.label || i.ref;
+      // a desk in monitor world is not on the FOH table, whatever its library name says
+      const name = (def.name || i.label || i.ref).replace(' (on FOH table)', '');
       const k = (def.cat || '') + '|' + name;
       kit.set(k, (kit.get(k) || 0) + 1);
     });
