@@ -189,6 +189,10 @@ button.ghost:hover { background: var(--accent-soft); border-color: transparent; 
 @media (pointer: coarse) { .help-touch { order: -1; } }
 
 /* Panel content */
+.crew { display: grid; gap: 6px; margin-bottom: 12px; }
+.crew .lbl { font-size: 12px; color: var(--muted); }
+.crew .row { margin-bottom: 0; }
+.ver-line { font-size: 12px; margin: 0 0 8px; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
 .row.three { grid-template-columns: 1fr 1fr 1fr; }
 .row.one { grid-template-columns: 1fr; }
@@ -568,6 +572,7 @@ button.danger, .btn-row button.danger { background: #b3261e; border-color: #b326
 /* Top bar credit, links back to mikeplattaudio.com */
 .appbar .credit { display: flex; flex-direction: column; justify-content: center; line-height: 1.15; padding: 0 16px 0 4px; margin-right: 6px; border-right: 1px solid rgba(255,255,255,.14); color: #fff; text-decoration: none; white-space: nowrap; }
 .appbar .credit b { font-size: 13.5px; font-weight: 600; letter-spacing: .02em; }
+.appbar .credit .ver { font-style: normal; font-weight: 500; font-size: 11px; color: rgba(255,255,255,.55); margin-left: 3px; }
 .appbar .credit span { font-size: 11px; color: rgba(255,255,255,.6); letter-spacing: .03em; }
 .appbar .credit:hover span { color: #fff; text-decoration: underline; }
 @media (max-width: 900px) { .appbar .credit b { display: none; } }
@@ -970,6 +975,7 @@ details.fold > summary:hover h3 { color: #141416; }
   .rkb-mount { gap: 6px 10px; }
   .rkb-views button { padding: 5px 10px; }
   .rkb-seg { gap: 4px; }
+  .rkb-long { display: none; }
   .rkb-rack { padding: 6px 4px; }
   .rkb-item { grid-template-columns: 52% minmax(0, 1fr) 16px; }
   .rkb-addfirst { display: block; }

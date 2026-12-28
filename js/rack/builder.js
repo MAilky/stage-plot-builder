@@ -294,7 +294,7 @@
       return `<div class="rkb-layer" data-bay="${b}" style="${pos}">${html}</div>`;
     }).join('');
     const empty = !l.count && edit ? '<button type="button" class="rkb-addfirst primary" data-tab="add">+ Add equipment</button>' : '';
-    $('rkbBays').innerHTML = `<div class="rkb-case" style="max-width:${Math.round(view.W * 1.06)}px"><svg viewBox="0 0 ${view.W} ${view.H}" aria-hidden="true">${view.svg}</svg>${layers}${empty}</div>`;
+    $('rkbBays').innerHTML = `<div class="rkb-case" data-w="${Math.round(view.W * 1.06)}" data-ratio="${view.W / view.H}" style="max-width:${Math.round(view.W * 1.06)}px"><svg viewBox="0 0 ${view.W} ${view.H}" aria-hidden="true">${view.svg}</svg>${layers}${empty}</div>`;
     $('rkbBays').querySelectorAll('.rkb-unit, .rkb-behind').forEach((el) => { const f = find(+el.dataset.k); if (f) place(el, f.it, rows); });
   }
 
@@ -314,7 +314,7 @@
         return { u: it.u, h: u.u, half: !!u.half, s: it.s, back: !!it.b, turned: !!it.t, faceIO: !!u.faceIO, depth: d.mm, about: d.about, name: u.name, fit: RC().fit(sp, d.mm, it.b), knobs: !/rack parts/i.test(u.group) };
       });
       const v = RC().sideView(sp, items, st.r.colour, l.bays === 2 ? (b ? 'Right bay' : 'Left bay') : '');
-      return `<div class="rkb-side" style="max-width:${Math.round(v.W * 1.1)}px"><svg viewBox="0 0 ${v.W} ${v.H}" role="img" aria-label="Side view of the rack">${v.svg}</svg></div>`;
+      return `<div class="rkb-side" data-w="${Math.round(v.W * 1.1)}" data-ratio="${v.W / v.H}" style="max-width:${Math.round(v.W * 1.1)}px"><svg viewBox="0 0 ${v.W} ${v.H}" role="img" aria-label="Side view of the rack">${v.svg}</svg></div>`;
     }).join('');
   }
 
@@ -409,13 +409,42 @@
     if (note) flash(note);
   }
 
+  // Zoom (Mike, 28 Dec): "fit" fills the width and scrolls; "whole" shrinks the
+  // rack until the top of the case and its castors are on screen together
+  let zoom = 'fit';
+  try { if (localStorage.getItem('spb.rackZoom') === 'whole') zoom = 'whole'; } catch (e) {}
+  function applyZoom() {
+    const boxes = $('rkbBays').querySelectorAll('[data-ratio]');
+    if (!boxes.length) return;
+    let h = 0;
+    if (zoom === 'whole') {
+      const rack = $('rkbRack'), sc = scroller(), pad = parseFloat(getComputedStyle(rack).paddingTop) || 0;
+      // (two side views share the height, with the gap between them)
+      h = ((sc === rack ? rack.clientHeight : sc.clientHeight - barHeight(sc)) - 2 * pad - 10 * (boxes.length - 1)) / boxes.length;
+    }
+    boxes.forEach((el) => {
+      const w = +el.dataset.w;
+      el.style.maxWidth = (h > 0 ? Math.min(w, Math.floor(h * +el.dataset.ratio)) : w) + 'px';
+    });
+  }
+  function setZoom(to) {
+    zoom = to;
+    try { localStorage.setItem('spb.rackZoom', to); } catch (e) {}
+    drawRack();
+    const rack = $('rkbRack'), sc = scroller();
+    if (sc === rack) rack.scrollTop = 0;
+    else if (to === 'whole') sc.scrollTop += rack.getBoundingClientRect().top - sc.getBoundingClientRect().top - barHeight(sc);
+    else toTop();
+  }
+
   function drawRack() {
     const l = measure(st.r);
     if (st.bay >= l.bays) st.bay = 0;
     sizeBoxes(l);
     const d = $('dlgRack');
     d.querySelectorAll('.rkb-bar .rkb-views button').forEach((x) => {
-      const on = x.dataset.side !== undefined ? editing() && +x.dataset.side === st.side : x.dataset.view === st.view;
+      const on = x.dataset.zoom ? x.dataset.zoom === zoom : x.dataset.side !== undefined ? editing() && +x.dataset.side === st.side : x.dataset.view === st.view;
+      if (x.dataset.zoom) x.disabled = st.view === '3d'; // the 3D view always shows it all
       x.classList.toggle('on', on);
       x.setAttribute('aria-pressed', on);
     });
@@ -437,6 +466,7 @@
     $('rkbSum').textContent = summary(l);
     $('rkbBayPick').hidden = l.bays !== 2;
     $('rkbBayPick').querySelectorAll('button').forEach((x) => x.classList.toggle('on', +x.dataset.pickbay === st.bay));
+    applyZoom();
     watch($('rkbBays'));
     $('rkbTabRack').textContent = `Rack (${l.count})`;
   }
@@ -813,6 +843,7 @@
           return;
         }
         if (b.dataset.view) { st.view = b.dataset.view; st.target = null; drawRack(); toTop(); return; }
+        if (b.dataset.zoom) return setZoom(b.dataset.zoom);
         if (b.dataset.group) { st.group = b.dataset.group; st.q = ''; $('rkbSearch').value = ''; drawCatalogue(); $('rkbList').scrollTop = 0; return; }
         if (b.dataset.add) return add(b.dataset.add);
         if (b.dataset.make) return SP.customUnits.open(null, (id) => { drawCatalogue(); add(id); });
@@ -920,6 +951,7 @@
     window.addEventListener('pointercancel', dragEnd);
     d.addEventListener('close', () => { if (drag && drag.on) { clearInterval(drag.timer); drag.ghost.remove(); } drag = null; turn = null; d.classList.remove('moving'); SP.swatches.close(); });
     if (window.ResizeObserver) new ResizeObserver(makeRoom).observe($('rkbSel'));
+    window.addEventListener('resize', () => { if (d.open) applyZoom(); });
     $('rkbOk').addEventListener('click', () => {
       const r = tidy(st.r);
       r.name = r.name.trim();

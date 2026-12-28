@@ -1877,6 +1877,7 @@
   };
   $('chanFile').addEventListener('change', (e) => { const fl = e.target.files[0]; if (fl) importChannelList(fl); });
   $('btnHelp').onclick = () => ($('help').hidden = !$('help').hidden);
+  document.querySelectorAll('[data-version]').forEach((el) => (el.textContent = SP.version));
   $('btnRackTab').onclick = () => openRackBuilder(null);
   $('help').addEventListener('click', (e) => {
     if (e.target.closest('[data-close-help]')) $('help').hidden = true;
@@ -2700,6 +2701,21 @@
     return bits.join(' · ');
   }
 
+  // the people a venue needs to reach (Mike, 28 Dec): name, email and phone.
+  // Each row: role, short name for the Show Pack cover, then the info keys.
+  const CREW = [
+    ['Production manager', 'PM', 'pm', 'pmEmail', 'pmPhone'],
+    ['FOH engineer', 'FOH', 'foh', 'fohEmail', 'fohPhone'],
+    ['Monitor engineer', 'Monitors', 'monEng', 'monEmail', 'monPhone'],
+    ['Tech', 'Tech', 'tech', 'techEmail', 'techPhone'],
+  ];
+  // the ones with something filled in
+  const crew = () => CREW.map(([role, short, n, e, p]) => ({ role, short, name: state.info[n], email: state.info[e], phone: state.info[p] })).filter((c) => c.name || c.email || c.phone);
+  const crewFields = () => CREW.map(([role, , n, e, p]) => {
+    const box = (key, what, type) => `<input type="${type}" data-info="${key}" value="${esc(state.info[key] || '')}" placeholder="${what}" aria-label="${role}: ${what.toLowerCase()}" autocomplete="off"/>`;
+    return `<div class="crew"><span class="lbl">${role}</span>${box(n, 'Name', 'text')}<div class="row">${box(e, 'Email', 'email')}${box(p, 'Phone', 'tel')}</div></div>`;
+  }).join('');
+
   function infoPanel() {
     const i = state.info;
     return `
@@ -2711,10 +2727,10 @@
       <div class="row one"><label class="fld"><span class="lbl">Notes for the venue / crew</span><textarea id="iNotes" rows="5" placeholder="Power, backline, hospitality, changeover time…">${esc(i.notes || '')}</textarea></label></div>
       <h3>Show day</h3>
       <div class="row one">${textField('iVenue', 'Venue', i.venue, 'e.g. The Roundhouse, London')}</div>
-      <div class="row">${textField('iLoadIn', 'Load-in', i.loadIn, 'e.g. 14:00')}${textField('iSoundcheck', 'Soundcheck', i.soundcheck, 'e.g. 16:30')}</div>
-      <div class="row">${textField('iStageTime', 'Stage time', i.stageTime, 'e.g. 21:00')}${textField('iFoh', 'FOH engineer', i.foh)}</div>
-      <div class="row one">${textField('iMonEng', 'Monitor engineer', i.monEng)}</div>
-      <p class="muted" style="font-size:12px;margin:0 0 6px">These show on the Show Pack (Export).</p>
+      <div class="row one">${textField('iSoundcheck', 'Soundcheck', i.soundcheck, 'e.g. 16:30')}</div>
+      <h3>Crew contacts</h3>
+      ${crewFields()}
+      <p class="muted" style="font-size:12px;margin:0 0 6px">The venue, soundcheck and crew show on the Show Pack (Export).</p>
       <h3>Logo</h3>
       ${i.logo ? `<img class="logo-prev" src="${i.logo}" alt="Logo"/>` : ''}
       <div class="btn-row"><button data-act="logoUpload">${i.logo ? 'Replace logo' : 'Upload logo'}</button>${i.logo ? '<button data-act="logoRemove" class="danger">Remove</button>' : ''}</div>`;
@@ -3375,11 +3391,7 @@
       case 'iDate': state.info.date = t.value; break;
       case 'iNotes': state.info.notes = t.value; break;
       case 'iVenue': state.info.venue = t.value; break;
-      case 'iLoadIn': state.info.loadIn = t.value; break;
       case 'iSoundcheck': state.info.soundcheck = t.value; break;
-      case 'iStageTime': state.info.stageTime = t.value; break;
-      case 'iFoh': state.info.foh = t.value; break;
-      case 'iMonEng': state.info.monEng = t.value; break;
       case 'eEnds': if (ok() && num() >= 0) eng().ends = fromDisp(num()); break;
       case 'setH': if (ok() && num() > 0) setd().height = fromDisp(num()); break;
       case 'setDW': if (ok() && num() > 0) setd().drapeW = fromDisp(num()); break;
@@ -3395,6 +3407,7 @@
       case 'rigTrim': if (ok() && num() > 0) rig().trim = fromDisp(num()); break;
       case 'rigPer': if (ok() && num() >= 2) rig().perTruss = Math.min(16, Math.round(num())); break;
       default: {
+        if (t.dataset.info) { state.info[t.dataset.info] = t.value; break; }
         const sbr = t.closest('[data-sb]');
         if (sbr && t.dataset.sbf) {
           const b = eng().boxes.find((x) => x.id === sbr.dataset.sb);
@@ -5724,6 +5737,7 @@
     downloadCableCSV,
     downloadLines: () => orch && orch.downloadLines(),
     openShowInfo: () => setTab('info'),
+    crew,
     openRackBuilder: () => openRackBuilder(),
   };
 

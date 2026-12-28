@@ -140,18 +140,22 @@
     say(showName(), { size: sm * 1.35, fill: '#333' }, sm * 0.4);
     wrap(info.venue || '', lw, sm * 1.1).filter(Boolean).slice(0, 2).forEach((l) => say(l, { bold: true }));
     say(niceDate(info.date), { fill: '#333' });
-    const pairs = (title, rows) => {
-      const have = rows.filter((r) => r[1]);
-      if (!have.length || y + sm * 4.4 > bottom) return;
-      say(title, { bold: true, fill: '#777', size: sm * 0.85 }, sm);
-      have.forEach(([k, v]) => {
-        if (y + sm * 1.55 > bottom) return;
-        y += sm * 1.5;
-        s += txt(m, y, k, sm * 0.95, { fill: '#555' }) + txt(m + lw * 0.34, y, clip(v, lw * 0.66, sm), sm * 0.95, { bold: true });
+    say(info.soundcheck && `Soundcheck ${info.soundcheck}`, { fill: '#333' });
+    // who to ring: name and number here, emails on the information page
+    const who = [['Contact', [info.contact, info.phone]], ['Email', [info.email]], ...app.crew().map((c) => [c.short, [c.name, c.phone || c.email]])]
+      .map(([k, v]) => [k, v.filter(Boolean).join('  ·  ')]).filter((r) => r[1]);
+    if (who.length && y + sm * 4.4 <= bottom) {
+      say('CONTACTS', { bold: true, fill: '#777', size: sm * 0.85 }, sm);
+      // closer together when there are a lot of them
+      const step = sm * Math.max(1.2, Math.min(1.5, (bottom - y) / (who.length * sm)));
+      who.forEach(([k, v]) => {
+        if (y + step > bottom) return;
+        y += step;
+        // smaller for a long name and number, before cutting it short
+        const vw = lw * 0.76, size = Math.max(sm * 0.74, Math.min(sm * 0.95, vw / (v.length * 0.54)));
+        s += txt(m, y, k, sm * 0.95, { fill: '#555' }) + txt(m + lw * 0.27, y, clip(v, vw, size), size, { bold: true });
       });
-    };
-    pairs('SHOW DAY', [['Load-in', info.loadIn], ['Soundcheck', info.soundcheck], ['Stage time', info.stageTime]]);
-    pairs('CONTACTS', [['Contact', info.contact], ['Phone', info.phone], ['Email', info.email], ['FOH', info.foh], ['Monitors', info.monEng]]);
+    }
 
     const rx = m + lw + W * 0.035, rw = W - m - rx;
     const top = band + H * 0.05;
@@ -182,8 +186,9 @@
     const blocks = [];
     const add = (title, lines) => lines.length && blocks.push({ title, lines });
     const pairs = (rows) => rows.filter((r) => r[1]);
-    add('Show', pairs([['Act', info.band], ['Show', state.title], ['Date', niceDate(info.date)], ['Venue', info.venue], ['Load-in', info.loadIn], ['Soundcheck', info.soundcheck], ['Stage time', info.stageTime]]));
-    add('Contacts', pairs([['Contact', info.contact], ['Phone', info.phone], ['Email', info.email], ['FOH', info.foh], ['Monitors', info.monEng]]));
+    add('Show', pairs([['Act', info.band], ['Show', state.title], ['Date', niceDate(info.date)], ['Venue', info.venue], ['Soundcheck', info.soundcheck]]));
+    add('Contact', pairs([['Name', info.contact], ['Phone', info.phone], ['Email', info.email]]));
+    app.crew().forEach((c) => add(c.role, pairs([['Name', c.name], ['Phone', c.phone], ['Email', c.email]])));
     const G = SP.stage.dims(st);
     const people = state.items.filter((i) => ['person'].includes(app.getDef(i.ref).art) || app.getDef(i.ref).model === 'person');
     add('Stage', pairs([
@@ -349,7 +354,7 @@
       .map((s) => `<label class="ex-inc"><input type="checkbox" data-pk="${s.key}"${s.has && !off[s.key] ? ' checked' : ''}${s.has ? '' : ' disabled'} /><span><b>${esc(s.name)}</b><small>${esc(s.note)}</small></span></label>`)
       .join('');
     const info = app.state.info;
-    const missing = [['act name', info.band], ['venue', info.venue], ['contact', info.contact]].filter((x) => !x[1]).map((x) => x[0]);
+    const missing = [['act name', info.band], ['venue', info.venue], ['contact', info.contact || app.crew().length]].filter((x) => !x[1]).map((x) => x[0]);
     $('exPackInfo').textContent = missing.length ? `No ${missing.join(', ').replace(/, ([^,]*)$/, ' or $1')} yet. Add them in Show Info for the cover.` : 'Cover details and times come from Show Info.';
   }
 
