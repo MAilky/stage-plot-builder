@@ -971,6 +971,74 @@
     return url;
   }
 
+  // For simplified (line) drawings: the parts a model has marked with
+  // userData.draw, as flat shapes seen from straight above in the item's
+  // footprint, lowest first. Null when the model has none or isn't ready.
+  const shapeCache = new Map();
+  function planShapes(def, it) {
+    if (!REG[def.model]) return null;
+    const o = { ...(def.mo || {}), ...(it.mo || {}) };
+    const key = def.model + '|' + [it.w, it.h || def.h, it.d].map((v) => (+v).toFixed(1)).join(',') + '|' + JSON.stringify(o);
+    if (shapeCache.has(key)) return shapeCache.get(key);
+    const g = make(def, it, 'plan');
+    if (!g) return null;
+    g.updateMatrixWorld(true);
+    const out = [];
+    g.traverse((m) => {
+      const s = m.userData.draw;
+      if (!s) return;
+      const at = (x, y, z) => new T.Vector3(x, y, z).applyMatrix4(m.matrixWorld);
+      const flat = (p) => [p.x + it.w / 2, p.z + it.d / 2];
+      if (s.r !== undefined) {
+        // a drum, cymbal or seat: its top face as two radii, or a drum on its
+        // side (a kick) as the line of its middle and how wide it is
+        const c = at(0, s.y1 || 0, 0), u = at(s.r, s.y1 || 0, 0).sub(c), v = at(0, s.y1 || 0, s.r).sub(c);
+        const axis = at(0, 1, 0).sub(at(0, 0, 0)).normalize();
+        if (s.k === 'drum' && Math.abs(axis.y) < 0.6) {
+          const a = at(0, s.y0, 0), b = at(0, s.y1, 0), r = u.length();
+          out.push({ k: 'kick', a: flat(a), b: flat(b), r, hoops: !!s.kick, top: Math.max(a.y, b.y) + r });
+        } else out.push({ k: s.k, c: flat(c), u: [u.x, u.z], v: [v.x, v.z], bell: s.bell ? s.bell / s.r : 0, china: !!s.china, lugs: s.lugs || 0, top: c.y + Math.hypot(u.y, v.y) });
+      } else if (s.k === 'box') {
+        m.geometry.computeBoundingBox();
+        const b = m.geometry.boundingBox, pts = [];
+        let top = -Infinity;
+        [b.min.x, b.max.x].forEach((x) => [b.min.y, b.max.y].forEach((y) => [b.min.z, b.max.z].forEach((z) => {
+          const p = at(x, y, z);
+          pts.push(flat(p));
+          top = Math.max(top, p.y);
+        })));
+        out.push({ k: 'box', pts: hull(pts), top });
+      } else if (s.k === 'foot') {
+        const p = at(0, 0, 0);
+        out.push({ k: 'foot', c: flat(p), top: p.y });
+      } else {
+        // a leg, arm or tube: the line along it
+        const half = m.geometry.parameters.height / 2, a = at(0, -half, 0), b = at(0, half, 0);
+        out.push({ k: s.k, a: flat(a), b: flat(b), top: Math.max(a.y, b.y) });
+      }
+    });
+    out.sort((p, q) => p.top - q.top);
+    const shapes = out.length ? out : null;
+    shapeCache.set(key, shapes);
+    if (shapeCache.size > 200) shapeCache.delete(shapeCache.keys().next().value);
+    return shapes;
+  }
+  // the outline round a set of points
+  function hull(pts) {
+    const P = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const half = (list) => {
+      const h = [];
+      list.forEach((p) => {
+        while (h.length > 1 && turn(h[h.length - 2], h[h.length - 1], p) <= 1e-9) h.pop();
+        h.push(p);
+      });
+      h.pop();
+      return h;
+    };
+    return half(P).concat(half(P.slice().reverse()));
+  }
+
   // A render from a lost context comes back empty ("data:,") or tiny.
   const okUrl = (u) => typeof u === 'string' && u.length > 200 && !(pr && pr.renderer.getContext().isContextLost());
 
@@ -1203,5 +1271,5 @@
   }
   lazyThumbs();
 
-  SP.models = { define, make, measure, planImage, frameOf: (url) => planFrames.get(url), thumbImage, snapshot, environment, photosReady, idle, loadScript, loadPeople, has: (n) => !!REG[n], util: U, shared, registry: REG };
+  SP.models = { define, make, measure, planImage, planShapes, frameOf: (url) => planFrames.get(url), thumbImage, snapshot, environment, photosReady, idle, loadScript, loadPeople, has: (n) => !!REG[n], util: U, shared, registry: REG };
 })();

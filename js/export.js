@@ -272,7 +272,7 @@
     preview();
   });
 
-  // realistic pictures, or simple black and white drawings
+  // realistic pictures, or simplified line drawings
   const looks = () => [...document.querySelectorAll('#dlgExport [data-look]')];
   const lookNow = () => (looks().find((b) => b.classList.contains('on')) || {}).dataset?.look || 'real';
   const setLook = (v) => looks().forEach((b) => { b.classList.toggle('on', b.dataset.look === v); b.setAttribute('aria-pressed', b.dataset.look === v); });
@@ -316,6 +316,8 @@
     $('exOrientWrap').style.display = o.layout === 'plot' && o.paper === 'fit' ? 'none' : '';
     if (o.simple && app.needsGreys()) app.makeGreys().then(() => $('dlgExport').open && preview());
     const { W, H, pages } = buildPages(o);
+    // a drummer's stool comes from the performers' data: draw again once it's in
+    if (o.simple && !SP.models.photosReady()) SP.models.idle().then(() => $('dlgExport').open && pane === 'plot' && preview());
     const el = $('exPreview');
     const k = fit(el, $('exView'), W, H);
     el.innerHTML = wrapSvg(W, H, pages[0], { w: W * k, h: H * k });
@@ -526,7 +528,7 @@
     try {
       const name = app.fileBase('Stage Plot');
       if (o.simple) await app.makeGreys();
-      else await SP.models.idle();
+      await SP.models.idle();
       if (o.format === 'pdf') await exportPDF(o, name);
       else if (o.format === 'png') await exportPNG(o, name);
       else exportSVG(o, name);

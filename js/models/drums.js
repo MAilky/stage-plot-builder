@@ -17,6 +17,12 @@
   const V = (x, y, z) => new T.Vector3(x, y, z);
   const UP = V(0, 1, 0);
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  // Mark a part for the simplified drawing (SP.models.planShapes reads these),
+  // so it shows every drum and cymbal exactly where the 3D model has them.
+  const mark = (obj, k, more) => {
+    obj.userData.draw = { k, ...more };
+    return obj;
+  };
 
   /* ------------------------------------------------------- materials */
 
@@ -203,6 +209,7 @@
     });
     // separate lugs with tension rods to both hoops
     const n = opts.lugs || (dia <= 13 ? 6 : dia <= 16 ? 8 : 10);
+    mark(g, 'drum', { r, y0: -depth / 2, y1: depth / 2, lugs: n, kick: wood });
     const twin = !opts.snare && depth > 12;
     const lugL = Math.min(2.4, depth * (twin ? 0.16 : 0.32));
     const lugGeo = new T.CapsuleGeometry(0.44, lugL, 6, 16);
@@ -278,15 +285,18 @@
   // double-braced tripod with rubber feet and a centre tube up to h
   function tripod(g, x, z, h, spread = 10, mat = MAT.chrome(), double = true, a0 = PI / 2) {
     const hub = Math.min(h * 0.6, spread * 0.95);
-    const leg = (m) => (m.userData.leg = true);
+    const leg = (m) => {
+      m.userData.leg = true;
+      return m;
+    };
     for (let i = 0; i < 3; i++) {
       const a = a0 + (i / 3) * PI * 2;
       const ca = Math.cos(a), sa = Math.sin(a);
       const fx = x + ca * spread, fz = z + sa * spread;
-      leg(rod(g, [fx, 0.6, fz], [x, hub, z], 0.44, mat, 10));
+      mark(leg(rod(g, [fx, 0.6, fz], [x, hub, z], 0.44, mat, 10)), 'leg');
       if (double) leg(rod(g, [fx + sa * 0.75, 0.6, fz - ca * 0.75], [x + sa * 0.36, hub - 0.9, z - ca * 0.36], 0.3, mat, 8));
       leg(rod(g, [x + ca * spread * 0.55, hub * 0.45 + 0.25, z + sa * spread * 0.55], [x, hub * 0.2, z], 0.22, mat, 6));
-      leg(cyl(g, 0.45, 0.66, 1, MAT.rubber(), fx, 0, fz, 10));
+      mark(leg(cyl(g, 0.45, 0.66, 1, MAT.rubber(), fx, 0, fz, 10)), 'foot');
     }
     cyl(g, 0.56, 0.56, h, mat, x, 0, z, 16);
     leg(cyl(g, 0.84, 0.84, 1.3, clampMat(), x, hub - 0.65, z, 16));
@@ -318,7 +328,7 @@
     for (let i = 0; i <= 36; i++) rs.push(0.22 + (R - 0.22) * (i / 36));
     lathe(g, rs.map((r) => [r, s.y(r) + 0.05]).concat([[R, -0.05]]), bronzeMat(), 0, 0, 0, 72);
     lathe(g, rs.slice().reverse().map((r) => [r, s.y(r) - 0.05]), bronzeMat(true), 0, 0, 0, 72);
-    return g;
+    return mark(g, 'cym', { r: R, bell: R * (opts.ride ? 0.25 : opts.china ? 0.22 : 0.2), china: !!opts.china });
   }
   // Cymbal on its tilter (felts and wing nut), edge at height cy, leaning toward the drummer.
   // Returns the point under it where the stand joins.
@@ -349,25 +359,25 @@
     rod(g, [fx, low, fz], joint.toArray(), 0.42, chrome, 12);
     cyl(g, 0.82, 0.82, 1.2, clampMat(), fx, low - 0.9, fz, 16);
     if (straight) {
-      rod(g, joint.toArray(), end.toArray(), 0.32, chrome, 10);
+      mark(rod(g, joint.toArray(), end.toArray(), 0.32, chrome, 10), 'arm');
       return;
     }
     // tilter joint, boom arm and its counterweight
     sphere(g, 0.8, clampMat(), joint.x, joint.y, joint.z, 12);
-    rod(g, joint.toArray(), end.toArray(), 0.37, chrome, 12);
+    mark(rod(g, joint.toArray(), end.toArray(), 0.37, chrome, 12), 'arm');
     const back = joint.clone().sub(end).normalize();
     const tail = joint.clone().addScaledVector(back, 4);
-    rod(g, joint.toArray(), tail.toArray(), 0.37, chrome, 12);
-    rod(g, tail.toArray(), tail.clone().addScaledVector(back, 1.8).toArray(), 0.66, clampMat(), 12);
+    mark(rod(g, joint.toArray(), tail.toArray(), 0.37, chrome, 12), 'arm');
+    mark(rod(g, tail.toArray(), tail.clone().addScaledVector(back, 1.8).toArray(), 0.66, clampMat(), 12), 'tube');
     sphere(g, 0.5, clampMat(), end.x, end.y, end.z, 10);
   }
 
   // hinged footboard with its heel plate; the toe is at toeZ, the board runs back toward -z
   function footboard(g, x, toeZ, len = 9.5) {
     const plateMat = std(0x8d9096, 0.38, 0.85, { key: 'footPlate' });
-    boxB(g, 3.7, 0.45, 2.2, clampMat(), x, 0, toeZ - len - 0.9);
+    mark(boxB(g, 3.7, 0.45, 2.2, clampMat(), x, 0, toeZ - len - 0.9), 'box');
     const rise = 1.7;
-    const b = box(g, 3.2, 0.34, Math.hypot(len, rise), plateMat, x, 0.65 + rise / 2, toeZ - len / 2);
+    const b = mark(box(g, 3.2, 0.34, Math.hypot(len, rise), plateMat, x, 0.65 + rise / 2, toeZ - len / 2), 'box');
     b.rotation.x = -Math.atan2(rise, len);
     // grip strips
     for (let i = 1; i < 5; i++) {
@@ -380,16 +390,16 @@
   function kickPedal(g, x, hoopZ, headY = 12, opts = {}) {
     const chrome = MAT.chrome();
     footboard(g, x, hoopZ - 1.7);
-    boxB(g, 5.8, 0.45, 2.4, clampMat(), x, 0, hoopZ - 1.2);
+    mark(boxB(g, 5.8, 0.45, 2.4, clampMat(), x, 0, hoopZ - 1.2), 'box');
     [-2.35, 2.35].forEach((dx) => rod(g, [x + dx, 0.3, hoopZ - 1.1], [x + dx, 7.1, hoopZ - 1.1], 0.34, chrome, 10));
-    rod(g, [x - 2.8, 6.8, hoopZ - 1.1], [x + 2.8, 6.8, hoopZ - 1.1], 0.2, chrome, 8);
+    mark(rod(g, [x - 2.8, 6.8, hoopZ - 1.1], [x + 2.8, 6.8, hoopZ - 1.1], 0.2, chrome, 8), 'arm');
     rod(g, [x - 0.45, 6.8, hoopZ - 1.1], [x + 0.45, 6.8, hoopZ - 1.1], 0.8, clampMat(), 16);
     rod(g, [x, 2.5, hoopZ - 2], [x, 6.8, hoopZ - 1.9], 0.12, chrome, 6);
     rod(g, [x + 2.8, 1.2, hoopZ - 1.1], [x + 2.8, 5.6, hoopZ - 1.1], 0.27, std(0x9a9da2, 0.5, 0.8, { key: 'spring' }), 10);
     const by = Math.max(9, headY * 0.98);
     (opts.beaters || [0]).forEach((dx) => {
-      rod(g, [x + dx, 6.8, hoopZ - 1.1], [x + dx, by, hoopZ - 3.2], 0.16, chrome, 8);
-      rod(g, [x + dx, by, hoopZ - 3.9], [x + dx, by, hoopZ - 2.4], 1.05, std(0xd9d6cf, 0.9, 0, { key: 'beater' }), 20);
+      mark(rod(g, [x + dx, 6.8, hoopZ - 1.1], [x + dx, by, hoopZ - 3.2], 0.16, chrome, 8), 'arm');
+      mark(rod(g, [x + dx, by, hoopZ - 3.9], [x + dx, by, hoopZ - 2.4], 1.05, std(0xd9d6cf, 0.9, 0, { key: 'beater' }), 20), 'box');
     });
   }
 
@@ -415,7 +425,7 @@
     p.position.set(x, 0, z);
     p.rotation.y = Math.atan2(-dx, -dz);
     footboard(p, 0, -2.4);
-    rod(p, [0, 2.5, -2.6], [0, 5.5, -0.4], 0.16, chrome, 8);
+    mark(rod(p, [0, 2.5, -2.6], [0, 5.5, -0.4], 0.16, chrome, 8), 'arm');
     g.add(p);
   }
 
@@ -426,7 +436,7 @@
     for (let k = 0; k < 5; k++) torus(g, 0.8, 0.07, clampMat(), x, h - 5 + k * 0.4, z);
     cyl(g, 1.9, 1.9, 0.5, clampMat(), x, h - 3.1, z, 20);
     const seat = std(0x131313, 0.58, 0, { key: 'seat' });
-    cyl(g, 6.6, 6.3, 2.1, seat, x, h - 2.7, z, 48);
+    mark(cyl(g, 6.6, 6.3, 2.1, seat, x, h - 2.7, z, 48), 'seat', { r: 6.6, y1: 1.05 });
     sphere(g, 6.6, seat, x, h - 0.62, z, 40).scale.y = 0.095;
     torus(g, 6.62, 0.17, std(0x34343a, 0.45, 0, { key: 'piping' }), x, h - 0.62, z);
   }
@@ -444,7 +454,7 @@
       const a = a0 + PI / 3 + (i / 3) * PI * 2;
       const ca = Math.cos(a), sa = Math.sin(a);
       const at = (rr, y) => [x + ca * rr, y, z + sa * rr];
-      rod(g, at(0.4, bot - 1.9), at(dia / 2 + 0.5, bot - 1.1), 0.24, chrome, 8);
+      mark(rod(g, at(0.4, bot - 1.9), at(dia / 2 + 0.5, bot - 1.1), 0.24, chrome, 8), 'arm');
       rod(g, at(dia / 2 + 0.5, bot - 1.1), at(dia / 2 + 0.75, bot + 0.3), 0.24, chrome, 8);
       rod(g, at(dia / 2 + 0.75, bot - 0.3), at(dia / 2 + 0.75, bot + 0.8), 0.36, MAT.rubber(), 10);
     }
@@ -473,8 +483,8 @@
       const head = at(r + 1.3, dep * 0.14), knee = at(r + 1.35, -dep / 2 - 0.6);
       const foot = V(knee.x + ca * 1.7, 0.6, knee.z + sa * 1.7);
       rod(g, head.toArray(), knee.toArray(), 0.3, chrome, 10);
-      rod(g, knee.toArray(), foot.toArray(), 0.3, chrome, 10).userData.leg = true;
-      cyl(g, 0.45, 0.68, 1, MAT.rubber(), foot.x, 0, foot.z, 10).userData.leg = true;
+      mark(rod(g, knee.toArray(), foot.toArray(), 0.3, chrome, 10), 'leg').userData.leg = true;
+      mark(cyl(g, 0.45, 0.68, 1, MAT.rubber(), foot.x, 0, foot.z, 10), 'foot').userData.leg = true;
     }
   }
 
@@ -572,7 +582,7 @@
         const a = [sx * (kd / 2 - 0.7), kcy - kd * 0.18, kl * 0.68];
         const b = [sx * (kd / 2 + (inner ? -1 : 3.2)), 0.6, kl * 0.68 + (inner ? 7 : 4.5)];
         box(kg, 1.6, 2.2, 1.8, chrome, a[0], a[1], a[2]);
-        rod(kg, a, b, 0.42, chrome, 10);
+        mark(rod(kg, a, b, 0.42, chrome, 10), 'arm');
         cyl(kg, 0.3, 0.62, 1.1, MAT.rubber(), b[0], 0, b[2], 10);
       });
       const pg = seat(part('pedal' + i, ['kick' + i]));
@@ -629,7 +639,7 @@
       rod(p, [h.x, base, h.z], [h.x, top, h.z], 0.48, chrome, 12);
       cyl(p, 0.75, 0.75, 1.1, clampMat(), h.x, base + 0.8, h.z, 12);
       joints.forEach((j) => {
-        rod(p, [h.x, j.y, h.z], j.toArray(), 0.34, chrome, 10);
+        mark(rod(p, [h.x, j.y, h.z], j.toArray(), 0.34, chrome, 10), 'arm');
         sphere(p, 0.66, clampMat(), h.x, j.y, h.z, 12);
       });
     });
@@ -658,8 +668,8 @@
         const end = mountCymbal(p, c[0], c[1], c[2], SZ.splash, 12 * DEG, {});
         const from = postTops[0];
         const elbow = V(from.x, end.y - 4, from.z);
-        rod(p, from.toArray(), elbow.toArray(), 0.3, chrome, 10);
-        rod(p, elbow.toArray(), end.toArray(), 0.24, chrome, 10);
+        mark(rod(p, from.toArray(), elbow.toArray(), 0.3, chrome, 10), 'arm');
+        mark(rod(p, elbow.toArray(), end.toArray(), 0.24, chrome, 10), 'arm');
         sphere(p, 0.6, clampMat(), elbow.x, elbow.y, elbow.z, 12);
       } else cymbalStand(p, c[0] + 3, c[2] + 9, c[0], c[1], c[2], SZ.splash, { spread: 8 });
     }
@@ -736,15 +746,15 @@
     const rack = part('rack', ['module', 'snare', 'tom0', 'tom1', 'tom2', 'crash0', 'crash1', 'ride', 'kickPad', 'hihat']);
     const X = 23, Z = 23;
     [-1, 1].forEach((sx) => {
-      rod(rack, [sx * X, 1.1, Z - 10], [sx * X, 1.1, Z + 8], 0.85, tube, 16);
-      [Z - 10, Z + 8].forEach((z) => cyl(rack, 1.05, 1.15, 2.1, rubber, sx * X, 0, z, 14));
-      rod(rack, [sx * X, 1.1, Z], [sx * X, 37, Z], 0.78, tube, 16);
+      mark(rod(rack, [sx * X, 1.1, Z - 10], [sx * X, 1.1, Z + 8], 0.85, tube, 16), 'tube');
+      [Z - 10, Z + 8].forEach((z) => mark(cyl(rack, 1.05, 1.15, 2.1, rubber, sx * X, 0, z, 14), 'foot'));
+      mark(rod(rack, [sx * X, 1.1, Z], [sx * X, 37, Z], 0.78, tube, 16), 'tube');
       cyl(rack, 0.95, 0.95, 0.7, plastic, sx * X, 37, Z, 14);
     });
     const bar = [[-23, 30, Z], [-13, 30, Z + 3.6], [0, 30, Z + 4.6], [13, 30, Z + 3.6], [23, 30, Z]];
-    bar.forEach((p, i) => i && rod(rack, bar[i - 1], p, 0.78, tube, 16));
+    bar.forEach((p, i) => i && mark(rod(rack, bar[i - 1], p, 0.78, tube, 16), 'tube'));
     bar.forEach((p) => clampAt(rack, p));
-    rod(rack, [-23, 12, Z], [23, 12, Z], 0.7, tube, 16);
+    mark(rod(rack, [-23, 12, Z], [23, 12, Z], 0.7, tube, 16), 'tube');
 
     // a round mesh pad facing up and toward the drummer, on an arm from `from`
     const pad = (p, x, y, z, R, tilt, from) => {
@@ -756,10 +766,10 @@
       head.rotation.x = -PI / 2;
       torus(h, R - 0.22, 0.34, rubber, 0, 0.14, 0);
       torus(h, R + 0.02, 0.14, chrome, 0, -0.5, 0);
-      p.add(h);
+      p.add(mark(h, 'drum', { r: R, y0: -2.6, y1: 0 }));
       if (from) {
         const under = V(x, y, z).addScaledVector(axis, -2.8);
-        rod(p, from, under.toArray(), 0.48, tube, 12);
+        mark(rod(p, from, under.toArray(), 0.48, tube, 12), 'arm');
         sphere(p, 0.8, plastic, under.x, under.y, under.z, 12);
         clampAt(p, from);
       }
@@ -773,12 +783,12 @@
       torus(h, R * 0.66, 0.09, ring, 0, 0.2, 0);
       torus(h, R * 0.82, 0.09, ring, 0, 0.14, 0);
       cyl(h, 0.6, 0.6, 0.7, plastic, 0, 0.7, 0, 16);
-      p.add(h);
+      p.add(mark(h, 'cym', { r: R, bell: R * 0.24 }));
       if (from) {
         const under = V(x, y, z).addScaledVector(axis, -1);
         const elbow = V(from[0], under.y - 4, from[2]);
-        rod(p, from, elbow.toArray(), 0.45, tube, 12);
-        rod(p, elbow.toArray(), under.toArray(), 0.36, chrome, 12);
+        mark(rod(p, from, elbow.toArray(), 0.45, tube, 12), 'tube');
+        mark(rod(p, elbow.toArray(), under.toArray(), 0.36, chrome, 12), 'arm');
         sphere(p, 0.75, plastic, elbow.x, elbow.y, elbow.z, 12);
         clampAt(p, from);
       }
@@ -805,7 +815,7 @@
     hp.position.set(17.5, 0, 14);
     hp.rotation.y = Math.atan2(0.5, 0.87);
     footboard(hp, 0, -2.4);
-    rod(hp, [0, 2.5, -2.6], [0, 5.5, -0.4], 0.16, chrome, 8);
+    mark(rod(hp, [0, 2.5, -2.6], [0, 5.5, -0.4], 0.16, chrome, 8), 'arm');
     hat.add(hp);
 
     // kick pad on a tower with spurs, and its pedal
@@ -817,10 +827,10 @@
     const kh = add(face, new T.CircleGeometry(5.3, 48), mesh, 0, 0.14, 0);
     kh.rotation.x = -PI / 2;
     torus(face, 5.55, 0.34, rubber, 0, 0.14, 0);
-    kick.add(face);
-    boxB(kick, 4.5, 8, 2.6, plastic, -6, 0.6, 24.6);
-    boxB(kick, 13, 0.9, 3.2, tube, -6, 0, 24.8);
-    [-1, 1].forEach((sx) => rod(kick, [-6 + sx * 3, 5, 25], [-6 + sx * 9, 0.6, 29], 0.45, chrome, 10));
+    kick.add(mark(face, 'drum', { r: 5.8, y0: -3.6, y1: 0 }));
+    mark(boxB(kick, 4.5, 8, 2.6, plastic, -6, 0.6, 24.6), 'box');
+    mark(boxB(kick, 13, 0.9, 3.2, tube, -6, 0, 24.8), 'box');
+    [-1, 1].forEach((sx) => mark(rod(kick, [-6 + sx * 3, 5, 25], [-6 + sx * 9, 0.6, 29], 0.45, chrome, 10), 'arm'));
     kickPedal(kick, -6, 19.8, 11);
 
     // sound module on the drummer's left upright, its screen tipped up toward them
@@ -828,7 +838,7 @@
     const mg = new T.Group();
     mg.position.set(23, 39, 20.5);
     mg.rotation.set(-0.75, 0.35, 0, 'YXZ');
-    box(mg, 9.5, 2.2, 6.6, plastic, 0, 0, 0);
+    mark(box(mg, 9.5, 2.2, 6.6, plastic, 0, 0, 0), 'box');
     const lcd = M('ekScreen', () => {
       const t = canvasTex('ekScreen', 256, 128, (c, w, h) => {
         c.fillStyle = '#0b2a38';
@@ -845,7 +855,7 @@
     for (let i = 0; i < 4; i++) cyl(mg, 0.45, 0.45, 0.5, std(0x8a8d92, 0.35, 0.8, { key: 'ekKnob' }), 2.4 + (i % 2) * 1.5, 1.1, -1.6 + Math.floor(i / 2) * 1.8, 16);
     for (let i = 0; i < 5; i++) box(mg, 1, 0.25, 0.7, ring, -3.4 + i * 1.3, 1.15, 2.2);
     mod.add(mg);
-    rod(mod, [23, 36.5, Z], [23, 38, 20.8], 0.5, tube, 10);
+    mark(rod(mod, [23, 36.5, Z], [23, 38, 20.8], 0.5, tube, 10), 'arm');
   }
   S.define('ekit', {
     build(g, o, w, h, d) {
@@ -877,7 +887,7 @@
       const top = h - dep / 2 - dia * 0.2;
       tripod(g, 0, dia * 0.15, top - 2.5, clamp(dia * 0.6, 6.5, 8.5));
       const arm = [0, top - 1.5, dia * 0.15];
-      rod(g, arm, [0, top, 0], 0.32, MAT.chrome(), 10);
+      mark(rod(g, arm, [0, top, 0], 0.32, MAT.chrome(), 10), 'arm');
       cyl(g, 0.8, 0.8, 1.2, MAT.black(), 0, top - 2.2, dia * 0.15, 12);
       t.rotation.x = -0.35;
       t.position.set(0, top + dep * 0.2 + 1, 0);
@@ -890,7 +900,7 @@
     if (h - dep > 2) {
       for (let i = 0; i < 3; i++) {
         const a = (i / 3) * PI * 2 + 0.6;
-        rod(g, [Math.cos(a) * (dia / 2 + 0.9), h - 3, Math.sin(a) * (dia / 2 + 0.9)], [Math.cos(a) * (dia / 2 + 2.5), 0.3, Math.sin(a) * (dia / 2 + 2.5)], 0.3, MAT.chrome(), 8);
+        mark(rod(g, [Math.cos(a) * (dia / 2 + 0.9), h - 3, Math.sin(a) * (dia / 2 + 0.9)], [Math.cos(a) * (dia / 2 + 2.5), 0.3, Math.sin(a) * (dia / 2 + 2.5)], 0.3, MAT.chrome(), 8), 'leg');
       }
     }
   }

@@ -654,6 +654,7 @@
     s += poly([[cx - hr * 0.25, by + hr * 0.9], [cx + hr * 0.25, by + hr * 0.9], [cx, by + hr * 1.35]], st(sw * 0.7));
     return s;
   }
+  U.figure = figure;
   A.player = (w, h, sw, o) => {
     const inst = o.inst || 'none';
     const cx = w / 2;

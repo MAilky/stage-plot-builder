@@ -855,8 +855,59 @@
     return s;
   };
 
+  // A simplified drawing made from a model's own parts (SP.models.planShapes),
+  // lowest first, so what is on top covers what is under it.
+  function planParts(shapes, sw) {
+    const dot = (p, r) => circ(p[0], p[1], r, st(sw * 0.4, INK));
+    // a tilted circle seen from above, scaled by k: from two of its radii
+    const oval = (p, k, s) => {
+      const [ux, uy] = p.u, [vx, vy] = p.v;
+      const xx = ux * ux + vx * vx, yy = uy * uy + vy * vy, xy = ux * uy + vx * vy;
+      const mid = (xx + yy) / 2, d = Math.hypot((xx - yy) / 2, xy);
+      const rx = Math.sqrt(mid + d) * k, ry = Math.sqrt(Math.max(mid - d, 0)) * k;
+      if (rx - ry < 0.05) return circ(p.c[0], p.c[1], rx, s);
+      const deg = (Math.atan2(2 * xy, xx - yy) / 2) * (180 / Math.PI);
+      return `<ellipse cx="${f(p.c[0])}" cy="${f(p.c[1])}" rx="${f(rx)}" ry="${f(Math.max(ry, 0.05))}" transform="rotate(${f(deg)} ${f(p.c[0])} ${f(p.c[1])})"${s}/>`;
+    };
+    const on = (p, a, k) => [p.c[0] + (p.u[0] * Math.cos(a) + p.v[0] * Math.sin(a)) * k, p.c[1] + (p.u[1] * Math.cos(a) + p.v[1] * Math.sin(a)) * k];
+    return shapes.map((p) => {
+      switch (p.k) {
+        case 'drum': {
+          let s = oval(p, 1, st(sw)) + oval(p, 0.86, ln(sw * 0.45));
+          for (let i = 0; i < p.lugs; i++) s += dot(on(p, ((i + 0.5) / p.lugs) * Math.PI * 2, 1.04), sw * 0.45);
+          return s;
+        }
+        case 'cym':
+          return oval(p, 1, st(sw * 0.7)) + oval(p, 0.62, ln(sw * 0.3)) + (p.china ? oval(p, 0.84, ln(sw * 0.3)) : '') + oval(p, p.bell, st(sw * 0.5)) + dot(p.c, sw * 0.4);
+        case 'seat':
+          // filled, so the stool never reads as another drum
+          return oval(p, 1, st(sw, '#3a3a3a'));
+        case 'kick': {
+          const [ax, ay] = p.a, [bx, by] = p.b;
+          const len = Math.hypot(bx - ax, by - ay) || 1;
+          const nx = (-(by - ay) / len) * p.r, ny = ((bx - ax) / len) * p.r;
+          const pt = (t, k) => [ax + (bx - ax) * t + nx * k, ay + (by - ay) * t + ny * k];
+          let s = poly([pt(0, 1), pt(1, 1), pt(1, -1), pt(0, -1)], st(sw));
+          const hoop = p.hoops ? 0.09 : 0.14;
+          [hoop, 1 - hoop].forEach((t) => (s += line(...pt(t, 1), ...pt(t, -1), ln(sw * 0.7))));
+          [-0.7, -0.3, 0.3, 0.7].forEach((k) => (s += line(...pt(hoop, k), ...pt(1 - hoop, k), ln(sw * 0.3))));
+          return s;
+        }
+        case 'box':
+          return poly(p.pts, st(sw * 0.6));
+        case 'foot':
+          return dot(p.c, sw * 0.8);
+        case 'tube':
+          return line(...p.a, ...p.b, ln(Math.max(sw * 1.8, 1.2)));
+        default:
+          return line(...p.a, ...p.b, ln(sw * (p.k === 'leg' ? 0.9 : 0.7)));
+      }
+    }).join('');
+  }
+
   SP.art = A;
   SP.artUtil = {
+    planParts,
     swFor, fitText, text, esc, f, np, INK, st, ln, rect, circ, ell, line, path, poly, pline,
     guitarLike, drumShell, cymbal, kick, personTop, wedgeTop, speakerTop, ampTop, keyboardTop, micStand, trussStraight,
   };

@@ -541,7 +541,7 @@
   }
 
   const artCache = new Map();
-  // Black and white (Mike, 27 Dec, in Export): every piece as its line drawing.
+  // Simplified (Mike, 27-28 Dec, in Export): every piece as its line drawing.
   // Players hold what they play, a piece with no drawing of its own gets a box
   // with its name in, and custom pictures are turned grey.
   const greys = new Map();
@@ -569,12 +569,34 @@
     })));
   }
   const needsGreys = () => state.items.some((i) => { const u = getDef(i.ref).img; return u && !greys.has(u); });
+  // Drums are drawn from their own 3D models (Mike, 28 Dec), so every drum,
+  // cymbal and stand sits where it does in 3D.
+  const DRUMS = new Set(['drumkit', 'ekit', 'drum', 'kick', 'cymbal', 'throne']);
+  function drumArt(def, it) {
+    const shapes = SP.models && SP.models.planShapes(def, it);
+    return shapes && SP.artUtil.planParts(shapes, Math.min(0.65, SP.artUtil.swFor(it.w, it.d)));
+  }
+  // a drummer: their throne (and kit, if it comes with them) from the model,
+  // and the player sat on it with sticks, facing the front
+  function drummerArt(def, it, c) {
+    const shapes = SP.models && SP.models.planShapes(def, it);
+    const seat = shapes && shapes.find((p) => p.k === 'seat');
+    const [x, y] = seat ? seat.c : [it.w / 2, it.d / 2];
+    const sw = Math.min(0.65, SP.artUtil.swFor(it.w, it.d));
+    const stick = (s) => `<line x1="${f(x + s * 6.5)}" y1="${f(y + 11)}" x2="${f(x + s * 2)}" y2="${f(y + 19)}" stroke="#111" stroke-width="${f(sw * 1.3)}" stroke-linecap="round"/>`;
+    const player = SP.artUtil.figure(22, 22, sw, { by: 7, reach: 10, armSpread: 0.35, female: c.sex === 'f' });
+    return (shapes ? SP.artUtil.planParts(shapes, sw) : '') + `<g transform="translate(${f(x - 11)} ${f(y - 7)})">${player}</g>` + stick(-1) + stick(1);
+  }
   function simpleArt(def, it) {
+    if (DRUMS.has(def.model)) {
+      const art = drumArt(def, it);
+      if (art) return art;
+    }
     if (def.model === 'person' && SP.performers) {
       const c = SP.performers.resolve({ ...(def.mo || {}), ...(it.mo || {}) });
       let inst = c.inst;
-      // a kit, keys or congas already on the plot are not drawn twice
-      if (c.noRig && inst === 'drums') inst = 'sticks';
+      if (inst === 'drums' || inst === 'sticks') return drummerArt(def, it, c);
+      // keys or congas already on the plot are not drawn twice
       if (c.noRig && (inst === 'keys' || inst === 'perc')) inst = 'rigless';
       const sz = SP.performers.size(c);
       const w = Math.max(it.w, sz.w), d = Math.max(it.d, sz.d);

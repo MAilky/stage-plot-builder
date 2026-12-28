@@ -137,7 +137,9 @@
     s += line(M, M + 18, PW - M, M + 18, 0.5);
     return s;
   }
-  const footer = (note) => line(M, PH - M - 6, PW - M, PH - M - 6, 0.25, '#888') + txt(M, PH - M - 1, note, 2.8, { fill: '#555' }) + txt(PW - M, PH - M - 1, 'Stage Plot Builder · Mike Platt Audio LTD', 2.8, { anchor: 'end', fill: '#555' });
+  // mark: the Show Pack's logo { x, y, w, h, gap, url } in place of the maker's name
+  const footer = (note, mark) => line(M, PH - M - 6, mark ? mark.x - mark.gap : PW - M, PH - M - 6, 0.25, '#888') + txt(M, PH - M - 1, note, 2.8, { fill: '#555' }) +
+    (mark ? `<image href="${mark.url}" x="${f(mark.x)}" y="${f(mark.y)}" width="${f(mark.w)}" height="${f(mark.h)}"/>` : txt(PW - M, PH - M - 1, 'Stage Plot Builder · Mike Platt Audio LTD', 2.8, { anchor: 'end', fill: '#555' }));
 
   // a size line with its ends ticked
   const dimH = (x1, x2, y, label) => line(x1, y, x2, y) + line(x1, y - 1.6, x1, y + 1.6) + line(x2, y - 1.6, x2, y + 1.6) + txt((x1 + x2) / 2, y + 4, label, 2.9, { anchor: 'middle' });
@@ -153,11 +155,11 @@
       return across && down;
     }) || SCALES[SCALES.length - 1];
   }
-  function drawingPage(r, state, sheet) {
+  function drawingPage(r, state, sheet, mark) {
     const front = endSvg(r, false), back = endSvg(r, true);
     const ends = [['Front', front], ['Back', back]];
     const sides = r.items.map((_, b) => [r.bays === 2 ? `Side, ${b ? 'right' : 'left'} bay` : 'Side', sideSvg(r, b)]);
-    const top = M + 21, w = PW - M - LEFT, h = PH - M - 12 - top;
+    const top = M + 21, w = PW - M - LEFT, h = PH - M - (mark ? 15 : 12) - top;
     // all in one row, or the sides underneath: whichever draws them bigger
     const layouts = [[ends.concat(sides)], [ends, sides]].map((rows) => ({ rows, k: scaleFor(rows, w, h) }));
     const { rows, k } = layouts.reduce((a, b) => (b.k < a.k ? b : a));
@@ -186,11 +188,11 @@
     if (tooDeep.length) notes.push(`Too deep for this case: ${clip([...new Set(tooDeep.map((it) => it.unit.name))].join(', '), 90)}`);
     if (clashes(r).length) notes.push(`Front and back units that run into each other: ${clip(clashes(r).join(', '), 90)}`);
     if (notes.length) s += txt(M, PH - M - 10, clip(notes.join('. '), 230), 3.2, { fill: '#b3261e', bold: true });
-    s += footer(`Scale 1:${k} when printed at A3. Sizes in mm. Depths marked ~ are typical figures, not published ones. Check sizes with the case maker before ordering.`);
+    s += footer(`Scale 1:${k} when printed at A3. Sizes in mm. Depths marked ~ are typical figures, not published ones. Check sizes with the case maker before ordering.`, mark);
     return s;
   }
 
-  function listPage(r, state, sheet, shot) {
+  function listPage(r, state, sheet, shot, mark) {
     let s = header(r, state, sheet);
     const rows = [];
     r.items.forEach((list, b) => list.slice().sort((a, c) => a.u - c.u || a.s - c.s).forEach((it) => rows.push({ b, it })));
@@ -201,7 +203,7 @@
     let y = M + 27;
     // desk racks get a second line saying which cards are fitted
     const fitted = rows.filter(({ it }) => it.unit.cards).length;
-    const lh = Math.min(6.4, (PH - M - 14 - y) / Math.max(1, rows.length + 1 + fitted * 0.72));
+    const lh = Math.min(6.4, (PH - M - (mark ? 17 : 14) - y) / Math.max(1, rows.length + 1 + fitted * 0.72));
     const nameX = x + widths.slice(0, cols.findIndex((c) => c[0] === 'Equipment')).reduce((a, b) => a + b, 0) + 1.5;
     const size = Math.min(3.4, lh * 0.58);
     const put = (cells, bold, fill) => {
@@ -228,11 +230,11 @@
     });
     if (!rows.length) s += txt(x, y, 'Nothing in this rack yet.', 3.4, { fill: '#555' });
     if (shot) {
-      const bx = x + w + 6, bw = PW - M - bx, bh = Math.min(bw * (shot.h / shot.w), PH - M - 14 - (M + 24));
+      const bx = x + w + 6, bw = PW - M - bx, bh = Math.min(bw * (shot.h / shot.w), PH - M - (mark ? 17 : 14) - (M + 24));
       s += `<image x="${f(bx)}" y="${f(M + 24)}" width="${f(bh * (shot.w / shot.h))}" height="${f(bh)}" href="${shot.url}"/>`;
     }
     const used = r.items.map((list) => new Set(list.flatMap((it) => Array.from({ length: it.unit.u }, (_, i) => it.u + i))).size).reduce((a, b) => a + b, 0);
-    s += footer(`${used}U of ${r.cap * r.bays}U used. Depths are measured from the rail each unit is mounted on; ~ marks a typical figure. Half widths are seen from the front.`);
+    s += footer(`${used}U of ${r.cap * r.bays}U used. Depths are measured from the rail each unit is mounted on; ~ marks a typical figure. Half widths are seen from the front.`, mark);
     return s;
   }
 
@@ -259,13 +261,13 @@
 
   const wrapPage = (body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${PW}mm" height="${PH}mm" viewBox="0 0 ${PW} ${PH}"><rect width="${PW}" height="${PH}" fill="#fff"/>${body}</svg>`;
 
-  function pages(state) {
+  function pages(state, mark) {
     const racks = state.items.filter((i) => i.rack || i.patch).map(rackData);
     const out = [];
     racks.forEach((r, i) => {
       const n = `Rack ${i + 1} of ${racks.length}`;
-      out.push(drawingPage(r, state, `${n} · drawings`));
-      out.push(listPage(r, state, `${n} · equipment list`, picture(r)));
+      out.push(drawingPage(r, state, `${n} · drawings`, mark));
+      out.push(listPage(r, state, `${n} · equipment list`, picture(r), mark));
     });
     return out.map(wrapPage);
   }
@@ -354,7 +356,7 @@
     }
   }
 
-  SP.rackDrawings = { pages, exportPDF, exportList, list, preview };
+  SP.rackDrawings = { pages, exportPDF, exportList, list, preview, size: [PW, PH] };
   const btn = document.getElementById('btnRackDrawings');
   if (btn) btn.onclick = () => SP.exporter.open('racks');
 })();

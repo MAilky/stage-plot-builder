@@ -226,8 +226,8 @@
 
   // add the sheets as pages to a PDF measured in points (the Show Pack), and
   // say how many pages that will be
-  async function append(doc, data) {
-    (await sheets(data)).forEach((sh) => drawSheet(doc, sh, false));
+  async function append(doc, data, foot) {
+    (await sheets(data)).forEach((sh) => drawSheet(doc, sh, false, foot));
   }
   const pageCount = async (data) => (await sheets(data)).reduce((n, sh) => n + 1 + (sh.breaks || []).length, 0);
 
@@ -252,9 +252,11 @@
   const refOf = (ref) => ({ c: ref.charCodeAt(0) - 65, r: +ref.slice(1) - 1 });
 
   // one sheet onto A4 pages, the way the spreadsheet prints
-  function drawSheet(doc, sh, first) {
+  // foot: millimetres to leave clear at the bottom of a page (the Show Pack's logo)
+  function drawSheet(doc, sh, first, foot = 0) {
     const PW = 595.28, PH = 841.89;
-    const m = sh.margins || { l: 0.5, r: 0.5, t: 0.6, b: 0.6 };
+    const set = sh.margins || { l: 0.5, r: 0.5, t: 0.6, b: 0.6 };
+    const m = sh.onePage && foot ? { ...set, b: Math.max(set.b, foot / 25.4) } : set;
     const left = m.l * 72, top = m.t * 72, availW = PW - (m.l + m.r) * 72, availH = PH - (m.t + m.b) * 72;
     const colW = sh.widths.map((w) => colPx(w) * 0.75);
     const rowH = sh.rows.map((_, r) => sh.heights[r] || 13);
