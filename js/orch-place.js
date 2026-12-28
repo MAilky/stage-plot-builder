@@ -289,7 +289,7 @@
           pb.y = def.d / 2 + 6;
           pb.orch.home = [pb.x, pb.y];
           app.applyPatch(pb, { ways, split, kind: 'iso', to: o.splitTo.slice(0, split) });
-        } else if (pb.patch.ways < ways) app.applyPatch(pb, { ...pb.patch, ways });
+        } else if (!pb.rack && pb.patch.ways < ways) app.applyPatch(pb, { ...pb.patch, ways });
       } else if (o.split === 'leads' && dests > 1) leads = mics.length * (dests - 1);
       // where the boxes and stand bases are, for the section names to keep off
       const keep = [...boxes.map((b) => [b.u, b.v, 22, 16]), ...mics.filter((m) => !m.clip && !m.di).map((m) => [m.u, m.v, 10, 10])];

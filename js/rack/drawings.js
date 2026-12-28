@@ -57,7 +57,7 @@
   function rackData(it) {
     const mo = it.mo || {};
     const name = it.label || app.getDef(it.ref).name;
-    if (it.patch) {
+    if (it.patch && !it.rack) {
       const cap = mo.units || 12;
       let u = 0;
       const list = (mo.faces || []).map((face, i) => {

@@ -329,8 +329,9 @@
       copy.y += dy;
       copy.lock = false;
       delete copy.orch;
+      if (copy.rack) delete copy.patch;
       state.items.push(copy);
-      state.channels.filter((c) => c.itemId === id).forEach((c) => state.channels.push({ ...clone(c), id: uid('c'), itemId: copy.id, orch: undefined }));
+      state.channels.filter((c) => c.itemId === id).forEach((c) => state.channels.push({ ...clone(c), id: uid('c'), itemId: copy.id, name: copyName(c), orch: undefined }));
       state.mixes.filter((m) => m.itemId === id).forEach((m) => state.mixes.push({ ...clone(m), id: uid('m'), itemId: copy.id }));
       out.push(copy.id);
       // one player or mixer copied: it goes on the end of the row, not on top
@@ -1533,9 +1534,10 @@
         c.x += 24;
         c.y += 24;
         delete c.orch;
+        if (c.rack) delete c.patch;
         c.lock = false;
         state.items.push(c);
-        ch.forEach((x) => state.channels.push({ ...x, id: uid('c'), itemId: c.id, orch: undefined }));
+        ch.forEach((x) => state.channels.push({ ...x, id: uid('c'), itemId: c.id, name: copyName(x), orch: undefined }));
         mx.forEach((x) => state.mixes.push({ ...x, id: uid('m'), itemId: c.id }));
         ids.push(c.id);
       });
@@ -3055,8 +3057,36 @@
     it.mo = { ...(it.mo || {}), ...b.mo };
     delete it.mo.faces; // saves from before racks listed their units
     delete it.mo.faces2;
+    const got = it.patch && it.patch.rack && rackInputs(r);
+    if (got) Object.assign(it.patch, { ways: got.ways, split: got.split });
     if (!it.label || it.label === getDef(it.ref).name || it.label === oldName || /^(IEM \d|RF \d|AMPS ×|RACK \d+U$)/.test(it.label)) it.label = rackLabel(r, b);
     return b;
+  }
+  // Radio mic receivers in a rack come up on the channel list, one input for
+  // each receive channel (Mike, 28 Dec). In the patch bay's own rack they are
+  // home runs; in any other rack they patch like anything on stage.
+  const RX_CHANNELS = { 'rx-ad4q': 4, 'rx-ad4d': 2, 'rx-ulxd4q': 4, 'rx-ulxd4d': 2, 'rx-ulxd4': 1, 'rx-slxd4': 1, 'rx-slxd4dp': 2, 'rx-slxd4qp': 4, 'rx-qlxd4': 1, 'rx-blx4r': 1, 'rx-em6000': 2, 'rx-em9046': 8, 'rx-emdx4': 4, 'rx-emdx2': 2, 'rx-ewdem': 1, 'rx-em2050': 2, 'rx-emg4': 1, 'rx-mrk980': 2, 'rx-mrk960': 2, 'rx-mrk16': 16 };
+  function rxCount(r) {
+    if (!r) return 0;
+    if (r.type !== 'custom') return (r.gear || []).reduce((t, [id, qty]) => t + (RX_CHANNELS[GEAR_REF[id]] || 0) * qty, 0);
+    return r.bays.slice(0, r.wide === 2 ? 2 : 1).flat().reduce((t, e) => t + (e ? RX_CHANNELS[typeof e === 'string' ? e : e.r] || 0 : 0), 0);
+  }
+  const nextRf = () => state.channels.reduce((n, c) => Math.max(n, +(/^RF (\d+)$/.exec(c.name || '') || [0, 0])[1]), 0) + 1;
+  // a copied receiver channel takes the next free number
+  const copyName = (c) => (c.rx && /^RF \d+$/.test(c.name) ? `RF ${nextRf()}` : c.name);
+  // match the channel list to the receivers, after a rack is built or changed.
+  // it.rx remembers how many it brought, so ones you delete stay deleted.
+  function syncRx(it) {
+    const want = rxCount(it.rack);
+    const mine = state.channels.filter((c) => c.itemId === it.id && c.rx);
+    const had = it.rx == null ? mine.length : it.rx;
+    for (let k = had; k < want; k++) state.channels.push({ id: uid('c'), itemId: it.id, name: `RF ${nextRf()}`, mic: 'Wireless', stand: '', notes: '', rx: true });
+    if (want < had) {
+      const gone = new Set(mine.slice(want));
+      state.channels = state.channels.filter((c) => !gone.has(c));
+    }
+    if (want || had) it.rx = want;
+    if (want > had) toast(`${want - had} radio channel${want - had === 1 ? '' : 's'} added to the channel list`);
   }
   const mwBounds = () => { const mw = monWorld(); return { x1: mw.x - mw.w / 2, y1: mw.y - mw.d / 2, x2: mw.x + mw.w / 2, y2: mw.y + mw.d / 2 }; };
   // Put a piece in monitor world, making monitor world first if there isn't one.
@@ -3208,6 +3238,7 @@
       let item = it;
       if (!item) item = placeInMonWorld(r.type === 'amp' ? 'rl-amprack' : 'iem-rack');
       const b = applyRack(item, r);
+      syncRx(item);
       if (!it) freeSpot(item, mwBounds());
       sel = new Set([item.id]);
       commit();
@@ -3226,6 +3257,7 @@
         applyRack(item, r);
         freeSpot(item);
       } else applyRack(item, r);
+      syncRx(item);
       sel = new Set([item.id]);
       commit();
     };
@@ -3259,12 +3291,84 @@
 
   // Patch bay (Mike, 23 Dec): a 12U XLR split rack on the plot. Every stage box
   // run starts from it. Click it for its properties, rotate it like any piece.
+  // It can be one of your own racks instead (Mike, 28 Dec): any rack on the
+  // plot with XLR splits, LK multipin or input panels in it. it.patch.rack
+  // marks it and the rack stays as you built it. The runs go into the side of
+  // it that the input panels are on.
   const PATCH_WAYS = [24, 32, 48, 56, 64, 72, 96];
   const SPLIT_TO = ['Front of house', 'Monitors', 'Broadcast', 'Recording', 'Analogue split', 'Spare'];
   const SPLIT_KINDS = [['iso', 'Transformer isolated'], ['active', 'Active (powered)'], ['passive', 'Passive (hard wired)']];
   const SPLIT_SHORT = { 'Front of house': 'FOH', Monitors: 'MON', Broadcast: 'BCAST', Recording: 'REC', 'Analogue split': 'ANALOG', Spare: 'SPARE' };
   const newPatch = () => ({ ways: 48, split: 2, kind: 'iso', to: ['Monitors', 'Front of house', 'Broadcast', 'Recording'] });
   const patchItem = () => state.items.find((i) => i.patch);
+  // splitters and input panels in the catalogue: [inputs, ways it splits to]
+  const PATCH_UNITS = { 'split-2u': [8, 3], 'split-6u': [24, 3], 'split-12u': [48, 3], 'lk-5': [60, 1], 'brk-an16i': [16, 1] };
+  function unitInputs(ref) {
+    if (PATCH_UNITS[ref]) return PATCH_UNITS[ref];
+    // an I/O panel you built with XLR inputs or audio multipins on it
+    const d = SP.customUnits && SP.customUnits.get(ref);
+    if (!d || d.kind !== 'panel') return null;
+    const n = d.modules.reduce((t, m) => t + (m.k === 'xlr-f' ? m.n : m.k === 'multi' ? 12 : 0), 0);
+    return n ? [n, 1] : null;
+  }
+  // what a built rack offers as a patch bay: its inputs, how many ways it
+  // splits, and whether the input panels are on the back rails
+  function rackInputs(r) {
+    if (!r || r.type !== 'custom' || !Array.isArray(r.bays)) return null;
+    const tally = () => ({ n: 0, back: 0, right: 0 });
+    const panel = tally(), split = tally();
+    let outs = 1;
+    r.bays.forEach((list, bay) => list.forEach((e) => {
+      const got = e && unitInputs(typeof e === 'string' ? e : e.r);
+      if (!got) return;
+      const [n, ways] = got, t = ways > 1 ? split : panel;
+      t.n += n;
+      if (e.b) t.back += n;
+      if (bay) t.right += n;
+      outs = Math.max(outs, ways);
+    }));
+    if (!panel.n && !split.n) return null;
+    // the multis plug into the input panels if it has any, else into the split
+    const at = panel.n ? panel : split;
+    return { ways: split.n || panel.n, split: outs, back: at.back * 2 > at.n, right: at.right * 2 > at.n };
+  }
+  const patchRacks = () => state.items.filter((i) => i.rack && rackInputs(i.rack));
+  const inputsSay = (got) => `${got.ways} inputs on the ${got.back ? 'back' : 'front'}`;
+  // the options of an "Existing racks" list; two with one name are numbered
+  function rackChoices(cur, none) {
+    const seen = {};
+    return `<option value="">${esc(none)}</option>` + patchRacks().map((i) => {
+      const n = (seen[i.label] = (seen[i.label] || 0) + 1);
+      const got = rackInputs(i.rack);
+      return `<option value="${i.id}"${i.id === cur ? ' selected' : ''}>${esc(i.label)}${n > 1 ? ` (${n})` : ''}, ${got.ways} in${got.split > 1 ? ', split' : ''}</option>`;
+    }).join('');
+  }
+  // Only one patch bay. A rack of your own just stops being it. A split rack
+  // made for the job comes off the plot, and XLRs you ran to it move across.
+  function dropPatch(to) {
+    state.items.filter((i) => i.patch && i !== to).forEach((old) => {
+      if (old.rack) return void delete old.patch;
+      (eng().xlr || []).forEach((run) => ['a', 'b'].forEach((k) => { if (run[k].item === old.id) run[k] = { item: to.id }; }));
+      removeItems([old.id]);
+    });
+  }
+  // make one of your racks the patch bay; keep: the split's kind and where each
+  // output goes
+  function usePatchRack(it, keep) {
+    const got = rackInputs(it.rack);
+    if (!got) return;
+    const old = patchItem();
+    const p = keep || (old && old.patch) || newPatch();
+    const gone = old && old !== it && !old.rack;
+    dropPatch(it);
+    it.patch = { rack: true, ways: got.ways, split: got.split, kind: p.kind, to: p.to.slice() };
+    toast(`${it.label} is the patch bay. Cables run into its ${got.back ? 'back' : 'front'}.${gone ? ' The 12U split rack came off the plot; Undo brings it back.' : ''}`);
+  }
+  // a new split rack is turned so its inputs look at the stage
+  function facingStage(it) {
+    const dx = state.stage.w / 2 - it.x, dy = state.stage.d / 2 - it.y;
+    return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 90 : 270) : dy < 0 ? 180 : 0;
+  }
   function patchBuild(p) {
     const faces = [];
     const panels = Math.ceil(p.ways / 16);
@@ -3289,33 +3393,58 @@
   }
   function patchDialog(it) {
     const p = clone(it ? it.patch : newPatch());
+    delete p.rack;
+    // left from a rack of your own: the split rack comes in set sizes
+    if (!PATCH_WAYS.includes(p.ways)) p.ways = 48;
+    const racks = patchRacks();
+    let pick = it && it.rack && rackInputs(it.rack) ? it.id : '';
     const d = $('dlgBuild');
     const opt = (list, cur) => list.map(([v, n]) => `<option value="${esc(String(v))}"${String(cur) === String(v) ? ' selected' : ''}>${esc(n)}</option>`).join('');
+    const goesTo = (n) => `<table class="list rk-gear"><thead><tr><th>Split</th><th>Goes to</th></tr></thead><tbody>${Array.from({ length: n }, (_, k) => `<tr><td>${k === 0 ? 'Direct (A)' : 'Split ' + 'ABCD'[k]}</td><td><select data-to="${k}">${opt(SPLIT_TO.map((v) => [v, v]), p.to[k])}</select></td></tr>`).join('')}</tbody></table>`;
     const draw = () => {
+      const rack = racks.find((r) => r.id === pick);
+      const got = rack && rackInputs(rack.rack);
+      const choose = `<div class="row one"><label class="fld"><span class="lbl">Existing racks</span><select data-pk="rack"${racks.length ? '' : ' disabled'}>${rackChoices(pick, racks.length ? 'None, add a new split rack' : 'None yet')}</select></label></div>
+        ${racks.length ? '' : '<p class="muted" style="font-size:12px;margin:0 0 10px">Build a rack with an XLR split, LK or input panel in the Rack Builder and it shows here.</p>'}`;
+      if (rack) {
+        $('buildBody').innerHTML = `${choose}${got.split > 1 ? goesTo(got.split) : ''}
+          <p class="rk-sum">${esc(rack.label)}: ${inputsSay(got)}${got.split > 1 ? `, ${got.split}-way split` : ''}. The cables run into that side.</p>`;
+        return;
+      }
       const b = patchBuild(p);
-      $('buildBody').innerHTML = `<div class="row"><label class="fld"><span class="lbl">Channels</span><select data-pk="ways">${opt(PATCH_WAYS.map((n) => [n, n + '-way']), p.ways)}</select></label>
+      $('buildBody').innerHTML = `${choose}<div class="row"><label class="fld"><span class="lbl">Channels</span><select data-pk="ways">${opt(PATCH_WAYS.map((n) => [n, n + '-way']), p.ways)}</select></label>
         <label class="fld"><span class="lbl">Split</span><select data-pk="split">${opt([[1, 'No split'], [2, '2-way split'], [3, '3-way split'], [4, '4-way split']], p.split)}</select></label></div>
-        ${p.split > 1 ? `<div class="row one"><label class="fld"><span class="lbl">Split type</span><select data-pk="kind">${opt(SPLIT_KINDS, p.kind)}</select></label></div>
-        <table class="list rk-gear"><thead><tr><th>Split</th><th>Goes to</th></tr></thead><tbody>${Array.from({ length: p.split }, (_, k) => `<tr><td>${k === 0 ? 'Direct (A)' : 'Split ' + 'ABCD'[k]}</td><td><select data-to="${k}">${opt(SPLIT_TO.map((n) => [n, n]), p.to[k])}</select></td></tr>`).join('')}</tbody></table>` : ''}
+        ${p.split > 1 ? `<div class="row one"><label class="fld"><span class="lbl">Split type</span><select data-pk="kind">${opt(SPLIT_KINDS, p.kind)}</select></label></div>${goesTo(p.split)}` : ''}
         <p class="rk-sum">${b.cap}U split rack: ${Math.ceil(p.ways / 16)}U of XLR inputs${p.split > 1 ? ` and a multipin panel for each of the ${p.split} outputs` : ' and a multipin out'}.</p>`;
     };
     $('buildTitle').textContent = it ? 'Edit the patch bay' : 'Add a patch bay';
-    $('buildIntro').textContent = 'A split rack: every stage box runs to it. Drag it where it sits and rotate it from its card.';
+    $('buildIntro').textContent = 'Every stage box runs to it. Use one of your racks, or add a 12U split rack and drag it where it sits.';
     $('buildBody').onchange = (e) => {
       const t = e.target;
-      if (t.dataset.pk) p[t.dataset.pk] = t.dataset.pk === 'kind' ? t.value : +t.value;
+      if (t.dataset.pk === 'rack') pick = t.value;
+      else if (t.dataset.pk) p[t.dataset.pk] = t.dataset.pk === 'kind' ? t.value : +t.value;
       if (t.dataset.to) p.to[+t.dataset.to] = t.value;
       draw();
     };
     $('buildBody').onclick = null;
     $('buildOk').onclick = () => {
       d.close();
-      let item = it;
+      const rack = pick && getItem(pick);
+      if (rack) {
+        usePatchRack(rack, p);
+        sel = new Set([rack.id]);
+        commit();
+        return;
+      }
+      // the split rack being edited, or a new one
+      let item = it && !it.rack ? it : null;
       if (!item) {
         const mw = monWorld();
         const st = state.stage;
         // by monitor world if there is one, else downstage at the stage left edge
         item = mw ? makeItem('patch-split', snapV(mw.x - mw.w / 2 + 18), snapV(mw.y - mw.d / 2 + 18)) : makeItem('patch-split', snapV(st.w - 18), snapV(st.d - 24));
+        dropPatch(item);
+        item.rot = facingStage(item);
         if (mw) freeSpot(item, mwBounds());
       }
       applyPatch(item, p);
@@ -3327,9 +3456,14 @@
   }
   function patchPanel(it) {
     const p = it.patch;
+    const got = it.rack && rackInputs(it.rack);
+    const what = it.rack
+      ? (got ? `This rack: ${inputsSay(got)}${got.split > 1 ? `, ${got.split}-way split` : ''}` : 'This rack has no split, LK or input panel in it now')
+      : `${p.ways}-way, ${p.split > 1 ? `${p.split}-way split (${esc((SPLIT_KINDS.find((k) => k[0] === p.kind) || SPLIT_KINDS[0])[1].toLowerCase())})` : 'no split'}`;
+    const goes = p.split > 1 ? `<br/>${p.to.slice(0, p.split).map((t, k) => `${'ABCD'[k]}: ${esc(t)}`).join(' · ')}` : '';
     return `<h3>Patch bay</h3>
-      <p class="muted" style="font-size:12px;margin:0 0 6px">${p.ways}-way, ${p.split > 1 ? `${p.split}-way split (${esc((SPLIT_KINDS.find((k) => k[0] === p.kind) || SPLIT_KINDS[0])[1].toLowerCase())})<br/>${p.to.slice(0, p.split).map((t, k) => `${'ABCD'[k]}: ${esc(t)}`).join(' · ')}` : 'no split'}.<br/>Every stage box runs to here.</p>
-      <div class="btn-row"><button data-act="patchEdit" class="primary">Edit patch bay…</button></div>`;
+      <p class="muted" style="font-size:12px;margin:0 0 6px">${what}.${goes}<br/>Every stage box runs ${it.rack ? 'into that side' : 'into its front'}.</p>
+      <div class="btn-row"><button data-act="patchEdit"${it.rack ? '' : ' class="primary"'}>Edit patch bay…</button>${it.rack ? '<button data-act="patchDel">Remove as patch bay</button>' : ''}</div>`;
   }
 
   // Monitor desk pop-up: which desk and what it sits on. It goes in the middle
@@ -3609,6 +3743,7 @@
       case 'eSpare': eng().spare = +t.value; break;
       case 'eLabels': eng().labels = t.value; break;
       case 'eRoute': eng().route = t.value; break;
+      case 'ePatchRack': { const rack = t.value && getItem(t.value); if (rack) usePatchRack(rack); break; }
     }
     if (/^mk/.test(t.id)) markInput(t);
     // a typed count shows what fits on this stage
@@ -3817,7 +3952,7 @@
       case 'patchAdd': { const pi = patchItem(); if (pi) { sel = new Set([pi.id]); render(); toast('There is already a patch bay. Its card is open.'); return; } patchDialog(null); return; }
       case 'patchEdit': { const pi = (items[0] && items[0].patch && items[0]) || patchItem(); if (pi) patchDialog(pi); return; }
       case 'patchSel': { const pi = patchItem(); if (pi) { sel = new Set([pi.id]); render(); } return; }
-      case 'patchDel': { const pi = patchItem(); if (pi) state.items = state.items.filter((i) => i !== pi); break; }
+      case 'patchDel': { const pi = patchItem(); if (pi && pi.rack) delete pi.patch; else if (pi) removeItems([pi.id]); break; }
       case 'routesReset': eng().boxes.forEach((b) => delete b.via); eng().routes = {}; break;
       case 'lockAll': { const on = !allLocked(); lockAll(on); toast(on ? 'Everything is locked in place' : 'Everything is unlocked'); break; }
       case 'worldLock': { const w = worlds().find((x) => x.id === el.dataset.id); if (w) w.lock = !w.lock; break; }
@@ -4590,6 +4725,64 @@
     return out;
   };
 
+  // The patch bay is plugged into on the side its input panels are on (Mike,
+  // 28 Dec), so runs never come in through the back of the case. out points out
+  // of that face, along runs across it, u0 is the middle of the input bay.
+  function patchFace(it) {
+    const got = it.rack ? rackInputs(it.rack) : null;
+    const t = (it.rot * Math.PI) / 180, side = got && got.back ? -1 : 1;
+    return {
+      along: { x: Math.cos(t), y: Math.sin(t) },
+      out: { x: -Math.sin(t) * side, y: Math.cos(t) * side },
+      u0: got && it.rack.wide === 2 ? ((got.right ? 1 : -1) * it.w) / 4 : 0,
+      hw: it.w / 2,
+      hd: it.d / 2,
+    };
+  }
+  // does a leg of a run pass through the case?
+  function throughCase(p, q, it) {
+    const t = (it.rot * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t);
+    const local = (v) => [(v.x - it.x) * c + (v.y - it.y) * s, -(v.x - it.x) * s + (v.y - it.y) * c];
+    const a = local(p), b = local(q), half = [it.w / 2 - 0.5, it.d / 2 - 0.5];
+    let from = 0, to = 1;
+    for (let i = 0; i < 2; i++) {
+      const step = b[i] - a[i];
+      if (Math.abs(step) < 1e-9) { if (Math.abs(a[i]) >= half[i]) return false; continue; }
+      const t0 = (-half[i] - a[i]) / step, t1 = (half[i] - a[i]) / step;
+      from = Math.max(from, Math.min(t0, t1));
+      to = Math.min(to, Math.max(t0, t1));
+    }
+    return from < to;
+  }
+  // drop corners that turn nothing
+  const straighten = (pts) => pts.filter((p, i) => {
+    if (!i || i === pts.length - 1) return true;
+    const a = pts[i - 1], b = pts[i + 1];
+    return Math.abs((p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x)) > 0.5 || (p.x - a.x) * (b.x - p.x) + (p.y - a.y) * (b.y - p.y) < 0;
+  });
+  // A run's last stretch: round the case if need be and square into a socket.
+  // runs: ways of getting from the source to a point, best first. k of n: which
+  // socket, so that several multis sit side by side.
+  function intoPatch(runs, it, k = 0, n = 1) {
+    const f = patchFace(it);
+    const u = f.u0 + (n > 1 ? (k - (n - 1) / 2) * Math.min(3, Math.max(0, f.hw * 2 - 6) / (n - 1)) : 0);
+    const gap = 8 + (k % 5) * 2.5;
+    const at = (a, v) => ({ x: it.x + f.along.x * a + f.out.x * v, y: it.y + f.along.y * a + f.out.y * v });
+    const port = at(u, f.hd), lead = at(u, f.hd + gap);
+    const W = f.hw + gap, D = f.hd + gap;
+    const rounds = [[], [at(-W, D)], [at(W, D)], [at(-W, -D), at(-W, D)], [at(W, -D), at(W, D)]];
+    let spare = null;
+    for (const run of runs) {
+      const tries = rounds.map((via) => straighten(tidy([...run(via[0] || lead), ...via.slice(1), ...(via.length ? [lead] : []), port])));
+      const clear = tries.filter((pts) => pts.slice(1).every((q, i) => !throughCase(pts[i], q, it)));
+      if (clear.length) return clear.reduce((best, pts) => (ptsLen(pts) < ptsLen(best) ? pts : best));
+      spare = spare || tries[0];
+    }
+    return spare;
+  }
+  // the two right-angled ways, for when the usual route would cross the case
+  const corners = (a) => [(b) => [a, { x: b.x, y: a.y }, b], (b) => [a, { x: a.x, y: b.y }, b]];
+
   function cablePlan() {
     const e = eng();
     const mwA = monWorld();
@@ -4614,7 +4807,16 @@
     (e.xlr || []).forEach((run) => {
       const a = runEnd(run.a), b = runEnd(run.b);
       if (!a || !b) return;
-      const pts = [a, ...(run.via || []), b];
+      let pts = [a, ...(run.via || []), b];
+      // into the patch bay: by its input side. Turns you laid are left alone.
+      const inB = !!(b.it && b.it.patch), inA = !!(a.it && a.it.patch);
+      if (inA !== inB) {
+        const src = inB ? a : b, via = inB ? run.via || [] : [...(run.via || [])].reverse(), bay = (inB ? b : a).it;
+        let end;
+        if (via.length) end = [src, ...via, intoPatch([(to) => [src, to]], bay).pop()];
+        else end = intoPatch([(to) => [src, to], ...corners(src)], bay);
+        pts = inB ? end : end.reverse();
+      }
       const h = { key: 'hand:' + run.id, run, a, b, pts, box: b.box || a.box || null, count: 1 };
       [[a, b], [b, a]].forEach(([from, to]) => {
         if (!from.it) return;
@@ -4652,6 +4854,9 @@
         inputs.push({ c, ch: i + 1, name: c.name, src: null, box, manual, patch, pts: null, len: 0, cable: null, off: true });
         return;
       }
+      // a radio receiver in the patch bay's own rack is already there
+      const inRack = !!(c.rx && pb && src === pb.it);
+      if (inRack && !box) { inputs.push({ c, ch: i + 1, name: c.name, src, box: null, manual, patch: null, pts: null, len: 0, cable: null, inRack, home: true }); return; }
       if (!cabled) { inputs.push({ c, ch: i + 1, name: c.name, src, box: null, manual, patch: null, pts: null, len: 0, cable: null }); return; }
       if (!box && !home) {
         const byDist = boxes.slice().sort((p, q) => manhattan(src, p) - manhattan(src, q));
@@ -4663,11 +4868,19 @@
       if (!to) { inputs.push({ c, ch: i + 1, name: c.name, src, box: null, manual, patch, pts: null, len: 0, cable: null }); return; }
       // a mic to its local box is a short direct run; straight to monitor world goes round the edge
       const key = 'in:' + c.id;
-      const pts = routes[key] ? [src, ...routes[key], to] : tidy(box && c.run ? fanPts(c.run, src, box) : box ? [src, { x: to.x, y: src.y }, to] : routePts(src, to));
+      let pts;
+      if (!box && pb) pts = routes[key] ? [src, ...routes[key], intoPatch([(q) => [src, q]], pb.it).pop()] : intoPatch([(q) => routePts(src, q), ...corners(src)], pb.it);
+      else pts = routes[key] ? [src, ...routes[key], to] : tidy(box && c.run ? fanPts(c.run, src, box) : box ? [src, { x: to.x, y: src.y }, to] : routePts(src, to));
       const len = runLen(src, to, pts);
-      inputs.push({ key, c, ch: i + 1, name: c.name, src, box, manual, patch, pts, len, cable: pickSize(len) });
+      inputs.push({ key, c, ch: i + 1, name: c.name, src, box, manual, patch, pts, len, cable: pickSize(len), inRack });
     });
     const viaPts = (a, v, b) => [a, { x: a.x, y: v.y }, { x: v.x, y: v.y }, { x: v.x, y: b.y }, b];
+    let sockets = [];
+    if (pb) {
+      const { along } = patchFace(pb.it);
+      const across = (b) => b.x * along.x + b.y * along.y;
+      sockets = boxes.filter((b) => (b.link === undefined ? used.get(b.id) > 0 : !!b.link)).sort((p, q) => across(p) - across(q));
+    }
     const looms = boxes.map((b, bi) => {
       const n = used.get(b.id);
       // "Connect to monitor world" tick box; untouched boxes connect once they carry inputs
@@ -4676,7 +4889,14 @@
       // each link gets its own lane so the runs read as a dressed bundle;
       // a dragged corner (b.via) takes the run where you put it
       const key = 'box:' + b.id;
-      const pts = routes[key] ? [b, ...routes[key], dest] : tidy(b.via ? viaPts(b, b.via, dest) : routePts(b, dest, bi * 3));
+      let pts;
+      if (pb) {
+        const k = sockets.indexOf(b), n = k < 0 ? 1 : sockets.length;
+        const into = (runs) => intoPatch(runs, pb.it, Math.max(0, k), n);
+        if (routes[key]) pts = [b, ...routes[key], into([(q) => [b, q]]).pop()];
+        else if (b.via) pts = into([(q) => viaPts(b, b.via, q)]);
+        else pts = into([(q) => routePts(b, q, bi * 3), ...corners(b)]);
+      } else pts = routes[key] ? [b, ...routes[key], dest] : tidy(b.via ? viaPts(b, b.via, dest) : routePts(b, dest, bi * 3));
       const len = runLen(b, dest, pts);
       return { key, box: b, used: n, on, cap: b.ch, pts, len, cable: pickSize(len, true) };
     });
@@ -4804,7 +5024,7 @@
   const copyPt = (p) => ({ x: p.x, y: p.y });
   // the turns in a run: your own, or the automatic route's corners to start from
   function turnsOf(key, pts) {
-    if (handId(key)) return (handRun(key).via || []).map(copyPt);
+    if (handId(key)) { const laid = handRun(key).via || []; return (laid.length ? laid : pts.slice(1, -1)).map(copyPt); }
     const own = (eng().routes || {})[key];
     if (own) return own.map(copyPt);
     return pts.slice(1, -1).map(copyPt);
@@ -5042,10 +5262,13 @@
 
   // part: 'io' (the Patch tab: patch bay, stage boxes, patch list, pull list) or 'monitors' (monitor world and sends)
   // a channel's patch: box name and socket ("Kit 1-1"), or a home run
-  const socketLabel = (r) => (r.box ? `${r.box.name}-${r.patch}` : r.hand || r.c.box === 'home' ? 'Home run' : '');
+  const socketLabel = (r) => (r.box ? `${r.box.name}-${r.patch}` : r.hand || r.home || r.c.box === 'home' ? 'Home run' : '');
   function boxOptions(p, r) {
     const opt = (v, name, on) => `<option value="${v}"${on ? ' selected' : ''}>${esc(name)}</option>`;
-    return opt('', r.c.noAuto ? 'Not patched' : 'Auto', false) + p.boxes.map((b) => opt(b.id, b.name, r.manual && r.box === b)).join('') + (p.boxes.length ? opt('home', 'Home run', r.c.box === 'home') : '');
+    const boxes = p.boxes.map((b) => opt(b.id, b.name, r.manual && r.box === b)).join('');
+    // a receiver in the patch bay rack has no automatic box to go back to
+    if (r.inRack) return opt('home', 'Home run', !r.box) + boxes;
+    return opt('', r.c.noAuto ? 'Not patched' : 'Auto', false) + boxes + (p.boxes.length ? opt('home', 'Home run', r.c.box === 'home') : '');
   }
   // black or white writing on a box colour
   function inkOn(hex) {
@@ -5083,8 +5306,12 @@
     const loomTotal = p.looms.filter((r) => r.on && r.cable).reduce((s, r) => s + r.cable.size * r.cable.n, 0);
     const intro = '<p class="muted" style="font-size:12px;margin:0 0 6px">Nothing is cabled until you add a stage box. Drag the boxes where they sit and each input runs into its nearest one, then on to the patch bay or monitor world. Drag any cable to steer it.</p>';
     const pi = p.pb && p.pb.it;
-    const patchSec = `<div class="h3-row"><h3>Patch bay</h3></div>${pi ? `<p style="margin:0 0 6px"><b>${esc(pi.label)}</b><br/><span class="muted" style="font-size:12px">${pi.patch.ways}-way${pi.patch.split > 1 ? ', split to ' + pi.patch.to.slice(0, pi.patch.split).map(esc).join(', ') : ', no split'}. Click it on the plot to move, rotate or change it.</span></p>
-      <div class="btn-row"><button data-act="patchEdit">Edit patch bay…</button><button data-act="patchDel">Remove</button></div>` : `<p class="muted" style="font-size:12px;margin:0 0 6px">A split rack where every stage box runs to.${p.mw ? ' Until you add one, boxes run to monitor world.' : ''}</p><div class="btn-row"><button data-act="patchAdd" class="primary">+ Add patch bay</button></div>`}`;
+    const got = pi && pi.rack && rackInputs(pi.rack);
+    const pbSay = !pi ? '' : pi.rack ? (got ? inputsSay(got) : 'No split, LK or input panel in it now') : `${pi.patch.ways}-way`;
+    const pbSplit = !pi ? '' : pi.patch.split > 1 ? ', split to ' + pi.patch.to.slice(0, pi.patch.split).map(esc).join(', ') : pi.rack ? '' : ', no split';
+    const rackSel = patchRacks().length ? `<div class="row one"><label class="fld"><span class="lbl">Existing racks</span><select id="ePatchRack">${rackChoices(pi && pi.rack ? pi.id : '', 'Choose a rack…')}</select></label></div>` : '';
+    const patchSec = `<div class="h3-row"><h3>Patch bay</h3></div>${pi ? `<p style="margin:0 0 6px"><b>${esc(pi.label)}</b><br/><span class="muted" style="font-size:12px">${pbSay}${pbSplit}. Click it on the plot to move, rotate or change it.</span></p>
+      ${rackSel}<div class="btn-row"><button data-act="patchEdit">Edit patch bay…</button><button data-act="patchDel">Remove</button></div>` : `<p class="muted" style="font-size:12px;margin:0 0 6px">Every stage box runs to it: a split rack, or one of your own racks.${p.mw ? ' Until you add one, boxes run to monitor world.' : ''}</p>${rackSel}<div class="btn-row"><button data-act="patchAdd" class="primary">+ Add patch bay</button></div>`}`;
     const mwShort = '';
     if (part === 'monitors') return `
       ${fold('mWorld', 'Monitor world', p.mwA ? `<p style="margin:0 0 6px"><b>${esc(p.mwA.label)}</b> · ${fmtLen(p.mwA.w)} wide × ${fmtLen(p.mwA.d)} deep · ${p.mwA.h ? fmtLen(p.mwA.h) + ' high' : 'floor level'}</p>
