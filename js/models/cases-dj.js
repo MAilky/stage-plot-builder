@@ -366,18 +366,49 @@
   // the chassis to its real depth and the back panel. It is built facing
   // forwards at the rail, then swung round if it is on the rear rails. Turned
   // round, the back panel is at the rail and the front faces into the case.
-  function unitIn(g, ref, row, side, cx, railTop, zRail, back, turned) {
+  // set: mm of spacers, set back into the case (or forward if negative).
+  // x: { sup: a rear support, len: mm of support rails, far: the other rails }
+  function unitIn(g, ref, row, side, cx, railTop, zRail, back, turned, set = 0, x = {}) {
     const unit = SP().rackUnits && SP().rackUnits.byId(ref);
+    const into = back ? 1 : -1; // towards the middle of the case
+    if (unit && unit.support) {
+      // a pair of L-shaped rails reaching in from their rails
+      const len = x.len ? mm(x.len) : Math.abs(x.far - zRail);
+      const y = railTop - row * U - unit.u * U + 0.12, z = zRail + (into * len) / 2;
+      [-1, 1].forEach((s) => {
+        box(g, 0.9, 0.12, len, ZINC(), cx + s * 8.7, y, z);
+        box(g, 0.12, 1.1, len, ZINC(), cx + s * 9.09, y + 0.55, z);
+        box(g, 0.66, unit.u * U - 0.2, 0.12, ZINC(), cx + s * 9.14, y + (unit.u * U) / 2 - 0.1, zRail - into * 0.05);
+      });
+      return;
+    }
     const face = unit && SP().rackFace(ref, PPI);
     if (!face) return;
     const w = face.w, h = unit.u * U - 0.06;
     const u = new T.Group();
-    u.position.set(unit.half ? cx + (side ? 4.75 : -4.75) : cx, railTop - row * U - (unit.u * U) / 2, zRail);
+    const gap = (back ? 1 : -1) * mm(set); // +z is the front of the case
+    u.position.set(unit.half ? cx + (side ? 4.75 : -4.75) : cx, railTop - row * U - (unit.u * U) / 2, zRail + gap);
+    if (set) {
+      // the spacer brackets between the rails and the ears
+      const y = railTop - row * U - (unit.u * U) / 2, high = (unit.u * U) / 2 - 0.45;
+      const at = unit.half ? [side ? 9.14 : -9.14] : [-9.14, 9.14];
+      at.forEach((x) => [high, -high].forEach((dy) => box(g, 0.55, 0.45, Math.abs(gap), ZINC(), cx + x, y + dy, zRail + gap / 2)));
+    }
     if (back) u.rotation.y = PI;
     g.add(u);
     const depth = mm(SP().rackDepth ? SP().rackDepth(ref).mm : 250);
     const lip = unit.half ? 0.25 : 0.87, cw = w - lip * 2, ch = unit.u * U - 0.12;
     box(u, cw, ch, depth, CHASSIS(), 0, 0, -depth / 2);
+    if (x.sup) {
+      // the rear support: a bar under each side of its back end to the far rails
+      const end = zRail + gap + into * depth, far = x.far;
+      const near = into < 0 ? Math.max(end, far) + 3 : Math.min(end, far) - 3;
+      const y = railTop - row * U - unit.u * U + 0.02;
+      [-1, 1].forEach((s) => {
+        box(g, 0.6, 0.16, Math.abs(near - far), ZINC(), cx + s * 8.6, y, (near + far) / 2);
+        box(g, 0.6, 1.3, 0.12, ZINC(), cx + s * 8.9, y + 0.62, far);
+      });
+    }
     const rear = SP().rackRear && SP().rackRear(ref, 24);
     const inner = turned ? face : rear;
     if (inner) {
@@ -597,7 +628,7 @@
             box(g, 0.09, railH, mm(28), flange, cx + s * 9.5, mid, zR + mm(14) + 0.01);
           });
           // the equipment
-          if (o.custom) asItems(o.custom[b]).forEach((it) => unitIn(g, it.r, it.u, it.s, cx, railTop, it.b ? zR : zF, !!it.b, !!it.t));
+          if (o.custom) asItems(o.custom[b]).forEach((it) => unitIn(g, it.r, it.u, it.s, cx, railTop, it.b ? zR : zF, !!it.b, !!it.t, it.p || 0, { sup: it.sup, len: it.len, far: it.b ? zF : zR }));
           else if (o.faces) {
             const { rows, panels } = faceRows(b ? o.faces2 : o.faces);
             rows.forEach((it) => unitIn(g, it.r, it.u, it.s, cx, railTop, zF));

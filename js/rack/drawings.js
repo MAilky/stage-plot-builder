@@ -51,6 +51,8 @@
     return { id: 'patch:' + face.kind + i, u: face.u || 1, half: false, name, draw };
   }
 
+  // support rails are listed with the length they are set to
+  const listName = (it) => (it.unit.support ? `Rack support rails, ${it.depth} mm` : it.unit.name);
   // what each rack on the plot holds and the case it is in
   function rackData(it) {
     const mo = it.mo || {};
@@ -71,11 +73,14 @@
       const unit = SP.rackUnits.byId(e.r);
       if (!unit) return null;
       const d = SP.rackDepth(e.r);
-      return { u: e.u, s: unit.half ? e.s || 0 : 0, b: !!e.b, t: !!e.t, unit, depth: d.mm, about: d.about, front: () => SP.rackFace(e.r, PPI), rear: () => SP.rackRear(e.r, PPI), turned: () => SP.rackTurned(e.r, PPI) };
+      return { u: e.u, s: unit.half ? e.s || 0 : 0, b: !!e.b, t: !!e.t, p: +e.p || 0, sup: !!e.sup, len: +e.len || 0, unit, depth: d.mm, about: d.about, front: () => SP.rackFace(e.r, PPI), rear: () => SP.rackRear(e.r, PPI), turned: () => SP.rackTurned(e.r, PPI) };
     }).filter(Boolean));
     const bottom = Math.max(0, ...items.flat().map((r) => r.u + r.unit.u));
     const cap = Math.max(mo.units || 2, bottom);
-    return { name, sp: RC().spec(cap, bays, mo.sleeve ? 'sleeve' : 'shock', { depth: mo.rackD, rails: mo.rackRails }), colour: mo.colour || 'black', cap, bays, items, it };
+    const sp = RC().spec(cap, bays, mo.sleeve ? 'sleeve' : 'shock', { depth: mo.rackD, rails: mo.rackRails });
+    // support rails are as long as they were set, or reach rail to rail
+    items.flat().filter((r) => r.unit.support).forEach((r) => Object.assign(r, { depth: r.len || sp.railRear - sp.railFront, about: false }));
+    return { name, sp, colour: mo.colour || 'black', cap, bays, items, it };
   }
 
   /* ------------------------------------------------------- the views */
@@ -89,17 +94,29 @@
       const b = rear ? r.bays - 1 - i : i; // from the back the bays swap sides
       const row = box.h / r.cap;
       const here = (it) => it.b === !!rear;
-      r.items[b].slice().sort((a, c) => here(a) - here(c)).forEach((it) => {
+      // the other rails first, and support rails over what they hold up
+      r.items[b].slice().sort((a, c) => here(a) - here(c) || !!a.unit.support - !!c.unit.support).forEach((it) => {
         const half = !!it.unit.half;
         const side = half && rear ? 1 - it.s : it.s;
         const x = box.x + (half ? side * (box.w / 2) : 0), y = box.y + it.u * row, w = half ? box.w / 2 : box.w, h = it.unit.u * row;
-        const mine = here(it);
-        const paint = mine ? (it.t ? it.turned : it.front) : it.t ? it.front : it.rear;
+        const mine = here(it), rails = !!it.unit.support;
+        // support rails are two angles from either end: there is no back panel
+        const paint = rails ? it.front : mine ? (it.t ? it.turned : it.front) : it.t ? it.front : it.rear;
         const face = paint && paint();
         if (face) s += `<image x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" preserveAspectRatio="none" href="${face.canvas.toDataURL('image/png')}"/>`;
         else s += `<rect x="${f(x)}" y="${f(y + 1)}" width="${f(w)}" height="${f(h - 2)}" fill="#26282d" stroke="#565a61" stroke-width="1.5"/>`;
         // shaded as set back inside the case, lightly if it is connectors we see
-        if (!mine) s += `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="#000" fill-opacity="${it.t && it.unit.faceIO ? 0.14 : 0.5}"/>`;
+        if (!mine) s += rails ? '' : `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="#000" fill-opacity="${it.t && it.unit.faceIO ? 0.14 : 0.5}"/>`;
+        else if (it.p || it.sup) {
+          // on spacers or with a rear support: said on the face, shaded if set back
+          if (it.p > 0) s += `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="#000" fill-opacity="0.16"/>`;
+          const size = it.p ? Math.min(24, h * 0.55) : Math.min(17, h * 0.3);
+          const label = it.p ? `${Math.abs(it.p)} mm ${it.p > 0 ? 'set back' : 'forward'}` : 'rear support';
+          // a rear support is behind the face, so its note keeps low and out of the way
+          const lw = label.length * size * 0.56 + 14, lx = x + w * 0.1, ly = it.p ? y + h / 2 : y + h - size * 0.9;
+          s += `<rect x="${f(lx)}" y="${f(ly - size * 0.68)}" width="${f(lw)}" height="${f(size * 1.36)}" rx="${f(size * 0.6)}" fill="#08090b" fill-opacity="0.85"/>`;
+          s += `<text x="${f(lx + 7)}" y="${f(ly + size * 0.36)}" font-family="${FONT}" font-size="${f(size)}" fill="#ffd27a">${label}</text>`;
+        }
       });
     });
     return { svg: s, W: view.W, H: view.H, bays: view.bays };
@@ -108,7 +125,7 @@
   // the side of each bay, showing how deep everything sits
   function sideSvg(r, b) {
     // blanking plates are on the front drawing; here they would only crowd the labels
-    const items = r.items[b].filter((it) => it.depth > 10).map((it) => ({ u: it.u, h: it.unit.u, half: !!it.unit.half, s: it.s, back: it.b, turned: it.t, faceIO: !!it.unit.faceIO, depth: it.depth, about: it.about, name: it.unit.name, fit: RC().fit(r.sp, it.depth, it.b), knobs: !/rack parts/i.test(it.unit.group || '') }));
+    const items = r.items[b].filter((it) => it.depth > 10).map((it) => ({ u: it.u, h: it.unit.u, half: !!it.unit.half, s: it.s, back: it.b, turned: it.t, faceIO: !!it.unit.faceIO, depth: it.depth, about: it.about, name: it.unit.name, set: it.p || 0, sup: it.sup, rails: !!it.unit.support, fit: RC().fit(r.sp, it.depth, it.b, it.p), knobs: !/rack parts/i.test(it.unit.group || '') }));
     const v = RC().sideView(r.sp, items, r.colour, r.bays === 2 ? (b ? 'Right bay' : 'Left bay') : '');
     // the PDF can't paint an outline behind the lettering, and pale lettering is lost on white
     const svg = v.svg.replace(/ style="paint-order:stroke" stroke="#000" stroke-width="3" stroke-opacity="0.6"/g, '').replace(/fill="#(c9ccd2|cfd1d6)"/g, 'fill="#222"').replace(/<text /g, `<text font-family="${FONT}" `);
@@ -118,9 +135,9 @@
   // rear units that run into the one in front of them
   function clashes(r) {
     const room = r.sp.railRear - r.sp.railFront;
-    const share = (a, b) => a.u < b.u + b.unit.u && b.u < a.u + a.unit.u && (!a.unit.half || !b.unit.half || a.s === b.s);
+    const share = (a, b) => !a.unit.support && !b.unit.support && a.u < b.u + b.unit.u && b.u < a.u + a.unit.u && (!a.unit.half || !b.unit.half || a.s === b.s);
     const out = [];
-    r.items.forEach((list) => list.filter((a) => a.b).forEach((a) => list.filter((c) => !c.b && share(a, c) && a.depth + c.depth > room).forEach((c) => out.push(`${a.unit.name} and ${c.unit.name}`))));
+    r.items.forEach((list) => list.filter((a) => a.b).forEach((a) => list.filter((c) => !c.b && share(a, c) && a.depth + (a.p || 0) + c.depth + (c.p || 0) > room).forEach((c) => out.push(`${a.unit.name} and ${c.unit.name}`))));
     return [...new Set(out)];
   }
 
@@ -183,7 +200,7 @@
       });
       y += tall + TITLE + 6;
     });
-    const tooDeep = r.items.flat().filter((it) => RC().fit(r.sp, it.depth, it.b).level === 'bad');
+    const tooDeep = r.items.flat().filter((it) => RC().fit(r.sp, it.depth, it.b, it.p).level === 'bad');
     const notes = [];
     if (tooDeep.length) notes.push(`Too deep for this case: ${clip([...new Set(tooDeep.map((it) => it.unit.name))].join(', '), 90)}`);
     if (clashes(r).length) notes.push(`Front and back units that run into each other: ${clip(clashes(r).join(', '), 90)}`);
@@ -201,8 +218,10 @@
     const fixed = cols.reduce((a, [, c]) => a + c, 0);
     const widths = cols.map(([, c]) => c || w - fixed);
     let y = M + 27;
-    // desk racks get a second line saying which cards are fitted
-    const fitted = rows.filter(({ it }) => it.unit.cards).length;
+    // desk racks get a second line saying which cards are fitted, or how far
+    // their spacers move them
+    const under = (it) => [it.p ? `On spacers, ${Math.abs(it.p)} mm ${it.p > 0 ? 'set back from' : 'forward of'} the rails` : '', it.sup ? 'With rear support to the rear rails' : '', it.unit.cards || ''].filter(Boolean).join('. ');
+    const fitted = rows.filter(({ it }) => under(it)).length;
     const lh = Math.min(6.4, (PH - M - (mark ? 17 : 14) - y) / Math.max(1, rows.length + 1 + fitted * 0.72));
     const nameX = x + widths.slice(0, cols.findIndex((c) => c[0] === 'Equipment')).reduce((a, b) => a + b, 0) + 1.5;
     const size = Math.min(3.4, lh * 0.58);
@@ -219,11 +238,11 @@
     rows.forEach(({ b, it }) => {
       const u = it.unit;
       const at = u.u > 1 ? `${it.u + 1}–${it.u + u.u}` : String(it.u + 1);
-      const cells = [at, ...(r.bays === 2 ? [b ? 'Right' : 'Left'] : []), u.name, `${it.b ? 'Back' : 'Front'}${it.unit.faceIO ? `, I/O ${it.b !== it.t ? 'back' : 'front'}` : ''}`, `${u.u}U`, u.half ? (it.s ? 'Half, right' : 'Half, left') : 'Full', `${it.about ? '~' : ''}${it.depth} mm`];
-      put(cells, false, RC().fit(r.sp, it.depth, it.b).level === 'bad' ? '#b3261e' : '#111');
-      if (u.cards) {
+      const cells = [at, ...(r.bays === 2 ? [b ? 'Right' : 'Left'] : []), listName(it), `${it.b ? 'Back' : 'Front'}${it.unit.faceIO ? `, I/O ${it.b !== it.t ? 'back' : 'front'}` : ''}`, `${u.u}U`, u.half ? (it.s ? 'Half, right' : 'Half, left') : 'Full', `${it.about ? '~' : ''}${it.depth} mm`];
+      put(cells, false, RC().fit(r.sp, it.depth, it.b, it.p).level === 'bad' ? '#b3261e' : '#111');
+      if (under(it)) {
         y += lh * 0.72;
-        s += txt(nameX, y, clip(u.cards, Math.floor((x + w - nameX) / (size * 0.85 * 0.5))), size * 0.85, { fill: '#555' });
+        s += txt(nameX, y, clip(under(it), Math.floor((x + w - nameX) / (size * 0.85 * 0.5))), size * 0.85, { fill: '#555' });
       }
       s += line(x, y + lh * 0.3, x + w, y + lh * 0.3, 0.12, '#bbb');
       y += lh;
@@ -233,7 +252,7 @@
       const bx = x + w + 6, bw = PW - M - bx, bh = Math.min(bw * (shot.h / shot.w), PH - M - (mark ? 17 : 14) - (M + 24));
       s += `<image x="${f(bx)}" y="${f(M + 24)}" width="${f(bh * (shot.w / shot.h))}" height="${f(bh)}" href="${shot.url}"/>`;
     }
-    const used = r.items.map((list) => new Set(list.flatMap((it) => Array.from({ length: it.unit.u }, (_, i) => it.u + i))).size).reduce((a, b) => a + b, 0);
+    const used = r.items.map((list) => new Set(list.filter((it) => !it.unit.support).flatMap((it) => Array.from({ length: it.unit.u }, (_, i) => it.u + i))).size).reduce((a, b) => a + b, 0);
     s += footer(`${used}U of ${r.cap * r.bays}U used. Depths are measured from the rail each unit is mounted on; ~ marks a typical figure. Half widths are seen from the front.`, mark);
     return s;
   }
@@ -299,11 +318,12 @@
       rows.push(head(['U', 'Position', 'Equipment', 'Height', 'Depth (mm)']));
       r.items.forEach((units, b) => units.slice().sort((a, c) => a.u - c.u || a.s - c.s).forEach((it) => {
         const u = it.unit;
-        const name = u.cards ? `${u.name}: ${u.cards}` : u.name;
-        const where = [r.bays === 2 ? (b ? 'Right bay' : 'Left bay') : '', it.b ? 'Back' : 'Front', u.half ? (it.s ? 'right half' : 'left half') : ''].filter(Boolean).join(', ');
+        const name = u.cards ? `${u.name}: ${u.cards}` : listName(it);
+        const where = [r.bays === 2 ? (b ? 'Right bay' : 'Left bay') : '', it.b ? 'Back' : 'Front', u.half ? (it.s ? 'right half' : 'left half') : '', it.p ? `spacers ${Math.abs(it.p)} mm ${it.p > 0 ? 'back' : 'forward'}` : '', it.sup ? 'rear support' : ''].filter(Boolean).join(', ');
         rows.push([cell(u.u > 1 ? `${it.u + 1}-${it.u + u.u}` : String(it.u + 1), { align: 'center' }), cell(where), cell(name), cell(`${u.u}U`, { align: 'center' }),
           cell(it.depth ? `${it.about ? '~' : ''}${Math.round(it.depth)}` : '', { align: 'center' })]);
         totals.set(name, (totals.get(name) || 0) + 1);
+        if (it.sup) totals.set('Rear rack support (pair)', (totals.get('Rear rack support (pair)') || 0) + 1);
       }));
       if (!r.items.flat().length) rows.push([cell(''), cell(''), cell('Nothing in this rack yet')]);
       rows.push([]);

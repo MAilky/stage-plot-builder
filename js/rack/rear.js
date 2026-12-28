@@ -499,6 +499,11 @@
       fan(p, 9.47, 8.92, 2.0);
       p.text('DO NOT RESTRICT AIRFLOW', 9.47, 12.3, 0.16, ink);
       p.text('192 kHz', 9.5, 14.55, 0.95, '#eef0ee');
+      // the temperature and power supply lamps
+      p.rect(16.52, 12.92, 0.1, 0.34, ink, { r: 0.05 });
+      p.circle(16.57, 13.3, 0.095, ink);
+      p.led(17.05, 13.15, '#ff3b30', 0.085, false);
+      [['PSU 1', 13.85], ['PSU 2', 14.3]].forEach(([t, yy]) => { p.text(t, 16.45, yy, 0.13, ink); p.led(17.05, yy, '#2fe05a', 0.085); });
       p.text('SD-Rack', 15.7, 16.35, 0.3, '#eef0ee');
       serial(p, 2.9, 15.95, 'SD-Rack');
       return;

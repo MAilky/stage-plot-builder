@@ -17,6 +17,8 @@
   // connectors on the face; the maker's desk engines also take their ears at either end
   const onFace = (find) => ({ find, faceIO: true });
   const engine = (find) => ({ find, faceIO: true, rev: true });
+  // the SD, Nano and MiNi racks also go in by their plain side (Mike, 28 Dec)
+  const sdEnds = (find) => ({ ...engine(find), ends: ['Input side', 'Non-input side'] });
   const TAU = Math.PI * 2;
 
   const label = (F, s, x, y, col = FAINT, size = 6.5) => F.text(s, x, y, size, col);
@@ -500,7 +502,7 @@
     });
   };
   const SD_DEF = 'p.p.p.p.p.p.p.d.d.d.d.d.ao.ao';
-  add('io-sdrack', IO, 'SD-Rack I/O (56 in, 56 out)', 10, sdRack(SD_DEF.split('.')), onFace('digico sd rack stage rack io optocore madi'));
+  add('io-sdrack', IO, 'SD-Rack I/O (56 in, 56 out)', 10, sdRack(SD_DEF.split('.')), sdEnds('digico sd rack stage rack io optocore madi'));
   cardRack({
     id: 'io-sdrack', title: 'SD-Rack I/O', kinds: [...Array(7).fill('in'), ...Array(7).fill('out')], pairs: true, def: SD_DEF,
     groups: [['Input slots 1–7 (inputs or in/out cards)', 0, 7], ['Output slots 8–14', 7, 14]],
@@ -678,7 +680,7 @@
     F.text('PSU 1', 1064, 422, 5, WHITE); F.text('PSU 2', 1100, 422, 5, WHITE);
     F.led(1064, 433, '#ff3b30', 3.6); F.led(1100, 433, '#ff3b30', 3.6);
   };
-  add('io-sdmini', IO, 'SD-MiNi Rack I/O (up to 32 x 32)', 4, miniRack(['m', 'm', 'd', 'd']), onFace('digico sd mini rack io'));
+  add('io-sdmini', IO, 'SD-MiNi Rack I/O (up to 32 x 32)', 4, miniRack(['m', 'm', 'd', 'd']), sdEnds('digico sd mini rack io'));
   cardRack({
     id: 'io-sdmini', title: 'SD-MiNi Rack I/O', kinds: Array(4).fill('any'), def: 'm.m.d.d', groups: [['Card slots (slot 1 at the bottom)', 0, 4]],
     rects: (i) => [408, 88 + (3 - i) * 83, 740, 80], draw: (cards) => miniRack(cards),
@@ -715,7 +717,7 @@
     F.text('PSU 1', 1050, 200, 5, WHITE); F.text('PSU 2', 1078, 200, 5, WHITE);
     F.led(1050, 212, '#ff3b30', 3.6); F.led(1078, 212, '#ff3b30', 3.6);
   };
-  add('io-sdnano', IO, 'SD-Nano Rack I/O (8 in, 8 out)', 2, nanoRack(['m', 'd']), onFace('digico sd nano rack io'));
+  add('io-sdnano', IO, 'SD-Nano Rack I/O (8 in, 8 out)', 2, nanoRack(['m', 'd']), sdEnds('digico sd nano rack io'));
   cardRack({
     id: 'io-sdnano', title: 'SD-Nano Rack I/O', kinds: Array(2).fill('any'), def: 'm.d', groups: [['Card slots (slot 1 at the bottom)', 0, 2]],
     rects: (i) => [408, i ? 36 : 116, 742, 80], draw: (cards) => nanoRack(cards),

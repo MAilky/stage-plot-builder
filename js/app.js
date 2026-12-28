@@ -588,6 +588,7 @@
     return (shapes ? SP.artUtil.planParts(shapes, sw) : '') + `<g transform="translate(${f(x - 11)} ${f(y - 7)})">${player}</g>` + stick(-1) + stick(1);
   }
   function simpleArt(def, it) {
+    if (stanceOf(it)) return stanceArt(def, it, stanceOf(it));
     if (DRUMS.has(def.model)) {
       const art = drumArt(def, it);
       if (art) return art;
@@ -2045,6 +2046,8 @@
       ${def.model === 'drumkit' ? kitLookPanel(it, def) : ''}
       ${def.model === 'rug' && SP.rugs ? SP.rugs.panel(it, state.skins, esc) : ''}
       ${isDesk(def) ? deskMountPanel(it, def) + deskScreenPanel(it, def) : ''}
+      ${isCombo(def) && SP.models && SP.models.ampStance ? ampStancePanel(it) : ''}
+      ${is810(def) && SP.models ? cabSidePanel(it) : ''}
       ${def.bend ? barrierBendPanel(it, def) : ''}
       ${barrierLinkPanel(it)}
       ${it.rack ? rackPanel(it) : ''}
@@ -2400,6 +2403,65 @@
     opts.sort((x, y) => x - y);
     return `<h3>Angle</h3><div class="row one"><label class="fld"><span class="lbl">${def.mo.kind === 'flex' ? 'Corner angle' : 'Angle: + bends toward the audience, − toward the stage'}</span><select id="pBend"${it.lock ? ' disabled' : ''}>${opts.map((a) => `<option value="${a}"${a === cur ? ' selected' : ''}>${a > 0 && def.mo.kind !== 'flex' ? '+' : ''}${a}°</option>`).join('')}</select></label></div>`;
   }
+  // how a guitar combo stands (Mike, 28 Dec): the model is in js/models/amps.js
+  const AMP_STANCES = [['', 'Flat on the floor'], ['tilt', 'Tilted back'], ['stand', 'On a tilt stand'], ['case', 'Flat on a flight case'], ['casetilt', 'Tilted on a flight case']];
+  const isCombo = (def) => /^combo-(blackface|ac30)$/.test(def.model) || (def.model === 'cab-generic' && !!(def.mo || {}).combo && def.mo.kind === 'acoustic');
+  const stanceOf = (it) => (isCombo(getDef(it.ref)) && SP.models && SP.models.ampStance ? (it.mo || {}).stance || '' : '');
+  function ampStancePanel(it) {
+    const cur = stanceOf(it);
+    return `<h3>Position</h3>
+      <div class="row one"><label class="fld"><span class="lbl">The amp is</span><select id="pStance">${AMP_STANCES.map(([v, n]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>`;
+  }
+  const r2 = (v) => Math.round(v * 100) / 100;
+  // the item's size goes by the amp and what it stands on; the amp's own size
+  // is kept (scaled, if it was resized) so it comes back when it is put flat
+  function setAmpStance(it, stance) {
+    const size = SP.models.ampStance.size;
+    const was = stanceOf(it), body = (it.mo || {}).body;
+    let own = [it.w, it.h, it.d];
+    if (was && Array.isArray(body)) {
+      const all = size(was, ...body);
+      own = [body[0] * (it.w / all[0]), body[1] * (it.h / all[1]), body[2] * (it.d / all[2])];
+    }
+    it.mo = { ...(it.mo || {}), stance, body: own.map(r2) };
+    if (!stance) { delete it.mo.stance; delete it.mo.body; }
+    [it.w, it.h, it.d] = (stance ? size(stance, ...own) : own).map(r2);
+  }
+  // Simplified: the amp as before, on the outline of its case if it has one
+  function stanceArt(def, it, stance) {
+    const A = SP.models.ampStance, own = (it.mo || {}).body || [it.w, it.h, it.d];
+    const all = A.size(stance, ...own), kx = it.w / all[0], kz = it.d / all[2];
+    const [w, h, d] = own, t = A.leant(h, d);
+    // where the amp lies from front to back, as the model sets it
+    const zp = stance === 'tilt' ? (t.back + 1 - t.front) / 2 : (t.back - t.front) / 2;
+    const [z0, z1] = stance === 'case' ? [-d / 2, d / 2] : [zp - t.back, zp + t.front];
+    const art = SP.drawArt(SP.art[def.art] ? def.art : 'amp', w * kx, (z1 - z0) * kz, it.o);
+    const base = stance === 'case' || stance === 'casetilt' ? `<rect x="0.3" y="0.3" width="${f(it.w - 0.6)}" height="${f(it.d - 0.6)}" rx="1.2" fill="#fff" stroke="#111" stroke-width="0.6"/>` : '';
+    return `${base}<g transform="translate(${f((it.w - w * kx) / 2)} ${f(it.d / 2 + z0 * kz)})">${art}</g>`;
+  }
+
+  // an 8×10 can lie on its side (Mike, 28 Dec), the head of a rig still on top
+  const is810 = (def) => def.model === 'cab810' || def.model === 'bassrig';
+  const sideOf = (it) => is810(getDef(it.ref)) && !!(it.mo || {}).side;
+  function cabSidePanel(it) {
+    const cur = sideOf(it) ? '1' : '';
+    return `<h3>Position</h3>
+      <div class="row one"><label class="fld"><span class="lbl">The cab is</span><select id="pCabSide">${[['', 'Standing up'], ['1', 'On its side']].map(([v, n]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>`;
+  }
+  function setCabSide(it, side) {
+    if (side === sideOf(it)) return;
+    // the width and the cab's height change places; a rig keeps its head
+    const rig = getDef(it.ref).model === 'bassrig';
+    if (rig) {
+      if (side) [it.w, it.h] = [it.h * (48 / 58.5), it.w + it.h * (10.5 / 58.5)];
+      else [it.w, it.h] = [it.h - it.w * (10.5 / 48), it.w * (58.5 / 48)];
+    } else [it.w, it.h] = [it.h, it.w];
+    it.w = r2(it.w);
+    it.h = r2(it.h);
+    it.mo = { ...(it.mo || {}), side: true };
+    if (!side) delete it.mo.side;
+  }
+
   function deskMountPanel(it, def) {
     const cur = deskMountOf(it, def);
     return `<h3>Desk stand</h3>
@@ -3374,6 +3436,8 @@
       case 'pE': if (it && ok()) it.elev = fromDisp(num()); break;
       case 'pRot': if (it && ok()) it.rot = ((num() % 360) + 360) % 360; break;
       case 'pDeskMount': if (it) setDeskMount(it, t.value); break;
+      case 'pStance': if (it) setAmpStance(it, t.value); break;
+      case 'pCabSide': if (it) setCabSide(it, t.value === '1'); break;
       case 'pStack': if (it) it.autoStack = t.checked; break;
       case 'pkKicks': case 'pkRack': case 'pkFloors': case 'pkCrashes': case 'pkRide': case 'pkChina': case 'pkSplash': case 'pkDouble': case 'pkLefty':
         if (it) applyKit(it, readKitForm('pk'));
@@ -3684,7 +3748,13 @@
         if (items.some((i) => i.lock)) toast('Locked items stay put. Unlock them with the padlock, then delete.');
         removeItems(unlocked.map((i) => i.id));
         break;
-      case 'realsize': items.forEach((i) => { const d = getDef(i.ref); i.w = d.w; i.d = d.d; i.h = d.h || 0; }); break;
+      case 'realsize': items.forEach((i) => {
+        const d = getDef(i.ref), how = stanceOf(i), side = sideOf(i);
+        i.w = d.w; i.d = d.d; i.h = d.h || 0;
+        // put it back the way it stood, from the real size
+        if (how) { delete i.mo.stance; delete i.mo.body; setAmpStance(i, how); }
+        if (side) { delete i.mo.side; setCabSide(i, true); }
+      }); break;
       case 'gotoInputs': return setTab('inputs');
       case 'addinput': {
         // added by hand: just the next channel number, and never auto patched (Mike, 27 Dec).

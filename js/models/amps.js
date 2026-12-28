@@ -626,9 +626,17 @@
 
   /* ---------------------------------------------------- bass rigs */
 
-  /* SVT-style 8×10 fridge */
+  /* SVT-style 8×10 fridge; o.side: laid on its side (Mike, 28 Dec) */
   S.define('cab810', {
     build(g, o, w, h, d) {
+      if (o.side) {
+        const lay = new T.Group();
+        lay.rotation.z = PI / 2;
+        lay.position.set(w / 2, h / 2, 0);
+        g.add(lay);
+        this.build(lay, { ...o, side: false }, h, w, d);
+        return;
+      }
       const tol = covering();
       const W = w - 0.7, ft = 0.6;
       const zf = d / 2 - 0.45, zb = -d / 2 + 1.2;
@@ -880,5 +888,95 @@
       frame(g, 0, hy + 0.85 + sh / 2, hz + 0.08, hw - 2, sh, silverBead(), 0.08, 0.3);
       strap(g, 0, hy + hh, zc, 8);
     },
+  });
+
+  /* ------------------------------------------- how a guitar combo stands */
+
+  // Mike, 28 Dec: flat on the floor, tilted back on its legs, on a tilt stand,
+  // or on a flight case, flat or tilted back. o.stance says which and o.body
+  // is the amp's own [w, h, d]; the item's size is all of it together.
+  const TILT = (28 * PI) / 180, CASE_H = 18, LIFT = 9;
+  const C = Math.cos(TILT), N = Math.sin(TILT);
+  // how high a tilted amp reaches, and how far behind and ahead of its back
+  // bottom edge
+  const leant = (h, d) => ({ h: h * C + d * N, back: h * N, front: d * C });
+  function stanceSize(how, w, h, d) {
+    const t = leant(h, d);
+    if (how === 'tilt') return [w + 1, t.h, t.back + t.front + 1];
+    if (how === 'stand') return [w + 1, LIFT + t.h, t.back + t.front + 2];
+    if (how === 'case') return [w + 3, CASE_H + h, d + 3];
+    if (how === 'casetilt') return [w + 3, CASE_H + t.h, Math.max(d + 3, t.back + t.front + 2)];
+    return [w, h, d];
+  }
+  S.ampStance = { size: stanceSize, TILT, CASE_H, LIFT, leant };
+  // a point of the tilted amp: y up it and z forward from its back face
+  const tipped = (y, z, zp, y0) => [y0 + y * C + z * N, zp - y * N + z * C];
+
+  // the chrome legs off its sides, reaching the floor behind
+  function tiltLegs(g, w, h, d, zp, y0) {
+    const [ay, az] = tipped(h * 0.56, d * 0.6, zp, y0);
+    const bz = zp - leant(h, d).back * 0.85;
+    [-1, 1].forEach((sx) => {
+      const x = sx * (w / 2 + 0.22);
+      rod(g, [x, ay, az], [x, y0 + 0.35, bz], 0.22, MAT.chrome(), 10);
+      sphere(g, 0.38, MAT.chrome(), x, ay, az, 12);
+      sphere(g, 0.35, MAT.rubber(), x, y0 + 0.35, bz, 12);
+    });
+  }
+  // a folding tilt stand: two crossed frames, arms under the amp and up its back
+  function tiltStand(g, w, h, d, zp) {
+    const t = leant(h, d), x0 = w / 2 - 1.6;
+    const steel = MAT.black(), r = 0.45;
+    const at = (x, y, z) => { const [ty, tz] = tipped(y, z, zp, LIFT); return [x, ty, tz]; };
+    const front = zp + t.front + 0.6, back = zp - t.back * 0.75;
+    [-x0, x0].forEach((x) => {
+      const corner = at(x, -0.45, -0.45), lip = at(x, -0.45, d + 0.45);
+      rod(g, corner, lip, r, steel, 10); // the arm under it
+      rod(g, lip, at(x, 1.7, d + 0.45), r, steel, 10); // turned up so it can't slide off
+      rod(g, corner, at(x, h * 0.55, -0.45), r, steel, 10); // and the one up its back
+      rod(g, at(x, -0.45, d * 0.7), [x, 0.5, back], r, steel, 10); // the crossed legs
+      rod(g, corner, [x, 0.5, front], r, steel, 10);
+      [back, front].forEach((z) => sphere(g, 0.62, MAT.rubber(), x, 0.55, z, 12));
+      sphere(g, 0.4, MAT.rubber(), ...at(x, 1.7, d + 0.45), 10);
+    });
+    [back, front].forEach((z) => rod(g, [-x0, 0.5, z], [x0, 0.5, z], r, steel, 10));
+    rod(g, at(-x0, h * 0.55, -0.45), at(x0, h * 0.55, -0.45), r, steel, 10);
+  }
+  function standing(g, o, w, h, d, build, pose) {
+    const [bw, bh, bd] = Array.isArray(o.body) && o.body.length === 3 ? o.body.map(Number) : [w, h, d];
+    const size = stanceSize(o.stance, bw, bh, bd);
+    const root = new T.Group();
+    root.scale.set(w / size[0], h / size[1], d / size[2]);
+    g.add(root);
+    // its own legs are folded out (drawn here) when it is tipped on them
+    const plain = { ...o, stance: '', legs: o.legs && o.stance !== 'tilt' && o.stance !== 'casetilt' };
+    const onCase = o.stance === 'case' || o.stance === 'casetilt';
+    const amp = new T.Group();
+    if (o.stance === 'case') {
+      amp.position.y = CASE_H;
+      root.add(amp);
+    } else {
+      // tipped back about its back bottom edge
+      const t = leant(bh, bd), y0 = o.stance === 'stand' ? LIFT : o.stance === 'casetilt' ? CASE_H : 0;
+      const zp = o.stance === 'tilt' ? (t.back + 1 - t.front) / 2 : (t.back - t.front) / 2;
+      const pivot = new T.Group();
+      pivot.position.set(0, y0, zp);
+      pivot.rotation.x = -TILT;
+      root.add(pivot);
+      amp.position.z = bd / 2;
+      pivot.add(amp);
+      if (o.stance === 'stand') tiltStand(root, bw, bh, bd, zp);
+      else tiltLegs(root, bw, bh, bd, zp, y0);
+    }
+    build(amp, plain, bw, bh, bd, pose);
+    if (onCase) {
+      const trunk = new T.Group();
+      root.add(trunk);
+      S.registry.trunk.build(trunk, { castors: false }, size[0], CASE_H, size[2]);
+    }
+  }
+  ['combo-blackface', 'combo-ac30', 'cab-generic'].forEach((id) => {
+    const model = S.registry[id], build = model.build;
+    model.build = (g, o, w, h, d, pose) => (o.stance && (id !== 'cab-generic' || (o.combo && o.kind === 'acoustic')) ? standing(g, o, w, h, d, build, pose) : build(g, o, w, h, d, pose));
   });
 })();

@@ -69,7 +69,7 @@
     // rack parts
     'blank-1u': [11, P], 'blank-2u': [11, P], 'blank-3u': [11, P], 'vent-1u': [11, P], 'vent-2u': [11, P], 'perf-1u': [11, A], 'perf-2u': [11, A], 'brush-1u': [9, P], 'drawer-2u': [387, P], 'drawer-3u': [387, P],
     'shelf-1u': [271, P], 'shelf-2u': [368, P], 'shelf-slide-1u': [560, P], 'light-1u': [28, P], 'fan-1u': [220, A], 'patch-rj45-8': [45, A], 'patch-nl4-8': [45, A],
-    'power-1u': [110, A], 'power-cond': [230, A], 'patch-xlr-12': [45, A], 'patch-xlr-24': [45, A], 'net-switch': [250, A], 'charger-shelf': [300, A],
+    'power-1u': [110, A], 'rack-support': [400, A], 'power-cond': [230, A], 'patch-xlr-12': [45, A], 'patch-xlr-24': [45, A], 'net-switch': [250, A], 'charger-shelf': [300, A],
   };
   SP.rackDepths = D;
   SP.rackDepth = (ref) => {

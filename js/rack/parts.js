@@ -214,6 +214,18 @@
   add('drawer-2u', PARTS, 'Rack drawer 2U', 2, drawer, { find: 'drawer storage lockable' });
   add('drawer-3u', PARTS, 'Rack drawer 3U', 3, drawer, { find: 'drawer storage lockable' });
 
+  // a pair of L-shaped rails running front to back under heavy equipment, set
+  // to any length (Mike, 28 Dec). Seen end on: nothing but the two angles, so
+  // it can share a U with the unit it holds up.
+  add('rack-support', PARTS, 'Rack support rails (adjustable length)', 1, (F) => {
+    const H = F.H, zinc = (y0, y1) => down(F, y0, y1, [[0, '#e4e7ea'], [0.5, '#9aa0a8'], [1, '#c9cdd3']]);
+    [[0, 1], [1146, -1]].forEach(([x, s]) => {
+      F.rect(x, 4, 54, H - 8, zinc(4, H - 4), { r: 4, stroke: '#5c6067', sw: 1.4 });
+      F.rect(s > 0 ? x + 54 : x - 76, H - 22, 76, 15, zinc(H - 22, H - 7), { stroke: '#5c6067', sw: 1.2 });
+      [22, H - 24].forEach((y) => screwAt(F, x + 27, y, 8, '#8a8e96'));
+    });
+  }, { find: 'rack support rail bracket l angle heavy amp ups adjustable length', support: true });
+
   /* ------------------------------------------------- lights, fans, chargers */
 
   // a panel with its lower middle cut away over an LED strip

@@ -260,12 +260,14 @@
   // Ampeg-style head on its 8×10
   S.define('bassrig', {
     build(g, o, w, h, d) {
-      const cabH = h * (48 / 58.5);
+      // with the cab on its side (o.side) the item is as wide as the cab was tall
+      const headH = o.side ? w * (10.5 / 48) : h * (10.5 / 58.5);
+      const cabH = h - headH;
       S.registry.cab810.build(g, o, w, cabH, d);
       const top = new window.THREE.Group();
       top.position.set(0, cabH, -d / 2 + 11.5 / 2 + 0.5);
       g.add(top);
-      S.registry['bass-head'].build(top, o, w * 0.94, h - cabH, Math.min(11.5, d * 0.72));
+      S.registry['bass-head'].build(top, o, (o.side ? cabH : w) * 0.94, headH, Math.min(11.5, d * 0.72));
     },
   });
 

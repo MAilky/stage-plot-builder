@@ -9,8 +9,11 @@
  * slot counted from the top and s the side of a half-width unit (0 left, seen
  * from the front). b: 1 mounts it on the back of the rack, facing out of the
  * back; t: 1 fits its ears at the other end, only on units that allow it
- * (rev in js/rack/units.js). Both are left off otherwise. Older saves listed bare ids stacked from the top; they
- * are placed that way.
+ * (rev in js/rack/units.js). Both are left off otherwise. Also only where they
+ * are set: p, mm of spacers under an I/O rack (set back, or forward if
+ * negative); sup: 1, rear support under a heavy unit; len, mm, how long a
+ * pair of support rails is (rail to rail if left off).
+ * Older saves listed bare ids stacked from the top; they are placed that way.
  *
  * File menu (Mike, 27 Dec): a rack saves to a file of its own,
  *   { type: 'stageplot-rack', v: 1, rack, customUnits }
@@ -49,25 +52,52 @@
   // two units share a slot (the same U and the same half of it)
   const share = (a, b) => a.u < b.u + hOf(b) && b.u < a.u + hOf(a) && (!halfOf(a) || !halfOf(b) || a.s === b.s);
   // units get in each other's way on the same rails; front and rear ones meet in the middle
-  const overlap = (a, b) => !a.b === !b.b && share(a, b);
+  const overlap = (a, b) => !a.b === !b.b && isSupport(a) === isSupport(b) && share(a, b);
   const hits = (list, it) => list.filter((o) => o !== it && overlap(o, it));
   // a unit on the other rails that this one runs into, end to end
   const clashOf = (list, it, sp) => {
-    const room = sp.railRear - sp.railFront, mine = SP.rackDepth(it.r).mm;
-    return list.find((o) => o !== it && !o.b !== !it.b && share(o, it) && SP.rackDepth(o.r).mm + mine > room) || null;
+    if (isSupport(it)) return null;
+    const room = sp.railRear - sp.railFront, mine = SP.rackDepth(it.r).mm + offOf(it);
+    return list.find((o) => o !== it && !o.b !== !it.b && !isSupport(o) && share(o, it) && SP.rackDepth(o.r).mm + offOf(o) + mine > room) || null;
   };
   // connectors on a unit's face look out of the side it is mounted on, or in
   // when it is turned round
   const faceAtBack = (it) => !!it.b !== !!it.t;
+  // I/O racks can sit on spacers, set back into the case or brought forward of
+  // their rails (Mike, 28 Dec): p is mm, positive set back, negative forward
+  const SPACERS = [-50, -25, 0, 25, 50, 75, 100, 150, 200];
+  // heavy kit can have a rear support, and a pair of support rails (which can
+  // share a U with what they hold up) is set to any length (Mike, 28 Dec)
+  const isSupport = (e) => !!(unit(e.r) || {}).support;
+  const heavy = (u) => !!u && /^(Amplifiers|UPS & battery backup|Mains distros)$/.test(u.group);
+  const LEN_MIN = 100, LEN_MAX = 1120; // as far apart as rails can be
+  const depthOf = (it, sp) => (isSupport(it) ? it.len || sp.railRear - sp.railFront : SP.rackDepth(it.r).mm);
+  const spaceable = (u) => !!u && (u.group === 'Desk I/O racks' || !!u.spacers);
+  const offOf = (it) => it.p || 0;
+  const spacerText = (p) => (p ? `${Math.abs(p)} mm ${p > 0 ? 'set back' : 'brought forward'}` : '');
   // only write the flags that are set, so plain racks save as they did
   const flags = (from, to) => {
     if (from.b) to.b = 1;
     if (from.t) to.t = 1;
+    if (from.p) to.p = from.p;
+    if (from.sup) to.sup = 1;
+    if (from.len) to.len = from.len;
     return to;
   };
   // Only units whose ears go at either end can sit the other way round; older
   // saves that turned anything else put it back.
   const turnable = (e) => (e.t && !unit(e.r).rev ? { ...e, t: 0 } : e);
+  // the nearest spacer size there is, and none where a unit can't take them
+  const spaced = (e) => {
+    if (!e.p) return e;
+    const p = spaceable(unit(e.r)) && Number.isFinite(+e.p) ? SPACERS.reduce((a, c) => (Math.abs(c - e.p) < Math.abs(a - e.p) ? c : a)) : 0;
+    return { ...e, p };
+  };
+  // rear support only on heavy kit, a length only on support rails
+  const fitted = (e) => {
+    const u = unit(e.r);
+    return { ...e, sup: e.sup && heavy(u) ? 1 : 0, len: e.len && u.support && +e.len > 0 ? Math.max(LEN_MIN, Math.min(LEN_MAX, Math.round(+e.len))) : 0 };
+  };
   const sortBay = (list) => list.sort((a, b) => a.u - b.u || a.s - b.s);
   const bottomOf = (list) => list.reduce((m, it) => Math.max(m, it.u + hOf(it)), 0);
 
@@ -102,7 +132,7 @@
     const wide = r && r.wide === 2 ? 2 : 1;
     const bays = [0, 1].map((b) => {
       const list = ((r && r.bays && r.bays[b]) || []).filter((e) => e && unit(typeof e === 'string' ? e : e.r));
-      const placed = list.length && typeof list[0] === 'string' ? stack(list).map((e) => flags(e, e)) : list.map((e) => flags(turnable(e), { r: e.r, u: Math.max(0, Math.min(MAX_SLOT - 1, e.u | 0)), s: unit(e.r).half && e.s ? 1 : 0 }));
+      const placed = list.length && typeof list[0] === 'string' ? stack(list).map((e) => flags(e, e)) : list.map((e) => flags(fitted(spaced(turnable(e))), { r: e.r, u: Math.max(0, Math.min(MAX_SLOT - 1, e.u | 0)), s: unit(e.r).half && e.s ? 1 : 0 }));
       const ok = [];
       sortBay(placed).forEach((it) => {
         if (hits(ok, it).length) Object.assign(it, freeAt(ok, it.r, it.u, it.s, it.b) || {});
@@ -142,7 +172,7 @@
     const items = [0, 1].slice(0, n).map((b) => r.bays[b]);
     const used = items.map((list) => {
       const rows = new Set();
-      list.forEach((it) => { for (let k = 0; k < hOf(it); k++) rows.add(it.u + k); });
+      list.forEach((it) => { if (!isSupport(it)) for (let k = 0; k < hOf(it); k++) rows.add(it.u + k); });
       return rows.size;
     });
     const need = Math.max(0, ...items.map(bottomOf));
@@ -222,7 +252,8 @@
     const row = (u) => (u.custom ? `<div class="rkb-own">${item(u)}<button type="button" class="rkb-edit" data-edit="${esc(u.id)}" title="Edit ${esc(u.name)}" aria-label="Edit ${esc(u.name)}">✎</button></div>` : item(u));
     const make = SP.customUnits && !words.length && (st.group === 'All' || st.group === SP.customUnits.GROUP) ? '<button type="button" class="rkb-make" data-make="1">+ Make your own unit</button>' : '';
     const power = SP.distro && !words.length && ['All', 'Mains distros', SP.customUnits.GROUP].includes(st.group) ? '<button type="button" class="rkb-make" data-distro="1">+ Build a power distro</button>' : '';
-    $('rkbList').innerHTML = make + power + (groups.map((g) => `<h4>${esc(g)}</h4>` + list.filter((u) => u.group === g).sort((a, b) => !!b.custom - !!a.custom).map(row).join('')).join('') || (make ? '' : '<p class="muted">Nothing matches that search.</p>'));
+    const panel = SP.ioPanel && !words.length && ['All', 'XLR splits & multipin', SP.customUnits.GROUP].includes(st.group) ? '<button type="button" class="rkb-make" data-panel="1">+ Build an I/O panel</button>' : '';
+    $('rkbList').innerHTML = make + panel + power + (groups.map((g) => `<h4>${esc(g)}</h4>` + list.filter((u) => u.group === g).sort((a, b) => !!b.custom - !!a.custom).map(row).join('')).join('') || (make ? '' : '<p class="muted">Nothing matches that search.</p>'));
     watch($('rkbList'));
   }
 
@@ -274,21 +305,28 @@
       const list = st.r.bays[b];
       const mine = list.filter((it) => !it.b === !side), far = list.filter((it) => !it.b !== !side);
       // a rack with its connectors this way shows them clearly, set back as they are
-      let html = far.map((it) => `<div class="rkb-behind${it.t ? ' inner' : ''}${it.t && unit(it.r).faceIO ? ' io' : ''}" data-k="${it.k}">${face(it.r, 40, it.t ? 'face' : 'rear')}${st.view === 'rear' ? depthBadge(it, sp) : ''}</div>`).join('');
+      // support rails on the far side are only their two angles: no back panel
+      let html = far.slice().sort((a, c) => isSupport(a) - isSupport(c)).map((it) => (isSupport(it)
+        ? `<div class="rkb-behind rails" data-k="${it.k}">${face(it.r, 40, 'face')}</div>`
+        : `<div class="rkb-behind${it.t ? ' inner' : ''}${it.t && unit(it.r).faceIO ? ' io' : ''}" data-k="${it.k}">${face(it.r, 40, it.t ? 'face' : 'rear')}${st.view === 'rear' ? depthBadge(it, sp) : ''}</div>`)).join('');
       if (edit) {
         const taken = new Set();
-        mine.forEach((it) => { for (let k = 0; k < hOf(it); k++) taken.add(it.u + k); });
+        mine.forEach((it) => { if (!isSupport(it)) for (let k = 0; k < hOf(it); k++) taken.add(it.u + k); });
         for (let k = 0; k < rows; k++) {
           const target = st.target && st.target.b === b && st.target.u === k;
           if (taken.has(k) && !target) continue;
           html += `<button type="button" class="rkb-slot${k >= l.cap ? ' spare' : ''}${target ? ' target' : ''}" data-bay="${b}" data-u="${k}" style="top:${pct((k / rows) * 100)};height:${pct(100 / rows)}" aria-label="Empty slot ${k + 1} on the ${sideName(side)}${k >= l.cap ? ', spare' : ''}"><span>${k + 1}</span></button>`;
         }
       }
-      mine.forEach((it) => {
-        const u = unit(it.r);
-        const attrs = edit ? ` tabindex="0" role="button" aria-label="${esc(u.name)}, ${u.u}U, slot ${it.u + 1}, ${depthText(it.r)}${u.faceIO ? `, connectors at the ${faceAtBack(it) ? 'back' : 'front'}` : ''}"` : '';
+      // support rails last, so their ends stay in reach over what they hold
+      mine.slice().sort((a, c) => isSupport(a) - isSupport(c)).forEach((it) => {
+        const u = unit(it.r), rails = isSupport(it);
+        const about = rails ? `${depthOf(it, sp)} mm long` : `${depthText(it.r)}${u.faceIO ? `, connectors at the ${faceAtBack(it) ? 'back' : 'front'}` : ''}${it.sup ? ', rear support' : ''}`;
+        const attrs = edit ? ` tabindex="0" role="button" aria-label="${esc(u.name)}, ${u.u}U, slot ${it.u + 1}, ${about}"` : '';
         const badge = st.view === 'rear' || (edit && side) ? depthBadge(it, sp) : '';
-        html += `<div class="rkb-unit${u.half ? ' half' : ''}${edit ? '' : ' still'}${edit && st.sel === it.k ? ' sel' : ''}${clashOf(list, it, sp) ? ' clash' : ''}" data-bay="${b}" data-k="${it.k}"${attrs}>${face(it.r, 40, it.t ? 'turned' : 'face')}${badge}${edit ? '<span class="rkb-grip" aria-hidden="true">⠿</span>' : ''}</div>`;
+        const gap = it.p ? `<span class="rkb-spaced">${it.p > 0 ? '⇣' : '⇡'} ${spacerText(it.p)}</span>` : it.sup ? '<span class="rkb-spaced">Rear support</span>' : '';
+        const ends = rails ? '<span class="rkb-hit l"></span><span class="rkb-hit r"></span>' : '';
+        html += `<div class="rkb-unit${u.half ? ' half' : ''}${rails ? ' rails' : ''}${edit ? '' : ' still'}${edit && st.sel === it.k ? ' sel' : ''}${clashOf(list, it, sp) ? ' clash' : ''}${it.p ? (it.p > 0 ? ' setback' : ' forward') : ''}" data-bay="${b}" data-k="${it.k}"${attrs}>${face(it.r, 40, it.t ? 'turned' : 'face')}${ends}${badge}${gap}${edit ? '<span class="rkb-grip" aria-hidden="true">⠿</span>' : ''}</div>`;
       });
       const pos = `left:${pct((box.x / view.W) * 100)};top:${pct((box.y / view.H) * 100)};width:${pct((box.w / view.W) * 100)};height:${pct((box.h / view.H) * 100)}`;
       return `<div class="rkb-layer" data-bay="${b}" style="${pos}">${html}</div>`;
@@ -300,8 +338,9 @@
 
   function depthBadge(it, sp) {
     const d = SP.rackDepth(it.r);
-    const fit = RC().fit(sp, d.mm, it.b);
-    return `<span class="rkb-depth ${fit.level}">${d.about ? '~' : ''}${d.mm} mm</span>`;
+    const mm = depthOf(it, sp);
+    const fit = RC().fit(sp, mm, it.b, offOf(it));
+    return `<span class="rkb-depth ${fit.level}">${d.about && !isSupport(it) ? '~' : ''}${mm} mm</span>`;
   }
 
   function drawSide(l) {
@@ -310,8 +349,8 @@
     $('rkbBays').innerHTML = l.items.map((list, b) => {
       const items = list.map((it) => {
         const u = unit(it.r);
-        const d = SP.rackDepth(it.r);
-        return { u: it.u, h: u.u, half: !!u.half, s: it.s, back: !!it.b, turned: !!it.t, faceIO: !!u.faceIO, depth: d.mm, about: d.about, name: u.name, fit: RC().fit(sp, d.mm, it.b), knobs: !/rack parts/i.test(u.group) };
+        const d = SP.rackDepth(it.r), mm = depthOf(it, sp);
+        return { u: it.u, h: u.u, half: !!u.half, s: it.s, back: !!it.b, turned: !!it.t, faceIO: !!u.faceIO, depth: mm, about: d.about && !u.support, name: u.name, set: offOf(it), rails: !!u.support, sup: !!it.sup, fit: RC().fit(sp, mm, it.b, offOf(it)), knobs: !/rack parts/i.test(u.group) };
       });
       const v = RC().sideView(sp, items, st.r.colour, l.bays === 2 ? (b ? 'Right bay' : 'Left bay') : '');
       return `<div class="rkb-side" data-w="${Math.round(v.W * 1.1)}" data-ratio="${v.W / v.H}" style="max-width:${Math.round(v.W * 1.1)}px"><svg viewBox="0 0 ${v.W} ${v.H}" role="img" aria-label="Side view of the rack">${v.svg}</svg></div>`;
@@ -349,15 +388,21 @@
   function selectionBar() {
     const s = editing() ? selected() : null;
     if (!s) return '';
-    const u = unit(s.it.r);
+    const u = unit(s.it.r), rails = !!u.support;
     const other = clashOf(st.r.bays[s.b], s.it, st.sp);
-    const fit = other ? { level: 'bad', text: `runs into the ${unit(other.r).name} on the ${sideName(other.b)}` } : RC().fit(st.sp, SP.rackDepth(s.it.r).mm, s.it.b);
-    const where = [sideName(s.it.b), s.it.t ? 'ears at the fan end' : '', u.faceIO ? `connectors at the ${faceAtBack(s.it) ? 'back' : 'front'}` : ''].filter(Boolean).join(', ');
+    let fit = other ? { level: 'bad', text: `runs into the ${unit(other.r).name} on the ${sideName(other.b)}` } : RC().fit(st.sp, depthOf(s.it, st.sp), s.it.b, offOf(s.it));
+    if (rails && depthOf(s.it, st.sp) === st.sp.railRear - st.sp.railFront) fit = { level: 'ok', text: 'rail to rail' };
+    // what the two ends of a rack that can go either way are called
+    const ends = u.ends || ['XLR end', 'Fan end'];
+    const where = [sideName(s.it.b), s.it.t ? `ears at the ${ends[1].toLowerCase()}` : '', spacerText(s.it.p), u.faceIO ? `connectors at the ${faceAtBack(s.it) ? 'back' : 'front'}` : ''].filter(Boolean).join(', ');
     // one of two, as a pair of buttons
     const pick = (lbl, what, names, on) => `<span class="rkb-pick" role="group" aria-label="${lbl}"><span class="lbl">${lbl}</span><span class="rkb-views">${names.map((n, i) => `<button type="button" data-act="${what}" data-to="${i}" class="${i === on ? 'on' : ''}" aria-pressed="${i === on}">${n}</button>`).join('')}</span></span>`;
     // only the racks whose maker lets the ears move can be fitted either way
-    const ears = u.rev ? pick('Ears at', 'ears', ['XLR end', 'Fan end'], s.it.t ? 1 : 0) : '';
-    return `<div class="rkb-tools"><span class="nm">${esc(u.name)}<small class="${fit.level}">U${s.it.u + 1}${u.u > 1 ? '–' + (s.it.u + u.u) : ''}<span class="wh"> · ${where}</span> · ${depthText(s.it.r)} · ${esc(fit.text)}</small></span><button type="button" data-act="done" class="rkb-x" title="Done" aria-label="Close these options">✕</button><span class="rkb-acts"><button type="button" data-act="up" title="Move up a slot">↑</button><button type="button" data-act="down" title="Move down a slot">↓</button>${u.half ? '<button type="button" data-act="side" title="Other side of the shelf">⇆</button>' : ''}<button type="button" data-act="dup" title="Another one">Copy</button>${u.slots ? `<button type="button" data-act="mods" class="${st.mods ? 'on' : ''}">Modules</button>` : ''}${u.config ? '<button type="button" data-act="cards">Cards</button>' : ''}<button type="button" data-act="del" class="danger">Remove</button></span><span class="rkb-mount">${pick('Mounted on', 'mount', ['Front', 'Back'], s.it.b ? 1 : 0)}${ears}</span></div>${u.slots && st.mods ? moduleForm(s.it.r) : ''}`;
+    const ears = u.rev ? pick('Ears at', 'ears', ends, s.it.t ? 1 : 0) : '';
+    const support = heavy(u) ? pick('Rear support', 'sup', ['Off', 'On'], s.it.sup ? 1 : 0) : '';
+    const length = rails ? `<label class="rkb-pick"><span class="lbl">Length, mm</span><input type="number" data-len min="${LEN_MIN}" max="${LEN_MAX}" step="10" inputmode="numeric" value="${s.it.len || ''}" placeholder="${st.sp.railRear - st.sp.railFront}" aria-label="Length of the support rails in mm, empty for rail to rail"/></label>` : '';
+    const spacers = spaceable(u) ? `<label class="rkb-pick"><span class="lbl">Spacers</span><select data-space aria-label="Spacers to move it forward or back">${SPACERS.map((p) => `<option value="${p}"${p === offOf(s.it) ? ' selected' : ''}>${p ? `${Math.abs(p)} mm ${p > 0 ? 'back' : 'forward'}` : 'None'}</option>`).join('')}</select></label>` : '';
+    return `<div class="rkb-tools"><span class="nm">${esc(u.name)}<small class="${fit.level}">U${s.it.u + 1}${u.u > 1 ? '–' + (s.it.u + u.u) : ''}<span class="wh"> · ${where}</span> · ${rails ? `${depthOf(s.it, st.sp)} mm long` : depthText(s.it.r)} · ${esc(fit.text)}</small></span><button type="button" data-act="done" class="rkb-x" title="Done" aria-label="Close these options">✕</button><span class="rkb-acts"><button type="button" data-act="up" title="Move up a slot">↑</button><button type="button" data-act="down" title="Move down a slot">↓</button>${u.half ? '<button type="button" data-act="side" title="Other side of the shelf">⇆</button>' : ''}<button type="button" data-act="dup" title="Another one">Copy</button>${u.slots ? `<button type="button" data-act="mods" class="${st.mods ? 'on' : ''}">Modules</button>` : ''}${u.config ? '<button type="button" data-act="cards">Cards</button>' : ''}<button type="button" data-act="del" class="danger">Remove</button></span><span class="rkb-mount">${pick('Mounted on', 'mount', ['Front', 'Back'], s.it.b ? 1 : 0)}${ears}${spacers}${support}${length}</span></div>${u.slots && st.mods ? moduleForm(s.it.r) : ''}`;
   }
 
   function summary(l) {
@@ -365,18 +410,18 @@
     const sp = caseOf(l);
     let deep = null, bad = 0, past = 0, clash = 0, rear = 0;
     l.items.forEach((list) => list.forEach((it) => {
-      const d = SP.rackDepth(it.r);
-      const fit = RC().fit(sp, d.mm, it.b);
+      const d = SP.rackDepth(it.r), mm = depthOf(it, sp);
+      const fit = RC().fit(sp, mm, it.b, offOf(it));
       if (fit.level === 'bad') bad++;
-      else if (d.mm > sp.railRear - sp.railFront) past++;
+      else if (mm + offOf(it) > sp.railRear - sp.railFront) past++;
       if (it.b) {
         rear++;
         if (clashOf(list, it, sp)) clash++;
       }
-      if (!deep || d.mm > deep.mm) deep = { mm: d.mm, about: d.about, name: unit(it.r).name };
+      if (!isSupport(it) && (!deep || mm > deep.mm)) deep = { mm, about: d.about, name: unit(it.r).name };
     }));
     const kind = sp.style === 'shock' ? 'shock-mounted case' : 'sleeve case';
-    let text = `${l.cap}U ${l.bays === 2 ? 'double-wide ' : ''}${kind}, ${Math.round(sp.W)} × ${sp.D} × ${Math.round(sp.H)} mm${sp.custom ? `, ${sp.railRear - sp.railFront} mm between the rails` : ''}. ${l.total}U used${rear ? `, ${rear} on the back` : ''}. Deepest: ${deep.name}, ${deep.about ? 'about ' : ''}${deep.mm} mm.`;
+    let text = `${l.cap}U ${l.bays === 2 ? 'double-wide ' : ''}${kind}, ${Math.round(sp.W)} × ${sp.D} × ${Math.round(sp.H)} mm${sp.custom ? `, ${sp.railRear - sp.railFront} mm between the rails` : ''}. ${l.total}U used${rear ? `, ${rear} on the back` : ''}.${deep ? ` Deepest: ${deep.name}, ${deep.about ? 'about ' : ''}${deep.mm} mm.` : ''}`;
     if (l.over) text += ` It does not fit ${st.r.units}U, so the case is ${l.cap}U.`;
     if (bad) text += ` ${bad} unit${bad > 1 ? 's are' : ' is'} too deep for this case.`;
     else if (past) text += ` ${past} unit${past > 1 ? 's reach' : ' reaches'} past the other rails.`;
@@ -513,7 +558,12 @@
     const back = st.side;
     const sel = selected();
     let b = st.bay, pos = null;
-    if (st.target) {
+    if (u.support && sel && !isSupport(sel.it) && !sel.it.b === !back && !st.target) {
+      // support rails go under the chosen unit
+      b = sel.b;
+      const want = { r: ref, u: sel.it.u + hOf(sel.it) - 1, s: 0, b: back };
+      pos = hits(st.r.bays[b], want).length ? freeAt(st.r.bays[b], ref, want.u, 0, back) : want;
+    } else if (st.target) {
       b = st.target.b;
       const want = { r: ref, u: st.target.u, s: u.half ? st.target.s : 0, b: back };
       pos = hits(st.r.bays[b], want).length ? freeAt(st.r.bays[b], ref, want.u, want.s, back) : want;
@@ -647,6 +697,9 @@
     else if (what === 'side' && halfOf(s.it)) {
       const next = resolve(st.sel, s.b, s.it.u, 1 - s.it.s, limitFor(measure(st.r)));
       if (next) st.r.bays = next;
+    } else if (what === 'sup' && heavy(unit(s.it.r))) {
+      if (to) s.it.sup = 1;
+      else delete s.it.sup;
     } else if (what === 'ears' && unit(s.it.r).rev) {
       if (to) s.it.t = 1;
       else delete s.it.t;
@@ -848,6 +901,7 @@
         if (b.dataset.add) return add(b.dataset.add);
         if (b.dataset.make) return SP.customUnits.open(null, (id) => { drawCatalogue(); add(id); });
         if (b.dataset.distro) return SP.distro.open(null, (id) => { drawCatalogue(); add(id); });
+        if (b.dataset.panel) return SP.ioPanel.open(null, (id) => { drawCatalogue(); add(id); });
         if (b.dataset.edit) return SP.customUnits.open(b.dataset.edit, () => { drawCatalogue(); drawRack(); }, (id) => { [0, 1].forEach((i) => { st.r.bays[i] = st.r.bays[i].filter((e) => e.r !== id); }); st.sel = null; drawCatalogue(); drawRack(); });
         if (b.dataset.act) return act(b.dataset.act, +b.dataset.to || 0);
         if (b.dataset.pickbay !== undefined) { st.bay = +b.dataset.pickbay; st.sel = null; st.target = null; return drawRack(); }
@@ -916,6 +970,20 @@
         st.target = null;
         st.bay = 0;
         drawRack();
+      } else if (t.dataset.len !== undefined) {
+        const s = selected();
+        if (!s) return;
+        const n = Math.round(+t.value || 0);
+        if (n > 0) s.it.len = Math.max(LEN_MIN, Math.min(LEN_MAX, n));
+        else delete s.it.len;
+        drawRack();
+      } else if (t.dataset.space !== undefined) {
+        const s = selected();
+        if (!s) return;
+        if (+t.value) s.it.p = +t.value;
+        else delete s.it.p;
+        drawRack();
+        reveal(unitEl(st.sel));
       } else if (t.dataset.slot !== undefined) {
         const s = selected();
         if (!s) return;

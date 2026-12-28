@@ -30,6 +30,12 @@
     };
     // a power distro (distro.js) is a list of parts rather than a picture
     if (d.kind === 'distro') return SP.distro ? { ...out, ...SP.distro.clean(d), depth: clamp(Math.round(+d.depth) || 320, 20, 900) } : null;
+    // an I/O panel (panel.js) is a row of connector plates, as deep as they need
+    if (d.kind === 'panel') {
+      if (!SP.ioPanel) return null;
+      const p = SP.ioPanel.clean(d);
+      return { ...out, ...p, depth: SP.ioPanel.depth(p) };
+    }
     return out;
   };
 
@@ -51,12 +57,15 @@
 
   function register(d) {
     lib.set(d.id, d);
-    const distro = d.kind === 'distro';
+    const made = d.kind === 'distro' ? SP.distro : d.kind === 'panel' ? SP.ioPanel : null;
     const entry = {
-      id: d.id, group: distro ? 'Mains distros' : GROUP, name: d.name, u: d.u, half: d.half, find: distro ? 'mains distro power custom' : 'custom my own unit', faceIO: false, rev: false, custom: true,
-      rear: distro ? { kind: 'custom', draw: (p) => SP.distro.rear(p, d) } : backOf(d),
-      draw: distro ? (p) => SP.distro.front(p, d) : (p) => paintUnit(p, d),
+      id: d.id, group: d.kind === 'distro' ? 'Mains distros' : GROUP, name: d.name, u: d.u, half: d.half, faceIO: false, rev: false, custom: true,
+      find: d.kind === 'distro' ? 'mains distro power custom' : d.kind === 'panel' ? 'io i/o panel modular connector xlr powercon speakon ethercon custom' : 'custom my own unit',
+      rear: made ? { kind: 'custom', draw: (p) => made.rear(p, d) } : backOf(d),
+      draw: made ? (p) => made.front(p, d) : (p) => paintUnit(p, d),
     };
+    // a panel can be set back on spacers, and the lists say what is on it
+    if (d.kind === 'panel') Object.assign(entry, { spacers: true, cards: SP.ioPanel.summary(d) });
     const i = R.LIST.findIndex((x) => x.id === d.id);
     if (i >= 0) R.LIST[i] = entry;
     else R.LIST.push(entry);
@@ -383,6 +392,7 @@
   function open(id, onSave, onDelete) {
     const old = id ? lib.get(id) : null;
     if (old && old.kind === 'distro') return SP.distro.open(id, onSave, onDelete);
+    if (old && old.kind === 'panel') return SP.ioPanel.open(id, onSave, onDelete);
     if (!dlg) build();
     st = {
       id: old ? old.id : newId(),

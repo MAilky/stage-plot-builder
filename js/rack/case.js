@@ -67,15 +67,19 @@
   const bayX = (sp, b) => sp.side + b * (RW + sp.mid);
 
   // How a unit of this depth sits: fine, past the other rails, tight, or too
-  // deep. back: it is mounted on the back, so it reaches forwards.
+  // deep. back: it is mounted on the back, so it reaches forwards. off: the
+  // spacers it sits on, set back (positive) or brought forward.
   const PLUGS = 80; // room behind a unit for its connectors
-  function fit(sp, mm, back) {
+  const LID = 25; // the door and a little air, at the end of the case
+  function fit(sp, mm, back, off = 0) {
     const rails = sp.railRear - sp.railFront, far = back ? 'front' : 'back';
     const clear = back ? sp.railRear : sp.clear;
-    if (mm > clear) return { level: 'bad', text: `${Math.round(mm - clear)} mm too deep for this case` };
-    if (mm > clear - PLUGS) return { level: 'warn', text: 'no room for plugs behind it' };
-    if (mm > rails) return { level: 'warn', text: `${Math.round(mm - rails)} mm past the ${far} rails` };
-    return { level: 'ok', text: `${Math.round(rails - mm)} mm short of the ${far} rails` };
+    const reach = mm + off; // from its own rail
+    if (reach > clear) return { level: 'bad', text: `${Math.round(reach - clear)} mm too deep for this case` };
+    if (-off > (back ? sp.D - sp.railRear : sp.railFront) - LID) return { level: 'warn', text: 'the lid may not close' };
+    if (reach > clear - PLUGS) return { level: 'warn', text: 'no room for plugs behind it' };
+    if (reach > rails) return { level: 'warn', text: `${Math.round(reach - rails)} mm past the ${far} rails` };
+    return { level: 'ok', text: `${Math.round(rails - reach)} mm short of the ${far} rails` };
   }
 
   /* -------------------------------------------------------- drawings */
@@ -197,7 +201,9 @@
   /*
    * The side of one bay with the side panel off: front on the left, how far
    * back each unit reaches, where the rails and doors are.
-   * items: [{ u, h, half, s, back, turned, depth, name, about, fit, tone }]
+   * items: [{ u, h, half, s, back, turned, depth, name, about, set, sup, rails, fit, tone }]
+   * (set: mm of spacers, set back into the case or, if negative, forward;
+   * sup: a rear support under it; rails: a pair of support rails, depth long)
    */
   function sideView(sp, items, colourKey, title) {
     const col = colourOf(colourKey);
@@ -241,19 +247,34 @@
     // the units, deepest first so a shallow half-width one is not hidden. A
     // unit on the front rails reaches back from them; one on the rear rails
     // reaches forwards. Turned round, its plugs are out at its own rail.
+    const faceAt = (it) => (it.back ? railRear - (it.set || 0) : railFront + (it.set || 0));
     const reach = (it) => {
-      const d = Math.max(3, it.depth);
-      return it.back ? [railRear - d, railRear] : [railFront, railFront + d];
+      const d = Math.max(3, it.depth), at = faceAt(it);
+      return it.back ? [at - d, at] : [at, at + d];
     };
-    items.slice().sort((a, b) => b.depth - a.depth).forEach((it) => {
+    // support rails last, so they show under whatever they hold up
+    items.slice().sort((a, b) => !!a.rails - !!b.rails || b.depth - a.depth).forEach((it) => {
       const y = yTop + it.u * U + 1, h = it.h * U - 2;
+      if (it.rails) {
+        // the upright on its rail and the ledge the equipment sits on
+        const [x1, x2] = reach(it), at = faceAt(it), bad = it.fit.level === 'bad';
+        s += rect(x1, y + h - 10, x2 - x1, 8, 'url(#rkcZinc)', `stroke="${bad ? '#ff3b30' : '#6f737a'}" stroke-width="${bad ? 3 : 1}"`);
+        s += rect(it.back ? at - 5 : at, y + 4, 5, h - 6, 'url(#rkcZinc)', 'stroke="#6f737a" stroke-width="0.8"');
+        return;
+      }
       const [x1, x2] = reach(it);
       const d = x2 - x1;
       const lvl = it.fit.level;
       const fill = lvl === 'bad' ? '#7a1f1f' : it.back ? '#3a4652' : '#3d4149';
       const edge = lvl === 'bad' ? '#ff6b5e' : lvl === 'warn' ? '#ffb020' : '#8a9099';
       // which way out of the case its own rails face, and the face plate on them
-      const out = it.back ? 1 : -1, at = it.back ? railRear : railFront;
+      // (or on spacers, set back from them or forward)
+      const out = it.back ? 1 : -1, at = faceAt(it);
+      if (it.set) {
+        const rail = it.back ? railRear : railFront;
+        const x0 = Math.min(rail, at), len = Math.abs(at - rail);
+        [y + 3, y + h - 11].forEach((yy) => (s += rect(x0, yy, len, 8, 'url(#rkcZinc)', 'stroke="#6f737a" stroke-width="0.8"')));
+      }
       s += rect(it.back ? at : at - 3.5, y, 3.5, h, it.tone || '#9aa0a8');
       if (d > 8) {
         s += rect(x1, y, d, h, fill, `stroke="${edge}" stroke-width="${lvl === 'ok' ? 1.6 : 3}" ${it.half ? 'fill-opacity="0.72"' : ''}`);
@@ -276,18 +297,25 @@
       if (it.faceIO && d > 30) s += rect(it.turned ? (it.back ? x1 : x2 - 6) : (it.back ? x2 - 6 : x1), y + 1, 6, h - 2, '#8f9bd0');
       // knobs and buttons stand proud of the front panel
       if (it.knobs && !it.faceIO && h > 16 && !it.turned) s += rect(it.back ? at + 3.5 : at - 17, y + h * 0.3, 13, h * 0.4, '#202226', 'rx="3"');
+      if (it.sup) {
+        // the rear support: a bar under its back end to the far rail
+        const end = it.back ? x1 : x2, far = it.back ? railFront + 14 : railRear - 14;
+        const a0 = it.back ? far : Math.min(end - 70, far), a1 = it.back ? Math.max(end + 70, far) : far;
+        s += rect(a0, y + h - 6, Math.max(14, a1 - a0), 9, 'url(#rkcZinc)', 'stroke="#6f737a" stroke-width="1"');
+        s += rect(it.back ? far - 5 : far, y + h - 34, 5, 36, 'url(#rkcZinc)', 'stroke="#6f737a" stroke-width="0.8"');
+      }
     });
     // where a rear unit and a front one run into each other
     const room = railRear - railFront;
-    const meet = (a, b) => a.u < b.u + b.h && b.u < a.u + a.h && (!a.half || !b.half || a.s === b.s);
-    items.filter((it) => it.back).forEach((r) => items.filter((f) => !f.back && meet(r, f) && f.depth + r.depth > room).forEach((fr) => {
+    const meet = (a, b) => !a.rails && !b.rails && a.u < b.u + b.h && b.u < a.u + a.h && (!a.half || !b.half || a.s === b.s);
+    items.filter((it) => it.back).forEach((r) => items.filter((f) => !f.back && meet(r, f) && f.depth + (f.set || 0) + r.depth + (r.set || 0) > room).forEach((fr) => {
       const x1 = Math.max(reach(r)[0], reach(fr)[0]), x2 = Math.min(reach(r)[1], reach(fr)[1]);
       const u1 = Math.max(r.u, fr.u), u2 = Math.min(r.u + r.h, fr.u + fr.h);
       s += rect(x1, yTop + u1 * U + 1, x2 - x1, (u2 - u1) * U - 2, '#ff3b30', 'fill-opacity="0.45" stroke="#ff6b5e" stroke-width="3"');
     }));
     // one label to a shelf and side of the rails, so half-width units don't print over each other
     const shelves = new Map();
-    items.forEach((it) => {
+    items.filter((it) => !it.rails).forEach((it) => {
       const k = it.u + ':' + it.h + ':' + (it.back ? 1 : 0);
       if (!shelves.has(k)) shelves.set(k, []);
       shelves.get(k).push(it);
@@ -298,7 +326,7 @@
       const y = yTop + list[0].u * U + 1, h = list[0].h * U - 2;
       const size = Math.min(21, h * 0.5);
       const deep = list.reduce((a, b) => (b.depth > a.depth ? b : a));
-      const tail = ` · ${deep.about ? '~' : ''}${Math.round(deep.depth)} mm`;
+      const tail = ` · ${deep.about ? '~' : ''}${Math.round(deep.depth)} mm${deep.set ? `, ${Math.abs(deep.set)} mm ${deep.set > 0 ? 'back' : 'forward'}` : ''}`;
       const names = list.map((it) => it.name.replace(/\s*\([^)]*\)/g, ''));
       let name = names.length > 1 && names.every((n) => n === names[0]) ? `${names.length} × ${names[0]}` : names.join(' + ');
       // a shelf with units on both rails splits its length between the two names
