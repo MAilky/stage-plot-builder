@@ -203,15 +203,34 @@
     });
   }
 
-  // a pressed label dish with its white card, facing +z
-  function labelDish(w, h, title, small) {
+  // a picture fitted whole onto a card, with a thin margin round it
+  function onCard(c, img, W, H) {
+    const m = H * 0.05, k = Math.min((W - 2 * m) / img.naturalWidth, (H - 2 * m) / img.naturalHeight);
+    const iw = img.naturalWidth * k, ih = img.naturalHeight * k;
+    c.drawImage(img, (W - iw) / 2, (H - ih) / 2, iw, ih);
+  }
+  // a short name for a long picture address, for the texture cache
+  const nameOf = (s) => {
+    let n = 2166136261;
+    for (let i = 0; i < s.length; i++) n = Math.imul(n ^ s.charCodeAt(i), 16777619);
+    return (n >>> 0).toString(36) + '.' + s.length;
+  };
+
+  // A pressed label dish with its card, facing +z. look is the rack's own
+  // choice for the card (Mike, 28 Dec): a colour or a picture. Otherwise it is
+  // written on: title, and small under it.
+  function labelDish(w, h, title, small, look) {
     const g = new T.Group();
     box(g, w, h, 0.1, EXTR(), 0, 0, 0.05);
     box(g, w - 0.6, h - 0.6, 0.06, POCKET(), 0, 0, 0.09);
     const cw = w - 1.05, ch = h - 1.05;
-    paintedFace(g, cw, ch, `card|${cw.toFixed(2)}|${ch.toFixed(2)}|${title}|${small}`, 40, (c, W, H) => {
-      c.fillStyle = '#f5f4ef';
+    const colour = look && look.show === 'colour' && look.colour;
+    const src = look && look.show === 'image' && look.img;
+    const paint = (c, W, H, img) => {
+      c.fillStyle = colour || (src && look.dark ? '#141414' : '#f5f4ef');
       c.fillRect(0, 0, W, H);
+      if (colour) return;
+      if (src) { if (img) onCard(c, img, W, H); return; }
       if (!title) return;
       c.fillStyle = '#141414';
       c.textAlign = 'center';
@@ -224,7 +243,16 @@
         c.font = `${H * 0.16}px Arial, Helvetica, sans-serif`;
         c.fillText(small, W / 2, H * 0.74);
       }
-    }, 0, 0, 0.14, { rough: 0.75, metal: 0 });
+    };
+    // a picture may still be decoding: the card is painted again once it is in
+    let face = null;
+    const img = src ? S.util.modelImage(src, (im) => {
+      const t = face.material.map;
+      paint(t.image.getContext('2d'), t.image.width, t.image.height, im);
+      t.needsUpdate = true;
+    }) : null;
+    const what = colour ? `c|${colour}` : src ? `p|${nameOf(src)}|${look.dark ? 1 : 0}` : `${title}|${small}`;
+    face = paintedFace(g, cw, ch, `card|${cw.toFixed(2)}|${ch.toFixed(2)}|${what}`, 40, (c, W, H) => paint(c, W, H, img), 0, 0, 0.14, { rough: 0.75, metal: 0, glow: colour || src ? 0.12 : 0 });
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => sphere(g, 0.12, RIVET(), a * (w / 2 - 0.2), b * (h / 2 - 0.2), 0.1, 8));
     return g;
   }
@@ -661,6 +689,10 @@
         });
       }
 
+      // what the label cards say: the rack's name over its height, or one of them
+      const numbers = o.caseLabel && o.caseLabel.show === 'u';
+      const title = numbers ? `${cap}U` : o.label || `${cap}U`;
+      const small = !numbers && o.label ? `${cap}U` : '';
       // handles on the sides
       if (body > 6) {
         const hy = y0 + (sleeve ? body * 0.5 : Math.min(Math.max(body * 0.4, mm(200)), mm(323)));
@@ -676,7 +708,7 @@
         const dw = Math.min(mm(sleeve ? 190 : 235), d - 8), dh = mm(186), ly = y1 - mm(100) - dh / 2;
         if (dw > 5 && ly - dh / 2 > hy + 2.4) {
           [-1, 1].forEach((sx) => {
-            const it = labelDish(dw, dh, o.label || `${cap}U`, o.label ? `${cap}U` : '');
+            const it = labelDish(dw, dh, title, small, o.caseLabel);
             it.position.set(sx * (w / 2 + 0.04), ly, 0);
             it.rotation.y = (sx * PI) / 2;
             g.add(it);
@@ -702,7 +734,7 @@
       // and one on the top, read from the front
       const tw = Math.min(mm(266), w - 6), td = Math.min(mm(200), d - 8);
       if (tw > 5 && td > 4) {
-        const it = labelDish(tw, td, o.label || `${cap}U`, o.label ? `${cap}U` : '');
+        const it = labelDish(tw, td, title, small, o.caseLabel);
         it.position.set(0, y1 + lidT + 0.02, 0);
         it.rotation.x = -PI / 2;
         g.add(it);

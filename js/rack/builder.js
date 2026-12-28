@@ -127,6 +127,18 @@
     return out;
   }
 
+  // The case label (Mike, 28 Dec): the U number, the rack's name, a colour or
+  // your own picture. A rack file can bring one in, so each part is checked.
+  const SHOWS = ['u', 'name', 'colour', 'image'];
+  const PICTURE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
+  function cleanCard(c) {
+    if (!c || !SHOWS.includes(c.show)) return null;
+    const picture = typeof c.img === 'string' && c.img.length < 1500000 && PICTURE.test(c.img);
+    return { show: c.show, ...(/^#[0-9a-f]{6}$/i.test(c.colour) ? { colour: c.colour.toLowerCase() } : {}), ...(picture ? { img: c.img, dark: !!c.dark } : {}) };
+  }
+  // the 3D card is told only what it shows, so an unused picture isn't carried
+  const shownCard = (c) => c && (c.show === 'colour' ? { show: c.show, colour: c.colour } : c.show === 'image' ? { show: c.show, img: c.img, dark: c.dark } : { show: c.show });
+
   // A clean copy with every unit on a free slot.
   function tidy(r) {
     const wide = r && r.wide === 2 ? 2 : 1;
@@ -151,6 +163,7 @@
     // a rack can come from a file, so its name and sizes are checked too
     const size = (v, lo, hi) => (+v > 0 ? Math.max(lo, Math.min(hi, Math.round(+v))) : 0);
     const depth = size(r && r.depth, RC().DEPTH_MIN, RC().DEPTH_MAX), rails = size(r && r.rails, RC().RAILS_MIN, RC().RAILS_MAX);
+    const card = cleanCard(r && r.caseLabel);
     return {
       type: 'custom',
       name: String((r && r.name) || '').slice(0, 40),
@@ -161,6 +174,7 @@
       // the case depth and rail spacing, only where they are not the standard
       ...(depth ? { depth } : {}),
       ...(rails ? { rails } : {}),
+      ...(card ? { caseLabel: card } : {}),
       v: 2,
       bays,
     };
@@ -193,7 +207,7 @@
       w: inch(sp.W),
       d: inch(sp.D),
       h: inch(sp.H),
-      mo: { open: true, custom: l.items.map((list) => list.map((it) => flags(it, { r: it.r, u: it.u, s: it.s }))), sleeve: l.style === 'sleeve', castors: l.style === 'shock', units: l.cap, bays: l.bays, colour: l.rack.colour, label: l.rack.name, rackD: sp.custom ? sp.D : undefined, rackRails: sp.custom ? sp.railRear - sp.railFront : undefined },
+      mo: { open: true, custom: l.items.map((list) => list.map((it) => flags(it, { r: it.r, u: it.u, s: it.s }))), sleeve: l.style === 'sleeve', castors: l.style === 'shock', units: l.cap, bays: l.bays, colour: l.rack.colour, label: l.rack.name, caseLabel: shownCard(l.rack.caseLabel), rackD: sp.custom ? sp.D : undefined, rackRails: sp.custom ? sp.railRear - sp.railFront : undefined },
     };
   }
 
@@ -883,6 +897,8 @@
       if (b && b.dataset.rkfile) return fileActs[b.dataset.rkfile]();
       if (b) {
         if (b.id === 'rkbColBtn') return SP.swatches.isOpen(b) ? SP.swatches.close() : chooseColour();
+        if (b.id === 'rkbLabCol') return SP.swatches.isOpen(b) ? SP.swatches.close() : chooseLabelColour();
+        if (b.id === 'rkbLabImg') return $('rkbLabFile').click();
         if (b.dataset.rkb === 'close') return d.close();
         if (b.dataset.rkb === 'clear') { st.r.bays = [[], []]; st.sel = null; st.target = null; st.mods = false; return drawRack(); }
         if (b.dataset.tab) { d.dataset.view = b.dataset.tab; if (b.dataset.tab === 'rack') st.target = null; tabs(); drawRack(); return watch(d); }
@@ -960,7 +976,9 @@
     });
     d.addEventListener('change', (e) => {
       const t = e.target;
-      if (t.id === 'rkbDepth') setSize('depth', t.value);
+      if (t.id === 'rkbLabel') pickShow(t.value);
+      else if (t.id === 'rkbLabFile') { pickLabelPicture(t.files[0]); t.value = ''; }
+      else if (t.id === 'rkbDepth') setSize('depth', t.value);
       else if (t.id === 'rkbRails') setSize('rails', t.value);
       else if (t.id === 'rkbU') { st.r.units = +t.value; drawRack(); } else if (t.id === 'rkbStyle') { st.r.style = t.value; drawRack(); } else if (t.id === 'rkbWide') {
         const was = st.r.wide;
@@ -993,7 +1011,15 @@
         drawRack();
       }
     });
-    $('rkbName').addEventListener('input', (e) => { st.r.name = e.target.value.slice(0, 40); });
+    $('rkbName').addEventListener('input', (e) => {
+      st.r.name = e.target.value.slice(0, 40);
+      drawCard();
+      // the name is on the label, so the 3D view follows once typing pauses
+      clearTimeout(naming);
+      if (st.view === '3d') naming = setTimeout(draw3d, 300);
+    });
+    // a label picture that was still being read in is painted by now
+    window.addEventListener('sp:models-ready', () => { if (d.open && st.view === '3d') draw3d(); });
     $('rkbSearch').addEventListener('input', (e) => { st.q = e.target.value; drawCatalogue(); });
     const bays = $('rkbBays');
     // turning the 3D view
@@ -1028,6 +1054,91 @@
     });
   }
 
+  /* the case label: what the cards on the case show */
+  const LABEL_COLOURS = [['#d5262e', 'Red'], ['#ea6412', 'Orange'], ['#f2c018', 'Yellow'], ['#1f9d55', 'Green'], ['#1f5fbf', 'Blue'], ['#7c3aed', 'Purple'], ['#f5f4ef', 'White'], ['#111214', 'Black']].map(([hex, name]) => [hex, name, hex]);
+  // left alone, a named rack's label says its name and any other its height
+  const cardShows = () => (st.r.caseLabel ? st.r.caseLabel.show : st.r.name.trim() ? 'name' : 'u');
+  function drawCard() {
+    const c = st.r.caseLabel || {}, show = cardShows();
+    $('rkbLabel').value = show;
+    $('rkbLabCol').hidden = show !== 'colour';
+    $('rkbLabImg').hidden = show !== 'image';
+    if (c.colour) $('rkbLabChip').style.backgroundColor = c.colour;
+    $('rkbLabThumb').hidden = !c.img;
+    if (c.img) $('rkbLabThumb').src = c.img;
+    $('rkbLabImg').classList.toggle('dark', !!(c.img && c.dark));
+    $('rkbLabImgText').textContent = c.img ? '' : 'Choose…';
+    $('rkbLabImg').title = c.img ? 'Change the picture' : 'Choose the picture for the label';
+    $('rkbLabImg').setAttribute('aria-label', $('rkbLabImg').title);
+  }
+  function setCard(change) {
+    st.r.caseLabel = { ...(st.r.caseLabel || { show: cardShows() }), ...change };
+    drawCard();
+    drawRack();
+    if (st.view !== '3d') flash('The case label shows in the 3D view and on the plot');
+  }
+  function pickShow(show) {
+    const had = st.r.caseLabel || {};
+    setCard(show === 'colour' && !had.colour ? { show, colour: LABEL_COLOURS[0][0] } : { show });
+    if (show === 'name' && !st.r.name.trim()) { flash('Give the rack a name to print it on the label'); $('rkbName').focus(); }
+    else if (show === 'colour') chooseLabelColour();
+    else if (show === 'image' && !had.img) $('rkbLabFile').click();
+  }
+  function chooseLabelColour() {
+    const now = (st.r.caseLabel || {}).colour || LABEL_COLOURS[0][0];
+    SP.swatches.spectrum($('rkbLabCol'), {
+      title: 'Label colour',
+      presets: LABEL_COLOURS,
+      value: now,
+      colour: now,
+      pick: (v, done) => {
+        st.r.caseLabel = { ...st.r.caseLabel, show: 'colour', colour: v };
+        drawCard();
+        // the 3D view is rebuilt only once the finger lifts
+        if (st.view === '3d' && !done) return;
+        if (!painting) painting = requestAnimationFrame(() => { painting = 0; drawRack(); });
+      },
+    });
+  }
+  // a picture for the label, made small enough to keep with the plot
+  function pickLabelPicture(file) {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    const no = () => { URL.revokeObjectURL(url); flash('That file is not a picture this browser can read'); };
+    img.onload = () => {
+      if (!img.naturalWidth || !img.naturalHeight) return no();
+      const k = Math.min(1, 480 / Math.max(img.naturalWidth, img.naturalHeight));
+      const cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(img.naturalWidth * k));
+      cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const g = cv.getContext('2d');
+      g.drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      // a see-through logo drawn in white would vanish on a white card
+      const px = g.getImageData(0, 0, cv.width, cv.height).data;
+      let clear = 0, solid = 0, light = 0;
+      for (let i = 0; i < px.length; i += 4) {
+        if (px[i + 3] < 128) clear++;
+        else { solid++; light += 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2]; }
+      }
+      const dark = clear > (px.length / 4) * 0.02 && solid > 0 && light / solid > 190;
+      let out = cv.toDataURL('image/webp', 0.86); // keeps a see-through background
+      if (!out.startsWith('data:image/webp')) {
+        out = cv.toDataURL('image/png');
+        if (out.length > 250000) {
+          g.globalCompositeOperation = 'destination-over';
+          g.fillStyle = dark ? '#141414' : '#f5f4ef';
+          g.fillRect(0, 0, cv.width, cv.height);
+          out = cv.toDataURL('image/jpeg', 0.86);
+        }
+      }
+      setCard({ show: 'image', img: out, dark });
+    };
+    img.onerror = no;
+    img.src = url;
+  }
+
   // the case colour button shows what is chosen
   function drawColours() {
     const k = st.r.colour, known = RC().COLOURS.find((c) => c[0] === k), tex = RC().texOf(k);
@@ -1037,7 +1148,7 @@
   }
   // a few of the finishes cases are made in; the spectrum gives any other colour
   const CASE_PRESETS = ['black', 'hex', 'diamond', 'stucco', 'navy', 'red'];
-  let painting = 0;
+  let painting = 0, naming = 0;
   function chooseColour() {
     SP.swatches.spectrum($('rkbColBtn'), {
       title: 'Case colour',
@@ -1072,6 +1183,7 @@
     $('rkbWide').value = String(st.r.wide);
     $('rkbStyle').value = st.r.style;
     drawColours();
+    drawCard();
   }
 
   // put another rack in the builder. It is a new one: the rack on the plot that

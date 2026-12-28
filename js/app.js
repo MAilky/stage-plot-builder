@@ -5582,6 +5582,7 @@
     (s.items || []).forEach((it) => {
       if (it.mo && it.mo.logo) delete it.mo.logo;
       if (it.mo && it.mo.rug) it.mo.rug.logo = null;
+      [it.mo && it.mo.caseLabel, it.rack && it.rack.caseLabel].forEach((c) => { if (c && isPic(c.img)) { delete c.img; dropped = true; } });
     });
     Object.values(s.custom || {}).forEach((d) => { if (isPic(d.img)) { d.img = null; dropped = true; } });
     s.customUnits = SP.customUnits.used(state);
@@ -5610,7 +5611,7 @@
     try {
       const { url, dropped } = await makeShareLink();
       $('shareUrl').value = url;
-      $('shareNote').textContent = (dropped ? 'Pictures you added (backdrop photo, venue plan, logos, kick drum logo, rug artwork, your own rack front plates) are not included. ' : '') + 'The link holds a copy of the plot as it is now. Change the plot later and you need a new link.';
+      $('shareNote').textContent = (dropped ? 'Pictures you added (backdrop photo, venue plan, logos, kick drum logo, rug artwork, your own rack front plates, case label pictures) are not included. ' : '') + 'The link holds a copy of the plot as it is now. Change the plot later and you need a new link.';
       $('shareUrl').select();
     } catch (e) {
       $('shareUrl').value = '';

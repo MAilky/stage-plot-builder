@@ -208,6 +208,14 @@
           <div class="fld rkb-colfld"><span class="lbl">Case colour</span><button type="button" id="rkbColBtn" class="rkb-colbtn" aria-haspopup="dialog" title="The colour of the outside of the case"><span class="rkb-chip" id="rkbChip" aria-hidden="true"></span><span id="rkbColName">Black</span></button></div>
           <label class="fld" title="The outside depth of the case. Leave it empty for the standard one."><span class="lbl">Case depth, mm</span><input type="number" id="rkbDepth" min="300" max="1200" step="1" inputmode="numeric" autocomplete="off"/></label>
           <label class="fld" title="From the front rails to the rear rails. Leave it empty for the standard spacing."><span class="lbl">Between rails, mm</span><input type="number" id="rkbRails" min="100" max="1120" step="1" inputmode="numeric" autocomplete="off"/></label>
+          <div class="fld rkb-labfld" title="What the label cards on the outside of the case show"><span class="lbl">Case label</span>
+            <div class="rkb-labrow">
+              <select id="rkbLabel" aria-label="Case label"><option value="u">U number</option><option value="name">Rack name</option><option value="colour">Colour</option><option value="image">Upload image</option></select>
+              <button type="button" id="rkbLabCol" class="rkb-labbtn" aria-haspopup="dialog" aria-label="Label colour" title="Label colour" hidden><span class="rkb-chip" id="rkbLabChip" aria-hidden="true"></span></button>
+              <button type="button" id="rkbLabImg" class="rkb-labbtn" title="Choose the picture for the label" hidden><img id="rkbLabThumb" alt="" hidden/><span id="rkbLabImgText">Choose…</span></button>
+              <input type="file" id="rkbLabFile" accept="image/*" hidden/>
+            </div>
+          </div>
         </div>
         <div class="rkb-bar">
           <div class="rkb-seg"><span class="lbl">Mount on</span><div class="rkb-views rkb-sides" role="group" aria-label="Side of the rack to mount equipment on"><button type="button" data-side="0" class="on" aria-pressed="true">Front of rack</button><button type="button" data-side="1" aria-pressed="false">Back of rack</button></div></div>

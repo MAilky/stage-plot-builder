@@ -278,6 +278,15 @@
     }
   }
 
+  // a picture on a case label is read in before a 3D view of the case is taken
+  function readLabels(items) {
+    items.forEach((i) => {
+      const c = i.mo && i.mo.caseLabel;
+      if (c && c.img) SP.models.util.modelImage(c.img, () => {});
+    });
+    return SP.models.idle();
+  }
+
   const wrapPage = (body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${PW}mm" height="${PH}mm" viewBox="0 0 ${PW} ${PH}"><rect width="${PW}" height="${PH}" fill="#fff"/>${body}</svg>`;
 
   function pages(state, mark) {
@@ -348,7 +357,7 @@
     await new Promise((res) => setTimeout(res, 60)); // let the toast show first
     try {
       await SP.loadPdf();
-      await SP.models.idle();
+      await readLabels(state.items);
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [PW, PH], compress: true });
       const holder = document.createElement('div');
@@ -376,7 +385,7 @@
     }
   }
 
-  SP.rackDrawings = { pages, exportPDF, exportList, list, preview, size: [PW, PH] };
+  SP.rackDrawings = { pages, exportPDF, exportList, list, preview, readLabels, size: [PW, PH] };
   const btn = document.getElementById('btnRackDrawings');
   if (btn) btn.onclick = () => SP.exporter.open('racks');
 })();

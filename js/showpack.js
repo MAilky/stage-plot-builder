@@ -297,7 +297,7 @@
   async function make(paper, want) {
     const [W, H] = PAPER[paper];
     const has = (k) => want.includes(k);
-    await SP.models.idle();
+    await SP.rackDrawings.readLabels(app.state.items);
     if (has('patch') && app.needsGreys()) await app.makeGreys();
     const pics = has('views') || has('cover') ? await take3D() : null;
     const sheetData = has('lists') ? { ...app.patchData(), parts: {} } : null;
