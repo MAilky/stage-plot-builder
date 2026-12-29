@@ -2972,7 +2972,7 @@
     ['la-la8', 'L-Acoustics LA8 (4 channels, 2U)', 4, 2],
     ['la-la4x', 'L-Acoustics LA4X (4 channels, 2U)', 4, 2],
     ['la-la716', 'L-Acoustics LA7.16 (16 channels, 2U)', 16, 2],
-    ['ps-x8', 'Powersoft X8 (8 channels, 1U)', 8, 1],
+    ['ps-x8', 'Powersoft X8 (8 channels, 2U)', 8, 2],
     ['ps-x4', 'Powersoft X4 (4 channels, 1U)', 4, 1],
     ['lg-plm20000q', 'Lab.gruppen PLM 20000Q (4 channels, 2U)', 4, 2],
   ];

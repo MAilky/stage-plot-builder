@@ -83,6 +83,10 @@
     return { name, sp, colour: mo.colour || 'black', cap, bays, items, it };
   }
 
+  // what the equipment, its case and the two together weigh
+  const loadOf = (r) => SP.rackLoad(r.items.flat().map((it) => ({ ref: it.unit.id, sup: it.sup })), r.sp);
+  const both = (kg) => `${SP.kg(kg)} (${SP.lb(kg)})`;
+
   /* ------------------------------------------------------- the views */
 
   // the front or back of the case with its units in place, in case millimetres.
@@ -147,7 +151,7 @@
     const plot = (state.info && state.info.band) || state.title || 'Stage plot';
     const kind = r.sp.style === 'shock' ? 'shock-mounted case on castors' : 'sleeve rack';
     let s = txt(M, M + 7, `${r.name}`, 7, { bold: true });
-    s += txt(M, M + 13.5, `${r.cap}U ${r.bays === 2 ? 'double-wide ' : ''}${kind} · ${Math.round(r.sp.W)} × ${r.sp.D} × ${Math.round(r.sp.H)} mm (W × D × H)`, 3.6, { fill: '#333' });
+    s += txt(M, M + 13.5, `${r.cap}U ${r.bays === 2 ? 'double-wide ' : ''}${kind} · ${Math.round(r.sp.W)} × ${r.sp.D} × ${Math.round(r.sp.H)} mm (W × D × H) · about ${both(loadOf(r).total)} loaded`, 3.6, { fill: '#333' });
     s += txt(PW - M, M + 5, plot, 4.2, { bold: true, anchor: 'end' });
     s += txt(PW - M, M + 10.5, `Rack drawings · ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`, 3, { anchor: 'end', fill: '#444' });
     s += txt(PW - M, M + 15, sheet, 3, { anchor: 'end', fill: '#444' });
@@ -214,7 +218,7 @@
     const rows = [];
     r.items.forEach((list, b) => list.slice().sort((a, c) => a.u - c.u || a.s - c.s).forEach((it) => rows.push({ b, it })));
     const x = M, w = shot ? 248 : PW - M * 2;
-    const cols = [['U', 14], ...(r.bays === 2 ? [['Bay', 14]] : []), ['Equipment', 0], ['Mounted', 30], ['Height', 16], ['Width', 20], ['Depth', 22]];
+    const cols = [['U', 14], ...(r.bays === 2 ? [['Bay', 14]] : []), ['Equipment', 0], ['Mounted', 30], ['Height', 16], ['Width', 20], ['Depth', 22], ['Weight', 32]];
     const fixed = cols.reduce((a, [, c]) => a + c, 0);
     const widths = cols.map(([, c]) => c || w - fixed);
     let y = M + 27;
@@ -222,7 +226,8 @@
     // their spacers move them
     const under = (it) => [it.p ? `On spacers, ${Math.abs(it.p)} mm ${it.p > 0 ? 'set back from' : 'forward of'} the rails` : '', it.sup ? 'With rear support to the rear rails' : '', it.unit.cards || ''].filter(Boolean).join('. ');
     const fitted = rows.filter(({ it }) => under(it)).length;
-    const lh = Math.min(6.4, (PH - M - (mark ? 17 : 14) - y) / Math.max(1, rows.length + 1 + fitted * 0.72));
+    // room left under the list for the weights added up
+    const lh = Math.min(6.4, (PH - M - (mark ? 17 : 14) - y) / Math.max(1, rows.length + 2.4 + fitted * 0.72));
     const nameX = x + widths.slice(0, cols.findIndex((c) => c[0] === 'Equipment')).reduce((a, b) => a + b, 0) + 1.5;
     const size = Math.min(3.4, lh * 0.58);
     const put = (cells, bold, fill) => {
@@ -238,7 +243,8 @@
     rows.forEach(({ b, it }) => {
       const u = it.unit;
       const at = u.u > 1 ? `${it.u + 1}–${it.u + u.u}` : String(it.u + 1);
-      const cells = [at, ...(r.bays === 2 ? [b ? 'Right' : 'Left'] : []), listName(it), `${it.b ? 'Back' : 'Front'}${it.unit.faceIO ? `, I/O ${it.b !== it.t ? 'back' : 'front'}` : ''}`, `${u.u}U`, u.half ? (it.s ? 'Half, right' : 'Half, left') : 'Full', `${it.about ? '~' : ''}${it.depth} mm`];
+      const wt = SP.rackWeight(u.id);
+      const cells = [at, ...(r.bays === 2 ? [b ? 'Right' : 'Left'] : []), listName(it), `${it.b ? 'Back' : 'Front'}${it.unit.faceIO ? `, I/O ${it.b !== it.t ? 'back' : 'front'}` : ''}`, `${u.u}U`, u.half ? (it.s ? 'Half, right' : 'Half, left') : 'Full', `${it.about ? '~' : ''}${it.depth} mm`, `${wt.about ? '~' : ''}${SP.kg(wt.kg)} / ${SP.lb(wt.kg)}`];
       put(cells, false, RC().fit(r.sp, it.depth, it.b, it.p).level === 'bad' ? '#b3261e' : '#111');
       if (under(it)) {
         y += lh * 0.72;
@@ -247,13 +253,18 @@
       s += line(x, y + lh * 0.3, x + w, y + lh * 0.3, 0.12, '#bbb');
       y += lh;
     });
-    if (!rows.length) s += txt(x, y, 'Nothing in this rack yet.', 3.4, { fill: '#555' });
+    if (!rows.length) {
+      s += txt(x, y, 'Nothing in this rack yet.', 3.4, { fill: '#555' });
+      y += lh;
+    }
+    const w8 = loadOf(r);
+    s += txt(x + 1.5, y + lh * 0.45, `Equipment ${w8.about ? 'about ' : ''}${both(w8.equipment)}  ·  Flightcase about ${both(w8.case)}  ·  Loaded about ${both(w8.total)}`, Math.max(3, size), { bold: true });
     if (shot) {
       const bx = x + w + 6, bw = PW - M - bx, bh = Math.min(bw * (shot.h / shot.w), PH - M - (mark ? 17 : 14) - (M + 24));
       s += `<image x="${f(bx)}" y="${f(M + 24)}" width="${f(bh * (shot.w / shot.h))}" height="${f(bh)}" href="${shot.url}"/>`;
     }
     const used = r.items.map((list) => new Set(list.filter((it) => !it.unit.support).flatMap((it) => Array.from({ length: it.unit.u }, (_, i) => it.u + i))).size).reduce((a, b) => a + b, 0);
-    s += footer(`${used}U of ${r.cap * r.bays}U used. Depths are measured from the rail each unit is mounted on; ~ marks a typical figure. Half widths are seen from the front.`, mark);
+    s += footer(`${used}U of ${r.cap * r.bays}U used. Depths are measured from the rail each unit is mounted on; ~ marks a typical or estimated figure. Half widths are seen from the front.`, mark);
     return s;
   }
 
@@ -305,7 +316,7 @@
   function list() {
     return onPlot().map((it) => {
       const r = rackData(it);
-      return { id: it.id, name: r.name, cap: r.cap, bays: r.bays, count: r.items.flat().length, file: !!(it.rack && it.rack.type === 'custom') };
+      return { id: it.id, name: r.name, cap: r.cap, bays: r.bays, count: r.items.flat().length, weight: loadOf(r).total, file: !!(it.rack && it.rack.type === 'custom') };
     });
   }
   // one rack's drawing page on screen
@@ -322,25 +333,43 @@
     const cell = (v, more) => ({ v, border: all, ...more });
     const head = (cols) => cols.map((v) => cell(v, { b: true, fill: 'D9D9D9' }));
     const rows = [], totals = new Map();
+    const one = (v) => Math.round(v * 10) / 10, LB = 2.2046226;
+    const num = (v, more) => cell(one(v), { align: 'center', ...more });
+    const count = (name, kg) => {
+      const t = totals.get(name) || { q: 0, kg: 0 };
+      totals.set(name, { q: t.q + 1, kg: t.kg + kg });
+    };
+    const cases = [];
     racks.forEach((r) => {
       rows.push([{ v: `${r.name} · ${r.cap}U${r.bays === 2 ? ' double wide' : ''}`, b: true, size: 12 }]);
-      rows.push(head(['U', 'Position', 'Equipment', 'Height', 'Depth (mm)']));
+      rows.push(head(['U', 'Position', 'Equipment', 'Height', 'Depth (mm)', 'Weight (kg)', 'Weight (lb)', 'Weight figure']));
       r.items.forEach((units, b) => units.slice().sort((a, c) => a.u - c.u || a.s - c.s).forEach((it) => {
         const u = it.unit;
         const name = u.cards ? `${u.name}: ${u.cards}` : listName(it);
         const where = [r.bays === 2 ? (b ? 'Right bay' : 'Left bay') : '', it.b ? 'Back' : 'Front', u.half ? (it.s ? 'right half' : 'left half') : '', it.p ? `spacers ${Math.abs(it.p)} mm ${it.p > 0 ? 'back' : 'forward'}` : '', it.sup ? 'rear support' : ''].filter(Boolean).join(', ');
+        const wt = SP.rackWeight(u.id);
         rows.push([cell(u.u > 1 ? `${it.u + 1}-${it.u + u.u}` : String(it.u + 1), { align: 'center' }), cell(where), cell(name), cell(`${u.u}U`, { align: 'center' }),
-          cell(it.depth ? `${it.about ? '~' : ''}${Math.round(it.depth)}` : '', { align: 'center' })]);
-        totals.set(name, (totals.get(name) || 0) + 1);
-        if (it.sup) totals.set('Rear rack support (pair)', (totals.get('Rear rack support (pair)') || 0) + 1);
+          cell(it.depth ? `${it.about ? '~' : ''}${Math.round(it.depth)}` : '', { align: 'center' }), num(wt.kg), num(wt.kg * LB), cell(wt.about ? 'Estimate' : 'Published')]);
+        count(name, wt.kg);
+        if (it.sup) count('Rear rack support (pair)', SP.SUPPORT_KG);
       }));
       if (!r.items.flat().length) rows.push([cell(''), cell(''), cell('Nothing in this rack yet')]);
+      const w8 = loadOf(r);
+      const sumRow = (label, kg, about, more) => rows.push([null, null, cell(label, more), null, null, num(kg, more), num(kg * LB, more), cell(about ? 'Estimate' : 'Published', more)]);
+      sumRow('Equipment', w8.equipment, w8.about);
+      sumRow('Flightcase', w8.case, true);
+      sumRow('Total loaded', w8.total, true, { b: true });
+      cases.push([`${r.name} flightcase (${r.cap}U)`, w8.case]);
       rows.push([]);
     });
-    const sum = [head(['Equipment', 'Quantity']), ...[...totals].sort((a, b) => a[0].localeCompare(b[0])).map(([n, q]) => [cell(n), cell(q, { align: 'center' })])];
+    const all8 = [...totals.values()].reduce((a, t) => a + t.kg, 0) + cases.reduce((a, c) => a + c[1], 0);
+    const sum = [head(['Equipment', 'Quantity', 'Weight each (kg)', 'Total (kg)', 'Total (lb)']),
+      ...[...totals].sort((a, b) => a[0].localeCompare(b[0])).map(([n, t]) => [cell(n), cell(t.q, { align: 'center' }), num(t.kg / t.q), num(t.kg), num(t.kg * LB)]),
+      ...cases.map(([n, kg]) => [cell(n), cell(1, { align: 'center' }), num(kg), num(kg), num(kg * LB)]),
+      [cell('Everything, loaded', { b: true }), null, null, num(all8, { b: true }), num(all8 * LB, { b: true })]];
     const sheets = [
-      { name: 'Racks', widths: [8, 22, 60, 8, 12], rows, onePage: false },
-      { name: 'Totals', widths: [60, 10], rows: sum },
+      { name: 'Racks', widths: [8, 22, 60, 8, 12, 12, 12, 14], rows, onePage: false },
+      { name: 'Totals', widths: [60, 10, 16, 12, 12], rows: sum },
     ];
     const what = racks.length === 1 ? `Rack Equipment (${racks[0].name})` : 'Rack Equipment';
     app.download(new Blob([SP.xlsxWrite(sheets, { font: 'Arial', size: 10 })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), app.fileBase(what) + '.xlsx');

@@ -1892,7 +1892,19 @@
     for (let i = 0; i < chans; i++) { F.led(830 + i * (150 / chans), 40, '#2fe05a', 3.6); F.led(830 + i * (150 / chans), 68, '#3a1010', 3.6); label(F, String(i + 1), 830 + i * (150 / chans), 90, FAINT, 4.6); }
     F.rocker(402, 55, 22, 40, '#101114');
   };
-  add('amp-x8', 'Amplifiers', 'X8 amplifier', 1, pAmp('X8', 8), { find: 'powersoft x8 amplifier' });
+  // the X8 is 2U: the same face, taller, with a bigger screen and meters
+  const pX8 = (F) => {
+    ampFace(F, 'X8', { sub: '8 CHANNEL DSP AMPLIFIER', nx: 310, vent: 165 });
+    touchScreen(F, 444, 36, 288, 150, 8);
+    F.circle(792, 110, 34, '#08090a', { stroke: '#3a3c42', sw: 2 }); F.knob(792, 110, 26, 'black', { a: 0, scale: false, style: 'metal' });
+    for (let i = 0; i < 8; i++) {
+      const x = 850 + i * 19;
+      F.led(x, 72, '#2fe05a', 4); F.led(x, 108, '#2fe05a', 4); F.led(x, 144, '#3a1010', 4);
+      label(F, String(i + 1), x, 176, FAINT, 5.4);
+    }
+    F.rocker(402, 111, 24, 56, '#101114');
+  };
+  add('amp-x8', 'Amplifiers', 'X8 amplifier', 2, pX8, { find: 'powersoft x8 amplifier' });
   add('amp-x4', 'Amplifiers', 'X4 amplifier', 1, pAmp('X4', 4), { find: 'powersoft x4 amplifier' });
 
   /* ------------------------------------------------------- radio & in-ears */

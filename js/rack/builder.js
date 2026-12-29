@@ -220,6 +220,13 @@
     const d = SP.rackDepth(ref);
     return `${d.about ? 'about ' : ''}${d.mm} mm deep`;
   };
+  // ~ marks an estimate, as it does for depths
+  const weightText = (ref) => {
+    const w = SP.rackWeight(ref);
+    return `${w.about ? '~' : ''}${SP.kg(w.kg)} (${SP.lb(w.kg)})`;
+  };
+  // the equipment, its case and the two together, for a measured rack
+  const loadOf = (l, sp = caseOf(l)) => SP.rackLoad(l.items.flat().map((it) => ({ ref: it.r, sup: it.sup })), sp);
 
   let st = null;
   let painter = null;
@@ -261,7 +268,7 @@
     });
     $('rkbGroups').innerHTML = ['All', ...SP.rackUnits.GROUPS].map((g) => `<button type="button" data-group="${esc(g)}" class="${!words.length && g === st.group ? 'on' : ''}">${esc(g)}</button>`).join('');
     const groups = SP.rackUnits.GROUPS.filter((g) => list.some((u) => u.group === g));
-    const item = (u) => `<button type="button" class="rkb-item" data-add="${esc(u.id)}" title="Add ${esc(u.name)}"><span class="rkb-thumb${u.half ? ' half' : ''}">${face(u.id, 16)}</span><span class="rkb-meta"><span class="nm">${esc(u.name)}</span><span class="sz">${u.u}U${u.half ? ', half width' : ''} · ${depthText(u.id)}</span></span><span class="plus" aria-hidden="true">+</span></button>`;
+    const item = (u) => `<button type="button" class="rkb-item" data-add="${esc(u.id)}" title="Add ${esc(u.name)}"><span class="rkb-thumb${u.half ? ' half' : ''}">${face(u.id, 16)}</span><span class="rkb-meta"><span class="nm">${esc(u.name)}</span><span class="sz">${u.u}U${u.half ? ', half width' : ''} · ${depthText(u.id)} · <span class="nw">${weightText(u.id)}</span></span></span><span class="plus" aria-hidden="true">+</span></button>`;
     // your own units carry an edit button beside them
     const row = (u) => (u.custom ? `<div class="rkb-own">${item(u)}<button type="button" class="rkb-edit" data-edit="${esc(u.id)}" title="Edit ${esc(u.name)}" aria-label="Edit ${esc(u.name)}">✎</button></div>` : item(u));
     const make = SP.customUnits && !words.length && (st.group === 'All' || st.group === SP.customUnits.GROUP) ? '<button type="button" class="rkb-make" data-make="1">+ Make your own unit</button>' : '';
@@ -416,7 +423,7 @@
     const support = heavy(u) ? pick('Rear support', 'sup', ['Off', 'On'], s.it.sup ? 1 : 0) : '';
     const length = rails ? `<label class="rkb-pick"><span class="lbl">Length, mm</span><input type="number" data-len min="${LEN_MIN}" max="${LEN_MAX}" step="10" inputmode="numeric" value="${s.it.len || ''}" placeholder="${st.sp.railRear - st.sp.railFront}" aria-label="Length of the support rails in mm, empty for rail to rail"/></label>` : '';
     const spacers = spaceable(u) ? `<label class="rkb-pick"><span class="lbl">Spacers</span><select data-space aria-label="Spacers to move it forward or back">${SPACERS.map((p) => `<option value="${p}"${p === offOf(s.it) ? ' selected' : ''}>${p ? `${Math.abs(p)} mm ${p > 0 ? 'back' : 'forward'}` : 'None'}</option>`).join('')}</select></label>` : '';
-    return `<div class="rkb-tools"><span class="nm">${esc(u.name)}<small class="${fit.level}">U${s.it.u + 1}${u.u > 1 ? '–' + (s.it.u + u.u) : ''}<span class="wh"> · ${where}</span> · ${rails ? `${depthOf(s.it, st.sp)} mm long` : depthText(s.it.r)} · ${esc(fit.text)}</small></span><button type="button" data-act="done" class="rkb-x" title="Done" aria-label="Close these options">✕</button><span class="rkb-acts"><button type="button" data-act="up" title="Move up a slot">↑</button><button type="button" data-act="down" title="Move down a slot">↓</button>${u.half ? '<button type="button" data-act="side" title="Other side of the shelf">⇆</button>' : ''}<button type="button" data-act="dup" title="Another one">Copy</button>${u.slots ? `<button type="button" data-act="mods" class="${st.mods ? 'on' : ''}">Modules</button>` : ''}${u.config ? '<button type="button" data-act="cards">Cards</button>' : ''}<button type="button" data-act="del" class="danger">Remove</button></span><span class="rkb-mount">${pick('Mounted on', 'mount', ['Front', 'Back'], s.it.b ? 1 : 0)}${ears}${spacers}${support}${length}</span></div>${u.slots && st.mods ? moduleForm(s.it.r) : ''}`;
+    return `<div class="rkb-tools"><span class="nm">${esc(u.name)}<small class="${fit.level}">U${s.it.u + 1}${u.u > 1 ? '–' + (s.it.u + u.u) : ''}<span class="wh"> · ${where}</span> · ${rails ? `${depthOf(s.it, st.sp)} mm long` : depthText(s.it.r)} · ${weightText(s.it.r)} · ${esc(fit.text)}</small></span><button type="button" data-act="done" class="rkb-x" title="Done" aria-label="Close these options">✕</button><span class="rkb-acts"><button type="button" data-act="up" title="Move up a slot">↑</button><button type="button" data-act="down" title="Move down a slot">↓</button>${u.half ? '<button type="button" data-act="side" title="Other side of the shelf">⇆</button>' : ''}<button type="button" data-act="dup" title="Another one">Copy</button>${u.slots ? `<button type="button" data-act="mods" class="${st.mods ? 'on' : ''}">Modules</button>` : ''}${u.config ? '<button type="button" data-act="cards">Cards</button>' : ''}<button type="button" data-act="del" class="danger">Remove</button></span><span class="rkb-mount">${pick('Mounted on', 'mount', ['Front', 'Back'], s.it.b ? 1 : 0)}${ears}${spacers}${support}${length}</span></div>${u.slots && st.mods ? moduleForm(s.it.r) : ''}`;
   }
 
   function summary(l) {
@@ -440,7 +447,20 @@
     if (bad) text += ` ${bad} unit${bad > 1 ? 's are' : ' is'} too deep for this case.`;
     else if (past) text += ` ${past} unit${past > 1 ? 's reach' : ' reaches'} past the other rails.`;
     if (clash) text += ` ${clash} unit${clash > 1 ? 's' : ''} on the back run${clash > 1 ? '' : 's'} into the equipment in front.`;
+    const w = loadOf(l, sp);
+    text += ` Loaded weight about ${SP.kg(w.total)} (${SP.lb(w.total)}): ${w.about ? 'about ' : ''}${SP.kg(w.equipment)} of equipment and about ${SP.kg(w.case)} for the case.`;
     return text;
+  }
+
+  // the little figure above the rack
+  function drawWeight(l) {
+    const el = $('rkbKg');
+    el.hidden = !l.count && !st.r.units;
+    if (el.hidden) return;
+    const w = loadOf(l);
+    el.textContent = `~${SP.kg(w.total)} · ${SP.lb(w.total)}`;
+    el.title = `Loaded weight, about ${SP.kg(w.total)} (${SP.lb(w.total)}). Equipment ${SP.kg(w.equipment)} (${SP.lb(w.equipment)}), case about ${SP.kg(w.case)} (${SP.lb(w.case)}).`;
+    el.setAttribute('aria-label', el.title);
   }
 
   // the depth and rail boxes: empty means the standard, shown greyed
@@ -523,6 +543,7 @@
     const clashing = l.items.some((list) => list.some((it) => it.b && clashOf(list, it, caseOf(l))));
     $('rkbSum').className = 'rk-sum' + (l.over || clashing ? ' bad' : '');
     $('rkbSum').textContent = summary(l);
+    drawWeight(l);
     $('rkbBayPick').hidden = l.bays !== 2;
     $('rkbBayPick').querySelectorAll('button').forEach((x) => x.classList.toggle('on', +x.dataset.pickbay === st.bay));
     applyZoom();

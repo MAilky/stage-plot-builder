@@ -812,6 +812,10 @@ details.fold > summary:hover h3 { color: #141416; }
 .rkb-labbtn.dark img { background: #141414; }
 .rkb-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-bottom: 6px; }
 .rkb-seg { display: flex; align-items: center; gap: 6px; }
+/* the loaded weight, beside the view buttons */
+.rkb-kg { font-size: 12.5px; font-weight: 600; white-space: nowrap; padding: 4px 10px; border-radius: 999px; background: #f3f3f5; font-variant-numeric: tabular-nums; }
+.rkb-kg[hidden] { display: none; }
+.rkb-item .nw { white-space: nowrap; }
 .rkb-views { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .rkb-views button { border: 0; border-radius: 0; padding: 5px 14px; font-size: 12.5px; }
 .rkb-views button + button { border-left: 1px solid var(--line); }
@@ -1012,6 +1016,8 @@ details.fold > summary:hover h3 { color: #141416; }
 .own-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-top: 10px; }
 .own-form { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); gap: 8px; }
 .own-form input, .own-form select { width: 100%; }
+/* your own unit has a weight box too */
+.own-form:not(.dist-form) { grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr)); }
 .own-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 8px; }
 .own-tools button { font-size: 12.5px; padding: 5px 10px; }
 .own-stage { border-radius: 10px; background: #26272b; overflow: hidden; }
@@ -1032,6 +1038,7 @@ details.fold > summary:hover h3 { color: #141416; }
   .dlg-own { width: 100vw; max-width: 100vw; height: 100%; max-height: 100%; margin: 0; border-radius: 0; padding: 10px; }
   .own-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .own-name { grid-column: 1 / -1; }
+  .own-form:not(.dist-form) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* power distro builder (Mike, 27 Dec) */

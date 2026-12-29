@@ -25,6 +25,8 @@
       u: clamp(Math.round(+d.u) || 1, 1, 12),
       half: !!d.half,
       depth: clamp(Math.round(+d.depth) || 250, 20, 900),
+      // kg, only when it has been typed in (else the load figures estimate it)
+      ...(+d.weight > 0 ? { weight: clamp(Math.round(+d.weight * 10) / 10, 0.1, 200) } : {}),
       ears: d.ears !== false,
       img: typeof d.img === 'string' && /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(d.img) ? d.img : null,
     };
@@ -290,6 +292,7 @@
           <label class="fld"><span class="lbl">Height</span><select data-f="u">${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1}U</option>`).join('')}</select></label>
           <label class="fld"><span class="lbl">Width</span><select data-f="half"><option value="">Full 19 in</option><option value="1">Half rack</option></select></label>
           <label class="fld"><span class="lbl">Depth (mm)</span><input type="number" data-f="depth" min="20" max="900" step="5" inputmode="numeric"/></label>
+          <label class="fld"><span class="lbl">Weight (kg)</span><input type="number" data-f="weight" min="0.1" max="200" step="0.1" inputmode="decimal" placeholder="Optional"/></label>
         </div>
         <div class="own-tools"><button type="button" data-own="pick" class="primary">Choose a picture</button><button type="button" data-own="fill">Fill the panel</button><button type="button" data-own="fit">Fit it all in</button><button type="button" data-own="turn">Turn 90°</button></div>
         <div class="own-stage"><canvas aria-label="The front plate. Drag to move the picture, pinch or scroll to zoom." tabindex="0"></canvas></div>
@@ -316,7 +319,7 @@
       }
       if (act === 'save') {
         const img = st.dirty || !st.old ? compose() : st.old.img;
-        const d = clean({ id: st.id, name: field('name').value.trim() || 'My unit', u: st.u, half: st.half, depth: field('depth').value, ears: st.ears, img });
+        const d = clean({ id: st.id, name: field('name').value.trim() || 'My unit', u: st.u, half: st.half, depth: field('depth').value, weight: field('weight').value, ears: st.ears, img });
         register(d);
         if (st.img) originals.set(d.id, { img: st.img, rot: st.rot, s: st.s, cx: st.cx, cy: st.cy });
         else originals.delete(d.id);
@@ -405,6 +408,7 @@
     field('u').value = String(st.u);
     field('half').value = st.half ? '1' : '';
     field('depth').value = String(old ? old.depth : 250);
+    field('weight').value = old && old.weight ? String(old.weight) : '';
     field('ears').checked = st.ears;
     field('zoom').value = '0';
     note('');

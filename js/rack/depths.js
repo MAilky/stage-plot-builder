@@ -39,7 +39,7 @@
     'iem-p10t': [343, P], 'iem-adtq': [343, A], 'iem-srg4': [150, A], spectera: [373, P], pa821b: [170, A], ua845: [200, A], axt600: [360, A],
     // more radio and in-ears
     'rx-slxd4dp': [152, A], 'rx-slxd4': [146, A], 'rx-slxd4qp': [152, P], 'rx-qlxd4': [152, A], 'rx-blx4r': [128, A],
-    'rx-em6000': [373, A], 'rx-em9046': [373, A], 'rx-emdx2': [189, P], 'rx-ewdem': [189, P], 'rx-em2050': [210, A], 'rx-mrk980': [350, A], 'rx-mrk16': [352, P], 'rx-mrk960': [370, P],
+    'rx-em6000': [373, A], 'rx-em9046': [449, P], 'rx-emdx2': [189, P], 'rx-ewdem': [189, P], 'rx-em2050': [210, A], 'rx-mrk980': [350, A], 'rx-mrk16': [352, P], 'rx-mrk960': [370, P],
     'iem-p9t': [166, P], 'iem-p3t': [143, A], 'iem-adtd': [343, A], 'iem-sr2050': [210, A], 'tx-mtk982': [349, P], 'tx-mtk952': [300, A],
     ua844: [172, P], axt630: [300, A], pa421b: [365, P], ad600: [400, A], sbrc: [300, A], 'chg-l6000': [370, A], ac3200: [240, A], ac41: [168, P], 'asa-ewd': [170, A], mat244: [398, P], spl2216: [351, P], csi16t: [398, P],
     'rx-ulxd4': [152, A], 'rx-emg4': [161, A], asa3000: [200, A], asa1: [200, A],

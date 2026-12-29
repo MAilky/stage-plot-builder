@@ -450,7 +450,7 @@
   function racksPane() {
     const list = SP.rackDrawings.list();
     $('exRackList').innerHTML = list.length
-      ? list.map((r) => `<div class="ex-rack"><label class="ex-inc"><input type="checkbox" data-rackpick="${esc(r.id)}" checked /><span><b>${esc(r.name)}</b><small>${r.cap}U${r.bays === 2 ? ' double wide' : ''} · ${plural(r.count, 'item')}</small></span></label>${r.file ? `<button type="button" data-rackfile="${esc(r.id)}" title="Save this rack as a file the Rack Builder can open again">Rack file</button>` : ''}</div>`).join('')
+      ? list.map((r) => `<div class="ex-rack"><label class="ex-inc"><input type="checkbox" data-rackpick="${esc(r.id)}" checked /><span><b>${esc(r.name)}</b><small>${r.cap}U${r.bays === 2 ? ' double wide' : ''} · ${plural(r.count, 'item')} · about ${SP.kg(r.weight)} (${SP.lb(r.weight)})</small></span></label>${r.file ? `<button type="button" data-rackfile="${esc(r.id)}" title="Save this rack as a file the Rack Builder can open again">Rack file</button>` : ''}</div>`).join('')
       : '<p class="muted" style="font-size:12.5px;margin:0">No racks on the plot yet. Build one in the Rack Builder and add it to the plot, then export it here.</p>';
     rackButtons();
     rackPreview();

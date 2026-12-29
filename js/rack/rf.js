@@ -165,24 +165,27 @@
     label(F, 'DIGITAL 6000', 1092, 94, FAINT, 5);
   }, opt('sennheiser digital 6000 em6000 dual radio mic receiver'));
 
-  add('rx-em9046', RF, 'EM 9046 receiver (8 channel)', 1, (F) => {
+  // a 4U mainframe: one wide screen over a button for each of its 8 receivers
+  add('rx-em9046', RF, 'EM 9046 receiver (8 channel)', 4, (F) => {
     face(F, '#2a2c31');
-    F.handle(40, 14, 96); F.handle(1160, 14, 96);
-    F.text('EM 9046', 140, 46, 14, WHITE); label(F, 'DIGITAL 9000', 140, 68, FAINT, 5.4);
-    glass(F, 236, 10, 600, 92, '#05080d');
+    F.handle(40, 56, F.H - 56); F.handle(1160, 56, F.H - 56);
+    F.text('EM 9046', 152, 62, 24, WHITE); label(F, 'DIGITAL 9000', 152, 96, FAINT, 8);
+    glass(F, 252, 36, 700, 262, '#05080d');
     for (let i = 0; i < 8; i++) {
-      const x = 244 + i * 74;
-      F.text('CH ' + (i + 1), x + 30, 22, 6.2, '#bfe6ff');
-      for (let j = 0; j < 9; j++) {
-        F.rect(x + 14, 78 - j * 5.4, 14, 3.6, j < 7 - (i % 3) ? '#35d06a' : '#10301c');
-        F.rect(x + 34, 78 - j * 5.4, 14, 3.6, j < 3 + (i % 4) ? '#3aa0ff' : '#0f2236');
+      const x = 262 + i * 85;
+      F.text('CH ' + (i + 1), x + 35, 58, 10, '#bfe6ff');
+      for (let j = 0; j < 22; j++) {
+        F.rect(x + 14, 244 - j * 7.6, 18, 5, j < 17 - (i % 3) * 2 ? '#35d06a' : '#10301c');
+        F.rect(x + 40, 244 - j * 7.6, 18, 5, j < 9 + (i % 4) * 2 ? '#3aa0ff' : '#0f2236');
       }
-      F.text((614.2 + i * 1.375).toFixed(3), x + 30, 93, 5.6, '#eef6ff', { font: 'mono' });
+      F.text((614.2 + i * 1.375).toFixed(3), x + 35, 276, 11, '#eef6ff', { font: 'mono' });
+      btn(F, x + 35, 334, 58, 34, String(i + 1), 11);
     }
-    knob(F, 892, 55, 26, 'silver', 20);
-    [['ESC', 950, 36], ['SET', 950, 76], ['SCAN', 996, 36], ['SYNC', 996, 76]].forEach(([t, x, y]) => btn(F, x, y, 38, 22, t, 5));
-    F.jack(1055, 44, 13); knob(F, 1055, 82, 11, 'black', -30);
-    power(F, 1112, 55, 17);
+    knob(F, 1042, 122, 50, 'silver', 20);
+    [['ESC', 1004, 216], ['SET', 1080, 216], ['SCAN', 1004, 262], ['SYNC', 1080, 262]].forEach(([t, x, y]) => btn(F, x, y, 62, 32, t, 9));
+    F.jack(1004, 336, 17); knob(F, 1080, 336, 22, 'black', -30);
+    power(F, 152, 334, 26);
+    for (let i = 0; i < 24; i++) F.rect(254 + i * 29.2, 386, 16, 34, '#121316', { r: 6 });
   }, opt('sennheiser digital 9000 em9046 radio mic receiver'));
 
   const ewdx = (dual) => (F) => {

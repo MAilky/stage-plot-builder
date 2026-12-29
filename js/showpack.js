@@ -226,7 +226,11 @@
       kit.set(k, (kit.get(k) || 0) + 1);
     });
     add('Equipment on stage', [...kit].sort((a, b) => a[0].localeCompare(b[0])).map(([k, n]) => ['', `${n} × ${k.split('|')[1]}`]));
-    add('Racks', SP.rackDrawings.list().map((r) => ['', `${r.name}: ${r.cap}U, ${plural(r.count, 'unit')}`]));
+    const racked = SP.rackDrawings.list();
+    add('Racks', [
+      ...racked.map((r) => ['', `${r.name}: ${r.cap}U, ${plural(r.count, 'unit')}, about ${SP.kg(r.weight)} (${SP.lb(r.weight)}) loaded`]),
+      ...(racked.length > 1 ? [['', `All racks: about ${SP.kg(racked.reduce((a, r) => a + r.weight, 0))} (${SP.lb(racked.reduce((a, r) => a + r.weight, 0))}) loaded`]] : []),
+    ]);
     if (info.notes) add('Notes for the venue and crew', info.notes.split('\n').map((t) => ['', t]));
     return blocks;
   }
