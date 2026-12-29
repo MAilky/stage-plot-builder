@@ -148,12 +148,12 @@
   /* ------------------------------------------------------- the pages */
 
   function header(r, state, sheet) {
-    const plot = (state.info && state.info.band) || state.title || 'Stage plot';
+    const plot = (state.info && state.info.band) || state.title || 'Stage Plot';
     const kind = r.sp.style === 'shock' ? 'shock-mounted case on castors' : 'sleeve rack';
     let s = txt(M, M + 7, `${r.name}`, 7, { bold: true });
     s += txt(M, M + 13.5, `${r.cap}U ${r.bays === 2 ? 'double-wide ' : ''}${kind} · ${Math.round(r.sp.W)} × ${r.sp.D} × ${Math.round(r.sp.H)} mm (W × D × H) · about ${both(loadOf(r).total)} loaded`, 3.6, { fill: '#333' });
     s += txt(PW - M, M + 5, plot, 4.2, { bold: true, anchor: 'end' });
-    s += txt(PW - M, M + 10.5, `Rack drawings · ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`, 3, { anchor: 'end', fill: '#444' });
+    s += txt(PW - M, M + 10.5, `Rack Drawings · ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`, 3, { anchor: 'end', fill: '#444' });
     s += txt(PW - M, M + 15, sheet, 3, { anchor: 'end', fill: '#444' });
     s += line(M, M + 18, PW - M, M + 18, 0.5);
     return s;
@@ -271,11 +271,11 @@
   // how the rack is patched: into its own I/O, or out on multipin (Mike, 29 Dec)
   function patchPage(r, state, sheet, patch, mark) {
     let s = header(r, state, sheet);
-    const w = PW - M * 2, cols = [['Equipment', 0], ['Lines', 34], ['How many', 22], ['Channels', 70], ['Patched to', 110]];
+    const w = PW - M * 2, cols = [['Equipment', 0], ['Lines', 30], ['Channels', 70], ['Patched to', 110]];
     const fixed = cols.reduce((a, [, c]) => a + c, 0);
     const widths = cols.map(([, c]) => c || w - fixed);
     let y = M + 27;
-    s += txt(M, y, `Rack patch · ${patch.cable} multipin`, 5, { bold: true });
+    s += txt(M, y, `Rack Patch · ${patch.cable} multipin`, 5, { bold: true });
     y += 9;
     const lh = Math.min(6.4, (PH - M - (mark ? 17 : 14) - y) / Math.max(1, patch.rows.length + 3));
     const size = Math.min(3.4, lh * 0.58);
@@ -290,13 +290,13 @@
     s += line(M, y + lh * 0.3, M + w, y + lh * 0.3, 0.4);
     y += lh;
     patch.rows.forEach((row) => {
-      put([row.name, row.dir === 'out' ? 'Out of it' : 'Into it', row.n, row.names, row.where]);
+      put([row.name, `${row.n} ${row.dir}`, row.names, row.where]);
       s += line(M, y + lh * 0.3, M + w, y + lh * 0.3, 0.12, '#bbb');
       y += lh;
     });
     s += txt(M + 1.5, y + lh * 0.45, patch.says, Math.max(3, size), { bold: true });
     if (patch.over.length) s += txt(M + 1.5, y + lh * 0.45 + 6, patch.over.join('. '), Math.max(3, size), { bold: true, fill: '#b3261e' });
-    s += footer('Line numbers on a multipin count up from the first line to each rack.', mark);
+    s += footer('Each rack the lines go to has its own multipins, numbered from line 1.', mark);
     return s;
   }
   const patchOf = (r) => (app.rackPatchList && r.it.id ? app.rackPatchList(r.it.id) : null);
@@ -338,10 +338,10 @@
     const out = [];
     racks.forEach((r, i) => {
       const n = `Rack ${i + 1} of ${racks.length}`;
-      out.push(drawingPage(r, state, `${n} · drawings`, mark));
-      out.push(listPage(r, state, `${n} · equipment list`, picture(r), mark));
+      out.push(drawingPage(r, state, `${n} · Drawings`, mark));
+      out.push(listPage(r, state, `${n} · Equipment List`, picture(r), mark));
       const patch = patchOf(r);
-      if (patch && patch.rows.length) out.push(patchPage(r, state, `${n} · patch`, patch, mark));
+      if (patch && patch.rows.length) out.push(patchPage(r, state, `${n} · Rack Patch`, patch, mark));
     });
     return out.map(wrapPage);
   }
@@ -410,13 +410,13 @@
     racks.forEach((r) => {
       const patch = patchOf(r);
       if (!patch || !patch.rows.length) return;
-      patched.push([{ v: `${r.name} · rack patch · ${patch.cable} multipin`, b: true, size: 12 }]);
-      patched.push(head(['Equipment', 'Lines', 'How many', 'Channels', 'Patched to']));
-      patch.rows.forEach((row) => patched.push([cell(row.name), cell(row.dir === 'out' ? 'Out of it' : 'Into it'), cell(row.n, { align: 'center' }), cell(row.names), cell(row.where)]));
+      patched.push([{ v: `${r.name} · Rack Patch · ${patch.cable} multipin`, b: true, size: 12 }]);
+      patched.push(head(['Equipment', 'Lines', 'Channels', 'Patched to']));
+      patch.rows.forEach((row) => patched.push([cell(row.name), cell(`${row.n} ${row.dir}`, { align: 'center' }), cell(row.names), cell(row.where)]));
       patched.push([cell(patch.says)]);
       patched.push([]);
     });
-    if (patched.length) sheets.push({ name: 'Rack patch', widths: [44, 14, 10, 30, 50], rows: patched });
+    if (patched.length) sheets.push({ name: 'Rack Patch', widths: [44, 12, 30, 50], rows: patched });
     const what = racks.length === 1 ? `Rack Equipment (${racks[0].name})` : 'Rack Equipment';
     app.download(new Blob([SP.xlsxWrite(sheets, { font: 'Arial', size: 10 })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), app.fileBase(what) + '.xlsx');
     say('Equipment list saved to your downloads');
@@ -427,7 +427,7 @@
   // these racks from the plot
   async function exportPDF(only, say = app.toast, ids) {
     const state = only ? { ...app.state, items: [only] } : ids ? { ...app.state, items: onPlot(ids) } : app.state;
-    if (!state.items.some((i) => i.rack || i.patch)) return say('There are no racks on this plot yet. Add one from Equipment, then Racks & cases.');
+    if (!state.items.some((i) => i.rack || i.patch)) return say('There are no racks on this plot yet. Add one from Equipment, then Racks & Cases.');
     say(only ? 'Drawing the rack…' : 'Drawing the racks…');
     await new Promise((res) => setTimeout(res, 60)); // let the toast show first
     try {

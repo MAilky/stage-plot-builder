@@ -241,7 +241,7 @@
       <div class="row one"><label class="fld"><span class="lbl">Writing on the rug</span><input type="text" id="pRugText" maxlength="40" placeholder="Your company name" value="${esc(r.text)}"/></label></div>
       <div class="row one"><label class="fld"><span class="lbl">Second line</span><input type="text" id="pRugSub" maxlength="50" placeholder="FOH" value="${esc(r.sub)}"/></label></div>`}
       ${pic ? `<img class="logo-prev rug-logo" src="${pic}" alt="Your rug artwork"/>` : ''}
-      <div class="btn-row"><button data-act="rugLogo" class="${own && !pic ? 'primary' : ''}">${pic ? 'Change picture' : own ? 'Upload your artwork' : 'Add your logo'}</button>${pic ? '<button data-act="rugLogoRemove" class="danger">Remove picture</button>' : ''}</div>
+      <div class="btn-row"><button data-act="rugLogo" class="${own && !pic ? 'primary' : ''}">${pic ? 'Change Picture' : own ? 'Upload Your Artwork' : 'Add Your Logo'}</button>${pic ? '<button data-act="rugLogoRemove" class="danger">Remove Picture</button>' : ''}</div>
       ${pic && own ? `<div class="row one"><label class="fld"><span class="lbl">Artwork fit</span><select id="pRugFit">${opt('cover', 'Fill the rug, trimming the edges', r.fit)}${opt('contain', 'Show all of it', r.fit)}</select></label></div>` : ''}
       ${pic && !own ? `<div class="row one"><label class="fld"><span class="lbl">Logo size</span><input type="range" id="pRugLogoSize" min="0.3" max="0.9" step="0.05" value="${r.logoSize}"/></label></div>` : ''}
       <div class="row">
@@ -250,7 +250,7 @@
       </div>
       ${r.shape === 'round' ? '' : `<label class="check"><input type="checkbox" id="pRugFringe" ${r.fringe ? 'checked' : ''}/> Fringe on the short ends</label>`}
       ${list.length ? `<div class="row one"><label class="fld"><span class="lbl">Your saved designs</span><select id="pRugSaved"><option value="">Choose one…</option>${list.map((s, i) => `<option value="${i}"${i === mine ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label></div>` : ''}
-      <div class="btn-row">${mine >= 0 ? '<button data-act="rugForget">Remove from saved</button>' : '<button data-act="rugSave" title="Keep this design in this browser to use again">Save this design</button>'}${it.mo && it.mo.rug ? '<button data-act="rugReset">Standard rug</button>' : ''}</div>`;
+      <div class="btn-row">${mine >= 0 ? '<button data-act="rugForget">Remove from Saved</button>' : '<button data-act="rugSave" title="Keep this design in this browser to use again">Save This Design</button>'}${it.mo && it.mo.rug ? '<button data-act="rugReset">Standard Rug</button>' : ''}</div>`;
   }
 
   // one field of the panel changed

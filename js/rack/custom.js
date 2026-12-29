@@ -294,14 +294,14 @@
           <label class="fld"><span class="lbl">Depth (mm)</span><input type="number" data-f="depth" min="20" max="900" step="5" inputmode="numeric"/></label>
           <label class="fld"><span class="lbl">Weight (kg)</span><input type="number" data-f="weight" min="0.1" max="200" step="0.1" inputmode="decimal" placeholder="Optional"/></label>
         </div>
-        <div class="own-tools"><button type="button" data-own="pick" class="primary">Choose a picture</button><button type="button" data-own="fill">Fill the panel</button><button type="button" data-own="fit">Fit it all in</button><button type="button" data-own="turn">Turn 90°</button></div>
+        <div class="own-tools"><button type="button" data-own="pick" class="primary">Choose a Picture</button><button type="button" data-own="fill">Fill the Panel</button><button type="button" data-own="fit">Fit It All In</button><button type="button" data-own="turn">Turn 90°</button></div>
         <div class="own-stage"><canvas aria-label="The front plate. Drag to move the picture, pinch or scroll to zoom." tabindex="0"></canvas></div>
         <div class="own-row"><label class="own-zoom"><span>Zoom</span><input type="range" data-f="zoom" min="-5" max="3" step="0.01"/></label><label class="own-check"><input type="checkbox" data-f="ears"/> Add rack screws</label></div>
         <p class="muted own-help">Drag the picture to move it, and pinch or use the slider to zoom. What is inside the blue frame becomes the front plate.</p>
         <p class="own-note" aria-live="polite"></p>
         <input type="file" accept="image/*" data-f="file" hidden/>
       </div>
-      <div class="dlg-actions"><button type="button" data-own="del" class="danger">Delete unit</button><span class="rkb-space"></span><button type="button" data-own="close">Cancel</button><button type="button" data-own="save" class="primary">Save unit</button></div>`;
+      <div class="dlg-actions"><button type="button" data-own="del" class="danger">Delete Unit</button><span class="rkb-space"></span><button type="button" data-own="close">Cancel</button><button type="button" data-own="save" class="primary">Save Unit</button></div>`;
     document.body.appendChild(dlg);
 
     dlg.addEventListener('click', (e) => {
@@ -403,7 +403,7 @@
       u: old ? old.u : 1, half: old ? old.half : false, ears: old ? old.ears : true,
       img: null, rot: 0, s: 1, cx: 0, cy: 0, dirty: false,
     };
-    q('h2').textContent = old ? `Edit ${old.name}` : 'Your own unit';
+    q('h2').textContent = old ? `Edit ${old.name}` : 'Your Own Unit';
     field('name').value = old ? old.name : '';
     field('u').value = String(st.u);
     field('half').value = st.half ? '1' : '';
@@ -413,7 +413,7 @@
     field('zoom').value = '0';
     note('');
     const del = q('[data-own="del"]');
-    del.hidden = !old; del.textContent = 'Delete unit'; del.dataset.sure = '';
+    del.hidden = !old; del.textContent = 'Delete Unit'; del.dataset.sure = '';
     q('[data-own="fill"]').disabled = q('[data-own="fit"]').disabled = q('[data-own="turn"]').disabled = !old || !old.img;
     dlg.showModal();
     layout();

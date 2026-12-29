@@ -78,10 +78,10 @@
       `<div class="v3-tools">
         <button data-cam="audience">Audience</button>
         <button data-cam="top">Top</button>
-        <button data-cam="left">Stage left</button>
-        <button data-cam="right">Stage right</button>
-        <button data-cam="back">From the back</button>
-        <button data-cam="save" class="primary">Save image</button>
+        <button data-cam="left">Stage Left</button>
+        <button data-cam="right">Stage Right</button>
+        <button data-cam="back">From the Back</button>
+        <button data-cam="save" class="primary">Save Image</button>
       </div>
       <div class="v3-help">Drag to orbit · right-drag, Shift+drag or two fingers to slide · scroll or pinch to zoom. Edit equipment in the Plan view.</div>`
     );

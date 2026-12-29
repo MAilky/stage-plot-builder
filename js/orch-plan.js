@@ -1336,7 +1336,7 @@
       sheets.push({ name: 'Outputs', widths: [13, 8, 9, 30], rows: [...top('A'), ['Card', 'Output', 'Patch', 'Desc'].map(head), ...body], merges });
     }
     const pull = [...tally(rows.map((r) => r.mic)).map(([k, q]) => [k, q]), ...tally(rows.map((r) => r.stand)).map(([k, q]) => [k + ' stand', q]), ...extras];
-    if (pull.length) sheets.push({ name: 'Pull list', widths: [32, 8], rows: [['Item', 'Qty'].map(head), ...pull.map(([k, q]) => [cell(k), cell(q, { align: 'center' })])] });
+    if (pull.length) sheets.push({ name: 'Pull List', widths: [32, 8], rows: [['Item', 'Qty'].map(head), ...pull.map(([k, q]) => [cell(k), cell(q, { align: 'center' })])] });
     return sheets;
   }
 

@@ -271,9 +271,9 @@
     const item = (u) => `<button type="button" class="rkb-item" data-add="${esc(u.id)}" title="Add ${esc(u.name)}"><span class="rkb-thumb${u.half ? ' half' : ''}">${face(u.id, 16)}</span><span class="rkb-meta"><span class="nm">${esc(u.name)}</span><span class="sz">${u.u}U${u.half ? ', half width' : ''} · ${depthText(u.id)} · <span class="nw">${weightText(u.id)}</span></span></span><span class="plus" aria-hidden="true">+</span></button>`;
     // your own units carry an edit button beside them
     const row = (u) => (u.custom ? `<div class="rkb-own">${item(u)}<button type="button" class="rkb-edit" data-edit="${esc(u.id)}" title="Edit ${esc(u.name)}" aria-label="Edit ${esc(u.name)}">✎</button></div>` : item(u));
-    const make = SP.customUnits && !words.length && (st.group === 'All' || st.group === SP.customUnits.GROUP) ? '<button type="button" class="rkb-make" data-make="1">+ Make your own unit</button>' : '';
-    const power = SP.distro && !words.length && ['All', 'Mains distros', SP.customUnits.GROUP].includes(st.group) ? '<button type="button" class="rkb-make" data-distro="1">+ Build a power distro</button>' : '';
-    const panel = SP.ioPanel && !words.length && ['All', 'XLR splits & multipin', SP.customUnits.GROUP].includes(st.group) ? '<button type="button" class="rkb-make" data-panel="1">+ Build an I/O panel</button>' : '';
+    const make = SP.customUnits && !words.length && (st.group === 'All' || st.group === SP.customUnits.GROUP) ? '<button type="button" class="rkb-make" data-make="1">+ Make Your Own Unit</button>' : '';
+    const power = SP.distro && !words.length && ['All', 'Mains distros', SP.customUnits.GROUP].includes(st.group) ? '<button type="button" class="rkb-make" data-distro="1">+ Build a Power Distro</button>' : '';
+    const panel = SP.ioPanel && !words.length && ['All', 'XLR splits & multipin', SP.customUnits.GROUP].includes(st.group) ? '<button type="button" class="rkb-make" data-panel="1">+ Build an I/O Panel</button>' : '';
     $('rkbList').innerHTML = make + panel + power + (groups.map((g) => `<h4>${esc(g)}</h4>` + list.filter((u) => u.group === g).sort((a, b) => !!b.custom - !!a.custom).map(row).join('')).join('') || (make ? '' : '<p class="muted">Nothing matches that search.</p>'));
     watch($('rkbList'));
   }
@@ -352,7 +352,7 @@
       const pos = `left:${pct((box.x / view.W) * 100)};top:${pct((box.y / view.H) * 100)};width:${pct((box.w / view.W) * 100)};height:${pct((box.h / view.H) * 100)}`;
       return `<div class="rkb-layer" data-bay="${b}" style="${pos}">${html}</div>`;
     }).join('');
-    const empty = !l.count && edit ? '<button type="button" class="rkb-addfirst primary" data-tab="add">+ Add equipment</button>' : '';
+    const empty = !l.count && edit ? '<button type="button" class="rkb-addfirst primary" data-tab="add">+ Add Equipment</button>' : '';
     $('rkbBays').innerHTML = `<div class="rkb-case" data-w="${Math.round(view.W * 1.06)}" data-ratio="${view.W / view.H}" style="max-width:${Math.round(view.W * 1.06)}px"><svg viewBox="0 0 ${view.W} ${view.H}" aria-hidden="true">${view.svg}</svg>${layers}${empty}</div>`;
     $('rkbBays').querySelectorAll('.rkb-unit, .rkb-behind').forEach((el) => { const f = find(+el.dataset.k); if (f) place(el, f.it, rows); });
   }
@@ -1197,8 +1197,8 @@
 
   // the builder's fields, from the rack it is holding
   function fields() {
-    $('rkbTitle').textContent = st.editing ? 'Edit the rack' : 'Rack Builder';
-    $('rkbOk').textContent = st.editing ? 'Save rack' : 'Add to plot';
+    $('rkbTitle').textContent = st.editing ? 'Edit the Rack' : 'Rack Builder';
+    $('rkbOk').textContent = st.editing ? 'Save Rack' : 'Add to Plot';
     $('rkbName').value = st.r.name;
     $('rkbU').value = String(st.r.units);
     $('rkbWide').value = String(st.r.wide);

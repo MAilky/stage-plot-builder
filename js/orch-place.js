@@ -379,7 +379,7 @@
       boxes.forEach((b) => (sizes[b.ch] = (sizes[b.ch] || 0) + 1));
       Object.entries(sizes).forEach(([ch, n]) => extras.push([`${ch}-way stage box`, n]));
       const leads = Object.values(state.orchestras || {}).reduce((t, x) => t + (x.leads || 0), 0);
-      if (leads) extras.push(['XLR Y split lead', leads]);
+      if (leads) extras.push(['XLR Y-split lead', leads]);
       const title = state.title || (state.info && state.info.band) || 'Lines list';
       const data = SP.xlsxWrite(O.lineSheets(title, rows, outputs, extras));
       app.download(data, app.fileBase('Lines List') + '.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

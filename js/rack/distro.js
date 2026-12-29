@@ -383,10 +383,10 @@
         </div>
         <div class="dist-views"><figure><figcaption>Front</figcaption><div data-view="front"></div></figure><figure><figcaption>Back</figcaption><div data-view="rear"></div></figure></div>
         <p class="own-note" aria-live="polite"></p>
-        <button type="button" data-own="grow" class="dist-grow" hidden>Make it big enough</button>
+        <button type="button" data-own="grow" class="dist-grow" hidden>Make It Big Enough</button>
         <div class="dist-sides">${side('front', 'Front')}${side('rear', 'Back')}</div>
       </div>
-      <div class="dlg-actions"><button type="button" data-own="del" class="danger">Delete distro</button><span class="rkb-space"></span><button type="button" data-own="close">Cancel</button><button type="button" data-own="save" class="primary">Save distro</button></div>`;
+      <div class="dlg-actions"><button type="button" data-own="del" class="danger">Delete Distro</button><span class="rkb-space"></span><button type="button" data-own="close">Cancel</button><button type="button" data-own="save" class="primary">Save Distro</button></div>`;
     document.body.appendChild(dlg);
     dlg.addEventListener('click', (e) => {
       const b = e.target.closest('button');
@@ -442,12 +442,12 @@
       u: old ? old.u : 3, depth: old ? old.depth : 320, region: old ? old.region : homeRegion(),
       front: old ? old.front.map((e) => ({ ...e })) : [], rear: old ? old.rear.map((e) => ({ ...e })) : [],
     };
-    q('h2').textContent = old ? `Edit ${old.name}` : 'Build a power distro';
+    q('h2').textContent = old ? `Edit ${old.name}` : 'Build a Power Distro';
     field('name').value = old ? old.name : '';
     field('u').value = String(st.u);
     field('region').value = st.region;
     const del = q('[data-own="del"]');
-    del.hidden = !old; del.textContent = 'Delete distro'; del.dataset.sure = '';
+    del.hidden = !old; del.textContent = 'Delete Distro'; del.dataset.sure = '';
     dlg.showModal();
     setRegion(st.region);
     if (!old) preset(0);

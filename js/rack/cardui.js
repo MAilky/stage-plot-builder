@@ -100,7 +100,7 @@
     dlg.setAttribute('aria-labelledby', 'cardsTitle');
     dlg.innerHTML = `<div class="cards-head"><div><h2 id="cardsTitle"></h2><p class="cards-sum" aria-live="polite"></p></div><button type="button" data-c="done" class="cards-x" aria-label="Close">✕</button></div>
       <div class="cards-body"><div class="cards-face"></div><div class="cards-form"></div></div>
-      <div class="cards-foot"><button type="button" data-c="std">Standard cards</button><button type="button" data-c="done" class="primary">Done</button></div>`;
+      <div class="cards-foot"><button type="button" data-c="std">Standard Cards</button><button type="button" data-c="done" class="primary">Done</button></div>`;
     document.body.appendChild(dlg);
     dlg.addEventListener('click', (e) => {
       const b = e.target.closest('button');

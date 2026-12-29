@@ -445,7 +445,7 @@
         <ul class="io-list"></ul>
         <select data-p="add" class="io-add" aria-label="Add a plate"></select>
       </div>
-      <div class="dlg-actions"><button type="button" data-own="del" class="danger">Delete panel</button><span class="rkb-space"></span><button type="button" data-own="close">Cancel</button><button type="button" data-own="save" class="primary">Save panel</button></div>`;
+      <div class="dlg-actions"><button type="button" data-own="del" class="danger">Delete Panel</button><span class="rkb-space"></span><button type="button" data-own="close">Cancel</button><button type="button" data-own="save" class="primary">Save Panel</button></div>`;
     document.body.appendChild(dlg);
 
     dlg.addEventListener('click', (e) => {
@@ -519,12 +519,12 @@
       u: old ? old.u : 2, finish: old ? old.finish : 'black',
       modules: old ? old.modules.map((e) => ({ ...e })) : [],
     };
-    q('h2').textContent = old ? `Edit ${old.name}` : 'Build an I/O panel';
+    q('h2').textContent = old ? `Edit ${old.name}` : 'Build an I/O Panel';
     field('name').value = old ? old.name : '';
     field('u').value = String(st.u);
     field('finish').value = st.finish;
     const del = q('[data-own="del"]');
-    del.hidden = !old; del.textContent = 'Delete panel'; del.dataset.sure = '';
+    del.hidden = !old; del.textContent = 'Delete Panel'; del.dataset.sure = '';
     note('');
     dlg.showModal();
     if (old) draw();

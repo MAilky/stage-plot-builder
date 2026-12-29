@@ -49,10 +49,10 @@
       s += `<image href="${info.logo}" x="${f(m)}" y="${f(m)}" width="${f(hh * 1.6)}" height="${f(hh * 0.9)}" preserveAspectRatio="xMinYMid meet"/>`;
       x += hh * 1.75;
     }
-    const band = info.band || state.title || 'Stage plot';
+    const band = info.band || state.title || 'Stage Plot';
     s += txt(x, m + hh * 0.42, band, hh * 0.4, { bold: true });
     const sub = [info.band ? state.title : '', info.venue, info.date ? new Date(info.date + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : ''].filter(Boolean).join('  ·  ');
-    s += txt(x, m + hh * 0.78, sub || 'Stage plot', hh * 0.2, { fill: '#444' });
+    s += txt(x, m + hh * 0.78, sub || 'Stage Plot', hh * 0.2, { fill: '#444' });
     const right = [info.contact, info.phone, info.email].filter(Boolean);
     right.forEach((r, i) => (s += txt(W - m, m + hh * 0.3 + i * hh * 0.24, r, hh * 0.18, { anchor: 'end', fill: '#333' })));
     s += hline(m, W - m, m + hh, 0.5);
@@ -75,7 +75,7 @@
       cy += lh * 1.3;
     };
     if (ch.length) {
-      head('INPUT LIST');
+      head('CHANNEL LIST');
       const cols = [[0.08, 'Ch'], [0.42, 'Source'], [0.27, 'Mic / DI'], [0.23, 'Stand']];
       let cx = x;
       cols.forEach(([k, n]) => {
@@ -403,7 +403,7 @@
     const d = app.patchData();
     const rows = d.rows, n = rows.length;
     $('exListSum').textContent = n ? plural(n, 'channel') + (d.boxes.length ? ' on ' + plural(d.boxes.length, 'stage box', 'stage boxes') : ', no stage boxes yet')
-      : 'The channel list is empty. Add mics, drums or DIs to the plot, or upload a list on the Channel List tab.';
+      : 'The Channel List is empty. Add mics, drums or DIs to the plot, or upload a list on the Channel List tab.';
     $('exBoxSheet').disabled = !(d.boxes.length || d.homeruns.length);
     listPreview(d);
   }
@@ -428,8 +428,8 @@
         const lines = Array.from({ length: ways }, (_, i) => `<tr><td class="p">${esc(b.name)}-${i + 1}</td><td>${esc(on.filter((r) => r.socket === i + 1).map((r) => r.source).join(' / '))}</td></tr>`);
         return `<table><thead><tr><th colspan="2"${paint(b.colour)}>${esc(b.name)}</th></tr></thead><tbody>${lines.join('')}</tbody></table>`;
       });
-      if (d.homeruns.length) tables.push(`<table><thead><tr><th colspan="2">Home runs</th></tr></thead><tbody>${d.homeruns.map((h) => `<tr><td class="p">${esc(h.label)}</td><td>${esc(h.source)}</td></tr>`).join('')}</tbody></table>`);
-      html += `<div class="ex-sheet"><h4>Stage box patch</h4><div class="ex-boxes">${tables.map((t) => `<div>${t}</div>`).join('')}</div></div>`;
+      if (d.homeruns.length) tables.push(`<table><thead><tr><th colspan="2">Home Runs</th></tr></thead><tbody>${d.homeruns.map((h) => `<tr><td class="p">${esc(h.label)}</td><td>${esc(h.source)}</td></tr>`).join('')}</tbody></table>`);
+      html += `<div class="ex-sheet"><h4>Stage Box Patch</h4><div class="ex-boxes">${tables.map((t) => `<div>${t}</div>`).join('')}</div></div>`;
     }
     $('exListPreview').innerHTML = html;
     listButtons();
@@ -450,7 +450,7 @@
   function racksPane() {
     const list = SP.rackDrawings.list();
     $('exRackList').innerHTML = list.length
-      ? list.map((r) => `<div class="ex-rack"><label class="ex-inc"><input type="checkbox" data-rackpick="${esc(r.id)}" checked /><span><b>${esc(r.name)}</b><small>${r.cap}U${r.bays === 2 ? ' double wide' : ''} · ${plural(r.count, 'item')} · about ${SP.kg(r.weight)} (${SP.lb(r.weight)})</small></span></label>${r.file ? `<button type="button" data-rackfile="${esc(r.id)}" title="Save this rack as a file the Rack Builder can open again">Rack file</button>` : ''}</div>`).join('')
+      ? list.map((r) => `<div class="ex-rack"><label class="ex-inc"><input type="checkbox" data-rackpick="${esc(r.id)}" checked /><span><b>${esc(r.name)}</b><small>${r.cap}U${r.bays === 2 ? ' double wide' : ''} · ${plural(r.count, 'item')} · about ${SP.kg(r.weight)} (${SP.lb(r.weight)})</small></span></label>${r.file ? `<button type="button" data-rackfile="${esc(r.id)}" title="Save this rack as a file the Rack Builder can open again">Rack File</button>` : ''}</div>`).join('')
       : '<p class="muted" style="font-size:12.5px;margin:0">No racks on the plot yet. Build one in the Rack Builder and add it to the plot, then export it here.</p>';
     rackButtons();
     rackPreview();
@@ -484,9 +484,9 @@
   const lists = {
     xlsx: () => app.downloadPatch('xlsx', sheetParts(), say),
     pdf: () => app.downloadPatch('pdf', sheetParts(), say),
-    csv: () => (app.downloadCSV(), say('Channel list saved to your downloads')),
-    cables: () => (app.downloadCableCSV(), say('Cable list saved to your downloads')),
-    lines: () => (app.downloadLines(), say('Lines list saved to your downloads')),
+    csv: () => (app.downloadCSV(), say('Channel List saved to your downloads')),
+    cables: () => (app.downloadCableCSV(), say('Cable List saved to your downloads')),
+    lines: () => (app.downloadLines(), say('Lines List saved to your downloads')),
     'rack-pdf': () => SP.rackDrawings.exportPDF(null, say, pickedRacks()),
     'rack-xlsx': () => SP.rackDrawings.exportList(pickedRacks(), say),
     pack: () => SP.showPack.download(say),

@@ -34,7 +34,7 @@
     return new Promise((resolve) => {
       const dlg = $('dlgWizard');
       show('files');
-      $('wzTitle').textContent = 'Stage plot + channel list';
+      $('wzTitle').textContent = 'Stage Plot + Channel List';
       $('wzSteps').textContent = 'Step 1 of 3';
       $('wzPlot').value = '';
       $('wzList').value = '';
@@ -44,7 +44,7 @@
       upd();
       $('wzBack').hidden = true;
       $('wzNext').hidden = false;
-      $('wzNext').textContent = 'Read them';
+      $('wzNext').textContent = 'Read Them';
       $('wzBuild').hidden = true;
       const done = (v) => { dlg.onclose = null; $('wzNext').onclick = null; if (dlg.open) dlg.close(); resolve(v); };
       $('wzNext').onclick = () => done({ plot: $('wzPlot').files[0] || null, list: $('wzList').files[0] || null });
@@ -60,7 +60,7 @@
       const boxes = res.boxes.map((b, i) => ({ key: 'b' + i, orig: b.name, name: b.name, colour: b.colour || null, area: b.area || '', ch: b.ch, n: b.n, keep: true, matched: opts.match ? opts.match(b) : null }));
       const chans = res.channels.map((c, i) => ({ ...c, key: 'c' + i, keep: !(c.unused || /^spare\b/i.test(c.name)), group: autoGroup(c), boxKey: c.box ? (boxes.find((b) => b.name === c.box) || {}).key || '' : '' }));
       let keepNumbers = true;
-      $('wzTitle').textContent = 'Check the channel list';
+      $('wzTitle').textContent = 'Check the Channel List';
       const total = opts.both ? 3 : 2;
       const base = opts.both ? 1 : 0;
 
@@ -84,7 +84,7 @@
         $('wzBack').disabled = true;
         $('wzNext').hidden = false;
         $('wzNext').disabled = false;
-        $('wzNext').textContent = 'Next: channels';
+        $('wzNext').textContent = 'Next: Channels';
         $('wzNext').onclick = chanPage;
         $('wzBuild').hidden = true;
       }

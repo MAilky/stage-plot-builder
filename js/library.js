@@ -251,12 +251,12 @@
   I('ac-strip', 'Power strip (6-way)', 'powerstrip', 18, 3, 2, { o: { outlets: 6 } });
   I('distro', 'Power distro', 'case', 24, 18, 18, { o: { label: 'DISTRO' } });
   // passive XLR boxes at their real sizes (a 16-way is about 33 x 18 x 7 cm)
-  I('stagebox-16', 'Stagebox 16 ch', 'stagebox', 13, 7, 3, { o: { ch: 16 } });
-  I('stagebox-32', 'Stagebox 32 ch', 'stagebox', 16, 11, 3, { o: { ch: 32 } });
+  I('stagebox-16', 'Stage box 16 ch', 'stagebox', 13, 7, 3, { o: { ch: 16 } });
+  I('stagebox-32', 'Stage box 32 ch', 'stagebox', 16, 11, 3, { o: { ch: 32 } });
   I('stagebox-8', 'Sub-snake 8 ch', 'stagebox', 6, 3.75, 2, { o: { ch: 8 } });
-  I('stagebox-12', 'Stagebox 12 ch', 'stagebox', 11, 7, 3, { o: { ch: 12 } });
-  I('stagebox-24', 'Stagebox 24 ch', 'stagebox', 15, 8.5, 3, { o: { ch: 24 } });
-  I('stagebox-48', 'Stagebox 48 ch', 'stagebox', 20, 13, 3.5, { o: { ch: 48 } });
+  I('stagebox-12', 'Stage box 12 ch', 'stagebox', 11, 7, 3, { o: { ch: 12 } });
+  I('stagebox-24', 'Stage box 24 ch', 'stagebox', 15, 8.5, 3, { o: { ch: 24 } });
+  I('stagebox-48', 'Stage box 48 ch', 'stagebox', 20, 13, 3.5, { o: { ch: 48 } });
   I('rf-rack', 'Wireless rack', 'case', 24, 24, 20, { o: { label: 'RF' } });
   I('cable-ramp', 'Cable ramp', 'cableramp', 36, 24, 3, { free: true });
   I('cable', 'Cable run', 'cable', 48, 8, 1, { free: true });

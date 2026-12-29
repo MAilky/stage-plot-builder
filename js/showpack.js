@@ -39,12 +39,12 @@
     const cabled = !!(p.boxes.length || p.hand.length);
     return [
       { key: 'cover', name: 'Cover', note: 'Act, venue, times, contacts and contents', has: true },
-      { key: 'plot', name: 'Stage plot', note: 'The whole plot with names and sizes', has: true },
-      { key: 'patch', name: 'Patch and cable plot', note: cabled ? 'Stage boxes, cable runs and channel numbers' : 'No stage boxes on the plot yet', has: cabled },
-      { key: 'views', name: '3D views', note: 'Audience, stage left, stage right and the back', has: true },
-      { key: 'lists', name: 'Channel list and patch', note: st.channels.length ? 'Laid out like your patch sheet' : 'The channel list is empty', has: st.channels.length > 0 },
-      { key: 'racks', name: 'Rack drawings', note: racks.length ? `${plural(racks.length, 'rack')}: drawings and equipment list` : 'No racks on the plot', has: racks.length > 0 },
-      { key: 'info', name: 'Production information', note: 'Show day, contacts, mixes, cables, equipment and notes', has: true },
+      { key: 'plot', name: 'Stage Plot', note: 'The whole plot with names and sizes', has: true },
+      { key: 'patch', name: 'Patch and Cable Plot', note: cabled ? 'Stage boxes, cable runs and channel numbers' : 'No stage boxes on the plot yet', has: cabled },
+      { key: 'views', name: '3D Views', note: 'Audience, stage left, stage right and the back', has: true },
+      { key: 'lists', name: 'Channel & Patch List', note: st.channels.length ? 'Laid out like your patch sheet' : 'The Channel List is empty', has: st.channels.length > 0 },
+      { key: 'racks', name: 'Rack Drawings', note: racks.length ? `${plural(racks.length, 'rack')}: drawings and equipment list` : 'No racks on the plot', has: racks.length > 0 },
+      { key: 'info', name: 'Production Information', note: 'Show day, contacts, mixes, cables, equipment and notes', has: true },
     ];
   }
   const KEEP = 'spb.pack';
@@ -208,14 +208,14 @@
       ['Channels', state.channels.length ? String(state.channels.length) : ''],
       ['Mixes', state.mixes.length ? String(state.mixes.length) : ''],
     ]));
-    add('Monitor mixes', state.mixes.map((x, i) => ['M' + (i + 1), [x.name, x.notes].filter(Boolean).join(', ')]));
+    add('Monitor Mixes', state.mixes.map((x, i) => ['M' + (i + 1), [x.name, x.notes].filter(Boolean).join(', ')]));
     const p = app.cablePlan();
-    add('Stage boxes', p.looms.map((r) => [r.box.name, `${r.box.ch}-way, ${r.used} used`]));
+    add('Stage Boxes', p.looms.map((r) => [r.box.name, `${r.box.ch}-way, ${r.used} used`]));
     const pull = Object.entries(p.pull).sort().map(([k, n]) => {
       const [kind, size] = k.split('|');
       return ['', `${n} × ${kind}, ${size} ${(state.settings.unitsBy || {}).engineer === 'ft' ? 'ft' : 'm'}`];
     });
-    add('Cables to pull', pull);
+    add('Cables to Pull', pull);
     const kit = new Map();
     state.items.forEach((i) => {
       const def = app.getDef(i.ref);
@@ -225,13 +225,13 @@
       const k = (def.cat || '') + '|' + name;
       kit.set(k, (kit.get(k) || 0) + 1);
     });
-    add('Equipment on stage', [...kit].sort((a, b) => a[0].localeCompare(b[0])).map(([k, n]) => ['', `${n} × ${k.split('|')[1]}`]));
+    add('Equipment on Stage', [...kit].sort((a, b) => a[0].localeCompare(b[0])).map(([k, n]) => ['', `${n} × ${k.split('|')[1]}`]));
     const racked = SP.rackDrawings.list();
     add('Racks', [
       ...racked.map((r) => ['', `${r.name}: ${r.cap}U, ${plural(r.count, 'unit')}, about ${SP.kg(r.weight)} (${SP.lb(r.weight)}) loaded`]),
       ...(racked.length > 1 ? [['', `All racks: about ${SP.kg(racked.reduce((a, r) => a + r.weight, 0))} (${SP.lb(racked.reduce((a, r) => a + r.weight, 0))}) loaded`]] : []),
     ]);
-    if (info.notes) add('Notes for the venue and crew', info.notes.split('\n').map((t) => ['', t]));
+    if (info.notes) add('Notes for the Venue and Crew', info.notes.split('\n').map((t) => ['', t]));
     return blocks;
   }
 
@@ -316,12 +316,12 @@
     // count first, so every page can say "of n"
     const plan = [];
     if (has('cover')) plan.push(['cover', 'Cover', 1]);
-    if (has('plot')) plan.push(['plot', 'Stage plot', 1]);
-    if (has('patch')) plan.push(['patch', 'Patch and cable plot', 1]);
-    if (has('views') && pics) plan.push(['views', '3D views', 1]);
-    if (sheetCount) plan.push(['lists', 'Channel list and patch', sheetCount]);
-    if (racks.length) plan.push(['racks', 'Rack drawings', racks.length]);
-    if (infoPages.length) plan.push(['info', 'Production information', infoPages.length]);
+    if (has('plot')) plan.push(['plot', 'Stage Plot', 1]);
+    if (has('patch')) plan.push(['patch', 'Patch and Cable Plot', 1]);
+    if (has('views') && pics) plan.push(['views', '3D Views', 1]);
+    if (sheetCount) plan.push(['lists', 'Channel & Patch List', sheetCount]);
+    if (racks.length) plan.push(['racks', 'Rack Drawings', racks.length]);
+    if (infoPages.length) plan.push(['info', 'Production Information', infoPages.length]);
     const of = plan.reduce((n, p) => n + p[2], 0);
     const contents = [];
     let at = 1;
@@ -340,14 +340,14 @@
       if (key === 'cover') {
         pages.push({ W, H, title: 'Cover', svg: cover(W, H, pics && pics[0], contents, of) });
         no++;
-      } else if (key === 'plot') inner('Stage plot', (pg) => planBody(W, H, pg, { idp: 'pk1', paper }));
-      else if (key === 'patch') inner('Patch and cable plot', (pg) => planBody(W, H, pg, { idp: 'pk2', paper, simple: true, hide: { people: true, set: true } }));
-      else if (key === 'views') inner('3D views', (pg) => viewsBody(W, pg, pics.slice(1)));
+      } else if (key === 'plot') inner('Stage Plot', (pg) => planBody(W, H, pg, { idp: 'pk1', paper }));
+      else if (key === 'patch') inner('Patch and Cable Plot', (pg) => planBody(W, H, pg, { idp: 'pk2', paper, simple: true, hide: { people: true, set: true } }));
+      else if (key === 'views') inner('3D Views', (pg) => viewsBody(W, pg, pics.slice(1)));
       else if (key === 'lists') {
-        pages.push({ sheet: true, title: 'Channel list and patch', data: sheetData, count: sheetCount, no, of });
+        pages.push({ sheet: true, title: 'Channel & Patch List', data: sheetData, count: sheetCount, no, of });
         no += sheetCount;
-      } else if (key === 'racks') racks.forEach((raw, i) => pages.push({ W, H, raw, title: i % 2 ? 'Rack equipment list' : 'Rack drawings', no: no++, of }));
-      else if (key === 'info') infoPages.forEach((body) => inner('Production information', () => body));
+      } else if (key === 'racks') racks.forEach((raw, i) => pages.push({ W, H, raw, title: i % 2 ? 'Rack Equipment List' : 'Rack Drawings', no: no++, of }));
+      else if (key === 'info') infoPages.forEach((body) => inner('Production Information', () => body));
     }
     return { W, H, pages, of };
   }
@@ -395,7 +395,7 @@
     if (mine !== (built && built.promise)) return; // the choices changed meanwhile
     view.innerHTML = '<div class="ex-pages">' + pack.pages
       .map((p) => {
-        if (p.sheet) return `<figure><div class="ex-page ex-sheetpage" style="aspect-ratio:${SHEET_W}/${SHEET_H}"><b>Channel list and patch</b><span>${plural(p.count, 'page')}, laid out like your patch sheet</span></div><figcaption>${p.no}${p.count > 1 ? '–' + (p.no + p.count - 1) : ''}. Channel list and patch</figcaption></figure>`;
+        if (p.sheet) return `<figure><div class="ex-page ex-sheetpage" style="aspect-ratio:${SHEET_W}/${SHEET_H}"><b>Channel &amp; Patch List</b><span>${plural(p.count, 'page')}, laid out like your patch sheet</span></div><figcaption>${p.no}${p.count > 1 ? '–' + (p.no + p.count - 1) : ''}. Channel &amp; Patch List</figcaption></figure>`;
         const svg = p.raw ? p.raw : wrapSvg(p.W, p.H, p.svg);
         return `<figure><div class="ex-page">${svg}</div><figcaption>${esc(p.title)}</figcaption></figure>`;
       })

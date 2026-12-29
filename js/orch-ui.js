@@ -81,14 +81,14 @@
       <div class="row"><label class="fld"><span class="lbl">Stage boxes</span><select data-opt="boxSize" ${off ? 'disabled' : ''}>${opt([[0, 'None'], [8, '8-way'], [12, '12-way'], [16, '16-way']], o.boxSize)}</select></label>
       <label class="fld"><span class="lbl">Y-split</span><select data-opt="split" ${off ? 'disabled' : ''}>${opt(SPLIT_NAMES, o.split)}</select></label></div>
       ${o.split !== 'none' && !off ? `<div class="oc-checks">${DESTS.map((d) => `<label class="check"><input type="checkbox" data-dest="${d}" ${o.splitTo.includes(d) ? 'checked' : ''}/> ${d}</label>`).join('')}</div>` : ''}
-      <p class="muted" style="font-size:12px">${unticked ? '“With microphones” is unticked, so there are no mics or mic stands and only DI lines are patched.' : 'Violins, violas and cellos patch into boxes by the conductor, their cables running out between the desks. The mics, stands and boxes land on the plan and every line goes on the channel list, ready to change. The lines list downloads as a spreadsheet from the Channel list panel.'}</p>`;
+      <p class="muted" style="font-size:12px">${unticked ? '“With microphones” is unticked, so there are no mics or mic stands and only DI lines are patched.' : 'Violins, violas and cellos patch into boxes by the conductor, their cables running out between the desks. The mics, stands and boxes land on the plan and every line goes on the Channel List, ready to change. The lines list downloads as a spreadsheet from the Channel list panel.'}</p>`;
   }
 
   function draw() {
     $('ocForm').innerHTML = `<div class="row one"><label class="fld"><span class="lbl">Start from</span><select id="ocPreset">${presetOptions()}</select></label></div>
       <div class="oc-people">${check('players', 'With performers / models', cfg.opt.players)}<span>${cfg.opt.players ? 'Untick for the set-up without people' : 'No performers: seating, stands and big instruments'}</span></div>
       <div class="oc-people">${check('withMics', 'With microphones', cfg.opt.withMics !== false)}<span>${cfg.opt.withMics !== false ? '' : 'No mics or mic stands'}</span></div>
-      <div class="oc-tabs" role="tablist">${[['line', 'Line-up'], ['stage', 'Seating and risers'], ['mics', 'Mics and patching']].map(([k, n]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <div class="oc-tabs" role="tablist">${[['line', 'Line-up'], ['stage', 'Seating and Risers'], ['mics', 'Mics and Patching']].map(([k, n]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
       <div class="oc-body">${tab === 'line' ? lineTab() : tab === 'stage' ? stageTab() : micsTab()}</div>`;
     sketch();
   }
@@ -191,8 +191,8 @@
       cfg.opt.withMics = window.SP.micsPref.get();
     }
     tab = o.tab || 'line';
-    $('ocTitle').textContent = o.editing ? 'Change the ' + (cfg.name || 'orchestra').toLowerCase() : 'Add an orchestra or ensemble';
-    $('ocOk').textContent = o.editing ? 'Rebuild it' : 'Add to stage';
+    $('ocTitle').textContent = o.editing ? 'Change the ' + (cfg.name || 'orchestra').toLowerCase() : 'Add an Orchestra or Ensemble';
+    $('ocOk').textContent = o.editing ? 'Rebuild It' : 'Add to Stage';
     $('dlgOrch').querySelector('[data-oc="risers"]').hidden = !!o.editing;
     draw();
     $('dlgOrch').showModal();

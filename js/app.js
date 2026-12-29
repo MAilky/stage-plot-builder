@@ -1663,7 +1663,7 @@
       if (!cats.includes(PERF_CAT) && perfSearch(q) && !riserMode) html += `<div class="lib-sec">${esc(PERF_CAT)}</div>` + createRow;
     } else {
       const list = all.filter((d) => d.cat === libCat);
-      if (libCat === PERF_CAT) html = list.map(row).join('') + createRow + (orch ? orchRow('symphony', 'Add orchestra or band…', 'Seating, risers and mics in one go') : '');
+      if (libCat === PERF_CAT) html = list.map(row).join('') + createRow + (orch ? orchRow('symphony', 'Add Orchestra or Band…', 'Seating, risers and mics in one go') : '');
       else if (list.some((d) => d.sub)) {
         // grouped drop-down sections, e.g. Guitar / Bass / Keyboard amps
         const sorder = (SP.subOrder && SP.subOrder[libCat]) || [];
@@ -1686,10 +1686,10 @@
     [[5.8, 18], [9.4, 14.1], [14.6, 14.1], [18.2, 18], [1.6, 14.9], [4.6, 10.3], [9.3, 7.7], [14.7, 7.7], [19.4, 10.3], [22.4, 14.9]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6"/>`).join('') +
     '<rect x="9.6" y="19.4" width="4.8" height="3" rx=".7"/></g>';
   const orchRow = (preset, name, hint, tab = '') => `<div class="lib-row lib-create" role="button" tabindex="0" data-orch="${preset}" data-orch-tab="${tab}" title="${hint}"><span class="th"><svg viewBox="0 0 24 24" aria-hidden="true">${ORCH_ICON}</svg></span><span class="tx"><span class="nm">${name}</span><span class="sz">${hint}</span></span></div>`;
-  const orchRows = () => orchRow('symphony', 'Add orchestra…', 'Players, stands, risers and mics') + orchRow('quartet', 'Add quartet or ensemble…', 'String, wind, brass or piano group') + orchRow('concert', 'Add band or choir…', 'Concert, brass and big band, choir');
+  const orchRows = () => orchRow('symphony', 'Add Orchestra…', 'Players, stands, risers and mics') + orchRow('quartet', 'Add Quartet or Ensemble…', 'String, wind, brass or piano group') + orchRow('concert', 'Add Band or Choir…', 'Concert, brass and big band, choir');
   const ORCH_WORDS = 'orchestra orchestral symphony quartet trio quintet ensemble strings chamber choir concert band brass big film pit pops'.split(' ');
   const orchSearch = (q) => q.length >= 3 && q.split(/\s+/).every((w) => ORCH_WORDS.some((x) => x.startsWith(w)));
-  const createRow = `<div class="lib-row lib-create" role="button" tabindex="0" title="Choose sex, hair, clothes, instrument and pose"><span class="th"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="7" r="4"/><path d="M2.5 21c0-4.4 3.4-7.5 7.5-7.5s7.5 3.1 7.5 7.5"/><path d="M19 7v6M16 10h6"/></svg></span><span class="tx"><span class="nm">Create performer…</span><span class="sz">Look, instrument and pose</span></span></div>`;
+  const createRow = `<div class="lib-row lib-create" role="button" tabindex="0" title="Choose sex, hair, clothes, instrument and pose"><span class="th"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="7" r="4"/><path d="M2.5 21c0-4.4 3.4-7.5 7.5-7.5s7.5 3.1 7.5 7.5"/><path d="M19 7v6M16 10h6"/></svg></span><span class="tx"><span class="nm">Create Performer…</span><span class="sz">Look, instrument and pose</span></span></div>`;
   const rackRow = `<div class="lib-row lib-create" role="button" tabindex="0" data-rackb="1" title="Pick outboard, amps, radio and patching, then drag them into order"><span class="th"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="1.5"/><path d="M4 8h16M4 13.5h16M7 5.2h1M10 5.2h1M7 10.7h1M10 10.7h1M14 16h4v3h-4z"/></svg></span><span class="tx"><span class="nm">Rack Builder…</span><span class="sz">Fill a rack and put it in order</span></span></div>`;
   const RACK_CAT = 'Racks & Cases';
   const RACK_WORDS = 'rack racks builder outboard preamp preamps compressor compressors gate gates equaliser equalizer eq reverb effects processor processors amp amps amplifier amplifiers radio receiver receivers iem patch panel drawer power conditioner 500 series neve avalon lake dbx bricasti lexicon eventide manley warm ssl api drawmer behringer d&b l-acoustics shure sennheiser powersoft 1176 1073 160a distressor'.split(' ');
@@ -1773,7 +1773,7 @@
       bar = document.createElement('div');
       bar.id = 'placeBar';
       bar.className = 'place-bar';
-      bar.innerHTML = '<span>Tap the stage to place</span><button type="button" data-place="middle">Put in the middle</button><button type="button" data-place="cancel">Cancel</button>';
+      bar.innerHTML = '<span>Tap the stage to place</span><button type="button" data-place="middle">Put in the Middle</button><button type="button" data-place="cancel">Cancel</button>';
       bar.addEventListener('click', (e) => {
         const b = e.target.closest('[data-place]');
         if (!b) return;
@@ -2004,18 +2004,18 @@
       const someGrouped = items.some((i) => i.group);
       const allL = items.every((i) => i.lock), stuck = allL ? ' disabled' : '';
       return `<h3>${grouped ? 'Group' : 'Selection'}</h3>
-      <div class="btn-row">${grouped ? '<button data-act="ungroup">Ungroup</button>' : '<button data-act="group" class="primary">Group</button>'}${!grouped && someGrouped ? '<button data-act="ungroup">Ungroup all</button>' : ''}</div>
+      <div class="btn-row">${grouped ? '<button data-act="ungroup">Ungroup</button>' : '<button data-act="group" class="primary">Group</button>'}${!grouped && someGrouped ? '<button data-act="ungroup">Ungroup All</button>' : ''}</div>
       <p class="muted" style="font-size:12px;margin:2px 0 0">${grouped ? 'Click any piece to pick up the whole group. Ungroup to edit pieces on their own.' : 'Group these to move and turn them as one piece.'}</p>
       ${orchPanel(items)}
       <h3>Rotate as one</h3>
       ${dialPicker(items[0].rot, allL)}
       <div class="btn-row" style="justify-content:center"><button data-act="rotL"${stuck}>⟲ ${state.settings.rotStep}°</button><button data-act="rot90L"${stuck}>⟲ 90°</button><button data-act="rot180"${stuck}>180°</button><button data-act="rot90R"${stuck}>⟳ 90°</button><button data-act="rotR"${stuck}>⟳ ${state.settings.rotStep}°</button></div>
       <h3>Align and space</h3>
-      <div class="btn-row"><button data-act="alignL"${stuck}>Align left</button><button data-act="alignC"${stuck}>Centre</button><button data-act="alignR"${stuck}>Align right</button></div>
-      <div class="btn-row"><button data-act="alignT"${stuck}>Align top</button><button data-act="alignM"${stuck}>Middle</button><button data-act="alignB"${stuck}>Align bottom</button></div>
-      <div class="btn-row"><button data-act="distH"${stuck}>Space evenly ↔</button><button data-act="distV"${stuck}>Space evenly ↕</button></div>
+      <div class="btn-row"><button data-act="alignL"${stuck}>Align Left</button><button data-act="alignC"${stuck}>Centre</button><button data-act="alignR"${stuck}>Align Right</button></div>
+      <div class="btn-row"><button data-act="alignT"${stuck}>Align Top</button><button data-act="alignM"${stuck}>Middle</button><button data-act="alignB"${stuck}>Align Bottom</button></div>
+      <div class="btn-row"><button data-act="distH"${stuck}>Space Evenly ↔</button><button data-act="distV"${stuck}>Space Evenly ↕</button></div>
       <h3>Arrange</h3>
-      <div class="btn-row"><button data-act="front">To front</button><button data-act="back">To back</button></div>
+      <div class="btn-row"><button data-act="front">To Front</button><button data-act="back">To Back</button></div>
       <div class="btn-row"><button data-act="dup">Duplicate</button><button data-act="lock"${stuck}>${padIcon(true)} Lock</button><button data-act="unlock"${items.some((i) => i.lock) ? '' : ' disabled'}>${padIcon(false)} Unlock</button><button data-act="del" class="danger">Delete</button></div>`;
     }
     const it = items[0];
@@ -2027,11 +2027,11 @@
       <div class="row">${numField('pW', 'Width', it.w, { min: 0.01 })}${numField('pD', 'Depth', it.d, { min: 0.01 })}</div>
       <div class="row">${numField('pH', 'Height', it.h, { min: 0 })}<span></span></div>
       <label class="check"><input type="checkbox" id="pAspect" ${it.aspect ? 'checked' : ''}/> Lock proportions when resizing</label>
-      <div class="btn-row"><button data-act="realsize" title="Back to the library's real-world size">Reset to real size</button></div>`}
+      <div class="btn-row"><button data-act="realsize" title="Back to the library's real-world size">Reset to Real Size</button></div>`}
       <div class="row">${numField('pE', it.autoStack === false ? 'Height off the deck' : 'Extra height', it.elev || 0, { min: 0, off: it.lock })}<span></span></div>
       <label class="check" title="Sits on top of whatever it is placed on: a riser, a table, a case, or a head on its cab"><input type="checkbox" id="pStack" ${it.autoStack !== false ? 'checked' : ''}/> Auto stack (sit on top of what's underneath)</label>`;
     return `
-      ${def.model === 'person' ? '<div class="btn-row"><button data-act="editPerf" class="primary">Edit performer</button></div>' : ''}
+      ${def.model === 'person' ? '<div class="btn-row"><button data-act="editPerf" class="primary">Edit Performer</button></div>' : ''}
       ${orchPanel(items)}
       ${isText ? `<div class="row one"><label class="fld"><span class="lbl">${it.ref === 'area' ? 'Area label' : 'Text'}</span><textarea id="pText" rows="2">${esc(it.o.text || '')}</textarea></label></div>` : ''}
       <div class="row one">${textField('pLabel', 'Label on plot', it.label, def.name)}</div>
@@ -2061,7 +2061,7 @@
       ${paPanel(it, def)}
       ${it.patch ? patchPanel(it) : ''}
       ${fold('itemSize', 'Size and height', sizeBody)}
-      ${nCh ? `<h3>Inputs</h3><p class="muted" style="font-size:12px;margin:0">Adds ${nCh} channel${nCh > 1 ? 's' : ''} (${channelNumbers(it.id)}) to the channel list. <a role="button" tabindex="0" class="linkish" data-act="gotoInputs">Edit channel list</a></p>` : ''}
+      ${nCh ? `<h3>Inputs</h3><p class="muted" style="font-size:12px;margin:0">Adds ${nCh} channel${nCh > 1 ? 's' : ''} (${channelNumbers(it.id)}) to the Channel List. <a role="button" tabindex="0" class="linkish" data-act="gotoInputs">Edit Channel List</a></p>` : ''}
       <h3>Arrange</h3>
       <div class="btn-row"><button data-act="dup">Duplicate</button><button data-act="${it.lock ? 'unlock' : 'lock'}">${padIcon(!!it.lock)} ${it.lock ? 'Unlock' : 'Lock'}</button><button data-act="addinput" data-item="1" title="Add an input for this item">+ Input</button><button data-act="del" class="danger">Delete</button></div>
       <div class="layer-row"><span class="lbl">Layer</span><button data-act="back" title="Send to back ( [ )">⤓</button><button data-act="down" title="Send backward">↓</button><button data-act="up" title="Bring forward">↑</button><button data-act="front" title="Bring to front ( ] )">⤒</button></div>`;
@@ -2073,8 +2073,8 @@
     const o = first && orch && (state.orchestras || {})[first.id];
     if (!o || !items.every((i) => i.orch && i.orch.id === first.id)) return '';
     const sec = items.every((i) => i.orch.sec === first.sec) && SP.orch.SEC[first.sec];
-    return `<h3>${esc(o.name)}</h3><div class="btn-row">${sec ? `<button data-act="orchSec">Select ${esc(sec[0].toLowerCase())}</button>` : ''}<button data-act="orchAll">Select all of it</button></div>
-      <div class="btn-row"><button data-act="orchEdit" class="primary">Change the line-up</button><button data-act="orchDel" class="danger">Remove it all</button></div>`;
+    return `<h3>${esc(o.name)}</h3><div class="btn-row">${sec ? `<button data-act="orchSec">Select ${esc(sec[0].replace(/\b[a-z]/g, (c) => c.toUpperCase()))}</button>` : ''}<button data-act="orchAll">Select All of It</button></div>
+      <div class="btn-row"><button data-act="orchEdit" class="primary">Change the Line-up</button><button data-act="orchDel" class="danger">Remove It All</button></div>`;
   }
 
   // Area look (Mike, 23 Dec): box colour or none, text colour, and a warning pattern
@@ -2156,7 +2156,7 @@
   }
   function kitDialog(it) {
     const d = $('dlgKit');
-    $('kitDlgTitle').textContent = 'Set up the ' + getDef(it.ref).name.toLowerCase();
+    $('kitDlgTitle').textContent = 'Set Up the ' + getDef(it.ref).name.replace(/\b[a-z]/g, (c) => c.toUpperCase());
     $('kitDlgBody').innerHTML = kitSetupForm(kitOpts(it), 'kd');
     // two kick drums have a pedal each, so the double pedal tick goes
     const kicks = $('kdKicks');
@@ -2296,7 +2296,7 @@
     if (!first && !last) return '';
     const type = barrierOpts().type;
     const name = getDef(type).name.replace(/\s*\(.*\)$/, '');
-    return `<h3>Link on</h3><div class="btn-row">${last ? '<button data-act="barrierLinkEnd" class="primary">+ Add barrier</button>' : ''}${first ? '<button data-act="barrierLinkStart">+ Add barrier before</button>' : ''}</div><p class="muted" style="font-size:12px">Adds a ${esc(name)} joined to this end of the run. Pick the type in Stage, Crowd barriers.</p>`;
+    return `<h3>Link on</h3><div class="btn-row">${last ? '<button data-act="barrierLinkEnd" class="primary">+ Add Barrier</button>' : ''}${first ? '<button data-act="barrierLinkStart">+ Add Barrier Before</button>' : ''}</div><p class="muted" style="font-size:12px">Adds a ${esc(name)} joined to this end of the run. Pick the type in Stage, Crowd barriers.</p>`;
   }
   // Follow-edge run: 1 m pieces along the stage's own front edge, joined. Where the front
   // turns, the piece is a Vario with the turn as its bend.
@@ -2395,8 +2395,8 @@
       <div class="row one"><label class="fld"><span class="lbl">Barrier</span><select id="cbType">${opts}</select></label></div>
       <label class="check"><input type="checkbox" id="cbFollow" ${b.follow ? 'checked' : ''}/> Follow the front edge of the stage</label>
       <div class="row one"><label class="fld"><span class="lbl">Distance from front (m)</span><input type="number" id="cbGap" step="0.1" min="0" value="${b.gap}"/></label></div>
-      <div class="btn-row"><button data-act="barrierExtR">+ Past stage right</button><button data-act="barrierExtL">+ Past stage left</button></div>
-      <div class="btn-row"><button data-act="barrierAdd" class="primary">+ Add barrier</button> <button data-act="barrierNew">Start a new run</button></div>
+      <div class="btn-row"><button data-act="barrierExtR">+ Past Stage Right</button><button data-act="barrierExtL">+ Past Stage Left</button></div>
+      <div class="btn-row"><button data-act="barrierAdd" class="primary">+ Add Barrier</button> <button data-act="barrierNew">Start a New Run</button></div>
       <p class="muted" style="font-size:12px">Add barrier links on to the end of the last run. Changing a Vario or corner angle keeps the rest of the run joined.</p>`, false);
   }
 
@@ -2528,7 +2528,7 @@
       <p class="muted" style="font-size:12px;margin:2px 0 8px">${esc((KIT_FINISHES.find((x) => x[0] === f) || [0, 'Custom'])[1])}</p>
       <div class="row one"><label class="fld"><span class="lbl">Kick drum front head</span><select id="pKitHead">${KIT_HEADS.map(([v, n]) => `<option value="${v}"${v === head ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
       ${headControls(o)}
-      <div class="btn-row"><button data-act="kitLogo">${o.logo ? 'Replace drum skin image' : 'Load image for drum skin'}</button>${o.logo ? '<button data-act="kitLogoRemove" class="danger">Remove</button>' : ''}</div>
+      <div class="btn-row"><button data-act="kitLogo">${o.logo ? 'Replace Drum Skin Image' : 'Load Image for Drum skin'}</button>${o.logo ? '<button data-act="kitLogoRemove" class="danger">Remove</button>' : ''}</div>
       <p class="muted" style="font-size:12px;margin:0">The image goes on the kick drum's front head. See it on the drum in the 3D view.</p>`;
   }
   // The kick's front head with its picture: a round preview, and sliders for the
@@ -2541,7 +2541,7 @@
     const slider = (k, label, min, max) => `<label class="kf-row"><span>${label}</span><input type="range" data-kfit="${k}" min="${min}" max="${max}" step="1"/><output></output></label>`;
     return `<img class="kit-head-prev" src="${skin}" alt="The kick drum's front head"/>${src ? `
       <div class="kit-fit">${slider('s', 'Size', 10, 300)}${slider('w', 'Width', 5, 300)}${slider('h', 'Height', 5, 300)}${slider('x', 'Left / right', -75, 75)}${slider('y', 'Up / down', -75, 75)}</div>
-      <div class="btn-row"><button data-act="kitHeadFit" data-v="fit" title="The whole image, clear of the hoop">Fit</button><button data-act="kitHeadFit" data-v="fill" title="Cover the whole head, keeping the image's shape">Fill the head</button><button data-act="kitHeadFit" data-v="stretch" title="Squash or stretch the image to the head exactly">Stretch to fill</button></div>` : ''}`;
+      <div class="btn-row"><button data-act="kitHeadFit" data-v="fit" title="The whole image, clear of the hoop">Fit</button><button data-act="kitHeadFit" data-v="fill" title="Cover the whole head, keeping the image's shape">Fill the Head</button><button data-act="kitHeadFit" data-v="stretch" title="Squash or stretch the image to the head exactly">Stretch to Fill</button></div>` : ''}`;
   }
   // where the picture sits, as fractions of the head's width; x and y from the middle
   function headBox(img, how) {
@@ -2676,7 +2676,7 @@
     const bg = state.bg;
     const locked = allLocked();
     return `
-      <div class="btn-row lock-all"><button data-act="lockAll" aria-pressed="${locked}">${padIcon(locked)} ${locked ? 'Unlock everything' : 'Lock everything'}</button></div>
+      <div class="btn-row lock-all"><button data-act="lockAll" aria-pressed="${locked}">${padIcon(locked)} ${locked ? 'Unlock Everything' : 'Lock Everything'}</button></div>
       <h3>Stage size</h3>
       <div class="row">${numField('sWU', 'Upstage width', SP.stage.dims(st).wUp, { min: 1 })}${numField('sWD', 'Downstage width', SP.stage.dims(st).wDown, { min: 1 })}</div>
       <div class="row">${numField('sD', 'Depth', st.d, { min: 1 })}<span></span></div>
@@ -2708,7 +2708,7 @@
         <div class="row three">${worldNum('w', 'Width', w.w, w.lock)}${worldNum('d', 'Depth', w.d, w.lock)}${worldNum('h', 'Height', w.h, w.lock)}</div>
         <div class="row">${worldNum('lx', 'Edge from stage right', w.x - w.w / 2, w.lock)}${worldNum('fy', 'Front edge from stage front', state.stage.d - w.y - w.d / 2, w.lock)}</div>
       </div>`).join('')}
-      <div class="btn-row"><button data-act="worldAdd" data-kind="monitor">+ Monitor world</button><button data-act="worldAdd" data-kind="lighting">+ Lighting world</button><button data-act="worldAdd" data-kind="wingSR">+ SR wing</button><button data-act="worldAdd" data-kind="wingSL">+ SL wing</button><button data-act="worldAdd" data-kind="backwing">+ Upstage back wing</button><button data-act="worldAdd" data-kind="foh">+ FOH</button></div>`, worlds().length > 0)}
+      <div class="btn-row"><button data-act="worldAdd" data-kind="monitor">+ Monitor World</button><button data-act="worldAdd" data-kind="lighting">+ Lighting World</button><button data-act="worldAdd" data-kind="wingSR">+ SR Wing</button><button data-act="worldAdd" data-kind="wingSL">+ SL Wing</button><button data-act="worldAdd" data-kind="backwing">+ Upstage Back Wing</button><button data-act="worldAdd" data-kind="foh">+ FOH</button></div>`, worlds().length > 0)}
       ${fold('stBand', 'Custom backdrop (fabric, in front of the drape)', `
       <p class="muted" style="font-size:12px;margin-top:0">Your own backdrop picture, hung on fabric in front of the drape. It has a slight fabric wave. Set its size and where it stands.</p>
       ${bandPanel()}`, false)}
@@ -2720,7 +2720,7 @@
       <div class="lock-line"><label class="check"><input type="checkbox" id="setWall" ${setd().wall ? 'checked' : ''}/> Video wall</label>${setd().wall ? lockButton('wallLock', setd().wallLock, 'the video wall') : ''}</div>
       <div class="row">${numField('setWW', 'Wall width', setd().wallW || state.stage.w, { min: 1 })}${numField('setWH', 'Wall height', setd().wallH || 12 * 12, { min: 1 })}</div>
       <div class="row">${numField('setWX', 'Wall centre, from stage right', setd().wallX != null ? setd().wallX : state.stage.w / 2, { min: 0, off: setd().wallLock })}${numField('setWB', 'Wall bottom, above the deck', (setd().wallB != null ? setd().wallB : 24), { min: 0, off: setd().wallLock })}</div>
-      <div class="btn-row"><button data-act="backdropUpload">${setd().backdrop ? 'Replace wall picture' : 'Upload wall picture'}</button>${setd().backdrop ? '<button data-act="backdropRemove" class="danger">Remove picture</button>' : ''}</div>
+      <div class="btn-row"><button data-act="backdropUpload">${setd().backdrop ? 'Replace Wall Picture' : 'Upload Wall Picture'}</button>${setd().backdrop ? '<button data-act="backdropRemove" class="danger">Remove Picture</button>' : ''}</div>
       ${setd().backdrop ? `<img class="logo-prev" src="${setd().backdrop.img}" alt="Video wall picture"/>` : ''}
       <div class="row"><label class="fld"><span class="lbl">Picture fit</span><select id="setFit">${[['fit', 'Fit (whole picture, centred)'], ['fill', 'Fill (crop to cover)'], ['stretch', 'Stretch to the wall'], ['tile', 'Tile']].map(([v, n]) => `<option value="${v}"${setd().fit === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
 `, false)}
@@ -2763,9 +2763,9 @@
         <td class="act"><button data-mv="-1" title="Move up">↑</button><button data-mv="1" title="Move down">↓</button><button data-rm title="Remove">×</button></td></tr>`;
       })
       .join('');
-    return `<div class="h3-row"><h3>Channel List · ${state.channels.length} channel${state.channels.length === 1 ? '' : 's'}</h3>${state.channels.length ? '<button class="clear-all" data-act="clearChans">Clear all</button>' : ''}</div>
+    return `<div class="h3-row"><h3>Channel List · ${state.channels.length} channel${state.channels.length === 1 ? '' : 's'}</h3>${state.channels.length ? '<button class="clear-all" data-act="clearChans">Clear All</button>' : ''}</div>
       ${state.channels.length ? `<table class="list ch-list"><thead><tr><th>#</th><th>Source</th><th>Mic/DI</th><th>Stand</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="empty">Inputs appear here when you add mics, drums, amps, keys or DIs. You can also add them by hand.</p>'}
-      <div class="btn-row"><button data-act="addinput">+ Add input</button><button data-act="sortInputs" title="Order by position on stage, left to right">Order left → right</button><button data-act="chanUpload" title="Text PDF, Excel, CSV or TSV only, no photos or scans. Columns like Ch, Name, Mic, Stand, Box / Sat, Patch and Colour are picked up. Undo puts the old list back.">Upload channel list…</button>${state.channels.length ? '<button data-act="exportList" title="Excel, PDF or CSV">Export channel list…</button>' : ''}</div>`;
+      <div class="btn-row"><button data-act="addinput">+ Add Input</button><button data-act="sortInputs" title="Order by position on stage, left to right">Order Left → Right</button><button data-act="chanUpload" title="Text PDF, Excel, CSV or TSV only, no photos or scans. Columns like Ch, Name, Mic, Stand, Box / Sat, Patch and Colour are picked up. Undo puts the old list back.">Upload Channel List…</button>${state.channels.length ? '<button data-act="exportList" title="Excel, PDF or CSV">Export Channel &amp; Patch List…</button>' : ''}</div>`;
   }
 
   function monitorsPanel() {
@@ -2780,7 +2780,7 @@
       .join('');
     return `<h3>Monitor mixes · ${state.mixes.length}</h3>
       ${state.mixes.length ? `<table class="list"><thead><tr><th>#</th><th>Mix</th><th>Contents</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="empty">Press Add mix to say who it is for, where it goes and which monitor. It lands on the plan, ready to drag. Monitors placed from Equipment add a mix too.</p>'}
-      <div class="btn-row"><button data-act="addmix" class="primary">+ Add mix</button></div>`;
+      <div class="btn-row"><button data-act="addmix" class="primary">+ Add Mix</button></div>`;
   }
   function mixSummary(m, it) {
     const def = getDef(it.ref);
@@ -2795,9 +2795,9 @@
   // the people a venue needs to reach (Mike, 28 Dec): name, email and phone.
   // Each row: role, short name for the Show Pack cover, then the info keys.
   const CREW = [
-    ['Production manager', 'PM', 'pm', 'pmEmail', 'pmPhone'],
-    ['FOH engineer', 'FOH', 'foh', 'fohEmail', 'fohPhone'],
-    ['Monitor engineer', 'Monitors', 'monEng', 'monEmail', 'monPhone'],
+    ['Production Manager', 'PM', 'pm', 'pmEmail', 'pmPhone'],
+    ['FOH Engineer', 'FOH', 'foh', 'fohEmail', 'fohPhone'],
+    ['Monitor Engineer', 'Monitors', 'monEng', 'monEmail', 'monPhone'],
     ['Tech', 'Tech', 'tech', 'techEmail', 'techPhone'],
   ];
   // the ones with something filled in
@@ -2824,7 +2824,7 @@
       <p class="muted" style="font-size:12px;margin:0 0 6px">The venue, soundcheck and crew show on the Show Pack (Export).</p>
       <h3>Logo</h3>
       ${i.logo ? `<img class="logo-prev" src="${i.logo}" alt="Logo"/>` : ''}
-      <div class="btn-row"><button data-act="logoUpload">${i.logo ? 'Replace logo' : 'Upload logo'}</button>${i.logo ? '<button data-act="logoRemove" class="danger">Remove</button>' : ''}</div>`;
+      <div class="btn-row"><button data-act="logoUpload">${i.logo ? 'Replace Logo' : 'Upload Logo'}</button>${i.logo ? '<button data-act="logoRemove" class="danger">Remove</button>' : ''}</div>`;
   }
 
   // ---- Monitors (Mike, 23 Dec) ----------------------------------------------
@@ -3130,13 +3130,13 @@
     const at = r.n === 1 ? `${a.name} line ${a.socket}` : a.name === b.name ? `${a.name} lines ${a.socket}–${b.socket}` : `${a.name}-${a.socket} to ${b.name}-${b.socket}`;
     return `${at} ${r.dir === 'out' ? 'to' : 'from'} ${rackName(r.to.slice(2))}`;
   }
-  // the whole patch of a rack in a sentence or two
+  // the whole patch of a rack in a line
   function rackPatchSays(plan) {
     const inBox = new Map();
     plan.rows.filter((r) => r.at).forEach((r) => inBox.set(r.at.box.name, (inBox.get(r.at.box.name) || 0) + r.n));
-    const say = [...inBox].map(([name, n]) => `${n} line${n === 1 ? '' : 's'} into ${name}.`);
-    plan.links.forEach((l) => say.push(`${l.n} line${l.n === 1 ? '' : 's'} on ${SP.rackPatch.connectors(l.n, plan.cable).text} to ${rackName(l.to)}.`));
-    return say.join(' ') || 'Nothing is patched.';
+    const say = [...inBox].map(([name, n]) => `${n} line${n === 1 ? '' : 's'} on ${name}`);
+    plan.links.forEach((l) => say.push(`${l.n} on ${SP.rackPatch.names(l.n, plan.cable, (plan.start || {})[l.to])} to ${rackName(l.to)}`));
+    return say.join(', ') || 'Nothing patched';
   }
   // the patch as a table, for the rack drawings and the spreadsheet
   function rackPatchList(id) {
@@ -3160,9 +3160,17 @@
   function rackPatchPanel(it) {
     if (!SP.rackPatch.lines(rackEntries(it)).rows.length) return '';
     const plan = it.rackPatch && rackPlan(it);
-    return `<h3>Rack patch</h3>
-      <p class="muted" style="font-size:12px;margin:0 0 6px">${plan ? esc(rackPatchSays(plan)) : 'Not patched yet. Choose where each line goes: into the rack’s own I/O, or out on a multipin to another rack.'}${plan && plan.over.length ? ` <b style="color:var(--danger)">${esc(plan.over.join('. '))}.</b>` : ''}</p>
-      <div class="btn-row"><button data-act="rackPatch"${plan ? '' : ' class="primary"'}>${plan ? 'Edit rack patch…' : 'Rack patch…'}</button></div>`;
+    return `<h3>Rack Patch</h3>
+      ${plan ? `<p class="muted rp-says">${esc(rackPatchSays(plan))}${plan.over.length ? ` <b class="rp-over">${esc(plan.over.join('. '))}.</b>` : ''}</p>` : ''}
+      <div class="btn-row"><button data-act="rackPatch">${plan ? 'Edit Rack Patch…' : 'Rack Patch…'}</button></div>`;
+  }
+  // where a row's lines land, short: "in 1–4", "LK1 1–2"
+  function shortWhere(plan, r) {
+    if (r.at) return `${r.at.side === 'ins' ? 'in' : 'out'} ${span(r.at.from, r.at.to)}`;
+    if (!r.to.startsWith('r:')) return '';
+    const start = plan.start[r.to.slice(2)];
+    const a = SP.rackPatch.lineName(r.from, plan.cable, start), b = SP.rackPatch.lineName(r.from + r.n - 1, plan.cable, start);
+    return a.name === b.name ? `${a.name} ${span(a.socket, b.socket)}` : `${a.name}–${b.name}`;
   }
   function rackPatchDialog(it) {
     if (!it || !it.rack) return;
@@ -3176,44 +3184,51 @@
     d.classList.add('dlg-patch');
     d.addEventListener('close', () => d.classList.remove('dlg-patch'), { once: true });
     const opt = (v, name, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(name)}</option>`;
+    let ownOpen = null;
     const draw = () => {
       const plan = rackPlan(it, p);
-      const short = p.cable === 'ww' ? 'Whirlwind' : 'LK';
-      const row = (r) => {
+      const tag = p.cable === 'ww' ? 'Whirlwind' : 'LK';
+      // one line for each unit and direction: how many, where to, which sockets
+      const row = (r, first, what) => {
         const own = !!r.box;
-        const word = r.dir === 'out' ? 'to' : 'from';
-        const none = own ? 'Not on multipin' : r.type === 'rx' ? 'Channel list (stage boxes)' : r.preamp && r.dir === 'in' ? 'Mics by XLR' : 'Not patched';
+        const none = own ? 'Not on multipin' : r.type === 'rx' ? 'Stage boxes' : r.preamp && r.dir === 'in' ? 'Mics' : 'Not patched';
         const choices = [opt('', none, r.to)]
-          .concat(own ? [] : plan.io.filter((b) => (r.dir === 'out' ? b.ins : b.outs)).map((b) => opt('io:' + b.key, `${b.name} in this rack`, r.to)))
-          .concat(dests.map((x) => opt('r:' + x.id, `${short} ${word} ${x.name}`, r.to)));
-        const mine = own && plan.io.find((b) => b.key === r.box);
-        const what = mine ? `${mine.name}: its ${r.dir === 'in' ? 'inputs' : 'outputs'}` : r.name;
-        return `<div class="rp-row"><span class="rp-name">${esc(what)}</span>
-          <label class="rp-n" title="How many lines"><input type="number" min="0" max="${r.max}" value="${p.rows[r.key].n == null ? r.max : p.rows[r.key].n}" data-rpn="${esc(r.key)}" aria-label="Lines"/><span>of ${r.max}</span></label>
-          <select data-rpto="${esc(r.key)}" aria-label="${r.dir === 'out' ? 'Goes to' : 'Comes from'}">${choices.join('')}</select>
-          <span class="rp-at muted">${esc(rowWhere(plan, r))}</span></div>`;
+          .concat(own ? [] : plan.io.filter((b) => (r.dir === 'out' ? b.ins : b.outs)).map((b) => opt('io:' + b.key, b.name, r.to)))
+          .concat(dests.map((x) => opt('r:' + x.id, `${tag} ${r.dir === 'out' ? 'to' : 'from'} ${x.name}`, r.to)));
+        const n = p.rows[r.key].n == null ? r.max : p.rows[r.key].n;
+        return `<div class="rp-row${first ? ' first' : ''}"><span class="rp-name" title="${esc(what)}">${first ? esc(what) : ''}</span>
+          <label class="rp-n" title="How many of ${r.max}"><input type="number" inputmode="numeric" min="0" max="${r.max}" value="${n}" data-rpn="${esc(r.key)}" aria-label="${esc(what)}: lines ${r.dir}, of ${r.max}"/>${r.dir}</label>
+          <select data-rpto="${esc(r.key)}" aria-label="${esc(what)}: ${r.dir === 'out' ? 'goes to' : 'comes from'}">${choices.join('')}</select>
+          <span class="rp-at muted">${esc(shortWhere(plan, r))}</span></div>`;
       };
-      const part = (title, list) => (list.length ? `<h3 class="rp-head">${title}</h3>${list.map(row).join('')}` : '');
-      $('buildBody').innerHTML = `<div class="row"><label class="fld"><span class="lbl">Multipin cable</span><select data-rpcable>${opt('lk', 'LK, 12 way', p.cable)}${opt('ww', 'Whirlwind MASS (American)', p.cable)}</select></label>
-          <div class="fld rp-auto"><span class="lbl">&nbsp;</span><button type="button" data-rpauto title="Into the rack’s own I/O while there is room, else out on multipin">Patch it for me</button></div></div>
-        ${part('Lines out of the units', plan.rows.filter((r) => !r.box && r.dir === 'out'))}
-        ${part('Lines into the units', plan.rows.filter((r) => !r.box && r.dir === 'in'))}
-        ${part('The rack’s own sockets', plan.rows.filter((r) => r.box))}
-        <p class="rk-sum${plan.over.length ? ' bad' : ''}">${esc(rackPatchSays(plan))}${plan.over.length ? ` ${esc(plan.over.join('. '))}.` : ''}</p>`;
+      // the units in rack order, each one's lines together
+      const list = (rows, name) => rows.map((r, i) => row(r, !i || rows[i - 1].unit !== r.unit, name(r))).join('');
+      const units = list(plan.rows.filter((r) => !r.box), (r) => r.name.replace(/\s*\([^)]*\)/, ''));
+      const sockets = plan.rows.filter((r) => r.box);
+      if (ownOpen === null) ownOpen = sockets.some((r) => r.to);
+      const own = sockets.length ? `<details class="rp-own"${ownOpen ? ' open' : ''}><summary>Rack I/O on multipin</summary>${list(sockets, (r) => (plan.io.find((b) => b.key === r.box) || r).name)}</details>` : '';
+      $('buildBody').innerHTML = `<div class="rp-top"><span class="lbl">Multipin</span>
+          <div class="rkb-views" role="group" aria-label="Multipin cable">${[['lk', 'LK'], ['ww', 'Whirlwind']].map(([v, t]) => `<button type="button" data-rpcable="${v}" class="${p.cable === v ? 'on' : ''}" aria-pressed="${p.cable === v}">${t}</button>`).join('')}</div>
+          <button type="button" data-rpauto title="Into the rack’s own I/O while there is room, else out on a multipin">Auto Patch</button></div>
+        <div class="rp-rows">${units}${own}</div>
+        <p class="rk-sum${plan.over.length ? ' bad' : ''}">${esc(rackPatchSays(plan))}${plan.over.length ? `. ${esc(plan.over.join('. '))}.` : ''}</p>`;
+      const det = $('buildBody').querySelector('.rp-own');
+      if (det) det.addEventListener('toggle', () => (ownOpen = det.open));
     };
-    $('buildTitle').textContent = `Rack patch: ${it.label}`;
-    $('buildIntro').textContent = 'A line stays in the rack, into its own I/O, or goes out on a multipin to another rack.';
+    $('buildTitle').textContent = `Rack Patch: ${it.label}`;
+    $('buildIntro').textContent = '';
     $('buildBody').onchange = (e) => {
       const t = e.target;
-      if (t.dataset.rpcable !== undefined) p.cable = t.value;
-      else if (t.dataset.rpto) p.rows[t.dataset.rpto].to = t.value;
+      if (t.dataset.rpto) p.rows[t.dataset.rpto].to = t.value;
       else if (t.dataset.rpn) p.rows[t.dataset.rpn].n = Math.max(0, Math.round(+t.value) || 0);
       else return;
       draw();
     };
     $('buildBody').onclick = (e) => {
-      if (!e.target.closest('[data-rpauto]')) return;
-      Object.entries(start).forEach(([k, v]) => (p.rows[k] = { ...v }));
+      const b = e.target.closest('[data-rpauto], [data-rpcable]');
+      if (!b) return;
+      if (b.dataset.rpcable) p.cable = b.dataset.rpcable;
+      else Object.entries(start).forEach(([k, v]) => (p.rows[k] = { ...v }));
       draw();
     };
     $('buildOk').onclick = () => {
@@ -3253,7 +3268,7 @@
       state.channels = state.channels.filter((c) => !gone.has(c));
     }
     if (want || had) it.rx = want;
-    if (want > had) toast(`${want - had} radio channel${want - had === 1 ? '' : 's'} added to the channel list`);
+    if (want > had) toast(`${want - had} radio channel${want - had === 1 ? '' : 's'} added to the Channel List`);
   }
   const mwBounds = () => { const mw = monWorld(); return { x1: mw.x - mw.w / 2, y1: mw.y - mw.d / 2, x2: mw.x + mw.w / 2, y2: mw.y + mw.d / 2 }; };
   // Put a piece in monitor world, making monitor world first if there isn't one.
@@ -3353,7 +3368,7 @@
   function paPanel(it, def) {
     const mo = { ...((def && def.mo) || {}), ...(it.mo || {}) };
     if (!(mo.flown && mo.box)) return '';
-    return `<h3>PA array</h3><p class="muted" style="font-size:12px;margin:0 0 6px">${esc(PA_BOXES.find(([k]) => k === mo.box)?.[1] || mo.box)} · ${mo.n || '?'} boxes</p><div class="btn-row"><button data-act="paMirror" title="Adds a second stack on the other side of the centre line, at the same distance">Mirror to other side</button></div>`;
+    return `<h3>PA array</h3><p class="muted" style="font-size:12px;margin:0 0 6px">${esc(PA_BOXES.find(([k]) => k === mo.box)?.[1] || mo.box)} · ${mo.n || '?'} boxes</p><div class="btn-row"><button data-act="paMirror" title="Adds a second stack on the other side of the centre line, at the same distance">Mirror to Other Side</button></div>`;
   }
 
   // The rack pop-up. it = the rack being edited, or null for a new one.
@@ -3380,10 +3395,10 @@
           <table class="list rk-gear"><thead><tr><th>Equipment</th><th>How many</th><th></th></tr></thead><tbody>
           ${r.gear.map(([id, q], i) => `<tr><td><select data-gi="${i}">${gearOpts(id)}</select></td><td><input type="number" min="1" max="24" data-gq="${i}" value="${q}"/></td><td><button class="icon-btn" data-gdel="${i}" title="Remove">×</button></td></tr>`).join('')}
           </tbody></table>
-          <div class="btn-row"><button data-gadd="1">+ Add equipment</button></div>${used}`;
+          <div class="btn-row"><button data-gadd="1">+ Add Equipment</button></div>${used}`;
       }
     };
-    $('buildTitle').textContent = (it ? 'Edit the ' : 'Add an ') + { iem: 'IEM rack', rf: 'RF rack', amp: 'amp rack' }[r.type];
+    $('buildTitle').textContent = (it ? 'Edit the ' : 'Add an ') + { iem: 'IEM Rack', rf: 'RF Rack', amp: 'Amp Rack' }[r.type];
     $('buildIntro').textContent = r.type === 'amp' ? 'Pick the amps and the case. The rack goes in monitor world.' : 'Pick the case, then add the equipment that goes in it. Half-rack units sit two to a shelf. The rack goes in monitor world.';
     $('buildBody').onchange = (e) => {
       const t = e.target;
@@ -3444,7 +3459,7 @@
     }));
     return `<h3>${esc(r.name || 'Rack')}</h3>
       <p class="muted" style="font-size:12px;margin:0 0 6px">${b.cap}U ${b.bays === 2 ? 'double wide' : b.mo.sleeve ? 'sleeve' : 'case'}, ${b.total}U used.<br/>${[...count].map(([n, q]) => `${q > 1 ? q + ' × ' : ''}${esc(n)}`).join('<br/>') || 'Empty.'}</p>
-      <div class="btn-row"><button data-act="rackEdit" class="primary">Edit rack…</button></div>`;
+      <div class="btn-row"><button data-act="rackEdit" class="primary">Edit Rack…</button></div>`;
   }
   function rackPanel(it) {
     const r = it.rack;
@@ -3453,7 +3468,7 @@
     const lines = r.type === 'amp' ? [`${r.amps} × ${(AMP_MODELS.find((a) => a[0] === r.model) || AMP_MODELS[0])[1]}`, r.power ? 'Power distro' : ''] : r.gear.map(([id, q]) => `${q} × ${(gearById(id) || [, , id])[2]}`);
     return `<h3>${rackTitle(r)}</h3>
       <p class="muted" style="font-size:12px;margin:0 0 6px">${b.cap}U ${b.bays === 2 ? 'double wide' : b.cap <= 6 ? 'sleeve' : 'case'}, ${b.total}U used${b.over ? ' <b style="color:var(--danger)">(too full)</b>' : ''}.<br/>${lines.filter(Boolean).map(esc).join('<br/>')}</p>
-      <div class="btn-row"><button data-act="rackEdit" class="primary">Edit rack…</button></div>`;
+      <div class="btn-row"><button data-act="rackEdit" class="primary">Edit Rack…</button></div>`;
   }
 
   // Patch bay (Mike, 23 Dec): a 12U XLR split rack on the plot. Every stage box
@@ -3584,7 +3599,7 @@
         ${p.split > 1 ? `<div class="row one"><label class="fld"><span class="lbl">Split type</span><select data-pk="kind">${opt(SPLIT_KINDS, p.kind)}</select></label></div>${goesTo(p.split)}` : ''}
         <p class="rk-sum">${b.cap}U split rack: ${Math.ceil(p.ways / 16)}U of XLR inputs${p.split > 1 ? ` and a multipin panel for each of the ${p.split} outputs` : ' and a multipin out'}.</p>`;
     };
-    $('buildTitle').textContent = it ? 'Edit the patch bay' : 'Add a patch bay';
+    $('buildTitle').textContent = it ? 'Edit the Patch Bay' : 'Add a Patch Bay';
     $('buildIntro').textContent = 'Every stage box runs to it. Use one of your racks, or add a 12U split rack and drag it where it sits.';
     $('buildBody').onchange = (e) => {
       const t = e.target;
@@ -3630,7 +3645,7 @@
     const goes = p.split > 1 ? `<br/>${p.to.slice(0, p.split).map((t, k) => `${'ABCD'[k]}: ${esc(t)}`).join(' · ')}` : '';
     return `<h3>Patch bay</h3>
       <p class="muted" style="font-size:12px;margin:0 0 6px">${what}.${goes}<br/>Every stage box runs ${it.rack ? 'into that side' : 'into its front'}.</p>
-      <div class="btn-row"><button data-act="patchEdit"${it.rack ? '' : ' class="primary"'}>Edit patch bay…</button>${it.rack ? '<button data-act="patchDel">Remove as patch bay</button>' : ''}</div>`;
+      <div class="btn-row"><button data-act="patchEdit"${it.rack ? '' : ' class="primary"'}>Edit Patch Bay…</button>${it.rack ? '<button data-act="patchDel">Remove as Patch Bay</button>' : ''}</div>`;
   }
 
   // Monitor desk pop-up: which desk and what it sits on. It goes in the middle
@@ -3646,7 +3661,7 @@
   function deskDialog() {
     const d = $('dlgBuild');
     const desks = SP.library.filter((x) => x.cat === 'Mixing Desks' && !x.rackPreset).sort((a, b) => (a.id === 'mon-desk' ? -1 : b.id === 'mon-desk' ? 1 : 0));
-    $('buildTitle').textContent = 'Add the monitor desk';
+    $('buildTitle').textContent = 'Add the Monitor Desk';
     $('buildIntro').textContent = 'Pick the desk and what it sits on. It goes in the middle of monitor world, facing the stage.';
     $('buildBody').innerHTML = `<div class="row one"><label class="fld"><span class="lbl">Desk</span><select id="mdDesk">${deskOptions(desks)}</select></label></div>
       <div class="rk-mounts">${MON_DESK_MOUNTS.map(([v, n], i) => `<label class="check"><input type="radio" name="mdMount" value="${v}" ${i === 0 ? 'checked' : ''}/> ${n}</label>`).join('')}</div>`;
@@ -3678,10 +3693,10 @@
     const desks = state.items.filter((i) => getDef(i.ref).cat === 'Mixing Desks' && mw && inWorld(i, mw));
     const cnt = (n) => (n ? ' · ' + n : '');
     return `
-      ${fold('mIem', 'IEM racks' + cnt(racks('iem').length), `${list('iem')}<div class="btn-row"><button data-act="rackAdd" data-type="iem">+ Add IEM rack</button></div>`)}
-      ${fold('mRf', 'RF racks' + cnt(racks('rf').length), `${list('rf')}<div class="btn-row"><button data-act="rackAdd" data-type="rf">+ Add RF rack</button></div>`)}
-      ${fold('mAmp', 'Amp racks' + cnt(racks('amp').length), `${list('amp')}<div class="btn-row"><button data-act="rackAdd" data-type="amp">+ Add amp rack</button></div>`)}
-      ${fold('mDesk', 'Monitor desk' + cnt(desks.length), `${desks.length ? `<table class="list"><tbody>${desks.map((i) => `<tr><td><span class="src" data-pick="${i.id}">${esc(i.label || getDef(i.ref).name)}</span></td></tr>`).join('')}</tbody></table>` : ''}<div class="btn-row"><button data-act="monDeskAdd">+ Add monitor desk</button></div>`)}`;
+      ${fold('mIem', 'IEM racks' + cnt(racks('iem').length), `${list('iem')}<div class="btn-row"><button data-act="rackAdd" data-type="iem">+ Add IEM Rack</button></div>`)}
+      ${fold('mRf', 'RF racks' + cnt(racks('rf').length), `${list('rf')}<div class="btn-row"><button data-act="rackAdd" data-type="rf">+ Add RF Rack</button></div>`)}
+      ${fold('mAmp', 'Amp racks' + cnt(racks('amp').length), `${list('amp')}<div class="btn-row"><button data-act="rackAdd" data-type="amp">+ Add Amp Rack</button></div>`)}
+      ${fold('mDesk', 'Monitor desk' + cnt(desks.length), `${desks.length ? `<table class="list"><tbody>${desks.map((i) => `<tr><td><span class="src" data-pick="${i.id}">${esc(i.label || getDef(i.ref).name)}</span></td></tr>`).join('')}</tbody></table>` : ''}<div class="btn-row"><button data-act="monDeskAdd">+ Add Monitor Desk</button></div>`)}`;
   }
 
   // Panel events
@@ -4107,7 +4122,7 @@
       case 'sbSpread': spreadBoxes(); break;
       case 'clearChans': {
         const n = state.channels.length;
-        areYouSure(`This deletes all ${n} channel${n === 1 ? '' : 's'} from the channel list. The equipment on the stage stays. Undo brings them back.`, () => { state.channels = []; commit(); });
+        areYouSure(`This deletes all ${n} channel${n === 1 ? '' : 's'} from the Channel List. The equipment on the stage stays. Undo brings them back.`, () => { state.channels = []; commit(); });
         return;
       }
       case 'clearBoxes': {
@@ -4215,8 +4230,8 @@
   // Custom backdrop (band) controls: upload, then size and position.
   function bandPanel() {
     const b = state.set && state.set.band;
-    if (!b || !b.img) return '<div class="btn-row"><button data-act="bandUpload">Upload backdrop picture</button></div>';
-    return `<div class="btn-row"><button data-act="bandUpload">Replace backdrop picture</button><button data-act="bandRemove" class="danger">Remove backdrop</button>${lockButton('bandLock', b.lock, 'the backdrop')}</div>
+    if (!b || !b.img) return '<div class="btn-row"><button data-act="bandUpload">Upload Backdrop Picture</button></div>';
+    return `<div class="btn-row"><button data-act="bandUpload">Replace Backdrop Picture</button><button data-act="bandRemove" class="danger">Remove Backdrop</button>${lockButton('bandLock', b.lock, 'the backdrop')}</div>
       <img class="logo-prev" src="${b.img}" alt="Custom backdrop picture"/>
       <div class="row">${numField('setBW', 'Width', b.w || state.stage.w, { min: 1 })}${numField('setBH', 'Height', b.h || 96, { min: 1 })}</div>
       <div class="row">${numField('setBX', 'Centre, from stage right', b.x != null ? b.x : state.stage.w / 2, { min: 0, off: b.lock })}${numField('setBB', 'Bottom, above the deck', b.b || 0, { min: 0, off: b.lock })}</div>
@@ -5111,8 +5126,8 @@
     };
     inputs.forEach((r) => add('Mic / line (XLR)', r.cable));
     sends.forEach((r) => add('Monitor send', r.cable));
-    looms.filter((r) => r.on).forEach((r) => add(e.multi === 'ww' ? 'Stage box link (Whirlwind multi)' : 'Stage box link (multi)', r.cable));
-    rackLinks.forEach((r) => add(`${r.conns.short} multipin, rack to rack`, r.cable && { size: r.cable.size, n: r.cable.n * r.conns.count }));
+    looms.filter((r) => r.on).forEach((r) => add(e.multi === 'ww' ? 'Stage box link (Whirlwind multipin)' : 'Stage box link (LK multipin)', r.cable));
+    rackLinks.forEach((r) => add(`Rack link (${r.conns.short} multipin)`, r.cable && { size: r.cable.size, n: r.cable.n * r.conns.count }));
     hand.forEach((h) => add('Mic / line (XLR)', h.cable && { size: h.cable.size, n: h.cable.n * h.count }));
     return { mw, mwA, pb, dest, main, boxes, inputs, looms, sends, hand, rackLinks, pull };
   }
@@ -5411,13 +5426,13 @@
     let html = '';
     if (laying) {
       html = !laying.a ? '<span>Tap where the XLR starts</span><button type="button" data-run="cancel">Cancel</button>'
-        : `<span>Tap to add turns, then tap where it ends</span>${laying.via.length ? '<button type="button" data-run="back">Undo turn</button><button type="button" data-run="finish">Finish here</button>' : ''}<button type="button" data-run="cancel">Cancel</button>`;
+        : `<span>Tap to add turns, then tap where it ends</span>${laying.via.length ? '<button type="button" data-run="back">Undo Turn</button><button type="button" data-run="finish">Finish Here</button>' : ''}<button type="button" data-run="cancel">Cancel</button>`;
     } else if (selRun) {
       const run = drawnRuns.find((r) => r.key === selRun.key);
       const hand = run && handId(run.key);
       if (run && (hand || tab === 'engineer')) {
         const len = run.len != null ? run.len : null;
-        html = `<span>${run.key.startsWith('box:') ? 'Box link' : 'XLR'}${len != null ? ' · ' + inUnits('engineer', () => fmtLen(len)) : ''} · drag to steer it</span><button type="button" data-run="straight">${hand ? 'Straighten' : 'Auto route'}</button>${hand ? '<button type="button" data-run="delete">Delete</button>' : ''}<button type="button" data-run="done">Done</button>`;
+        html = `<span>${run.key.startsWith('box:') ? 'Stage box link' : 'XLR'}${len != null ? ' · ' + inUnits('engineer', () => fmtLen(len)) : ''} · drag to steer it</span><button type="button" data-run="straight">${hand ? 'Straighten' : 'Auto route'}</button>${hand ? '<button type="button" data-run="delete">Delete</button>' : ''}<button type="button" data-run="done">Done</button>`;
       }
     }
     if (!bar) {
@@ -5471,13 +5486,13 @@
   function patchList(p) {
     const paint = (b) => (b && b.colour ? ` style="background:${esc(b.colour)};color:${inkOn(b.colour)}"` : '');
     const rows = p.inputs.map((r) => {
-      const box = r.rp ? `<a role="button" tabindex="0" class="linkish" data-act="rackPatch" data-id="${esc(r.src.id)}" title="${esc(r.rp.note)}">Rack patch</a>` : r.hand ? `<i>by hand</i>` : `<select data-chbox="1" aria-label="Box for channel ${r.ch}"${paint(r.box)}>${boxOptions(p, r)}</select>`;
+      const box = r.rp ? `<a role="button" tabindex="0" class="linkish" data-act="rackPatch" data-id="${esc(r.src.id)}" title="${esc(r.rp.note)}">Rack Patch</a>` : r.hand ? `<i>XLR run</i>` : `<select data-chbox="1" aria-label="Box for channel ${r.ch}"${paint(r.box)}>${boxOptions(p, r)}</select>`;
       const cable = r.hand ? r.hand.cable : r.cable;
       return `<tr data-chb="${r.c.id}"><td class="num">${r.ch}</td><td class="pt-src"${r.off ? ' title="Not on the plot, so no cable length"' : ''}>${esc(r.name)}</td><td>${box}</td><td class="pt-patch"${paint(r.box)}>${esc(socketLabel(r)) || '<span class="muted">–</span>'}</td><td class="pt-len">${cable ? `<b>${cable.label}</b>` : '<span class="muted">–</span>'}</td></tr>`;
     }).join('');
-    const get = state.channels.length ? '<div class="btn-row"><button data-act="exportList" title="Excel, PDF or CSV">Export patch list…</button></div>' : '';
+    const get = state.channels.length ? '<div class="btn-row"><button data-act="exportList" title="Excel, PDF or CSV">Export Channel &amp; Patch List…</button></div>' : '';
     return `<div class="h3-row"><h3>Patch list · ${p.inputs.length}</h3></div>
-      ${p.inputs.length ? `${get}<table class="list pt-table"><thead><tr><th>Ch</th><th>Source</th><th>Box</th><th>Patch</th><th>Cable</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="empty">Channels show here once there are inputs on the channel list.</p>'}`;
+      ${p.inputs.length ? `${get}<table class="list pt-table"><thead><tr><th>Ch</th><th>Source</th><th>Box</th><th>Patch</th><th>Cable</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="empty">Channels show here once there are inputs on the Channel List.</p>'}`;
   }
 
   function engineerPanel(part = 'io') {
@@ -5501,27 +5516,27 @@
     const pbSplit = !pi ? '' : pi.patch.split > 1 ? ', split to ' + pi.patch.to.slice(0, pi.patch.split).map(esc).join(', ') : pi.rack ? '' : ', no split';
     const rackSel = patchRacks().length ? `<div class="row one"><label class="fld"><span class="lbl">Existing racks</span><select id="ePatchRack">${rackChoices(pi && pi.rack ? pi.id : '', 'Choose a rack…')}</select></label></div>` : '';
     const patchSec = `<div class="h3-row"><h3>Patch bay</h3></div>${pi ? `<p style="margin:0 0 6px"><b>${esc(pi.label)}</b><br/><span class="muted" style="font-size:12px">${pbSay}${pbSplit}. Click it on the plot to move, rotate or change it.</span></p>
-      ${rackSel}<div class="btn-row"><button data-act="patchEdit">Edit patch bay…</button><button data-act="patchDel">Remove</button></div>` : `<p class="muted" style="font-size:12px;margin:0 0 6px">Every stage box runs to it: a split rack, or one of your own racks.${p.mw ? ' Until you add one, boxes run to monitor world.' : ''}</p>${rackSel}<div class="btn-row"><button data-act="patchAdd" class="primary">+ Add patch bay</button></div>`}`;
+      ${rackSel}<div class="btn-row"><button data-act="patchEdit">Edit Patch Bay…</button><button data-act="patchDel">Remove</button></div>` : `<p class="muted" style="font-size:12px;margin:0 0 6px">Every stage box runs to it: a split rack, or one of your own racks.${p.mw ? ' Until you add one, boxes run to monitor world.' : ''}</p>${rackSel}<div class="btn-row"><button data-act="patchAdd" class="primary">+ Add Patch Bay</button></div>`}`;
     const mwShort = '';
     if (part === 'monitors') return `
       ${fold('mWorld', 'Monitor world', p.mwA ? `<p style="margin:0 0 6px"><b>${esc(p.mwA.label)}</b> · ${fmtLen(p.mwA.w)} wide × ${fmtLen(p.mwA.d)} deep · ${p.mwA.h ? fmtLen(p.mwA.h) + ' high' : 'floor level'}</p>
-      <div class="btn-row"><button data-act="engPlace"${p.mwA.lock ? ' disabled' : ''}>Click on the plot to move it</button><button data-act="gotoStage">Size and height…</button>${lockButton('worldLock', p.mwA.lock, 'monitor world', p.mwA.id)}</div>` : `<p class="empty">No monitor world yet. It goes downstage left, against the stage, 8 ft wide and 12 ft deep.</p><div class="btn-row"><button data-act="worldAdd" data-kind="monitor" class="primary">+ Add monitor world</button></div>`)}
+      <div class="btn-row"><button data-act="engPlace"${p.mwA.lock ? ' disabled' : ''}>Click on the plot to move it</button><button data-act="gotoStage">Size and Height…</button>${lockButton('worldLock', p.mwA.lock, 'monitor world', p.mwA.id)}</div>` : `<p class="empty">No monitor world yet. It goes downstage left, against the stage, 8 ft wide and 12 ft deep.</p><div class="btn-row"><button data-act="worldAdd" data-kind="monitor" class="primary">+ Add Monitor World</button></div>`)}
       ${monGearPanel()}
       ${fold('mSends', 'Monitor sends · ' + p.sends.length, p.sends.length ? `<table class="list"><thead><tr><th>Mix</th><th>To</th><th>Run</th><th>Cable</th></tr></thead><tbody>${sendRows}</tbody></table>` : `<p class="empty">${p.mw ? 'Wedges and fills with a mix show here.' : 'Add monitor world to work out the sends.'}</p>`)}
 `;
     return `${intro}${patchSec}
-      <div class="h3-row"><h3>Stage boxes · ${p.boxes.length}</h3>${p.boxes.length ? '<button class="clear-all" data-act="clearBoxes">Clear all</button>' : ''}</div>
-      ${p.boxes.length ? `<table class="list sb-table"><thead><tr><th>Colour</th><th>Box</th><th>Inputs</th><th>Used</th><th>Connect to ${p.pb ? 'patch bay' : 'mon world'}</th><th></th></tr></thead><tbody>${boxRows}</tbody></table>` : '<p class="empty">No stage boxes yet, so nothing is cabled.</p>'}
-      <div class="btn-row"><button data-act="sbAdd" class="primary">+ Add stage box</button><button data-act="xlrStart" title="Lay an XLR from one point to another, turning where you tap">Run an XLR</button></div>
+      <div class="h3-row"><h3>Stage boxes · ${p.boxes.length}</h3>${p.boxes.length ? '<button class="clear-all" data-act="clearBoxes">Clear All</button>' : ''}</div>
+      ${p.boxes.length ? `<table class="list sb-table"><thead><tr><th>Colour</th><th>Box</th><th>Inputs</th><th>Used</th><th title="Stage box link to the ${p.pb ? 'patch bay' : 'monitor world'}">Link</th><th></th></tr></thead><tbody>${boxRows}</tbody></table>` : '<p class="empty">No stage boxes yet, so nothing is cabled.</p>'}
+      <div class="btn-row"><button data-act="sbAdd" class="primary">+ Add Stage Box</button><button data-act="xlrStart" title="Lay an XLR from one point to another, turning where you tap">Run an XLR</button></div>
       ${patchList(p)}
-      ${p.rackLinks.length ? fold('ioRackLinks', 'Rack to rack multipins · ' + p.rackLinks.length, `<table class="list"><tbody>${p.rackLinks.map((r) => `<tr><td><button class="link-btn" data-act="rackPatch" data-id="${r.from.id}" title="Edit the rack patch">${esc(r.from.label)} → ${esc(r.to.label)}</button></td><td>${esc(r.names)}: ${r.lines} line${r.lines === 1 ? '' : 's'}, ${esc(r.conns.text)}</td><td>${cab(r.cable)}</td></tr>`).join('')}</tbody></table>`, true) : ''}
+      ${p.rackLinks.length ? fold('ioRackLinks', 'Rack Links · ' + p.rackLinks.length, `<table class="list"><tbody>${p.rackLinks.map((r) => `<tr><td><button class="link-btn" data-act="rackPatch" data-id="${r.from.id}" title="Edit the Rack Patch">${esc(r.from.label)} → ${esc(r.to.label)}</button></td><td>${esc(r.names)}: ${r.lines} line${r.lines === 1 ? '' : 's'}, ${esc(r.conns.text)}</td><td>${cab(r.cable)}</td></tr>`).join('')}</tbody></table>`, true) : ''}
       ${p.hand.length ? fold('ioHand', 'XLRs you’ve run · ' + p.hand.length, `<table class="list"><tbody>${handRows}</tbody></table>`, true) : ''}
-      ${p.looms.length && p.dest ? `<p class="muted" style="font-size:12px;margin:4px 0 0">Box links in all: ${loomTotal} ${unit}.</p>` : ''}
+      ${p.looms.length && p.dest ? `<p class="muted" style="font-size:12px;margin:4px 0 0">Stage box links: ${loomTotal} ${unit} in all.</p>` : ''}
       ${fold('ioPatch', 'Cable runs', `      <p class="muted" style="font-size:12px;margin:6px 0 0">Drag any cable on the plot to send it a different way. Tap one to see its dots, and double-tap a dot to take that turn out.</p>
-      <div class="btn-row"><button data-act="routesReset">Reset the automatic runs</button></div>`)}
-      ${fold('ioPull', 'Pull list' + (pull ? ` · ${total} ${unit}` : ''), `${pull ? `<table class="list"><tbody>${pull}</tbody></table><p class="muted" style="font-size:12px">Signal cable: ${total} ${unit} in all.</p>` : '<p class="empty">Nothing to pull yet.</p>'}
-      <div class="btn-row"><button data-act="engCsv">Download cable list (CSV)</button></div>`, true)}
-      <details class="eng-settings"><summary>Run settings</summary>
+      <div class="btn-row"><button data-act="routesReset">Reset the Automatic Runs</button></div>`)}
+      ${fold('ioPull', 'Pull list' + (pull ? ` · ${total} ${unit}` : ''), `${pull ? `<table class="list"><tbody>${pull}</tbody></table><p class="muted" style="font-size:12px">XLR in all: ${total} ${unit}, not counting multipins.</p>` : '<p class="empty">Nothing to pull yet.</p>'}
+      <div class="btn-row"><button data-act="engCsv">Download Cable List (CSV)</button></div>`, true)}
+      <details class="eng-settings"><summary>Run Settings</summary>
         <div class="row one"><label class="fld"><span class="lbl">Long runs go</span><select id="eRoute"><option value="edge"${e.route === 'edge' ? ' selected' : ''}>To the upstage or downstage edge, along, back in</option><option value="direct"${e.route === 'direct' ? ' selected' : ''}>Straight across, then up or down</option></select></label></div>
         <div class="row one"><label class="fld"><span class="lbl">Multipin cable</span><select id="eMulti"><option value="lk"${e.multi === 'ww' ? '' : ' selected'}>LK</option><option value="ww"${e.multi === 'ww' ? ' selected' : ''}>Whirlwind MASS (American)</option></select></label></div>
         <div class="row"><label class="fld"><span class="lbl">Spare on every run</span><select id="eSpare">${[0, 5, 10, 15, 20, 25].map((v) => `<option value="${v}"${e.spare === v ? ' selected' : ''}>${v}%</option>`).join('')}</select></label>${numField('eEnds', 'Tails (both ends)', e.ends, { min: 0 })}</div>
@@ -5545,7 +5560,7 @@
     p.inputs.forEach((r) => (csv += ['Input', r.ch, q(r.name), q(r.rp ? r.rp.name : r.box ? r.box.name : r.hand ? endName(r.hand.b, p) : ''), q(r.rp || r.box ? socketLabel(r) : ''), q(r.cable ? fmtLen(r.len) : ''), q(cl(r.cable))].join(',') + '\n'));
     p.sends.forEach((r) => (csv += ['Monitor send', 'M' + r.mix, 'Monitor world', q(r.name), '', q(r.pts ? fmtLen(r.len) : ''), q(cl(r.cable))].join(',') + '\n'));
     p.hand.forEach((h) => (csv += ['XLR', '', q(endName(h.a, p)), q(endName(h.b, p)), '', q(fmtLen(h.len)), q((h.count > 1 ? h.count + ' x ' : '') + h.cable.label)].join(',') + '\n'));
-    csv += '\nPull list\nType,Length,Quantity\n';
+    csv += '\nPull List\nType,Length,Quantity\n';
     Object.entries(p.pull).sort().forEach(([k, n]) => { const [kind, size] = k.split('|'); csv += [q(kind), q(size + (U() === 'm' ? ' m' : ' ft')), n].join(',') + '\n'; });
     download(new Blob([csv], { type: 'text/csv' }), fileBase('Cable List') + '.csv');
   }
@@ -5580,7 +5595,7 @@
   function patchData() {
     return inUnits('engineer', () => {
       const p = cablePlan();
-      const where = p.pb ? 'patch bay' : 'mon world';
+      const where = p.pb ? 'patch bay' : 'monitor world';
       const split = p.pb && p.pb.it.patch.split > 1;
       const rows = p.inputs.map((r) => {
         const c = r.c, cable = r.hand ? r.hand.cable : r.cable;
@@ -5616,12 +5631,12 @@
         inRacks.set(r.rp.id, b);
       });
       boxes.push(...inRacks.values());
-      const multi = eng().multi === 'ww' ? 'Whirlwind multi' : 'multi';
+      const multi = eng().multi === 'ww' ? 'Whirlwind multipin' : 'multipin';
       // the multis from the boxes, listed under the channels
       const links = p.looms.filter((l) => l.on && l.cable).map((l) => ({
         patch: l.box.name,
         colour: l.box.colour || '',
-        source: 'Box link',
+        source: 'Stage box link',
         mic: `${l.box.ch}-way ${multi}`,
         position: stageSpot(l.box),
         cable: l.cable.label,
@@ -5642,14 +5657,14 @@
   }
   // parts: { list, boxes } picks the channel list, the stage box patch or both
   async function downloadPatch(kind, parts, say = toast) {
-    if (!state.channels.length) return say('The channel list is empty');
+    if (!state.channels.length) return say('The Channel List is empty');
     const what = parts && parts.list === false ? 'Patch List' : 'Channel List';
     try {
       const data = { ...patchData(), parts };
       const name = fileBase(what);
       if (kind === 'xlsx') download(new Blob([await SP.patchSheet.xlsx(data)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name + '.xlsx');
       else download(await SP.patchSheet.pdf(data), name + '.pdf');
-      say(`${what === 'Patch List' ? 'Patch' : 'Channel'} list saved to your downloads`);
+      say(`${what} saved to your downloads`);
     } catch (err) {
       console.error(err);
       say('Sorry, the list could not be made: ' + err.message);

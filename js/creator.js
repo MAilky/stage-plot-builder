@@ -302,7 +302,7 @@
     const outfit = outfitOf(state);
     const showMore = more || MORE.some(([id]) => id === state.inst);
     // an older drummer with a kit still shows as Drums
-    const playing = sec('Playing', tiles('inst', showMore ? PLAYS.concat(MORE) : PLAYS, state.inst === 'drums' ? 'sticks' : state.inst) + (showMore ? '' : '<button type="button" class="pc-more" data-pc="more">More instruments</button>'));
+    const playing = sec('Playing', tiles('inst', showMore ? PLAYS.concat(MORE) : PLAYS, state.inst === 'drums' ? 'sticks' : state.inst) + (showMore ? '' : '<button type="button" class="pc-more" data-pc="more">More Instruments</button>'));
     // a plain figure has nothing to choose but what it does
     if (state.sex === 'x')
       return (
@@ -418,11 +418,11 @@
     dlg.className = 'dlg dlg-perf';
     dlg.setAttribute('aria-labelledby', 'pcTitle');
     dlg.innerHTML = `
-      <div class="pc-head"><h2 id="pcTitle">Create performer</h2><button type="button" class="icon-btn" data-pc="cancel" title="Close" aria-label="Close">×</button></div>
+      <div class="pc-head"><h2 id="pcTitle">Create Performer</h2><button type="button" class="icon-btn" data-pc="cancel" title="Close" aria-label="Close">×</button></div>
       <div class="pc-main">
         <div class="pc-stage">
           <div class="pc-canvas"><canvas></canvas></div>
-          <button type="button" class="pc-random" data-pc="random">Surprise me</button>
+          <button type="button" class="pc-random" data-pc="random">Surprise Me</button>
           <span class="pc-turn">Drag to turn</span>
         </div>
         <div class="pc-options"></div>
@@ -430,7 +430,7 @@
       <div class="pc-foot">
         <input type="text" id="pcName" maxlength="40" placeholder="Name (optional)" aria-label="Name shown on the plot" autocomplete="off"/>
         <button type="button" data-pc="cancel">Cancel</button>
-        <button type="button" class="primary" data-pc="ok">Place on stage</button>
+        <button type="button" class="primary" data-pc="ok">Place on Stage</button>
       </div>`;
     document.body.appendChild(dlg);
     dlg.addEventListener('click', (e) => {
@@ -505,8 +505,8 @@
     el = 0.1;
     zoom = 1;
     stale = true;
-    dlg.querySelector('#pcTitle').textContent = editing ? 'Edit performer' : 'Create performer';
-    dlg.querySelector('[data-pc="ok"]').textContent = editing ? 'Save changes' : 'Place on stage';
+    dlg.querySelector('#pcTitle').textContent = editing ? 'Edit Performer' : 'Create Performer';
+    dlg.querySelector('[data-pc="ok"]').textContent = editing ? 'Save Changes' : 'Place on Stage';
     dlg.querySelector('#pcName').value = state.who || '';
     dlg.showModal();
     render();
