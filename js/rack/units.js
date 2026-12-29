@@ -55,7 +55,7 @@
   }
 
   const LIST = [];
-  const GROUPS = ['Preamps & channel strips', 'Interfaces & converters', 'Compressors & gates', 'Equalisers', 'Reverb & effects', 'System processors', 'Computers & plugin servers', 'Amplifiers', 'Radio & in-ears', 'Desk I/O racks', 'XLR splits & multipin', 'Mains distros', 'UPS & battery backup', '500 series', 'Power & rack parts'];
+  const GROUPS = ['Preamps & channel strips', 'Interfaces & converters', 'Compressors & gates', 'Equalisers', 'Reverb & effects', 'System processors', 'Computers & plugin servers', 'Amplifiers', 'Radio & in-ears', 'Rack mixers', 'Desk I/O racks', 'XLR splits & multipin', 'Network switches', 'Mains distros', 'UPS & battery backup', '500 series', 'Power & rack parts'];
   // faceIO: its connectors are on the face, the side it shows on its rails.
   // rev: the maker lets the rack ears move to the other end (ends: what those
   // two ends are called, the usual one first).

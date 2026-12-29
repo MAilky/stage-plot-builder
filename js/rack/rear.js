@@ -1137,6 +1137,9 @@
     iec(p, R - (half ? 0.8 : 1.55), y, 'AC IN', !half);
   }
 
+  // the connectors, for unit files that draw their own backs (mixers, switches)
+  SP.rearKit = { label, xlr, jack, iec, speakon, powercon, ethercon, bnc, usb, hdmi, din, fan, lug, serial, inlet, combo, rca, toslink, sfp, usbc, usbb, usba, hexVents, sticker };
+
   const cache = new Map();
   // one painted back, like SP.rackFace for the fronts
   // a unit turned round on its rails: its back panel, with the ears moved to that end

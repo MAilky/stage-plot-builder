@@ -255,7 +255,7 @@
     label(F, 'SENSOR', 1010, 93, FAINT, 5.5);
   }, { find: 'fan tray cooling unit' });
 
-  add('net-switch', PARTS, 'Network switch 24 port', 1, (F) => {
+  add('net-switch', 'Network switches', 'Network switch 24 port', 1, (F) => {
     plate(F, '#1d1f25');
     label(F, 'MANAGED SWITCH', 150, 40, WHITE, 6); label(F, '24 PORT GIGABIT', 150, 58, FAINT, 5);
     for (let i = 0; i < 24; i++) { const col = Math.floor(i / 2), x = 270 + col * 58 + Math.floor(col / 6) * 14, y = i % 2 ? 76 : 36; F.rect(x, y - 16, 44, 32, '#8c9096', { r: 2 }); F.rect(x + 6, y - 10, 32, 22, '#0d0e11'); F.led(x + 10, y - 20, (i * 7) % 5 ? '#2fe05a' : '#ffc022', 3); }

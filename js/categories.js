@@ -84,8 +84,10 @@
   SP.subOrder['Staging & Risers'] = ['Decks & risers', 'Thrusts & catwalks', 'Steps & stairs', 'Backdrops & panels', 'Other'];
   // lighting desks sit with the lights, a section per family (Mike, 27 Dec)
   SP.subOrder['Lighting & Rigging'] = ['Lights', 'grandMA3 desks', 'Titan desks', 'Hog desks', 'MagicQ desks', 'Effects & control', 'Truss & rigging', 'Other'];
+  // network switches have their own section under Racks & Cases (Mike, 29 Dec)
+  SP.subOrder['Racks & Cases'] = ['Racks', 'Cases & trunks', 'Outboard', 'Network switches'];
   // Mixing desks are grouped by range (set on each item), in the order Mike listed them (24 Dec)
-  SP.subOrder['Mixing Desks'] = ['Generic desks', 'Quantum series', 'SD and S series', 'dLive', 'SQ', 'Qu', 'Rivage PM', 'DM', 'CL and QL', 'TF', 'M7CL, LS9 and PM5D', 'Vi series', 'PRO series', 'HD96 and Heritage', 'S6L', 'Profile and SC48', 'X32 and M32', 'WING', 'LV1', 'Digital consoles'];
+  SP.subOrder['Mixing Desks'] = ['Generic desks', 'Rack mixers', 'Quantum series', 'SD and S series', 'dLive', 'SQ', 'Qu', 'Rivage PM', 'DM', 'CL and QL', 'TF', 'M7CL, LS9 and PM5D', 'Vi series', 'PRO series', 'HD96 and Heritage', 'S6L', 'Profile and SC48', 'X32 and M32', 'WING', 'LV1', 'Digital consoles'];
   const rules = [
     // stage boxes get their own category, first in the list
     // stage boxes and the patch bay are set up in Audio I/O (Mike, 23 Dec), so they are not listed here
@@ -146,7 +148,8 @@
   // Tidy-up (22 Dec): the catalogue pass added a second copy of many basics
   // (Violin twice, Chair twice...). Show one of each name; the others still
   // open in saved plots. A real-product item (rl-) wins, then the original.
-  const norm = (n) => n.toLowerCase().replace(/×/g, 'x').replace(/[^a-z0-9]+/g, ' ').trim();
+  // PoE++ is not PoE+, so a double plus counts
+  const norm = (n) => n.toLowerCase().replace(/×/g, 'x').replace(/\+\+/g, ' plusplus ').replace(/[^a-z0-9]+/g, ' ').trim();
   const rank = (id) => (OLD_COPIES.has(id) ? 3 : /^rl-/.test(id) ? 0 : /^g-/.test(id) ? 2 : 1);
   const best = {};
   keep.forEach((it) => {

@@ -281,6 +281,11 @@
     );
     if (def.mon) state.mixes.push({ id: uid('m'), itemId: it.id, name: `${it.label}`, notes: '' });
     if (ref === 'patch-split' && !it.patch) applyPatch(it, newPatch());
+    // a mixer or switch from the library arrives already mounted in its own rack (Mike, 29 Dec)
+    if (def.rackPreset && !it.rack) {
+      const p = def.rackPreset, deep = SP.rackDepth(p.unit).mm;
+      applyRack(it, { type: 'custom', name: p.name, units: p.units, wide: 1, style: 'auto', colour: 'black', v: 2, bays: [[{ r: p.unit, u: 0, s: 0 }]], ...(deep > 340 ? { depth: deep + 180 } : {}) });
+    }
     return it;
   }
 
@@ -3478,7 +3483,7 @@
   }
   function deskDialog() {
     const d = $('dlgBuild');
-    const desks = SP.library.filter((x) => x.cat === 'Mixing Desks').sort((a, b) => (a.id === 'mon-desk' ? -1 : b.id === 'mon-desk' ? 1 : 0));
+    const desks = SP.library.filter((x) => x.cat === 'Mixing Desks' && !x.rackPreset).sort((a, b) => (a.id === 'mon-desk' ? -1 : b.id === 'mon-desk' ? 1 : 0));
     $('buildTitle').textContent = 'Add the monitor desk';
     $('buildIntro').textContent = 'Pick the desk and what it sits on. It goes in the middle of monitor world, facing the stage.';
     $('buildBody').innerHTML = `<div class="row one"><label class="fld"><span class="lbl">Desk</span><select id="mdDesk">${deskOptions(desks)}</select></label></div>

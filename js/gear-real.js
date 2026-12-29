@@ -214,6 +214,26 @@
   [['lx-hog-tour', 'Tour Hog'], ['lx-hog-stage', 'Stage Hog'], ['lx-hog-flex', 'Flex Hog'], ['lx-hog4', 'Hog 4'], ['lx-hog-fullboar', 'Full Boar 4'], ['lx-hog-road', 'Road Hog 4'], ['lx-hog-hedge', 'HedgeHog 4X']].forEach(([k, n]) => lx(k, n, 'Hog desks', 'etc high end systems whole hog'));
   [['mq500', 'MQ500M+ Stadium'], ['mq250', 'MQ250M Stadium'], ['mq70', 'MQ70'], ['mq50', 'MQ50']].forEach(([k, n]) => lx('lx-' + k, 'MagicQ ' + n, 'MagicQ desks', 'chamsys magic q'));
 
+  // Rack mixers and AV switches, each already mounted in its own case (Mike, 29 Dec).
+  // Placed, it is an ordinary rack: the rack builder opens it and can add to it.
+  const racked = (unit, name, U, deep, label, range, find) => {
+    const sleeve = U <= 6, D = sleeve ? (deep > 340 ? deep + 180 : 500) : 798;
+    R(unit, name, 'rackcase', mm(540), mm(D), mm(U * 44.45 + (sleeve ? 40 : 280)),
+      { open: true, sleeve, castors: !sleeve, units: U, bays: 1, custom: [[{ r: unit, u: 0, s: 0 }]] },
+      { art: 'case', free: true, o: { label }, range, find, rackPreset: { unit, units: U, name: label } });
+  };
+  C('Mixing Desks');
+  [['x32rack', 'X32 Rack', 3, 287, 'behringer'], ['xr18', 'XR18', 3, 150, 'behringer x air'], ['xr16', 'XR16', 3, 149, 'behringer x air'], ['m32c', 'M32C', 1, 300, 'midas'],
+    ['sqrack', 'SQ-Rack', 4, 214, 'allen heath sq'], ['qusb', 'Qu-SB', 4, 125, 'allen heath qu'], ['tfrack', 'TF-Rack', 3, 409, 'yamaha tf'],
+    ['ui24r', 'Ui24R', 4, 165, 'soundcraft ui 24'], ['ui16', 'Ui16', 4, 110, 'soundcraft ui 16'], ['gb2r12', 'GB2R 12', 10, 210, 'soundcraft gb2r analogue'], ['gb2r16', 'GB2R 16', 10, 210, 'soundcraft gb2r analogue'],
+  ].forEach(([k, n, U, deep, maker]) => racked('mx-' + k, `${n} ${k.startsWith('gb2r') ? 'analogue' : 'digital'} mixer`, U, deep, n, 'Rack mixers', `rack mounted mixing desk mixer stage ${maker}`));
+  C('Racks & Cases');
+  [['4250-10g2f', 'M4250-10G2F-PoE+', 200], ['4250-10g2xf', 'M4250-10G2XF-PoE+', 200], ['4250-10g2xfpp', 'M4250-10G2XF-PoE++', 257], ['4250-12m2xf', 'M4250-12M2XF', 100], ['4250-16xf', 'M4250-16XF', 200],
+    ['4250-26g4f', 'M4250-26G4F-PoE+', 257], ['4250-26g4xf', 'M4250-26G4XF-PoE+', 400], ['4250-26g4fpp', 'M4250-26G4F-PoE++', 400], ['4250-40g8f', 'M4250-40G8F-PoE+', 400], ['4250-40g8xf', 'M4250-40G8XF-PoE+', 400],
+    ['4250-40g8xfpp', 'M4250-40G8XF-PoE++', 350, 2], ['4350-24g4xf', 'M4350-24G4XF', 400], ['4350-48g4xf', 'M4350-48G4XF', 400], ['4350-24x4v', 'M4350-24X4V', 400], ['4350-24f4v', 'M4350-24F4V', 400],
+    ['4350-40x4c', 'M4350-40X4C', 400], ['4350-16m4v', 'M4350-16M4V', 430], ['4350-8x8f', 'M4350-8X8F', 400], ['4350-12x12f', 'M4350-12X12F', 400],
+  ].forEach(([k, n, deep, U = 1]) => racked('sw-' + k, `${n} switch`, U, deep, n, 'Network switches', 'network switch rack av line netgear ethernet poe dante'));
+
   C('Cases & Furniture');
   // sizes from 5 Star's rack and trunk drawings (js/rack/case.js); `was` refits saved plots
   R('rack12-double', 'Rack case 12U double-wide, on castors (lid off)', 'rackcase', mm(1126), mm(798), mm(813), { bays: 2, open: true }, { art: 'case', free: true, o: { label: '12U ×2' }, was: [45, 24, 27] });
