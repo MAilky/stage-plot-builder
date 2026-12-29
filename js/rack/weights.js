@@ -45,7 +45,7 @@
     'brush-1u': 0.6, 'patch-xlr-12': 1.2, 'patch-xlr-24': 2.2, 'patch-rj45-8': 0.7, 'patch-nl4-8': 1, 'shelf-1u': 1.4, 'shelf-2u': 2,
     'shelf-slide-1u': 2.8, 'drawer-2u': 4.8, 'drawer-3u': 6, 'rack-support': 0.8, 'light-1u': 1.2, 'fan-1u': 2.2, 'net-switch': 3.4,
     'charger-shelf': 4.5, 'power-1u': 3.2, 'distro-strip': 1.8, 'rx-mrk980': 4, 'rx-mrk960': 4, 'rx-mrk16': 5.5, 'tx-mtk952': 4, 
-    'pa421b': 3.6, 'mat244': 3.6, 'spl2216': 3.6, 'split-2u': 5, 'split-6u': 14, 'split-12u': 30, 'lk-5': 6, 'distro-13a': 5, 'distro-true1': 3,
+    'pa421b': 3.6, 'mat244': 3.6, 'spl2216': 3.6, 'split-2u': 5, 'split-6u': 14, 'split-12u': 30, 'lk-5': 6, 'ww-w4': 7, 'distro-13a': 5, 'distro-true1': 3,
     'distro-16a': 9, 'distro-32a': 15, 'distro-63a': 28, 'rn-mp8r': 3.6, 'rn-a16r': 3.3, 'rn-d16r': 3, 'rn-d64r': 3, 'rn-hd32r': 3, 'red4pre': 4,
     'red8pre': 4, 'red8line': 3.8, 'red16line': 3.8, 'clarett8': 2.8, 'clarett-octo': 2.6, 'scar18i20': 2.6, 'isa-two': 4.6, 
     'isa828': 6, 'isac8x': 4.5, 'xl4-2': 6.5, 'xl42': 4.5, 'scar-octopre': 2.7, 'scar-octopre-dyn': 2.8, 'isa430': 6.8, 'red1': 6, 'red2': 5.2,

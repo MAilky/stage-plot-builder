@@ -2057,7 +2057,7 @@
       ${is810(def) && SP.models ? cabSidePanel(it) : ''}
       ${def.bend ? barrierBendPanel(it, def) : ''}
       ${barrierLinkPanel(it)}
-      ${it.rack ? rackPanel(it) : ''}
+      ${it.rack ? rackPanel(it) + rackPatchPanel(it) : ''}
       ${paPanel(it, def)}
       ${it.patch ? patchPanel(it) : ''}
       ${fold('itemSize', 'Size and height', sizeBody)}
@@ -3067,10 +3067,172 @@
     if (!it.label || it.label === getDef(it.ref).name || it.label === oldName || /^(IEM \d|RF \d|AMPS ×|RACK \d+U$)/.test(it.label)) it.label = rackLabel(r, b);
     return b;
   }
+  /* ----------------------------------------------------------- rack patch */
+
+  // Rack patch (Mike, 29 Dec): for each line of a built rack, the rack's own
+  // I/O or a multipin to another rack. it.rackPatch = { cable, rows }.
+  // A rack's units in order, from the top
+  const rackEntries = (it) => {
+    const r = it.rack;
+    const bays = r.type === 'custom' ? (r.bays || []).slice(0, r.wide === 2 ? 2 : 1) : rackBuild(r).mo.custom;
+    return bays.flatMap((list) => list.filter(Boolean).slice().sort((a, b) => (a.u || 0) - (b.u || 0) || (a.s || 0) - (b.s || 0)));
+  };
+  // the other racks a multipin can run to, two of one name numbered
+  function rackDests(it) {
+    const seen = {};
+    return state.items.filter((i) => (i.rack || i.patch) && i !== it).map((i) => {
+      const name = i.label || getDef(i.ref).name;
+      const n = (seen[name] = (seen[name] || 0) + 1);
+      return { id: i.id, name: n > 1 ? `${name} (${n})` : name, patch: !!i.patch, io: !!i.rack && SP.rackPatch.lines(rackEntries(i)).io.length > 0 };
+    });
+  }
+  // the other rack's name, as the patch list and exports call it
+  const rackName = (id) => { const i = getItem(id); return i ? i.label || getDef(i.ref).name : ''; };
+  const planOf = (it, patch) => SP.rackPatch.plan(rackEntries(it), patch, state.items.filter((i) => (i.rack || i.patch) && i !== it).map((i) => i.id));
+  // a rack's plan, its multipins numbered across the whole plot so that two
+  // racks never both have an "LK1"
+  function rackPlan(it, patch = it.rackPatch) {
+    const plan = planOf(it, patch);
+    const next = { lk: 0, ww: 0 };
+    for (const i of state.items) {
+      if (!i.rack || !(i === it || i.rackPatch)) continue;
+      const pl = i === it ? plan : planOf(i, i.rackPatch);
+      pl.start = {};
+      pl.links.forEach((l) => { pl.start[l.to] = next[pl.cable]; next[pl.cable] += SP.rackPatch.connectors(l.n, pl.cable).count; });
+      if (i === it) break;
+    }
+    return plan;
+  }
+  // line k (from 0) of a row, as a box and socket: "SD-Rack-3" or "LK1-3"
+  function patchSocket(it, plan, r, k) {
+    if (r.at) return { id: `rp:${it.id}:${r.at.box.key}`, name: r.at.box.name, socket: r.at.from + k, ways: r.at.box.ins, note: `In ${it.label}` };
+    const id = r.to.slice(2);
+    const at = SP.rackPatch.lineName(r.from + k, plan.cable, plan.start[id]);
+    const ways = SP.rackPatch.connectors(plan.links.find((l) => l.to === id).n, plan.cable).size;
+    return { id: `rp:${it.id}:${r.to}:${at.name}`, name: at.name, socket: at.socket, ways, note: `${it.label} to ${rackName(id)}` };
+  }
+  // where each of a rack's receiver channels is patched, in receiver order
+  function rxSockets(it) {
+    const plan = rackPlan(it);
+    const out = [];
+    plan.rows.filter((r) => r.type === 'rx').forEach((r) => {
+      for (let k = 0; k < r.max; k++) out.push(r.to && k < r.n ? patchSocket(it, plan, r, k) : null);
+    });
+    return out;
+  }
+  const span = (a, b) => (a === b ? `${a}` : `${a}–${b}`);
+  // where a row's lines go, in words
+  function rowWhere(plan, r) {
+    if (r.at) return `${r.at.box.name} ${r.at.side === 'ins' ? 'inputs' : 'outputs'} ${span(r.at.from, r.at.to)}`;
+    if (!r.to.startsWith('r:')) return '';
+    const start = plan.start[r.to.slice(2)];
+    const a = SP.rackPatch.lineName(r.from, plan.cable, start), b = SP.rackPatch.lineName(r.from + r.n - 1, plan.cable, start);
+    const at = r.n === 1 ? `${a.name} line ${a.socket}` : a.name === b.name ? `${a.name} lines ${a.socket}–${b.socket}` : `${a.name}-${a.socket} to ${b.name}-${b.socket}`;
+    return `${at} ${r.dir === 'out' ? 'to' : 'from'} ${rackName(r.to.slice(2))}`;
+  }
+  // the whole patch of a rack in a sentence or two
+  function rackPatchSays(plan) {
+    const inBox = new Map();
+    plan.rows.filter((r) => r.at).forEach((r) => inBox.set(r.at.box.name, (inBox.get(r.at.box.name) || 0) + r.n));
+    const say = [...inBox].map(([name, n]) => `${n} line${n === 1 ? '' : 's'} into ${name}.`);
+    plan.links.forEach((l) => say.push(`${l.n} line${l.n === 1 ? '' : 's'} on ${SP.rackPatch.connectors(l.n, plan.cable).text} to ${rackName(l.to)}.`));
+    return say.join(' ') || 'Nothing is patched.';
+  }
+  // the patch as a table, for the rack drawings and the spreadsheet
+  function rackPatchList(id) {
+    const it = getItem(id);
+    if (!it || !it.rack || !it.rackPatch) return null;
+    const plan = rackPlan(it);
+    const rx = state.channels.filter((c) => c.itemId === it.id && c.rx);
+    let k = 0;
+    const rows = [];
+    plan.rows.forEach((r) => {
+      let names = '';
+      if (r.type === 'rx') {
+        const mine = rx.filter((c) => { const at = c.rxk != null ? c.rxk : rx.indexOf(c); return at >= k && at < k + r.max; });
+        names = mine.map((c) => c.name).join(', ');
+        k += r.max;
+      }
+      if (r.to) rows.push({ name: r.name, dir: r.dir, n: r.n, names, where: rowWhere(plan, r) });
+    });
+    return { rows, says: rackPatchSays(plan), over: plan.over, cable: plan.cable === 'ww' ? 'Whirlwind MASS' : 'LK' };
+  }
+  function rackPatchPanel(it) {
+    if (!SP.rackPatch.lines(rackEntries(it)).rows.length) return '';
+    const plan = it.rackPatch && rackPlan(it);
+    return `<h3>Rack patch</h3>
+      <p class="muted" style="font-size:12px;margin:0 0 6px">${plan ? esc(rackPatchSays(plan)) : 'Not patched yet. Choose where each line goes: into the rack’s own I/O, or out on a multipin to another rack.'}${plan && plan.over.length ? ` <b style="color:var(--danger)">${esc(plan.over.join('. '))}.</b>` : ''}</p>
+      <div class="btn-row"><button data-act="rackPatch"${plan ? '' : ' class="primary"'}>${plan ? 'Edit rack patch…' : 'Rack patch…'}</button></div>`;
+  }
+  function rackPatchDialog(it) {
+    if (!it || !it.rack) return;
+    const dests = rackDests(it);
+    const start = SP.rackPatch.auto(rackEntries(it), dests);
+    const had = it.rackPatch;
+    // lines the saved patch doesn't know (a unit added since) start from the automatic one
+    const p = { cable: had ? had.cable : eng().multi || 'lk', rows: {} };
+    Object.entries(start).forEach(([k, v]) => (p.rows[k] = { ...(had && had.rows && had.rows[k] ? had.rows[k] : v) }));
+    const d = $('dlgBuild');
+    d.classList.add('dlg-patch');
+    d.addEventListener('close', () => d.classList.remove('dlg-patch'), { once: true });
+    const opt = (v, name, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(name)}</option>`;
+    const draw = () => {
+      const plan = rackPlan(it, p);
+      const short = p.cable === 'ww' ? 'Whirlwind' : 'LK';
+      const row = (r) => {
+        const own = !!r.box;
+        const word = r.dir === 'out' ? 'to' : 'from';
+        const none = own ? 'Not on multipin' : r.type === 'rx' ? 'Channel list (stage boxes)' : r.preamp && r.dir === 'in' ? 'Mics by XLR' : 'Not patched';
+        const choices = [opt('', none, r.to)]
+          .concat(own ? [] : plan.io.filter((b) => (r.dir === 'out' ? b.ins : b.outs)).map((b) => opt('io:' + b.key, `${b.name} in this rack`, r.to)))
+          .concat(dests.map((x) => opt('r:' + x.id, `${short} ${word} ${x.name}`, r.to)));
+        const mine = own && plan.io.find((b) => b.key === r.box);
+        const what = mine ? `${mine.name}: its ${r.dir === 'in' ? 'inputs' : 'outputs'}` : r.name;
+        return `<div class="rp-row"><span class="rp-name">${esc(what)}</span>
+          <label class="rp-n" title="How many lines"><input type="number" min="0" max="${r.max}" value="${p.rows[r.key].n == null ? r.max : p.rows[r.key].n}" data-rpn="${esc(r.key)}" aria-label="Lines"/><span>of ${r.max}</span></label>
+          <select data-rpto="${esc(r.key)}" aria-label="${r.dir === 'out' ? 'Goes to' : 'Comes from'}">${choices.join('')}</select>
+          <span class="rp-at muted">${esc(rowWhere(plan, r))}</span></div>`;
+      };
+      const part = (title, list) => (list.length ? `<h3 class="rp-head">${title}</h3>${list.map(row).join('')}` : '');
+      $('buildBody').innerHTML = `<div class="row"><label class="fld"><span class="lbl">Multipin cable</span><select data-rpcable>${opt('lk', 'LK, 12 way', p.cable)}${opt('ww', 'Whirlwind MASS (American)', p.cable)}</select></label>
+          <div class="fld rp-auto"><span class="lbl">&nbsp;</span><button type="button" data-rpauto title="Into the rack’s own I/O while there is room, else out on multipin">Patch it for me</button></div></div>
+        ${part('Lines out of the units', plan.rows.filter((r) => !r.box && r.dir === 'out'))}
+        ${part('Lines into the units', plan.rows.filter((r) => !r.box && r.dir === 'in'))}
+        ${part('The rack’s own sockets', plan.rows.filter((r) => r.box))}
+        <p class="rk-sum${plan.over.length ? ' bad' : ''}">${esc(rackPatchSays(plan))}${plan.over.length ? ` ${esc(plan.over.join('. '))}.` : ''}</p>`;
+    };
+    $('buildTitle').textContent = `Rack patch: ${it.label}`;
+    $('buildIntro').textContent = 'A line stays in the rack, into its own I/O, or goes out on a multipin to another rack.';
+    $('buildBody').onchange = (e) => {
+      const t = e.target;
+      if (t.dataset.rpcable !== undefined) p.cable = t.value;
+      else if (t.dataset.rpto) p.rows[t.dataset.rpto].to = t.value;
+      else if (t.dataset.rpn) p.rows[t.dataset.rpn].n = Math.max(0, Math.round(+t.value) || 0);
+      else return;
+      draw();
+    };
+    $('buildBody').onclick = (e) => {
+      if (!e.target.closest('[data-rpauto]')) return;
+      Object.entries(start).forEach(([k, v]) => (p.rows[k] = { ...v }));
+      draw();
+    };
+    $('buildOk').onclick = () => {
+      d.close();
+      eng(); // the multipins draw with the other runs
+      const plan = rackPlan(it, p);
+      if (plan.rows.some((r) => r.to)) it.rackPatch = p;
+      else delete it.rackPatch;
+      sel = new Set([it.id]);
+      commit();
+    };
+    draw();
+    d.showModal();
+  }
+
   // Radio mic receivers in a rack come up on the channel list, one input for
   // each receive channel (Mike, 28 Dec). In the patch bay's own rack they are
   // home runs; in any other rack they patch like anything on stage.
-  const RX_CHANNELS = { 'rx-ad4q': 4, 'rx-ad4d': 2, 'rx-ulxd4q': 4, 'rx-ulxd4d': 2, 'rx-ulxd4': 1, 'rx-slxd4': 1, 'rx-slxd4dp': 2, 'rx-slxd4qp': 4, 'rx-qlxd4': 1, 'rx-blx4r': 1, 'rx-em6000': 2, 'rx-em9046': 8, 'rx-emdx4': 4, 'rx-emdx2': 2, 'rx-ewdem': 1, 'rx-em2050': 2, 'rx-emg4': 1, 'rx-mrk980': 2, 'rx-mrk960': 2, 'rx-mrk16': 16 };
+  const RX_CHANNELS = SP.rackPatch.RX;
   function rxCount(r) {
     if (!r) return 0;
     if (r.type !== 'custom') return (r.gear || []).reduce((t, [id, qty]) => t + (RX_CHANNELS[GEAR_REF[id]] || 0) * qty, 0);
@@ -3085,7 +3247,7 @@
     const want = rxCount(it.rack);
     const mine = state.channels.filter((c) => c.itemId === it.id && c.rx);
     const had = it.rx == null ? mine.length : it.rx;
-    for (let k = had; k < want; k++) state.channels.push({ id: uid('c'), itemId: it.id, name: `RF ${nextRf()}`, mic: 'Wireless', stand: '', notes: '', rx: true });
+    for (let k = had; k < want; k++) state.channels.push({ id: uid('c'), itemId: it.id, name: `RF ${nextRf()}`, mic: 'Wireless', stand: '', notes: '', rx: true, rxk: k });
     if (want < had) {
       const gone = new Set(mine.slice(want));
       state.channels = state.channels.filter((c) => !gone.has(c));
@@ -3307,13 +3469,13 @@
   const newPatch = () => ({ ways: 48, split: 2, kind: 'iso', to: ['Monitors', 'Front of house', 'Broadcast', 'Recording'] });
   const patchItem = () => state.items.find((i) => i.patch);
   // splitters and input panels in the catalogue: [inputs, ways it splits to]
-  const PATCH_UNITS = { 'split-2u': [8, 3], 'split-6u': [24, 3], 'split-12u': [48, 3], 'lk-5': [60, 1], 'brk-an16i': [16, 1] };
+  const PATCH_UNITS = { 'split-2u': [8, 3], 'split-6u': [24, 3], 'split-12u': [48, 3], 'lk-5': [60, 1], 'ww-w4': [112, 1], 'brk-an16i': [16, 1] };
   function unitInputs(ref) {
     if (PATCH_UNITS[ref]) return PATCH_UNITS[ref];
     // an I/O panel you built with XLR inputs or audio multipins on it
     const d = SP.customUnits && SP.customUnits.get(ref);
     if (!d || d.kind !== 'panel') return null;
-    const n = d.modules.reduce((t, m) => t + (m.k === 'xlr-f' ? m.n : m.k === 'multi' ? 12 : 0), 0);
+    const n = d.modules.reduce((t, m) => t + (m.k === 'xlr-f' ? m.n : m.k === 'multi' ? 12 : m.k === 'multi-ww' ? 56 : 0), 0);
     return n ? [n, 1] : null;
   }
   // what a built rack offers as a patch bay: its inputs, how many ways it
@@ -3748,6 +3910,7 @@
       case 'eSpare': eng().spare = +t.value; break;
       case 'eLabels': eng().labels = t.value; break;
       case 'eRoute': eng().route = t.value; break;
+      case 'eMulti': eng().multi = t.value; break;
       case 'ePatchRack': { const rack = t.value && getItem(t.value); if (rack) usePatchRack(rack); break; }
     }
     if (/^mk/.test(t.id)) markInput(t);
@@ -3914,6 +4077,7 @@
       case 'barrierLinkStart': { const it = items[0]; if (it && it.run) { const n = barrierPrependPiece(it.run, barrierOpts().type); sel = new Set([n.id]); toast('Linked on before this end.'); } break; }
       case 'rackEdit': { const it = items[0]; if (it && it.rack) { if (it.rack.type === 'custom') openRackBuilder(it); else rackDialog(it.rack.type || 'iem', it); } return; }
       case 'monDeskAdd': deskDialog(); return;
+      case 'rackPatch': rackPatchDialog((el.dataset.id && getItem(el.dataset.id)) || items[0]); return;
       case 'sortInputs': {
         const pos = (c) => { const it = c.itemId && getItem(c.itemId); return it ? it.x : 1e9; };
         const idx = new Map(state.channels.map((c, i) => [c.id, i]));
@@ -4836,10 +5000,15 @@
       h.cable = pickSize(h.len);
       hand.push(h);
     });
+    // racks with a patch of their own (Mike, 29 Dec)
+    const rackPlans = new Map(state.items.filter((i) => i.rack && i.rackPatch).map((i) => [i.id, { it: i, plan: rackPlan(i), rx: rxSockets(i), chans: state.channels.filter((c) => c.itemId === i.id && c.rx) }]));
     const inputs = [];
     state.channels.forEach((c, i) => {
       const src = c.itemId && getItem(c.itemId);
       if (src && isBox(src)) return;
+      const rp = c.rx && src && rackPlans.get(src.id);
+      const at = rp && rp.rx[c.rxk != null ? c.rxk : rp.chans.indexOf(c)];
+      if (at) { inputs.push({ c, ch: i + 1, name: c.name, src, box: null, manual: true, patch: null, pts: null, len: 0, cable: null, rp: at }); return; }
       if (unpatched(c)) { inputs.push({ c, ch: i + 1, name: c.name, src: src || null, box: null, manual: false, patch: null, pts: null, len: 0, cable: null, off: !src }); return; }
       const home = c.box === 'home';
       let box = c.box && !home ? boxes.find((b) => b.id === c.box) : null;
@@ -4905,6 +5074,20 @@
       const len = runLen(b, dest, pts);
       return { key, box: b, used: n, on, cap: b.ch, pts, len, cable: pickSize(len, true) };
     });
+    // one bundle of multipins from a patched rack to each rack it sends lines to
+    const rackLinks = [];
+    rackPlans.forEach(({ it, plan }) => plan.links.forEach((l) => {
+      const to = getItem(l.to);
+      if (!to) return;
+      const key = `rack:${it.id}:${l.to}`;
+      // out of the face with the rack's panels, into that side of the other
+      const f = patchFace(it);
+      const face = (v) => ({ x: it.x + f.out.x * v, y: it.y + f.out.y * v });
+      const a = face(f.hd), lead = face(f.hd + 6), b = { x: to.x, y: to.y, it: to };
+      const pts = routes[key] ? [a, ...routes[key], intoPatch([(q) => [a, q]], to).pop()] : intoPatch([(q) => [a, ...routePts(lead, q)], ...corners(lead).map((way) => (q) => [a, ...way(q)])], to);
+      const len = runLen(a, b, pts);
+      rackLinks.push({ key, from: it, to, lines: l.n, cable: pickSize(len, true), conns: SP.rackPatch.connectors(l.n, plan.cable), names: SP.rackPatch.names(l.n, plan.cable, plan.start[l.to]), pts, len });
+    }));
     const main = null;
     const sends = [];
     if (mw) {
@@ -4928,9 +5111,10 @@
     };
     inputs.forEach((r) => add('Mic / line (XLR)', r.cable));
     sends.forEach((r) => add('Monitor send', r.cable));
-    looms.filter((r) => r.on).forEach((r) => add('Stage box link (multi)', r.cable));
+    looms.filter((r) => r.on).forEach((r) => add(e.multi === 'ww' ? 'Stage box link (Whirlwind multi)' : 'Stage box link (multi)', r.cable));
+    rackLinks.forEach((r) => add(`${r.conns.short} multipin, rack to rack`, r.cable && { size: r.cable.size, n: r.cable.n * r.conns.count }));
     hand.forEach((h) => add('Mic / line (XLR)', h.cable && { size: h.cable.size, n: h.cable.n * h.count }));
-    return { mw, mwA, pb, dest, main, boxes, inputs, looms, sends, hand, pull };
+    return { mw, mwA, pb, dest, main, boxes, inputs, looms, sends, hand, rackLinks, pull };
   }
 
   function cableMarkup(hair, interactive) {
@@ -4957,6 +5141,7 @@
     if (auto) plan.sends.forEach((r) => r.pts && out.push({ key: r.key, pts: r.pts, col: '#4a4a52', w: Math.max(hair * 1.5, 0.8), dash: '5 2', label: all ? r.cable.label : '', len: r.len }));
     // stage box links: a black multi with the box colour down the middle (Mike, 23 Dec)
     if (auto) plan.looms.filter((r) => r.on && r.pts).forEach((r) => out.push({ key: r.key, pts: r.pts, col: '#111113', w: Math.max(hair * 5, 3), dash: '', label: lab !== 'none' && r.cable ? r.cable.label : '', firstLeg: true, stripe: tint(r.box), len: r.len }));
+    if (auto) plan.rackLinks.forEach((r) => out.push({ key: r.key, pts: r.pts, col: '#111113', w: Math.max(hair * 5, 3), dash: '', label: lab !== 'none' && r.cable ? `${r.names} ${r.cable.label}` : '', firstLeg: true, len: r.len }));
     plan.hand.forEach((h) => out.push({ key: h.key, pts: h.pts, col: tint(h.box) || '#26262b', w: Math.max(hair * 2.4, 1.3), dash: '', label: lab !== 'none' ? (h.count > 1 ? h.count + ' × ' : '') + h.cable.label : '', plugs: true, len: h.len }));
     return out;
   }
@@ -5267,7 +5452,7 @@
 
   // part: 'io' (the Patch tab: patch bay, stage boxes, patch list, pull list) or 'monitors' (monitor world and sends)
   // a channel's patch: box name and socket ("Kit 1-1"), or a home run
-  const socketLabel = (r) => (r.box ? `${r.box.name}-${r.patch}` : r.hand || r.home || r.c.box === 'home' ? 'Home run' : '');
+  const socketLabel = (r) => (r.rp ? `${r.rp.name}-${r.rp.socket}` : r.box ? `${r.box.name}-${r.patch}` : r.hand || r.home || r.c.box === 'home' ? 'Home run' : '');
   function boxOptions(p, r) {
     const opt = (v, name, on) => `<option value="${v}"${on ? ' selected' : ''}>${esc(name)}</option>`;
     const boxes = p.boxes.map((b) => opt(b.id, b.name, r.manual && r.box === b)).join('');
@@ -5286,7 +5471,7 @@
   function patchList(p) {
     const paint = (b) => (b && b.colour ? ` style="background:${esc(b.colour)};color:${inkOn(b.colour)}"` : '');
     const rows = p.inputs.map((r) => {
-      const box = r.hand ? `<i>by hand</i>` : `<select data-chbox="1" aria-label="Box for channel ${r.ch}"${paint(r.box)}>${boxOptions(p, r)}</select>`;
+      const box = r.rp ? `<a role="button" tabindex="0" class="linkish" data-act="rackPatch" data-id="${esc(r.src.id)}" title="${esc(r.rp.note)}">Rack patch</a>` : r.hand ? `<i>by hand</i>` : `<select data-chbox="1" aria-label="Box for channel ${r.ch}"${paint(r.box)}>${boxOptions(p, r)}</select>`;
       const cable = r.hand ? r.hand.cable : r.cable;
       return `<tr data-chb="${r.c.id}"><td class="num">${r.ch}</td><td class="pt-src"${r.off ? ' title="Not on the plot, so no cable length"' : ''}>${esc(r.name)}</td><td>${box}</td><td class="pt-patch"${paint(r.box)}>${esc(socketLabel(r)) || '<span class="muted">–</span>'}</td><td class="pt-len">${cable ? `<b>${cable.label}</b>` : '<span class="muted">–</span>'}</td></tr>`;
     }).join('');
@@ -5329,6 +5514,7 @@
       ${p.boxes.length ? `<table class="list sb-table"><thead><tr><th>Colour</th><th>Box</th><th>Inputs</th><th>Used</th><th>Connect to ${p.pb ? 'patch bay' : 'mon world'}</th><th></th></tr></thead><tbody>${boxRows}</tbody></table>` : '<p class="empty">No stage boxes yet, so nothing is cabled.</p>'}
       <div class="btn-row"><button data-act="sbAdd" class="primary">+ Add stage box</button><button data-act="xlrStart" title="Lay an XLR from one point to another, turning where you tap">Run an XLR</button></div>
       ${patchList(p)}
+      ${p.rackLinks.length ? fold('ioRackLinks', 'Rack to rack multipins · ' + p.rackLinks.length, `<table class="list"><tbody>${p.rackLinks.map((r) => `<tr><td><button class="link-btn" data-act="rackPatch" data-id="${r.from.id}" title="Edit the rack patch">${esc(r.from.label)} → ${esc(r.to.label)}</button></td><td>${esc(r.names)}: ${r.lines} line${r.lines === 1 ? '' : 's'}, ${esc(r.conns.text)}</td><td>${cab(r.cable)}</td></tr>`).join('')}</tbody></table>`, true) : ''}
       ${p.hand.length ? fold('ioHand', 'XLRs you’ve run · ' + p.hand.length, `<table class="list"><tbody>${handRows}</tbody></table>`, true) : ''}
       ${p.looms.length && p.dest ? `<p class="muted" style="font-size:12px;margin:4px 0 0">Box links in all: ${loomTotal} ${unit}.</p>` : ''}
       ${fold('ioPatch', 'Cable runs', `      <p class="muted" style="font-size:12px;margin:6px 0 0">Drag any cable on the plot to send it a different way. Tap one to see its dots, and double-tap a dot to take that turn out.</p>
@@ -5337,6 +5523,7 @@
       <div class="btn-row"><button data-act="engCsv">Download cable list (CSV)</button></div>`, true)}
       <details class="eng-settings"><summary>Run settings</summary>
         <div class="row one"><label class="fld"><span class="lbl">Long runs go</span><select id="eRoute"><option value="edge"${e.route === 'edge' ? ' selected' : ''}>To the upstage or downstage edge, along, back in</option><option value="direct"${e.route === 'direct' ? ' selected' : ''}>Straight across, then up or down</option></select></label></div>
+        <div class="row one"><label class="fld"><span class="lbl">Multipin cable</span><select id="eMulti"><option value="lk"${e.multi === 'ww' ? '' : ' selected'}>LK</option><option value="ww"${e.multi === 'ww' ? ' selected' : ''}>Whirlwind MASS (American)</option></select></label></div>
         <div class="row"><label class="fld"><span class="lbl">Spare on every run</span><select id="eSpare">${[0, 5, 10, 15, 20, 25].map((v) => `<option value="${v}"${e.spare === v ? ' selected' : ''}>${v}%</option>`).join('')}</select></label>${numField('eEnds', 'Tails (both ends)', e.ends, { min: 0 })}</div>
         <label class="check"><input type="checkbox" id="eShow" ${e.show ? 'checked' : ''}/> Show stage boxes on the plot (also in exports)</label>
         <label class="check"><input type="checkbox" id="eRuns" ${e.runs !== false ? 'checked' : ''} ${e.show ? '' : 'disabled'}/> Show their cable runs too</label>
@@ -5353,8 +5540,9 @@
     const q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
     const cl = (c) => (c ? c.label : '');
     let csv = 'Type,Ref,From,To,Patch,Run,Cable\n';
+    p.rackLinks.forEach((r) => (csv += ['Rack link', '', q(r.from.label), q(r.to.label), q(`${r.names}: ${r.lines} on ${r.conns.text}`), q(fmtLen(r.len)), q(r.cable ? r.cable.label : '')].join(',') + '\n'));
     p.looms.filter((r) => r.on).forEach((r) => (csv += ['Stage box link', '', q(r.box.name), p.pb ? 'Patch bay' : 'Monitor world', q(r.used + '/' + r.cap), q(r.cable ? fmtLen(r.len) : ''), q(cl(r.cable))].join(',') + '\n'));
-    p.inputs.forEach((r) => (csv += ['Input', r.ch, q(r.name), q(r.box ? r.box.name : r.hand ? endName(r.hand.b, p) : ''), q(r.box ? r.box.name + '-' + r.patch : ''), q(r.cable ? fmtLen(r.len) : ''), q(cl(r.cable))].join(',') + '\n'));
+    p.inputs.forEach((r) => (csv += ['Input', r.ch, q(r.name), q(r.rp ? r.rp.name : r.box ? r.box.name : r.hand ? endName(r.hand.b, p) : ''), q(r.rp || r.box ? socketLabel(r) : ''), q(r.cable ? fmtLen(r.len) : ''), q(cl(r.cable))].join(',') + '\n'));
     p.sends.forEach((r) => (csv += ['Monitor send', 'M' + r.mix, 'Monitor world', q(r.name), '', q(r.pts ? fmtLen(r.len) : ''), q(cl(r.cable))].join(',') + '\n'));
     p.hand.forEach((h) => (csv += ['XLR', '', q(endName(h.a, p)), q(endName(h.b, p)), '', q(fmtLen(h.len)), q((h.count > 1 ? h.count + ' x ' : '') + h.cable.label)].join(',') + '\n'));
     csv += '\nPull list\nType,Length,Quantity\n';
@@ -5403,8 +5591,8 @@
           phantom: /^48V\b/.test(c.notes || '') || PHANTOM.test(mic),
           patch: socketLabel(r) === 'Home run' ? 'HOME RUN' : socketLabel(r),
           colour: (r.box && r.box.colour) || '',
-          box: r.box ? r.box.id : null,
-          socket: r.patch,
+          box: r.rp ? r.rp.id : r.box ? r.box.id : null,
+          socket: r.rp ? r.rp.socket : r.patch,
           source: r.name,
           mic,
           stand: c.stand ? c.stand.toUpperCase() : /\bdi\b|\bxlr\b|line/i.test(mic) ? '-' : '',
@@ -5420,16 +5608,34 @@
         ways: l.box.ch,
         note: l.on && l.cable ? `${l.cable.label} to ${where}` : '',
       }));
+      // a rack's own I/O, and its multipins, list like boxes (Mike, 29 Dec)
+      const inRacks = new Map();
+      p.inputs.filter((r) => r.rp).forEach((r) => {
+        const b = inRacks.get(r.rp.id) || { id: r.rp.id, name: r.rp.name, colour: '', ways: 0, note: r.rp.note };
+        b.ways = Math.max(b.ways, r.rp.socket, r.rp.ways);
+        inRacks.set(r.rp.id, b);
+      });
+      boxes.push(...inRacks.values());
+      const multi = eng().multi === 'ww' ? 'Whirlwind multi' : 'multi';
       // the multis from the boxes, listed under the channels
       const links = p.looms.filter((l) => l.on && l.cable).map((l) => ({
         patch: l.box.name,
         colour: l.box.colour || '',
         source: 'Box link',
-        mic: `${l.box.ch}-way multi`,
+        mic: `${l.box.ch}-way ${multi}`,
         position: stageSpot(l.box),
         cable: l.cable.label,
         note: `To ${where}`,
       }));
+      links.push(...p.rackLinks.map((r) => ({
+        patch: r.names,
+        colour: '',
+        source: 'Rack link',
+        mic: `${r.lines} line${r.lines === 1 ? '' : 's'}, ${r.conns.text}`,
+        position: stageSpot(r.from),
+        cable: r.cable ? r.cable.label : '',
+        note: `${r.from.label} to ${r.to.label}`,
+      })));
       const homeruns = rows.filter((r) => r.patch === 'HOME RUN').map((r) => ({ label: (split ? 'Split ' : 'Ch ') + r.n, source: r.source }));
       return { title: state.title || '', artist: state.info.band || '', logo: state.info.logo || '', rows, boxes, links, homeruns };
     });
@@ -6064,6 +6270,7 @@
     openShowInfo: () => setTab('info'),
     crew,
     openRackBuilder: () => openRackBuilder(),
+    rackPatchList,
   };
 
   // Boot

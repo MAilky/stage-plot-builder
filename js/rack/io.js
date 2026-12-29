@@ -1626,6 +1626,24 @@
     const ring = (n, rr, off) => { for (let i = 0; i < n; i++) { const a = off + (i / n) * TAU; F.circle(x + Math.cos(a) * rr, y + Math.sin(a) * rr, r * 0.048, '#d0b56a'); } };
     F.circle(x, y, r * 0.048, '#d0b56a'); ring(6, r * 0.17, 0); ring(12, r * 0.35, 0.2); ring(18, r * 0.54, 0);
   };
+  // the American multipin, Whirlwind's MASS: a black round shell with a knurled
+  // locking ring, its insert half pins and half sockets so any two mate
+  const massConn = (F, x, y, r) => {
+    F.rect(x - r * 1.16, y - r * 1.16, r * 2.32, r * 2.32, '#17181b', { r: r * 0.22, stroke: '#3b3e45', sw: 1.6 });
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => screw(F, x + a * r * 0.96, y + b * r * 0.96, r * 0.085));
+    F.circle(x, y, r, '#222429', { stroke: '#55595f', sw: r * 0.04 });
+    for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU; F.line(x + Math.cos(a) * r * 0.86, y + Math.sin(a) * r * 0.86, x + Math.cos(a) * r * 0.99, y + Math.sin(a) * r * 0.99, '#4a4e55', r * 0.045); }
+    F.circle(x, y, r * 0.8, '#0d0e10', { stroke: '#6a6e75', sw: r * 0.035 });
+    F.circle(x, y, r * 0.68, '#2b2623');
+    F.rect(x - r * 0.07, y - r * 0.8, r * 0.14, r * 0.14, '#d8d8d2');
+    for (let row = -4; row <= 4; row++) for (let col = -4; col <= 4; col++) {
+      const cx = col * r * 0.14, cy = row * r * 0.14;
+      if (!col || Math.hypot(cx, cy) > r * 0.6) continue;
+      if (col < 0) F.circle(x + cx, y + cy, r * 0.043, '#d6bb66');
+      else F.circle(x + cx, y + cy, r * 0.046, '#050506', { stroke: '#b99f55', sw: r * 0.017 });
+    }
+  };
+  SP.massConn = massConn;
   const splitIn = (F, x, y, n) => {
     xf(F, x, y, 23);
     F.rect(x - 9, y + 30, 18, 12, '#08080a', { r: 2 });
@@ -1682,6 +1700,18 @@
     }
     F.text('IN', 70, 122, 14, WHITE);
   }, onFace('veam lk multipin 37 54 85 tails input panel'));
+
+  add('ww-w4', SPL, 'Whirlwind MASS inputs, 2 × W4 (112 ch)', 2, (F) => {
+    face(F, '#121316');
+    for (let i = 0; i < 2; i++) {
+      const x = 372 + i * 456;
+      massConn(F, x, 124, 76);
+      F.rect(x - 70, 14, 140, 26, '#e8e8e2', { r: 3 });
+      F.text('CH ' + (i * 56 + 1) + '-' + (i * 56 + 56), x, 27, 11, '#141518');
+      label(F, 'MASS W4', x + 150, 124, FAINT, 8);
+    }
+    F.text('IN', 116, 122, 14, WHITE);
+  }, onFace('whirlwind mass w4 american multipin snake tails input panel usa'));
 
   /* --------------------------------------------------------- mains distros */
 

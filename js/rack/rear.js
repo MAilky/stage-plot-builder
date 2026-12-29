@@ -445,7 +445,7 @@
     'io-mini32': { kind: 'stage', psu: 1, net: ['MADI'], optic: 2 }, 'io-dl151': { kind: 'stagexlr', ins: 24, outs: 0 }, 'io-dl251': { kind: 'stagexlr', ins: 48, outs: 16 },
     'io-stage16': { kind: 'stage', psu: 2, net: ['AVB A', 'AVB B'], bnc: 2, fans: 2 }, 'io-stage32': { kind: 'stage', psu: 2, net: ['AVB A', 'AVB B'], bnc: 2, fans: 2 }, 'io-stage48': { kind: 'stage', psu: 2, net: ['AVB A', 'AVB B'], bnc: 2, fans: 3 }, 'io-stage64': { kind: 'stage', psu: 2, net: ['AVB A', 'AVB B'], bnc: 2, fans: 3 },
     // splits, multipins and mains
-    'split-2u': { kind: 'split', way: 8 }, 'split-6u': { kind: 'split', way: 24 }, 'split-12u': { kind: 'split', way: 48 }, 'lk-5': { kind: 'tails', n: 5 },
+    'split-2u': { kind: 'split', way: 8 }, 'split-6u': { kind: 'split', way: 24 }, 'split-12u': { kind: 'split', way: 48 }, 'lk-5': { kind: 'tails', n: 5 }, 'ww-w4': { kind: 'tails', n: 2, per: 56 },
     'distro-strip': { kind: 'lead' }, 'distro-13a': { kind: 'mains', inlet: 'cee16' }, 'distro-true1': { kind: 'mains', inlet: 'true1' }, 'distro-16a': { kind: 'mains', inlet: 'cee16' }, 'distro-32a': { kind: 'mains', inlet: 'cee32' }, 'distro-63a': { kind: 'mains', inlet: 'cee63' },
   };
   const specFor = (unit) => {
@@ -709,7 +709,7 @@
     }
     if (kind === 'tails') {
       const n = spec.n || 5;
-      spread(L + 0.2, R - 0.2, n).forEach((x, i) => tail(p, x, h * 0.46, Math.min(1.05, h * 0.3), `CH ${i * 12 + 1}-${i * 12 + 12}`, h - 0.04));
+      spread(L + 0.2, R - 0.2, n).forEach((x, i) => tail(p, x, h * 0.46, Math.min(1.05, h * 0.3), `CH ${i * (spec.per || 12) + 1}-${(i + 1) * (spec.per || 12)}`, h - 0.04));
       return;
     }
     if (kind === 'mains') {

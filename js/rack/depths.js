@@ -64,7 +64,7 @@
     'io-dl16': [210, A], 'io-dl32': [210, A], 'io-dl151': [330, A], 'io-dl251': [330, A], 'io-s16': [210, A], 'io-s32': [210, A], 'io-mini32': [220, A],
     'io-stage16': [310, P], 'io-stage32': [310, P], 'io-stage48': [310, A], 'io-stage64': [310, P],
     // splits, multipins and mains
-    'split-2u': [200, A], 'split-6u': [300, A], 'split-12u': [420, A], 'lk-5': [150, A],
+    'split-2u': [200, A], 'split-6u': [300, A], 'split-12u': [420, A], 'lk-5': [150, A], 'ww-w4': [170, A],
     'distro-strip': [90, A], 'distro-13a': [200, A], 'distro-true1': [150, A], 'distro-16a': [300, A], 'distro-32a': [330, A], 'distro-63a': [350, A],
     // rack parts
     'blank-1u': [11, P], 'blank-2u': [11, P], 'blank-3u': [11, P], 'vent-1u': [11, P], 'vent-2u': [11, P], 'perf-1u': [11, A], 'perf-2u': [11, A], 'brush-1u': [9, P], 'drawer-2u': [387, P], 'drawer-3u': [387, P],

@@ -187,6 +187,7 @@
   mod('cee16-out', 'Power', '16A outlet (blue CEE)', { ...wide, mm: 95, draw: (F, x, y, s) => cee16(F, x, y, s, false), back: 'mainsbox', short: '16A out' });
   mod('nema', 'Power', 'Edison duplex (US)', { span: 2, cols: 1, mm: 60, fits: (u) => u, draw: nema, back: 'mainsbox', short: 'Edison duplex' });
   mod('multi', 'Multipins', 'Audio multipin (37 pin type)', { ...wide, mm: 130, draw: multi, back: 'tail', short: 'multipin' });
+  mod('multi-ww', 'Multipins', 'Whirlwind MASS multipin (American)', { ...wide, mm: 150, draw: (F, x, y, s) => SP.massConn(F, x, y, 72 * s), back: 'tail', short: 'Whirlwind MASS' });
   mod('multi19', 'Multipins', '19 pin multipin (6 mains circuits)', { ...wide, mm: 130, draw: multi19, back: 'tail', short: '19 pin multipin' });
   mod('blank', 'Plain plates', 'Blank plate', { ...plain, short: 'blank' });
   mod('brush', 'Plain plates', 'Brush plate (cables through)', { ...plain, over: brush, back: 'brush', short: 'brush' });
