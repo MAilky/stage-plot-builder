@@ -116,6 +116,209 @@
     K.label(p, 'X32 RACK', X(1205), Y(520));
   } } });
 
+  /* ------------------------------------------------------- WING Rack, 4U */
+
+  // drawn to the maker's front and back photos (2x panel pixels on the front)
+  add('mx-wingrack', GROUP, 'WING Rack digital mixer', 4, (F) => {
+    const m = onto([0, 0, 2400, 884], [0, 0, F.W, F.H]), { X, Y } = m;
+    const S = F.W / 2400;
+    const t = (s, x, y, size, col = WHITE, o) => F.text(s, X(x), Y(y), size * S, col, o);
+    const r = (x0, y0, x1, y1, fill, o = {}) => box(F, m, x0, y0, x1, y1, fill, { ...o, r: (o.r || 0) * S, sw: (o.sw || 2) * S });
+    const dot = (x, y, rad, fill, o) => F.circle(X(x), Y(y), rad * S, fill, o);
+    F.panel('#131416', { finish: 'matte' });
+    F.ears();
+    // the moulded end handles, and the face between them
+    [115, 2283].forEach((x) => F.handle(X(x), Y(18), Y(862), { w: 40 * S, col: 'black' }));
+    r(146, 6, 2254, 878, '#1b1c20', { r: 16, stroke: '#34363c' });
+
+    // the page keys down the left, HOME lit
+    [['HOME', 127], ['EFFECTS', 221], ['METERS', 314], ['ROUTING', 408], ['SETUP', 502], ['LIBRARY', 596], ['UTILITY', 690]].forEach(([s, y]) => {
+      const on = s === 'HOME';
+      r(207, y - 32, 293, y + 32, '#0b0c0e', { r: 10, stroke: '#3c3f46' });
+      r(215, y - 24, 285, y + 24, on ? '#123a1c' : '#202127', { r: 6, stroke: on ? '#37e06a' : '#6d7079', sw: 3 });
+      t(s, 250, y, s.length > 6 ? 14 : 16, on ? '#7dffa0' : '#e4e6ee', { max: 66 * S });
+    });
+
+    // the touchscreen
+    r(362, 104, 1446, 782, '#050506', { r: 8, stroke: '#3a3d45' });
+    r(368, 110, 1440, 776, '#24262b');
+    r(368, 110, 760, 163, '#f233e8');
+    r(376, 117, 426, 157, '#1b1c20');
+    t('1', 401, 137, 30, '#f233e8');
+    t('KICK IN', 550, 137, 30, '#141418');
+    r(766, 110, 856, 163, '#3a3d44');
+    [[812, 120, '48K'], [842, 120, 'INT']].forEach(([x, y, s]) => { r(x - 13, y - 8, x + 13, y + 8, '#37d46a'); t(s, x, y, 10, '#0c1a10'); });
+    [805, 823, 841].forEach((x, i) => { r(x - 7, 130, x + 7, 143, '#8d9098'); t('ABC'[i], x, 137, 9, '#1b1c20'); });
+    r(862, 110, 915, 163, '#3a3d44'); r(882, 122, 896, 150, '#f4cf2c', { r: 3 });
+    r(922, 110, 978, 163, '#3a3d44');
+    [940, 962].forEach((x, i) => { r(x - 9, 126, x + 9, 148, null, { stroke: '#e8eaee', sw: 2 }); t(String(i + 1), x, 137, 12); });
+    [[1224, 'TOOLS'], [1286, 'SETTINGS']].forEach(([x, s]) => { r(x - 26, 110, x + 26, 163, '#3a3d44'); dot(x, 130, 9, null, { stroke: '#e8eaee', sw: 2.4 * S }); t(s, x, 152, 9, '#e8eaee', { max: 48 * S }); });
+    r(1322, 110, 1440, 163, '#3a3d44'); t('12:00', 1381, 129, 22); t('29-12', 1381, 151, 13, '#c6c9d1');
+    r(1335, 172, 1440, 220, '#3a3d44'); t('SAFE', 1402, 196, 17);
+    // the channel strip down the left of the screen
+    r(368, 170, 448, 224, null, { stroke: '#f4e04a', sw: 4 }); t('HOME', 408, 197, 21, '#f4f5f7', { max: 70 * S });
+    [[232, 286], [292, 346], [355, 408], [416, 470], [476, 550], [558, 614], [620, 678], [684, 738]].forEach(([a, b]) => r(369, a, 448, b, '#3a3d44'));
+    [['INV', 408, 242], ['LC', 381, 259], ['HC', 408, 259], ['TILT', 381, 276], ['DLY', 408, 276]].forEach(([s, x, y]) => { r(x - 11, y - 7, x + 11, y + 7, s === 'LC' ? '#49c6f2' : '#8d9098'); t(s, x, y, 8, '#15161a', { max: 20 * S }); });
+    [['GATE', 306], ['NSTR', 430], ['FX 1', 491], ['FX 9', 573]].forEach(([s, y]) => { r(372, y - 11, 420, y + 11, '#f4cf2c'); t(s, 396, y, 12, '#161616', { max: 44 * S }); });
+    t('*MASTER*', 408, 522, 14, '#f4f5f7', { max: 74 * S }); t('LIMITER', 414, 603, 14, '#f4f5f7', { max: 62 * S });
+    F.line(X(372), Y(400), X(393), Y(386), '#f4cf2c', 2.6 * S); F.line(X(393), Y(386), X(420), Y(382), '#f4cf2c', 2.6 * S); F.line(X(420), Y(382), X(445), Y(370), '#f4cf2c', 2.6 * S);
+    dot(388, 646, 17, null, { stroke: '#cdea3a', sw: 7 * S });
+    for (let i = 0; i < 6; i++) r(426, 668 - i * 8, 444, 673 - i * 8, i < 4 ? '#37d46a' : '#6c7076');
+    for (let i = 0; i < 16; i++) r(373 + i * 4.6, 690, 376 + i * 4.6, 728, i === 8 ? '#f0455a' : '#6c7076');
+    [[180, 'DRUMZ'], [197, 'MGRP.1']].forEach(([y, s]) => { r(460, y - 8, 522, y + 7, '#f59a20'); t(s, 491, y, 10, '#161616', { max: 56 * S }); });
+    [[292, '#f59a20'], [355, '#49c6f2'], [416, '#f59a20'], [478, '#f233e8'], [560, '#f233e8']].forEach(([y, col]) => r(470, y + 3, 518, y + 51, col, { r: 4 }));
+    r(466, 684, 522, 737, '#3a3d44'); dot(494, 711, 11, null, { stroke: '#cfd2d8', sw: 4 * S });
+    // the page: tabs, input, EQ, filter, main and level
+    [['OVERVIEW', 601, 733], ['ICON/COLOR', 737, 869], ['NAME', 873, 1004], ['TAGS', 1008, 1141]].forEach(([s, a, b], i) => { r(a, 172, b, 217, i ? '#3a3d44' : '#4a4d55'); t(s, (a + b) / 2, 196, 18, i ? '#d5d7de' : '#f4e04a', { max: (b - a - 8) * S }); });
+    r(601, 172, 733, 177, '#f4e04a');
+    const head = (s, a, b, y) => { r(a, y, b, y + 53, '#4a4d55'); t(s, (a + b) / 2, y + 27, 21, '#f4f5f7', { max: (b - a - 10) * S }); };
+    head('INPUT', 601, 1110, 232); head('EQ', 601, 1110, 488); head('FILTER', 1116, 1248, 232); head('MAIN', 1116, 1248, 488); head('LEVEL', 1255, 1439, 232);
+    r(601, 292, 1110, 481, '#41444b'); r(1116, 292, 1248, 481, '#41444b'); r(1116, 548, 1248, 738, '#41444b'); r(1255, 292, 1439, 738, '#41444b');
+    r(616, 307, 708, 398, '#5a5e66'); r(618, 309, 706, 326, '#49c6f2'); t('A1', 662, 387, 18, '#63d2ff'); dot(692, 336, 7, null, { stroke: '#f4f5f7', sw: 2.4 * S });
+    dot(744, 353, 15, null, { stroke: '#b9bcc4', sw: 3 * S }); F.line(X(744), Y(340), X(744), Y(352), '#b9bcc4', 3 * S); t('+48V', 744, 388, 13, '#b9bcc4');
+    r(627, 418, 697, 463, '#5a5e66', { r: 4 }); t('MUTE', 662, 441, 17);
+    [[780, 'GAIN'], [946, 'TRIM']].forEach(([x, s]) => { r(x, 305, x + 150, 360, '#2c2e34'); dot(x + 29, 333, 19, null, { stroke: '#e8eaee', sw: 5 * S }); r(x + 18, 347, x + 42, 358, '#2c2e34'); t(s, x + 98, 320, 15); t('0.0 dB', x + 98, 343, 21); });
+    r(786, 370, 924, 413, '#17181c'); F.line(X(804), Y(405), X(829), Y(379), '#f59a20', 3 * S); F.line(X(884), Y(379), X(904), Y(410), '#37d46a', 3 * S);
+    ['#c8463c', '#59a86a', '#cdc23a', '#e9ebef'].forEach((col, i) => r(953 + i * 34, 371, 987 + i * 34, 412, col));
+    r(788, 425, 922, 466, '#23252a'); [858, 876, 894, 912].forEach((x) => dot(x, 446, 7, '#e8eaee'));
+    r(954, 425, 1089, 466, '#e9ebef'); [982, 1012, 1040, 1068].forEach((x, i) => dot(x, i % 2 ? 436 : 455, 5, '#8d9098'));
+    [['LO CUT', 328, '#49c6f2'], ['HI CUT', 387, '#5a5e66'], ['TILT EQ', 446, '#5a5e66']].forEach(([s, y, col]) => { r(1130, y - 22, 1173, y + 22, col, { r: 4 }); t(s, 1212, y, 13, '#f4f5f7', { max: 68 * S }); });
+    // the EQ graph
+    r(601, 548, 1110, 738, '#2b2e34');
+    for (let i = 1; i < 10; i++) F.line(X(601 + i * 51), Y(548), X(601 + i * 51), Y(738), 'rgba(255,255,255,0.12)', 1.6 * S);
+    r(602, 643, 1109, 737, 'rgba(198,160,66,0.55)');
+    for (let i = 0; i < 90; i++) { const h = 14 + ((i * 37) % 29) + (i > 20 && i < 60 ? 14 : 0); r(606 + i * 5.6, 736 - h, 609 + i * 5.6, 736, 'rgba(62,160,226,0.85)'); }
+    [[646, 737], [668, 686], [692, 660], [710, 657], [727, 684], [748, 660], [776, 648], [840, 640], [908, 630], [948, 610], [975, 620], [1108, 622]].reduce((a, b) => { F.line(X(a[0]), Y(a[1]), X(b[0]), Y(b[1]), '#ffe24a', 3.6 * S); return b; });
+    [[666, 644], [678, 648], [727, 683], [908, 622], [949, 632]].forEach(([x, y]) => t('+', x, y, 24));
+    // main send and the level strip
+    dot(1182, 624, 40, null, { stroke: '#cdea3a', sw: 14 * S }); r(1150, 648, 1214, 678, '#41444b'); F.line(X(1182), Y(590), X(1182), Y(622), '#f4f5f7', 3 * S);
+    [1140, 1166, 1192, 1218].forEach((x, i) => { r(x - 12, 684, x + 12, 724, i === 1 ? '#8d9098' : '#55585f'); t(String(i + 1), x, 712, 14); t('PRE', x, 692, 9, '#c6c9d1', { max: 22 * S }); });
+    r(1267, 303, 1335, 348, '#5a5e66', { r: 4 }); t('MUTE', 1301, 326, 17);
+    [1287, 1303].forEach((x, k) => { for (let i = 0; i < 28; i++) { const y = 645 - i * 10; r(x, y, x + 11, y + 7, i < (k ? 9 : 16) ? '#37d46a' : '#2c2e34'); } });
+    r(1389, 308, 1400, 722, '#17181c'); r(1389, 452, 1400, 722, '#49c6f2'); r(1366, 441, 1424, 461, '#f4f5f7', { r: 3 }); t('-3.6 dB', 1395, 451, 13, '#15161a', { max: 54 * S });
+    r(1267, 682, 1335, 727, '#5a5e66', { r: 4 }); t('SOLO', 1301, 705, 17, '#c6c9d1');
+    // what the screen's knobs do, along the bottom
+    [['GAIN', '0.0 dB', 385, 520], ['TRIM', '0.0 dB', 564, 699], ['LC FREQ', '63.7Hz', 744, 880], ['WIDTH', '90 %', 1103, 1235], ['PAN', '0', 1283, 1418]].forEach(([s, v, a, b]) => { t(s, a, 756, 12, '#e8eaee', { align: 'left', max: (b - a) * 0.5 * S }); t(v, b, 756, 12, '#e8eaee', { align: 'right', max: (b - a) * 0.44 * S }); F.line(X(a), Y(771), X(b), Y(771), '#6c7076', 3 * S); dot(a + (b - a) * 0.5, 771, 5, '#63d2ff'); });
+
+    // clear solo and the stereo meter
+    r(1518, 98, 1606, 156, '#0b0c0e', { r: 10, stroke: '#3c3f46' }); r(1527, 106, 1597, 148, '#202127', { r: 6, stroke: '#8d9098', sw: 3 });
+    t('CLR', 1562, 119, 17); t('SOLO', 1562, 137, 17);
+    t('L', 1545, 195, 15, FAINT); t('R', 1576, 195, 15, FAINT);
+    r(1520, 208, 1603, 588, '#07080a', { r: 8 });
+    ['CLIP', '-1', '-2', '-3', '-4', '-6', '-8', '-10', '-12', '-15', '-18', '-24', '-30', '-36', '-42', '-48', '-54', '-60'].forEach((s, i) => {
+      const y = 239 + i * 18.8;
+      t(s, 1508, y, 14, FAINT, { align: 'right' });
+      [1533, 1565].forEach((x, k) => r(x, y - 5, x + 24, y + 5, i >= 11 ? '#8fe85a' : i >= (k ? 7 : 3) ? '#ff9a2e' : '#26282c', { r: 2 }));
+    });
+    // the four-channel display and its colour strips
+    r(1650, 52, 2134, 226, '#08090b', { r: 10, stroke: '#2e3036' });
+    ['#ff8f8f', '#7fe89a', '#7ec4ff', '#ffc24a'].forEach((col, i) => r(1675 + i * 113, 76, 1769 + i * 113, 87, col, { r: 5 }));
+    r(1660, 130, 2122, 213, '#2c3465');
+    ['KICK', 'SNARE', 'HH', 'TOM 1'].forEach((s, i) => { const a = 1662 + i * 114.5; r(a, 132, a + 112, 147, '#dfe4ff'); t(`${i + 1}`, a + 9, 140, 13, '#1b2150'); t(`CRD${i + 1}`, a + 88, 140, 13, '#1b2150', { max: 40 * S }); dot(a + 56, 170, 14, null, { stroke: '#dfe4ff', sw: 3 * S }); t(s, a + 56, 200, 15, '#eef0ff', { max: 100 * S }); if (i) F.line(X(a - 1), Y(132), X(a - 1), Y(212), '#dfe4ff', 2 * S); });
+    t('WING', 1893, 272, 56, '#a9acb4', { max: 178 * S }); t('RACK', 2028, 283, 22, '#7d8089', { max: 76 * S });
+    // four encoders with mute and solo, and the bank keys
+    const cap = (x, y, rad, col = '#26272c') => {
+      dot(x + 3, y + 6, rad + 2, 'rgba(0,0,0,0.55)');
+      F.circle(X(x), Y(y), rad * S, col);
+      dot(x, y, rad * 0.82, null, { stroke: col === '#26272c' ? '#3c3e45' : '#8d9198', sw: 3 * S });
+      dot(x - rad * 0.3, y - rad * 0.35, rad * 0.3, 'rgba(255,255,255,0.09)');
+    };
+    const lamp = (x, y, w, h, on, lines) => {
+      r(x - w / 2 - 6, y - h / 2 - 6, x + w / 2 + 6, y + h / 2 + 6, '#0b0c0e', { r: 8 });
+      if (on) F.button(X(x), Y(y), w * S, h * S, '#ffa81f', { lit: true }); else F.button(X(x), Y(y), w * S, h * S, '#a9abcb');
+      (lines || []).forEach((s, i) => t(s, x, y + (i - (lines.length - 1) / 2) * 18, 14, '#17171f', { max: (w - 6) * S }));
+    };
+    [1717, 1833, 1949, 2065].forEach((x, i) => {
+      cap(x, 356, 38);
+      F.line(X(x), Y(400), X(x), Y(428), '#6c7076', 4 * S); F.line(X(x), Y(502), X(x), Y(524), '#6c7076', 4 * S);
+      lamp(x, 465, 48, 46, i === 1 || i === 2);
+      lamp(x, 558, 48, 46, i === 3);
+    });
+    t('MUTE', 1653, 465, 18, FAINT); t('SOLO', 1655, 558, 18, FAINT);
+    r(2137, 321, 2226, 391, '#0d0e11', { r: 6, stroke: '#2e3036' }); t('8.', 2164, 357, 48, '#2a2c31', { font: 'mono' }); t('7', 2200, 357, 48, '#f4f5f7', { font: 'mono' });
+    lamp(2180, 465, 46, 40, false, ['◀ 4']); lamp(2180, 558, 46, 40, false, ['4 ▶']);
+    lamp(1717, 668, 70, 46, true, ['INPUT', 'AUX']); lamp(1833, 668, 70, 46, false, ['BUSES', 'MAIN']); lamp(1949, 668, 70, 46, false, ['DCA', 'MUTE']); lamp(2065, 668, 70, 46, false, ['CUST', 'TRANS']);
+    dot(2181, 668, 41, '#0b0c0e'); F.circle(X(2181), Y(668), 34 * S, '#35e060'); dot(2181, 668, 34, null, { stroke: 'rgba(255,255,255,0.5)', sw: 3 * S }); t('VIEW', 2181, 669, 19, '#0c2a14');
+    cap(1562, 668, 33);
+    cap(1562, 780, 32, '#c9ccd1');
+    r(1684, 742, 1868, 822, '#08090b', { r: 6 });
+    r(1697, 764, 1773, 798, '#c9ccd2', { r: 3 }); r(1704, 771, 1766, 791, '#101113');
+    F.led(X(1827), Y(781), '#ffb52e', 9 * S); t('5V ⎓ 1000mA', 1827, 804, 13, FAINT, { max: 72 * S });
+    F.knob(X(2065), Y(782), 36 * S, 'black', { a: -35, scale: false }); t('LEVEL', 2065, 851, 18, FAINT);
+    F.jack(X(2181), Y(780), 37 * S);
+    dot(2181, 848, 14, null, { stroke: '#b6bac1', sw: 3.4 * S }); r(2160, 846, 2202, 866, '#1b1c20'); r(2162, 845, 2171, 862, '#b6bac1', { r: 3 }); r(2191, 845, 2200, 862, '#b6bac1', { r: 3 });
+  }, { find: 'behringer wing rack digital mixer midas aes50 stageconnect', rear: { kind: 'custom', draw(p) {
+    const K = SP.rearKit, h = p.h, x0 = 0.87, x1 = p.w - 0.87, s = (x1 - x0) / 2000;
+    const X = (x) => x0 + x * s, Y = (y) => (y / 829) * h;
+    const r = (a, b, c, d, fill, o = {}) => p.rect(X(a), Y(b), X(c) - X(a), Y(d) - Y(b), fill, { ...o, r: (o.r || 0) * s, sw: (o.sw || 3) * s });
+    const c = (x, y, rad, fill, o = {}) => p.circle(X(x), Y(y), rad * s, fill, { ...o, sw: (o.sw || 3) * s });
+    const t = (str, x, y, size = 17, col = '#e6e8ec', max) => p.text(str, X(x), Y(y), size * s, col, { font: 'cond', max: max ? max * s : undefined });
+    const screw = (x, y) => p.screw(X(x), Y(y), 11 * s, '#3c3f45');
+    // round black D-series sockets, as this mixer has them
+    const shell = (x, y) => { c(x, y, 52, '#0a0a0c', { stroke: '#4a4d54' }); c(x, y, 40, '#121316', { stroke: '#2c2e33' }); screw(x - 45, y - 45); screw(x + 45, y + 45); };
+    const male = (x, y) => { shell(x, y); c(x, y, 31, '#050506'); [[-14, -6], [14, -6], [0, 14]].forEach(([dx, dy]) => c(x + dx, y + dy, 5.5, '#d9b663')); };
+    const female = (x, y) => { shell(x, y); c(x, y, 31, '#1b1c20'); [[-14, -6], [14, -6], [0, 14]].forEach(([dx, dy]) => c(x + dx, y + dy, 6, '#050506', { stroke: '#55585f', sw: 2 })); };
+    const push = (x, y) => { r(x - 25, y - 72, x + 25, y - 49, '#84878e', { r: 8 }); t('PUSH', x, y - 60, 14, '#202226', 42); };
+    const combo = (x, y) => { female(x, y); c(x, y, 12, '#000000', { stroke: '#6b6f76', sw: 3 }); push(x, y); };
+    const ether = (x, y) => { shell(x, y); r(x - 24, y - 18, x + 24, y + 20, '#050506', { r: 3 }); r(x - 9, y - 26, x + 9, y - 18, '#050506'); for (let i = 0; i < 6; i++) r(x - 17 + i * 6.4, y + 6, x - 15 + i * 6.4, y + 16, '#c9a54a'); push(x, y + 11); };
+    const line = (a, b, cc, d) => p.line(X(a), Y(b), X(cc), Y(d), '#63666d', 4 * s);
+    const frame = (a, b, cc, d) => r(a, b, cc, d, null, { r: 10, stroke: '#63666d', sw: 4 });
+    const bar = (str, a, b, cc, d) => { r(a, b, cc, d, '#6b6e75'); t(str, (a + cc) / 2, (b + d) / 2, 18, '#ffffff', cc - a - 14); };
+    p.rect(x0, 0.02, x1 - x0, h - 0.04, p.grad(0, 0, 0, h, [[0, '#1c1d20'], [1, '#101113']]), { r: 0.08, stroke: '#34363b', sw: 0.02 });
+    // eight XLR outputs
+    frame(4, 50, 988, 224); r(8, 52, 980, 76, '#6b6e75'); t('OUT', 30, 64, 18, '#ffffff');
+    for (let i = 0; i < 8; i++) { male(53 + i * 124, 143); t(String(8 - i), 86 + i * 124, 64, 18, '#ffffff'); }
+    // twenty-four combo inputs in three rows, 1 at the right
+    [[50, 224, 143, 8], [238, 408, 328, 16], [420, 590, 510, 24]].forEach(([a, b, y, top]) => {
+      frame(1003, a, 1994, b); line(1008, a + 26, 1990, a + 26); t('IN', 1030, a + 14, 19, '#ffffff');
+      for (let i = 0; i < 8; i++) { const x = 1068 + i * 124.9; combo(x, y); t(String(top - i), x + 40, a + 14, 18, '#ffffff'); }
+    });
+    // four stereo headphone outputs
+    [[120, '8/7'], [366, '6/5'], [613, '4/3'], [860, '2/1']].forEach(([x, str]) => {
+      K.jack(p, X(x), Y(292), '');
+      c(x - 62, 281, 13, null, { stroke: '#e6e8ec', sw: 4 }); r(x - 80, 281, x - 44, 297, '#151619'); r(x - 77, 280, x - 69, 295, '#e6e8ec', { r: 3 }); r(x - 55, 280, x - 47, 295, '#e6e8ec', { r: 3 });
+      t(str, x - 62, 310, 15);
+    });
+    [243, 490, 737].forEach((x) => line(x, 236, x, 350));
+    line(4, 352, 990, 352);
+    // GPIO and MIDI
+    [[64, 'GPIO 3-4'], [186, 'GPIO 1-2']].forEach(([x, str]) => { K.jack(p, X(x), Y(415), ''); t(str, x, 367, 15); });
+    [[310, 'MIDI OUT'], [432, 'MIDI IN']].forEach(([x, str]) => { K.din(p, X(x), Y(418), ''); t(str, x, 364, 15); screw(x - 45, 374); screw(x + 45, 462); });
+    line(248, 355, 248, 468); line(494, 355, 494, 468);
+    // vents
+    [203, 394, 585, 776].forEach((x) => [518, 563].forEach((y) => { r(x, y, x + 154, y + 20, '#050506', { r: 8 }); r(x + 4, y + 15, x + 150, y + 19, '#3a3c42', { r: 2 }); }));
+    // power
+    t('POWER', 85, 513, 18);
+    r(17, 552, 156, 816, '#0a0a0c', { r: 34, stroke: '#44474e' }); screw(85, 570); screw(95, 800);
+    p.rocker(X(87), Y(642), 90 * s, 72 * s);
+    K.iec(p, X(89), Y(740), '', false);
+    // network and USB
+    frame(188, 602, 506, 792); bar('CONTROL/AUDIO NETWORK', 196, 602, 497, 626);
+    [243, 357].forEach((x) => { r(x - 8, 649, x + 8, 658, '#e6e8ec'); r(x - 19, 664, x - 5, 672, '#e6e8ec'); r(x + 5, 664, x + 19, 672, '#e6e8ec'); line(x - 12, 661, x + 12, 661); K.rj45(p, X(x), Y(733), ''); r(x - 26, 750, x - 14, 757, '#46d67c'); r(x + 14, 750, x + 26, 757, '#f4c331'); });
+    c(440, 660, 5, '#e6e8ec'); line(440, 660, 482, 660); line(448, 660, 460, 650); line(460, 650, 470, 650); line(455, 660, 467, 670); r(478, 655, 486, 665, '#e6e8ec');
+    K.usbb(p, X(461), Y(738));
+    // AES50 A, B and C
+    frame(510, 602, 929, 792); bar('AES50 SUPERMAC PORTS', 515, 602, 925, 627);
+    [[582, 'C'], [724, 'B'], [865, 'A']].forEach(([x, str]) => { t(str, x, 637, 18); ether(x, 712); });
+    // StageConnect
+    r(936, 602, 1063, 792, '#6b6e75'); t('STAGE', 990, 615, 16, '#ffffff'); t('CONNECT', 990, 629, 16, '#ffffff'); male(1000, 712); t('12V ⎓ 18W', 999, 774, 12, '#ffffff'); t('PHANTOM POWER', 999, 785, 12, '#ffffff', 112);
+    // AES/EBU
+    frame(1075, 602, 1341, 792); bar('DIGITAL AUDIO AES/EBU', 1080, 604, 1336, 628);
+    t('OUT', 1130, 638, 17); t('IN', 1261, 638, 17); male(1130, 712); female(1260, 712); push(1260, 723);
+    // the expansion slot with its two-card recorder
+    t('EXPANSION SLOT', 1667, 609, 19);
+    r(1360, 636, 1972, 798, '#0f1012', { r: 26, stroke: '#44474e' });
+    t('64 CHANNEL SD CARD RECORDING/PLAYBACK', 1666, 655, 15, '#e6e8ec', 300); t('WING-LIVE', 1915, 655, 17, '#e6e8ec', 90);
+    [1382, 1945].forEach((x) => screw(x, 715));
+    [1437, 1905].forEach((x) => c(x, 715, 15, '#b9bcc2', { stroke: '#2a2c30', sw: 4 }));
+    [[1477, 1500, 2], [1850, 1692, 1]].forEach(([x, a, n]) => {
+      t('DATA/REC', x, 735, 12, '#e6e8ec', 60); c(x, 757, 7, '#e8641c');
+      r(a, 752, a + 133, 768, '#050506', { stroke: '#3c3f45', sw: 2 });
+      r(a + 45, 678, a + 92, 737, null, { r: 4, stroke: '#c6c9d1', sw: 2 }); t(String(n), a + 68, 700, 20);
+      for (let i = 0; i < 7; i++) r(a + 50 + i * 5.6, 722, a + 53 + i * 5.6, 732, '#c6c9d1');
+    });
+  } } });
+
   /* ------------------------------------------------------- M32C, 1U */
 
   add('mx-m32c', GROUP, 'M32C digital mixer', 1, (F) => {
@@ -481,6 +684,6 @@
   add('mx-gb2r16', GROUP, 'GB2R 16 analogue mixer', 10, gb2r(16), { faceIO: true, find: 'soundcraft gb2r 16 analog rack mixer desk', rear: gbBack('GB2R 16') });
 
   // the sockets each one has of its own: microphone inputs and XLR outputs
-  const IO = { 'mx-x32rack': [16, 8], 'mx-m32c': [0, 0], 'mx-xr18': [16, 8], 'mx-xr16': [8, 6], 'mx-sqrack': [16, 12], 'mx-qusb': [16, 12], 'mx-tfrack': [16, 8], 'mx-ui24r': [20, 10], 'mx-ui16': [12, 6], 'mx-gb2r12': [12, 2], 'mx-gb2r16': [16, 2] };
+  const IO = { 'mx-x32rack': [16, 8], 'mx-wingrack': [24, 8], 'mx-m32c': [0, 0], 'mx-xr18': [16, 8], 'mx-xr16': [8, 6], 'mx-sqrack': [16, 12], 'mx-qusb': [16, 12], 'mx-tfrack': [16, 8], 'mx-ui24r': [20, 10], 'mx-ui16': [12, 6], 'mx-gb2r12': [12, 2], 'mx-gb2r16': [16, 2] };
   Object.entries(IO).forEach(([id, [inputs, outputs]]) => { R.byId(id).io = { inputs, outputs }; });
 })();

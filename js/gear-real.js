@@ -223,7 +223,7 @@
       { art: 'case', free: true, o: { label }, range, find, rackPreset: { unit, units: U, name: label } });
   };
   C('Mixing Desks');
-  [['x32rack', 'X32 Rack', 3, 287, 'behringer'], ['xr18', 'XR18', 3, 150, 'behringer x air'], ['xr16', 'XR16', 3, 149, 'behringer x air'], ['m32c', 'M32C', 1, 300, 'midas'],
+  [['x32rack', 'X32 Rack', 3, 287, 'behringer'], ['wingrack', 'WING Rack', 4, 326, 'behringer wing'], ['xr18', 'XR18', 3, 150, 'behringer x air'], ['xr16', 'XR16', 3, 149, 'behringer x air'], ['m32c', 'M32C', 1, 300, 'midas'],
     ['sqrack', 'SQ-Rack', 4, 214, 'allen heath sq'], ['qusb', 'Qu-SB', 4, 125, 'allen heath qu'], ['tfrack', 'TF-Rack', 3, 409, 'yamaha tf'],
     ['ui24r', 'Ui24R', 4, 165, 'soundcraft ui 24'], ['ui16', 'Ui16', 4, 110, 'soundcraft ui 16'], ['gb2r12', 'GB2R 12', 10, 210, 'soundcraft gb2r analogue'], ['gb2r16', 'GB2R 16', 10, 210, 'soundcraft gb2r analogue'],
   ].forEach(([k, n, U, deep, maker]) => racked('mx-' + k, `${n} ${k.startsWith('gb2r') ? 'analogue' : 'digital'} mixer`, U, deep, n, 'Rack mixers', `rack mounted mixing desk mixer stage ${maker}`));

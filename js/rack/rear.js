@@ -1138,7 +1138,7 @@
   }
 
   // the connectors, for unit files that draw their own backs (mixers, switches)
-  SP.rearKit = { label, xlr, jack, iec, speakon, powercon, ethercon, bnc, usb, hdmi, din, fan, lug, serial, inlet, combo, rca, toslink, sfp, usbc, usbb, usba, hexVents, sticker };
+  SP.rearKit = { label, xlr, jack, iec, speakon, powercon, ethercon, rj45, bnc, usb, hdmi, din, fan, lug, serial, inlet, combo, rca, toslink, sfp, usbc, usbb, usba, hexVents, sticker };
 
   const cache = new Map();
   // one painted back, like SP.rackFace for the fronts

@@ -25,7 +25,7 @@
     'srv-extremec': 3.2,
     'lm44': 5, 'pa2': 2.4, 'ua844': 1.6, 'rx-ad4d': 4.6, 'cl1b': 4.1, 'vt737': 10, 'isa428': 5.5, 'lca2b': 6.5, 'pe1c': 4, 'smc2b': 6.2,
     // rack mixers and AV switches (29 Dec)
-    'mx-x32rack': 6.5, 'mx-m32c': 3.5, 'mx-xr18': 3.2, 'mx-xr16': 3, 'mx-sqrack': 5.8, 'mx-qusb': 4.5, 'mx-tfrack': 9.2, 'mx-ui24r': 5.1, 'mx-ui16': 3.6, 'mx-gb2r12': 12.5,
+    'mx-x32rack': 6.5, 'mx-wingrack': 9.5, 'mx-m32c': 3.5, 'mx-xr18': 3.2, 'mx-xr16': 3, 'mx-sqrack': 5.8, 'mx-qusb': 4.5, 'mx-tfrack': 9.2, 'mx-ui24r': 5.1, 'mx-ui16': 3.6, 'mx-gb2r12': 12.5,
     'sw-4250-10g2f': 2.85, 'sw-4250-10g2xf': 2.9, 'sw-4250-10g2xfpp': 3.83, 'sw-4250-12m2xf': 1.74, 'sw-4250-16xf': 1.74, 'sw-4250-26g4f': 4.3, 'sw-4250-26g4xf': 5.45, 'sw-4250-26g4fpp': 6.75, 'sw-4250-40g8f': 5.85, 'sw-4250-40g8xf': 6.31, 'sw-4250-40g8xfpp': 10.28,
     'sw-4350-24g4xf': 6.41, 'sw-4350-48g4xf': 7.19, 'sw-4350-24x4v': 6.58, 'sw-4350-24f4v': 6.25, 'sw-4350-40x4c': 7.76, 'sw-4350-16m4v': 7.85, 'sw-4350-8x8f': 4.05, 'sw-4350-12x12f': 4.3,
   };

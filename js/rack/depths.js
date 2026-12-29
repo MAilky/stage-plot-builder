@@ -71,7 +71,7 @@
     'shelf-1u': [271, P], 'shelf-2u': [368, P], 'shelf-slide-1u': [560, P], 'light-1u': [28, P], 'fan-1u': [220, A], 'patch-rj45-8': [45, A], 'patch-nl4-8': [45, A],
     'power-1u': [110, A], 'rack-support': [400, A], 'power-cond': [230, A], 'patch-xlr-12': [45, A], 'patch-xlr-24': [45, A], 'net-switch': [250, A],
     // rack mixers and AV switches (29 Dec)
-    'mx-x32rack': [287, P], 'mx-m32c': [300, P], 'mx-xr18': [150, P], 'mx-xr16': [149, P], 'mx-sqrack': [214, P], 'mx-qusb': [125, A], 'mx-tfrack': [409, P], 'mx-ui24r': [165, P], 'mx-ui16': [110, P], 'mx-gb2r12': [210, A], 'mx-gb2r16': [210, A],
+    'mx-x32rack': [287, P], 'mx-wingrack': [326, P], 'mx-m32c': [300, P], 'mx-xr18': [150, P], 'mx-xr16': [149, P], 'mx-sqrack': [214, P], 'mx-qusb': [125, A], 'mx-tfrack': [409, P], 'mx-ui24r': [165, P], 'mx-ui16': [110, P], 'mx-gb2r12': [210, A], 'mx-gb2r16': [210, A],
     'sw-4250-10g2f': [200, P], 'sw-4250-10g2xf': [200, P], 'sw-4250-10g2xfpp': [257, P], 'sw-4250-12m2xf': [100, P], 'sw-4250-16xf': [200, P], 'sw-4250-26g4f': [257, P], 'sw-4250-26g4xf': [400, P], 'sw-4250-26g4fpp': [400, P], 'sw-4250-40g8f': [400, P], 'sw-4250-40g8xf': [400, P], 'sw-4250-40g8xfpp': [350, P],
     'sw-4350-24g4xf': [400, P], 'sw-4350-48g4xf': [400, P], 'sw-4350-24x4v': [400, P], 'sw-4350-24f4v': [400, P], 'sw-4350-40x4c': [400, P], 'sw-4350-16m4v': [430, A], 'sw-4350-8x8f': [400, P], 'sw-4350-12x12f': [400, P],
     'charger-shelf': [300, A],
