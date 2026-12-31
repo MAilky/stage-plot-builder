@@ -460,7 +460,13 @@
     return s;
   };
 
-  A.riser = (w, h, sw, o) => riserTop(w, h, sw, o);
+  // a rock to stand on is drawn as a rock; an angled deck gets arrows down the slope
+  A.riser = (w, h, sw, o) => {
+    if (o.rock) return A.rock(w, h, sw);
+    let s = riserTop(w, h, sw, o);
+    if (o.rake) [0.3, 0.7].forEach((x) => [0.3, 0.45].forEach((y) => (s += pline([[w * x - 4, h * y], [w * x, h * y + 4], [w * x + 4, h * y]], ln(sw * 0.9)))));
+    return s;
+  };
   A.stairs = (w, h, sw, o) => {
     let s = rect(0, 0, w, h, st(sw * 1.2));
     const n = o.steps || 3;
@@ -584,6 +590,108 @@
     s += line(w / 2, h * 0.28, w / 2, h, ln(sw * 0.5));
     return s;
   };
+  // Extras seen from above: trees, plants, rocks, fire and set pieces
+  // a lumpy outline round an ellipse, `n` bumps
+  const bumps = (cx, cy, rx, ry, n, s, out = 1.22) => {
+    let d = '';
+    for (let i = 0; i <= n; i++) {
+      const a = (i / n) * Math.PI * 2, x = cx + Math.cos(a) * rx * 0.86, y = cy + Math.sin(a) * ry * 0.86;
+      if (!i) d += `M ${f(x)} ${f(y)}`;
+      else {
+        const m = ((i - 0.5) / n) * Math.PI * 2;
+        d += ` Q ${f(cx + Math.cos(m) * rx * out * 0.93)} ${f(cy + Math.sin(m) * ry * out * 0.93)} ${f(x)} ${f(y)}`;
+      }
+    }
+    return path(d + ' Z', s);
+  };
+  A.tree = (w, h, sw) => {
+    const cx = w / 2, cy = h / 2;
+    let s = bumps(cx, cy, w / 2, h / 2, 14, st(sw));
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2 + 0.4, c = Math.cos(a), n = Math.sin(a);
+      s += line(cx, cy, cx + c * w * 0.3, cy + n * h * 0.3, ln(sw * 0.6));
+      s += line(cx + c * w * 0.18, cy + n * h * 0.18, cx + Math.cos(a + 0.45) * w * 0.29, cy + Math.sin(a + 0.45) * h * 0.29, ln(sw * 0.4));
+    }
+    return s + circ(cx, cy, Math.min(w, h) * 0.07, st(sw));
+  };
+  A.palm = (w, h, sw) => {
+    const cx = w / 2, cy = h / 2;
+    let s = '';
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + 0.2, c = Math.cos(a), n = Math.sin(a);
+      const tx = cx + c * w * 0.49, ty = cy + n * h * 0.49, px = -n * w * 0.11, py = c * h * 0.11;
+      const mx = cx + c * w * 0.25, my = cy + n * h * 0.25;
+      s += path(`M ${f(cx)} ${f(cy)} Q ${f(mx + px)} ${f(my + py)} ${f(tx)} ${f(ty)} Q ${f(mx - px)} ${f(my - py)} ${f(cx)} ${f(cy)} Z`, st(sw * 0.7));
+      s += line(cx, cy, cx + c * w * 0.4, cy + n * h * 0.4, ln(sw * 0.3));
+    }
+    return s + circ(cx, cy, Math.min(w, h) * 0.08, st(sw));
+  };
+  A.bush = (w, h, sw) => {
+    const cx = w / 2, cy = h / 2;
+    let s = bumps(cx, cy, w / 2, h / 2, 11, st(sw), 1.3);
+    s += bumps(cx - w * 0.06, cy - h * 0.04, w * 0.27, h * 0.27, 8, ln(sw * 0.45), 1.3);
+    return s + circ(cx + w * 0.02, cy + h * 0.02, Math.min(w, h) * 0.07, ln(sw * 0.5));
+  };
+  A.hedge = (w, h, sw) => {
+    let s = rect(0, 0, w, h, st(sw), Math.min(w, h) * 0.12);
+    const n = Math.max(3, Math.round(w / Math.max(h * 0.55, 4)));
+    for (let i = 0; i < n; i++) s += bumps((w * (i + 0.5)) / n, h / 2, (w / n) * 0.52, h * 0.42, 7, ln(sw * 0.45), 1.3);
+    return s;
+  };
+  A.rock = (w, h, sw) => {
+    const pts = [[0.02, 0.45], [0.16, 0.12], [0.46, 0.02], [0.78, 0.1], [0.98, 0.42], [0.9, 0.8], [0.62, 0.98], [0.28, 0.93], [0.07, 0.74]].map(([x, y]) => [x * w, y * h]);
+    let s = poly(pts, st(sw));
+    s += pline([[0.16 * w, 0.12 * h], [0.38 * w, 0.4 * h], [0.36 * w, 0.68 * h], [0.28 * w, 0.93 * h]], ln(sw * 0.5));
+    s += pline([[0.38 * w, 0.4 * h], [0.7 * w, 0.34 * h], [0.98 * w, 0.42 * h]], ln(sw * 0.5));
+    return s + pline([[0.7 * w, 0.34 * h], [0.68 * w, 0.66 * h], [0.9 * w, 0.8 * h]], ln(sw * 0.4));
+  };
+  A.log = (w, h, sw) => {
+    const r = Math.min(h / 2, w * 0.14);
+    let s = rect(r * 0.6, h * 0.04, w - r * 1.2, h * 0.92, st(sw), h * 0.12);
+    [[0.3, 0.32, 0.5], [0.58, 0.62, 0.85], [0.2, 0.7, 0.42]].forEach(([y, a, b]) => (s += line(w * a, h * y, w * b, h * y, ln(sw * 0.4))));
+    s += ell(w - r * 0.6, h / 2, r * 0.6, h * 0.46, st(sw));
+    s += ell(w - r * 0.6, h / 2, r * 0.36, h * 0.28, ln(sw * 0.4));
+    return s + ell(w - r * 0.6, h / 2, r * 0.13, h * 0.1, ln(sw * 0.4));
+  };
+  A.fire = (w, h, sw) => {
+    const cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2;
+    let s = '';
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      s += circ(cx + Math.cos(a) * r * 0.82, cy + Math.sin(a) * r * 0.82, r * 0.17, st(sw * 0.7));
+    }
+    [0.7, -0.7].forEach((a) => (s += `<g transform="rotate(${f((a * 180) / Math.PI)} ${f(cx)} ${f(cy)})">` + rect(cx - r * 0.56, cy - r * 0.1, r * 1.12, r * 0.2, st(sw * 0.7), r * 0.08) + '</g>'));
+    return s + path(`M ${f(cx)} ${f(cy - r * 0.42)} Q ${f(cx + r * 0.36)} ${f(cy + r * 0.02)} ${f(cx + r * 0.14)} ${f(cy + r * 0.26)} Q ${f(cx)} ${f(cy + r * 0.34)} ${f(cx - r * 0.14)} ${f(cy + r * 0.26)} Q ${f(cx - r * 0.36)} ${f(cy + r * 0.02)} ${f(cx)} ${f(cy - r * 0.42)} Z`, st(sw * 0.8));
+  };
+  // a flat or other standing scenery: its face along the front, braces behind
+  A.setflat = (w, h, sw, o) => {
+    const t = Math.min(h * 0.3, 3);
+    // unpainted, but still there to tap
+    const area = rect(0, 0, w, h, ' fill="none" stroke="none" pointer-events="all"');
+    const brace = (x, from) => line(x, from, x, h * 0.04, ln(sw * 0.6)) + rect(x - Math.min(w * 0.06, 4), 0, Math.min(w * 0.12, 8), Math.min(h * 0.18, 5), st(sw * 0.6), 0.6);
+    switch (o.shape) {
+      case 'angled':
+        return area + poly([[0, h - t], [w / 2, h * 0.3], [w, h - t], [w, h], [w / 2, h * 0.3 + t * 1.4], [0, h]], st(sw)) + line(w / 2, h * 0.3, w / 2, h * 0.04, ln(sw * 0.6)) + brace(w * 0.2, h * 0.68) + brace(w * 0.8, h * 0.68);
+      case 'arch':
+        return rect(0, 0, w * 0.2, h, st(sw), 0.6) + rect(w * 0.8, 0, w * 0.2, h, st(sw), 0.6) + rect(w * 0.2, h * 0.2, w * 0.6, h * 0.6, ln(sw * 0.5));
+      case 'fence': {
+        let s = rect(0, h * 0.35, w, h * 0.3, st(sw));
+        const n = Math.max(4, Math.round(w / 8));
+        for (let i = 0; i < n; i++) s += rect((w * (i + 0.5)) / n - 1.2, h * 0.15, 2.4, h * 0.7, st(sw * 0.6), 0.4);
+        return s + rect(0, 0, 3, h, st(sw * 0.8), 0.5) + rect(w - 3, 0, 3, h, st(sw * 0.8), 0.5);
+      }
+      case 'rope': {
+        const r = Math.min(h / 2, 6);
+        const post = (x) => circ(x, h / 2, r, st(sw)) + circ(x, h / 2, r * 0.3, st(sw * 0.7));
+        return area + path(`M ${f(r)} ${f(h / 2)} Q ${f(w / 2)} ${f(h * 0.78)} ${f(w - r)} ${f(h / 2)}`, ln(sw * 1.6)) + post(r) + post(w - r);
+      }
+      default: {
+        const xs = w > 60 ? [0.22, 0.78] : [0.5];
+        return area + rect(0, h - t, w, t, st(sw)) + xs.map((x) => brace(w * x, h - t)).join('');
+      }
+    }
+  };
+
   A.rug = (w, h, sw) => {
     let s = rect(0, 0, w, h, st(sw * 0.7)) + rect(4, 4, w - 8, h - 8, ln(sw * 0.3)) + rect(8, 8, w - 16, h - 16, ln(sw * 0.3));
     for (let y = 2; y < h; y += 3) s += line(0, y, -2.5, y, ln(sw * 0.3)) + line(w, y, w + 2.5, y, ln(sw * 0.3));

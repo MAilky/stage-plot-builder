@@ -75,6 +75,8 @@
     'Staging & Risers': [[/stair|steps/, 'Steps & stairs'], [/thrust|catwalk|front-/, 'Thrusts & catwalks'], [/gobo|backdrop|wings|shield|legs|baffle/, 'Backdrops & panels'], [/litedeck|riser|deck|platform/, 'Decks & risers'], [/.*/, 'Other']],
     'Performers / Artists': [[/^p-|man-|woman-|generic/, 'Figures & markers'], [/conductor|dancer|crew|presenter/, 'Crew & presenters'], [/.*/, 'Musicians']],
     'PA Systems': [[/flown/, 'Flown arrays'], [/^(sub-|rl-ks28|rl-jsub|rl-substack|g-subwoofer|ks28)/, 'Subs'], [/^(di|di-st)$|g-di-box/, 'DI boxes'], [/.*/, 'Ground stacks']],
+    // Extras: by what the piece is (0.1.9, when the list grew)
+    Extras: [[/^x-(oak|blossom|willow|birch|pine|bare|fir|palm|palm-small|palm-tall|tree|olive|topiary|monstera|fern|snake-plant|pampas|grass|bamboo|hedge|ivy|flowers|cactus)$/, 'Trees & plants'], [/^x-(boulder|boulder-small|rocks|rock-podium|stones|stump|log|campfire|toadstools|hay-bale)$/, 'Rocks & ground'], [/^x-(flat|flat-angled|flat-brick|flat-window|flat-door|rake|rake-long|arch|column|column-broken|lamp-post|bench|picket-fence|railings|scaffold)$/, 'Set pieces'], [/^x-(chesterfield|wingback|std-lamp|tripod-lamp|candelabra|bookcase|throne|lanterns|candles|light-star)$/, 'Furniture & lamps'], [/^x-(gazebo|quick-change|fcase|wardrobe)/, 'Cases & backstage'], [/.*/, 'Props']],
   };
   // The order the lists show in the library (Mike, 23 Dec). Anything not named goes after these.
   const CAT_ORDER = ['Drums', 'Amplifiers', 'Classical', 'DJ Kit', 'Guitars', 'Keys / Pianos', 'Percussion', 'Mics & Stands', 'Mixing Desks', 'PA Systems', 'Stage Monitors', 'Staging & Risers', 'Stage Furniture', 'Lighting & Rigging', 'Video & Conference', 'Racks & Cases', 'Safety & Text', 'Power', 'Performers / Artists', 'Extras'];
@@ -85,6 +87,7 @@
   SP.subOrder['Staging & Risers'] = ['Decks & risers', 'Thrusts & catwalks', 'Steps & stairs', 'Backdrops & panels', 'Other'];
   // lighting desks sit with the lights, a section per family (Mike, 27 Dec)
   SP.subOrder['Lighting & Rigging'] = ['Lights', 'grandMA3 desks', 'Titan desks', 'Hog desks', 'MagicQ desks', 'Effects & control', 'Truss & rigging', 'Other'];
+  SP.subOrder.Extras = ['Trees & plants', 'Rocks & ground', 'Set pieces', 'Furniture & lamps', 'Props', 'Cases & backstage'];
   // network switches have their own section under Racks & Cases (Mike, 29 Dec)
   SP.subOrder['Racks & Cases'] = ['Racks', 'Cases & trunks', 'Outboard', 'Network switches'];
   // Mixing desks are grouped by range (set on each item), in the order Mike listed them (24 Dec)

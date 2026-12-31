@@ -441,6 +441,13 @@
     return Math.abs(lx) <= it.w / 2 && Math.abs(ly) <= it.d / 2;
   }
 
+  // an angled deck (high at the back): the height of its top under a point
+  function rakeAt(p, at) {
+    const t = (-p.it.rot * Math.PI) / 180;
+    const ly = (at.x - p.it.x) * Math.sin(t) + (at.y - p.it.y) * Math.cos(t);
+    return p.top - (p.rake.h - p.rake.lip) * Math.min(1, Math.max(0, ly / p.it.d + 0.5));
+  }
+
   // centre and distance markers: glow tape on the deck at the front, on the rake
   const markText = new Map();
   function markTexture(text) {
@@ -571,7 +578,8 @@
       // Flown arrays hang from their own height: nothing stands on them either.
       const flown = !!((it.mo && it.mo.flown) ?? (def.mo && def.mo.flown));
       if (it.autoStack !== false && !flown) platforms.forEach((p) => {
-        if (p.top > base && inside(it, p.it)) base = p.top;
+        if (p.top <= base || !inside(it, p.it)) return;
+        base = Math.max(base, p.rake ? rakeAt(p, it) : p.top);
       });
       base += it.elev || 0;
       const g = new T.Group();
@@ -713,7 +721,7 @@
       g.userData.item = true;
       root.add(shade(g));
       const st3 = STYLE[def.art];
-      if (!flown && (PLATFORM.has(def.art) || st3 === 'solid' || st3 === 'table' || st3 === 'stagepiece')) platforms.push({ it, top });
+      if (!flown && (PLATFORM.has(def.art) || def.stack || st3 === 'solid' || st3 === 'table' || st3 === 'stagepiece')) platforms.push({ it, top, rake: def.mo && def.mo.rake ? { h, lip: Math.min(2, h * 0.15) } : null });
     });
 
     // sun and shadow area sized to the stage
