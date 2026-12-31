@@ -51,6 +51,7 @@
     'kb-bench': 'Piano / keyboard bench',
     'upright-bass': 'Double bass (upright)',
     lectern: 'Lectern / podium',
+    'g-gobo-baffle-panel': 'Acoustic screen', // Mike, 31 Dec
     bass: 'Bass guitar (electric)',
     chimes: 'Tubular bells (chimes)',
   };

@@ -97,10 +97,11 @@
     const scene = app.sceneMarkup({ hair: 0.12 / k, grid: false, interactive: false, idp, hide, simple });
     let s = `<g transform="translate(${f(ox)} ${f(oy)}) scale(${k.toFixed(6)}) translate(${f(-b.x1)} ${f(-b.y1)})">${scene}</g>`;
     const y = pg.bottom - barH * 0.2, fs = barH * 0.3;
-    const L = niceBar(k), len = L * 12 * k, segs = Math.min(10, L >= 5 && L % 5 === 0 ? 5 : L);
+    const metric = state.settings.units === 'm';
+    const L = niceBar(k, metric), len = L * (metric ? 39.3701 : 12) * k, segs = Math.min(10, L >= 5 && L % 5 === 0 ? 5 : L);
     for (let i = 0; i < segs; i++) s += `<rect x="${f(m + (i * len) / segs)}" y="${f(y - barH * 0.28)}" width="${f(len / segs)}" height="${f(barH * 0.16)}" fill="${i % 2 ? '#fff' : '#111'}" stroke="#111" stroke-width="0.2"/>`;
     s += txt(m, y - barH * 0.38, '0', fs, { anchor: 'middle' });
-    s += txt(m + len, y - barH * 0.38, state.settings.units === 'm' ? (L * 0.3048).toFixed(2) + ' m' : L + ' ft', fs, { anchor: 'middle' });
+    s += txt(m + len, y - barH * 0.38, L + (metric ? ' m' : ' ft'), fs, { anchor: 'middle' });
     s += txt(m + len + barH, y - barH * 0.12, `Scale 1:${Math.round(25.4 / k)} on ${paper}  ·  Stage ${app.fmtLen(state.stage.w)} wide × ${app.fmtLen(state.stage.d)} deep`, fs * 1.1, { fill: '#222' });
     s += txt(pg.mark.x - pg.mark.gap, y - barH * 0.12, 'Not for structural use. Confirm sizes with the venue.', fs, { anchor: 'end', fill: '#888' });
     return s;

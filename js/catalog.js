@@ -292,7 +292,7 @@
   K('Table - round', 'table', 60, 60, 30, { round: true });
 
   C('Staging & Risers');
-  K('Gobo / baffle panel', 'baffle', 48, 12, 48);
+  K('Gobo / baffle panel', 'baffle', 48, 12, 48, {}, { find: 'gobo baffle panel' }); // shown as Acoustic screen
   K('Drum shield (1 / 2 / 3 panels)', 'shield', 96, 48, 60, { panels: 5 });
   K('Backdrop', 'curtain', 240, 6, 180, { pleat: 8 }, { free: true });
   K('Wings (left / right)', 'curtain', 48, 6, 180, {}, { free: true });

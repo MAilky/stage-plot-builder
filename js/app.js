@@ -147,6 +147,16 @@
       curUnits = prev;
     }
   }
+  // an export can be measured in the other units from the plot's own
+  function withUnits(u, fn) {
+    const prev = curUnits;
+    curUnits = u || null;
+    try {
+      return fn();
+    } finally {
+      curUnits = prev;
+    }
+  }
   const unitRow = (a) => {
     const u = areaUnits(a);
     return `<div class="units-row" data-units-area="${a}"><span class="lbl">Units</span><div class="unit-switch big" data-units-area="${a}"><button data-u="m" class="${u === 'm' ? 'on' : ''}">Metric · m</button><button data-u="ft" class="${u === 'ft' ? 'on' : ''}">Imperial · ft</button></div></div>`;
@@ -790,6 +800,14 @@
     state.items.filter(shown).forEach((it) => (out += annotationMarkup(it)));
     return out;
   }
+  function gridMarkup(step, b, hair) {
+    const d = state.stage.d;
+    const line = (x1, y1, x2, y2, n) => `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="${n % 5 ? '#e6e6e6' : '#c4c4c4'}" stroke-width="${f(hair)}"/>`;
+    let g = '';
+    for (let n = Math.ceil(b.x1 / step); n * step <= b.x2; n++) g += line(n * step, b.y1, n * step, b.y2, n);
+    for (let n = Math.ceil((d - b.y2) / step); n * step <= d - b.y1; n++) g += line(b.x1, d - n * step, b.x2, d - n * step, n);
+    return g;
+  }
   function stageMarkup(opts, hide) {
     const hair = opts.hair;
     const st = state.stage;
@@ -801,15 +819,19 @@
     }
     out += `<defs><clipPath id="${opts.idp}stageClip">${stagePath()}/></clipPath></defs>`;
     out += `${stagePath()} fill="#fff" stroke="none"/>`;
-    if (opts.grid) {
-      let g = '';
-      for (let x = 12; x < st.w; x += 12) g += `<line x1="${x}" y1="0" x2="${x}" y2="${f(st.d * 1.2)}" stroke="${x % 60 === 0 ? '#c4c4c4' : '#e6e6e6'}" stroke-width="${f(hair)}"/>`;
-      for (let y = 12; y < st.d * 1.2; y += 12) g += `<line x1="0" y1="${f(st.d - y)}" x2="${f(st.w)}" y2="${f(st.d - y)}" stroke="${y % 60 === 0 ? '#c4c4c4' : '#e6e6e6'}" stroke-width="${f(hair)}"/>`;
-      out += `<g clip-path="url(#${opts.idp}stageClip)">${g}</g>`;
+    // the grid: on the stage only, or (opts.gridAll, a box) over the whole plot
+    const all = opts.grid && opts.gridAll;
+    if (all) {
+      // the off-stage areas' shading goes underneath, so the lines show on it
+      if (!hide.worlds) out += worldsMarkup(hair, false, 'fill');
+      out += gridMarkup(opts.gridStep || 12, all, hair);
+    } else if (opts.grid) {
+      const box = { x1: -st.w * 0.2, y1: -st.d * 0.2, x2: st.w * 1.2, y2: st.d * 1.2 };
+      out += `<g clip-path="url(#${opts.idp}stageClip)">${gridMarkup(opts.gridStep || 12, box, hair)}</g>`;
     }
     out += `${stagePath()} fill="none" stroke="#111" stroke-width="${f(hair * 3)}"/>`;
     out += marksMarkup(hair);
-    if (!hide.worlds) out += worldsMarkup(hair, opts.interactive);
+    if (!hide.worlds) out += worldsMarkup(hair, opts.interactive, all ? 'lines' : '');
     if (!hide.set) out += setMarkup(hair);
     // front of stage
     const fsz = Math.max(s.labelSize, Math.min(st.w / 40, 14));
@@ -4393,13 +4415,18 @@
     return s;
   }
 
-  function worldsMarkup(hair, interactive) {
+  // part: 'fill' is the shading alone, 'lines' everything but the shading
+  function worldsMarkup(hair, interactive, part) {
     let s = '';
     worlds().forEach((w) => {
       const x = w.x - w.w / 2, y = w.y - w.d / 2;
       const fs = Math.max(6, Math.min(10, w.w / 14));
+      if (part === 'fill') {
+        s += `<rect x="${f(x)}" y="${f(y)}" width="${f(w.w)}" height="${f(w.d)}" fill="#f1f1f3"/>`;
+        return;
+      }
       s += `<g${interactive ? ` class="world" data-world="${w.id}" style="cursor:move"` : ''}>`;
-      s += `<rect x="${f(x)}" y="${f(y)}" width="${f(w.w)}" height="${f(w.d)}" fill="#f1f1f3" stroke="#3a3a40" stroke-width="${f(Math.max(hair * 2, 0.8))}" stroke-dasharray="8 4"/>`;
+      s += `<rect x="${f(x)}" y="${f(y)}" width="${f(w.w)}" height="${f(w.d)}" fill="${part === 'lines' ? 'none' : '#f1f1f3'}" stroke="#3a3a40" stroke-width="${f(Math.max(hair * 2, 0.8))}" stroke-dasharray="8 4"/>`;
       s += `<text x="${f(w.x)}" y="${f(y + fs * 1.4)}" font-family="Helvetica, Arial, sans-serif" font-size="${f(fs)}" font-weight="bold" text-anchor="middle" dominant-baseline="central" fill="#3a3a40">${esc(w.label.toUpperCase())}</text>`;
       s += `<text x="${f(w.x)}" y="${f(y + fs * 2.7)}" font-family="Helvetica, Arial, sans-serif" font-size="${f(fs * 0.75)}" text-anchor="middle" dominant-baseline="central" fill="#3a3a40">${esc(fmtLen(w.w))} × ${esc(fmtLen(w.d))} · ${w.h ? esc(fmtLen(w.h)) + ' high' : 'floor level'}</text>`;
       s += '</g>';
@@ -6271,6 +6298,7 @@
     getDef,
     getItem,
     fmtLen,
+    withUnits,
     channelNumbers,
     fileBase,
     download,

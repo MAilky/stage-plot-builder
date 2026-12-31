@@ -448,6 +448,7 @@ input[type=range], input[type=checkbox], input[type=radio] { accent-color: #1111
 .ex-foot > .ex-note { margin-right: auto; font-size: 12.5px; }
 .ex-include { border: 1px solid var(--line); border-radius: 12px; padding: 10px 10px 10px; margin: 10px 0 4px; background: #fafafb; }
 .ex-look { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 12px 0 2px; }
+.ex-look[hidden] { display: none; }
 .ex-look b, .ex-more > b { font-size: 11px; letter-spacing: 1.3px; text-transform: uppercase; color: #55555c; }
 .ex-inc-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .ex-inc-head b { font-size: 11px; letter-spacing: 1.3px; text-transform: uppercase; color: #55555c; }

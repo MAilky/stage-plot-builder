@@ -14,6 +14,7 @@
     Letter: [215.9, 279.4], Tabloid: [279.4, 431.8],
   };
   const FONT = 'Helvetica, Arial, sans-serif';
+  const IN_PER_M = 39.3701;
 
   function txt(x, y, s, size, o = {}) {
     return `<text x="${f(x)}" y="${f(y)}" font-family="${FONT}" font-size="${f(size)}"${o.bold ? ' font-weight="bold"' : ''} text-anchor="${o.anchor || 'start'}" fill="${o.fill || '#111'}">${esc(s)}</text>`;
@@ -119,10 +120,11 @@
     return s;
   }
 
-  function niceBar(k) {
-    // choose a bar length in feet that is 25–70 mm long
+  function niceBar(k, metric) {
+    // a bar in whole feet (or whole metres) that is 25–70 mm long
+    const unit = metric ? IN_PER_M : 12;
     const opts = [1, 2, 5, 10, 20, 25, 50, 100];
-    for (const L of opts) if (L * 12 * k >= 25) return L;
+    for (const L of opts) if (L * unit * k >= 25) return L;
     return 100;
   }
 
@@ -131,6 +133,9 @@
    */
   // Plot only: just the drawing, as large as the page allows (or cropped tight
   // to the drawing when there is no page), centred, with no title block or lists.
+  // the grid squares follow the export's units; "whole plot" covers the box
+  const gridOpts = (o, box) => ({ grid: o.grid, gridStep: o.units === 'm' ? IN_PER_M : 12, gridAll: o.gridAll ? box : null });
+
   function buildPlotOnly(o) {
     const b = app.worldBounds(o.paper === 'fit' ? 6 : 12);
     const bw = b.x2 - b.x1, bh = b.y2 - b.y1;
@@ -149,12 +154,14 @@
       k = Math.min((W - 2 * m) / bw, (H - 2 * m) / bh);
     }
     const ox = (W - bw * k) / 2, oy = (H - bh * k) / 2;
-    const scene = app.sceneMarkup({ hair: Math.max(0.12, Math.min(W, H) * 0.0006) / k, grid: o.grid, interactive: false, idp: 'x', hide: o.hide, simple: o.simple });
+    const scene = app.sceneMarkup({ hair: Math.max(0.12, Math.min(W, H) * 0.0006) / k, ...gridOpts(o, b), interactive: false, idp: 'x', hide: o.hide, simple: o.simple });
     const page = `<rect x="0" y="0" width="${f(W)}" height="${f(H)}" fill="#fff"/><g transform="translate(${f(ox)} ${f(oy)}) scale(${k.toFixed(6)}) translate(${f(-b.x1)} ${f(-b.y1)})">${scene}</g>`;
     return { W, H, pages: [page], ratio: Math.round(25.4 / k) };
   }
 
-  function buildPages(o) {
+  // every measurement on the page is in o.units
+  const buildPages = (o) => app.withUnits(o.units, () => layPages(o));
+  function layPages(o) {
     if (o.layout === 'plot') return buildPlotOnly(o);
     const state = app.state;
     if (o.paper === 'fit') o = { ...o, paper: 'A3' };
@@ -189,7 +196,7 @@
     const k = Math.min(plotBox.w / bw, plotBox.h / bh); // mm per real inch
     const ox = plotBox.x + (plotBox.w - bw * k) / 2;
     const oy = plotBox.y + (plotBox.h - bh * k) / 2;
-    const scene = app.sceneMarkup({ hair: 0.12 / k, grid: o.grid, interactive: false, idp: 'x', hide: o.hide, simple: o.simple });
+    const scene = app.sceneMarkup({ hair: 0.12 / k, ...gridOpts(o, b), interactive: false, idp: 'x', hide: o.hide, simple: o.simple });
 
     let page = `<rect x="0" y="0" width="${f(W)}" height="${f(H)}" fill="#fff"/>`;
     if (o.header) page += header(W, H, m, hh, state);
@@ -206,19 +213,19 @@
     let foot = '';
     let fx = m;
     if (o.scaleBar) {
-      const L = niceBar(k);
-      const len = L * 12 * k;
+      const metric = o.units === 'm';
+      const L = niceBar(k, metric);
+      const len = L * (metric ? IN_PER_M : 12) * k;
       const segs = L >= 5 && L % 5 === 0 ? 5 : L;
       const segLen = len / Math.min(segs, 10);
       for (let i = 0; i < Math.min(segs, 10); i++) {
         foot += `<rect x="${f(fx + i * segLen)}" y="${f(fy - fh * 0.5)}" width="${f(segLen)}" height="${f(fh * 0.22)}" fill="${i % 2 ? '#fff' : '#111'}" stroke="#111" stroke-width="0.2"/>`;
       }
       foot += txt(fx, fy - fh * 0.62, '0', fh * 0.32, { anchor: 'middle' });
-      foot += txt(fx + len, fy - fh * 0.62, state.settings.units === 'm' ? (L * 0.3048).toFixed(2) + ' m' : L + ' ft', fh * 0.32, { anchor: 'middle' });
+      foot += txt(fx + len, fy - fh * 0.62, L + (metric ? ' m' : ' ft'), fh * 0.32, { anchor: 'middle' });
       fx += len + fh;
     }
-    const units = state.settings.units === 'm' ? 'm' : 'ft';
-    if (o.scaleBar) foot += txt(fx, fy - fh * 0.18, `Scale 1:${ratio} on ${o.paper}  ·  Stage ${app.fmtLen(state.stage.w)} wide × ${app.fmtLen(state.stage.d)} deep${o.grid ? '  ·  grid squares 1 ft' : ''}`, fh * 0.36, { fill: '#444' });
+    if (o.scaleBar) foot += txt(fx, fy - fh * 0.18, `Scale 1:${ratio} on ${o.paper}  ·  Stage ${app.fmtLen(state.stage.w)} wide × ${app.fmtLen(state.stage.d)} deep${o.grid ? `  ·  grid squares ${o.units === 'm' ? '1 m' : '1 ft'}` : ''}`, fh * 0.36, { fill: '#444' });
     if (o.scaleBar) foot += txt(W - m, fy - fh * 0.18, 'Not for structural use. Confirm sizes with the venue.', fh * 0.3, { anchor: 'end', fill: '#888' });
     page += foot;
 
@@ -283,6 +290,28 @@
     preview();
   });
 
+  // metric or imperial (the stage's own until you pick), and what the grid covers
+  let unitPick = '', areaPick = 'stage';
+  const unitsNow = () => unitPick || app.state.settings.units;
+  const press = (attr, v) => document.querySelectorAll(`#dlgExport [${attr}]`).forEach((b) => {
+    const on = b.getAttribute(attr) === v;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on);
+  });
+  function showChoices() {
+    press('data-exunits', unitsNow());
+    press('data-exarea', areaPick);
+    $('exGridWrap').hidden = !$('exGrid').checked;
+  }
+  $('dlgExport').addEventListener('click', (e) => {
+    const u = e.target.closest('[data-exunits]'), a = e.target.closest('[data-exarea]');
+    if (!u && !a) return;
+    if (u) unitPick = u.dataset.exunits;
+    else areaPick = a.dataset.exarea;
+    showChoices();
+    preview();
+  });
+
   function opts() {
     return {
       layout: layout(),
@@ -292,6 +321,8 @@
       lists: $('exLists').value,
       dpi: +$('exDpi').value,
       grid: $('exGrid').checked,
+      gridAll: areaPick === 'all',
+      units: unitsNow(),
       simple: lookNow() === 'simple',
       header: inc('header'),
       incLists: inc('lists'),
@@ -310,6 +341,7 @@
   }
 
   function preview() {
+    showChoices();
     const o = opts();
     $('exGo').textContent = goLabel();
     $('exDpiWrap').style.display = o.format === 'png' ? '' : 'none';
@@ -361,6 +393,8 @@
     });
     if (saved && saved.inc) incs().forEach((el) => { if (el.dataset.inc in saved.inc) el.checked = saved.inc[el.dataset.inc]; });
     setLook(saved && saved.look === 'simple' ? 'simple' : 'real');
+    unitPick = saved && (saved.units === 'm' || saved.units === 'ft') ? saved.units : '';
+    areaPick = saved && saved.area === 'all' ? 'all' : 'stage';
     setLayout();
     if (!$('exOrient').value) $('exOrient').value = 'landscape';
     if (!$('exPaper').value) $('exPaper').value = 'A3';
@@ -371,6 +405,8 @@
     ['exGrid', 'exChanSheet', 'exBoxSheet'].forEach((k) => (keep[k] = $(k).checked));
     keep.inc = Object.fromEntries(incs().map((el) => [el.dataset.inc, el.checked]));
     keep.look = lookNow();
+    keep.units = unitPick;
+    keep.area = areaPick;
     try {
       localStorage.setItem('spb.export', JSON.stringify(keep));
     } catch (e) {}

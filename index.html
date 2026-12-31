@@ -332,6 +332,10 @@
           <b>Equipment pictures</b>
           <div class="unit-switch big" role="group" aria-label="Equipment pictures"><button type="button" data-look="real" class="on" aria-pressed="true">Realistic</button><button type="button" data-look="simple" aria-pressed="false">Simplified</button></div>
         </div>
+        <div class="ex-look">
+          <b>Measurements</b>
+          <div class="unit-switch big" role="group" aria-label="Measurements"><button type="button" data-exunits="m">Metric · m</button><button type="button" data-exunits="ft">Imperial · ft</button></div>
+        </div>
         <div class="ex-include">
           <div class="ex-inc-head"><b>Include</b><span><button type="button" data-inc-all="1">Everything</button><button type="button" data-inc-plot="1">Just the Plot</button></span></div>
           <div class="ex-inc-grid">
@@ -347,7 +351,11 @@
             <label class="ex-inc" title="Sound engineer runs and boxes"><input type="checkbox" data-inc="cables" checked /><b>Cables &amp; Stage Boxes</b></label>
             <label class="ex-inc" title="Monitor world, wings, FOH"><input type="checkbox" data-inc="worlds" checked /><b>Off-stage areas</b></label>
             <label class="ex-inc" title="Drape, backdrop, trusses"><input type="checkbox" data-inc="set" checked /><b>Backdrop &amp; lighting rig</b></label>
-            <label class="ex-inc" title="1 ft squares on the stage"><input type="checkbox" id="exGrid" /><b>1 ft grid</b></label>
+            <label class="ex-inc" title="Squares to measure by: 1 m, or 1 ft"><input type="checkbox" id="exGrid" /><b>Grid</b></label>
+          </div>
+          <div class="ex-look" id="exGridWrap" hidden>
+            <b>Grid on</b>
+            <div class="unit-switch big" role="group" aria-label="Grid on"><button type="button" data-exarea="stage" title="On the stage only">Internal · Stage</button><button type="button" data-exarea="all" title="Over the whole plot, wings and all">External · Whole Plot</button></div>
           </div>
         </div>
       </div>
