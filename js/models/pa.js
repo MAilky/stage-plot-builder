@@ -14,7 +14,7 @@
   const S = window.SP && window.SP.models;
   if (!S) return;
   const T = window.THREE;
-  const { mm, std, MAT, tex, add, box, boxB, cyl, rod, rbox, profileX, plane, paintedPlate, paintedFace, canvasTex, M } = S.util;
+  const { mm, std, MAT, tex, add, box, boxB, cyl, rod, torus, rbox, profileX, plane, paintedPlate, paintedFace, canvasTex, M } = S.util;
   const PI = Math.PI;
 
   const perf = () => M('perfGrille', () => new T.MeshStandardMaterial({ map: tex('perf'), roughness: 0.6, metalness: 0.5 }));
@@ -53,8 +53,8 @@
     });
   // the solid steel grille of a PA cabinet: fine holes over dark cloth, so no
   // driver shows through. w and h in inches keep the holes round.
-  const solidGrille = (w, h) =>
-    M('solidGrille' + Math.round(w) + 'x' + Math.round(h), () => {
+  const solidGrille = (w, h, tile = 3.6) =>
+    M('solidGrille' + Math.round(w) + 'x' + Math.round(h) + '@' + tile, () => {
       const a = canvasTex('solidGrille', 128, 128, (c, cw, ch) => {
         c.fillStyle = '#6a6c74';
         c.fillRect(0, 0, cw, ch);
@@ -68,7 +68,7 @@
         }
       }).clone();
       a.wrapS = a.wrapT = T.RepeatWrapping;
-      a.repeat.set(w / 3.6, h / 3.6);
+      a.repeat.set(w / tile, h / tile);
       a.needsUpdate = true;
       return new T.MeshStandardMaterial({ map: a, roughness: 0.42, metalness: 0.4 });
     });
@@ -254,18 +254,174 @@
     box(g, 0.3, 2.4, long, std(0x060606, 0.85, 0, { key: 'gripCup' }), x, y, z);
     box(g, 0.3, 0.55, long - 1.2, std(0x2a2a2c, 0.45, 0.6, { key: 'gripBar' }), x + Math.sign(x) * 0.12, y + 0.55, z);
   }
-  // Subwoofers: a cabinet with its grille set into the front edge, nothing
-  // showing through. KS28 (6 handles, runners, rigging rails) and J-SUB (8
-  // handles, grilles front and rear, wheels on the back) from the makers' pages.
+  // Subwoofers, built from the makers' product pictures (31 Dec). KS28: two mesh
+  // grilles either side of a deep centre port, hand holds and a rigging strip on
+  // the sides. SB18: rails down the front edges, two round cups and a bar a side.
+  // J-SUB: one perforated grille, moulded hand cups, a rear grille and wheels.
+  const black = () => std(0x040404, 0.9, 0, { key: 'subVoid' });
+  const railSteel = () => std(0x101011, 0.45, 0.7, { key: 'subRail' });
+  const screw = () => std(0x8c8f94, 0.35, 0.85, { key: 'subScrew' });
+  // a fine black mesh, finer than the perforated steel of a d&b grille
+  const fineMesh = (w, h) =>
+    M('fineMesh' + Math.round(w) + 'x' + Math.round(h), () => {
+      const a = canvasTex('fineMesh', 64, 64, (c, cw, ch) => {
+        c.fillStyle = '#4a4c52';
+        c.fillRect(0, 0, cw, ch);
+        c.fillStyle = '#0c0c0e';
+        for (let row = 0; row < 8; row++) {
+          for (let x = (row % 2) * 4; x < cw + 8; x += 8) {
+            c.beginPath();
+            c.arc(x, row * 8 + 4, 3, 0, PI * 2);
+            c.fill();
+          }
+        }
+      }).clone();
+      a.wrapS = a.wrapT = T.RepeatWrapping;
+      a.repeat.set(w / 1.7, h / 1.7);
+      a.needsUpdate = true;
+      return new T.MeshStandardMaterial({ map: a, roughness: 0.55, metalness: 0.3 });
+    });
+  // the maker's small plate, blank
+  const badge = (g, w, x, y, z) => box(g, w, w * 0.6, 0.12, std(0x9a9da3, 0.35, 0.85, { key: 'badgeSmall' }), x, y, z);
+  // a hand hold cut into a side: a black hollow with a lip round it
+  function slot(g, sx, w, y, z, long, tall, lip) {
+    rbox(g, 0.24, tall + 0.7, long + 0.7, 0.1, lip, sx * (w / 2 + 0.02), y, z);
+    rbox(g, 0.24, tall, long, 0.1, black(), sx * (w / 2 + 0.06), y, z);
+  }
+  // round screw heads on a side
+  function screws(g, sx, w, pts) {
+    pts.forEach(([y, z]) => {
+      const s = cyl(g, 0.22, 0.22, 0.12, screw(), sx * (w / 2 + 0.06), y, z, 6);
+      s.rotation.z = PI / 2;
+    });
+  }
+
+  function ks28(g, w, H, D, body) {
+    const zf = D / 2 - 1.1, zv = -D * 0.1, vd = zf - zv, vw = w * 0.22;
+    // the cabinet behind the port
+    rbox(g, w, H, zv + D / 2, 0.5, body, 0, H / 2, (zv - D / 2) / 2);
+    // the two sides, their inner walls curving back into the port
+    [-1, 1].forEach((sx) => {
+      const s = new T.Shape();
+      s.moveTo((sx * w) / 2, -zv);
+      s.lineTo((sx * w) / 2, -zf);
+      s.lineTo((sx * vw) / 2, -zf);
+      s.quadraticCurveTo(sx * vw * 0.27, -(zf - vd * 0.25), sx * vw * 0.27, -zv);
+      s.closePath();
+      const geo = new T.ExtrudeGeometry(s, { depth: H, bevelEnabled: false, curveSegments: 14 });
+      geo.rotateX(-PI / 2);
+      add(g, geo, body, 0, 0, 0);
+    });
+    // floor and roof of the port, and the dark at the back of it
+    [0.9, H - 0.9].forEach((y) => box(g, vw + 0.3, 1.8, vd, body, 0, y, zv + vd / 2));
+    box(g, vw * 0.56, H - 3.6, 0.1, std(0x161311, 0.95, 0, { key: 'subPort' }), 0, H / 2, zv + 0.06);
+    // the two grilles, with a latch on the outer edge of each
+    const gw = (w - vw) / 2 - 0.9, gh = H - 1.3;
+    [-1, 1].forEach((sx) => {
+      const x = sx * (vw / 2 + 0.35 + gw / 2);
+      front(g, gw, gh, x, H / 2, D / 2, [], fineMesh(gw, gh));
+      box(g, 0.7, 2.6, 0.8, railSteel(), sx * (w / 2 - 0.2), H / 2, D / 2 + 0.1);
+      badge(g, 1.9, x, 2.4, D / 2 + 0.07);
+    });
+    const lip = std(0x46403b, 0.8, 0.1, { key: 'subLip' });
+    [-1, 1].forEach((sx) => {
+      // four hand holds towards the front, two behind the rigging strip
+      [0.1, 0.28].forEach((k) => [0.69, 0.31].forEach((ky) => slot(g, sx, w, H * ky, D * k, D * 0.085, H * 0.26, lip)));
+      [0.68, 0.32].forEach((ky) => slot(g, sx, w, H * ky, -D * 0.3, D * 0.12, H * 0.22, lip));
+      screws(g, sx, w, [[H * 0.88, D * 0.02], [H * 0.88, D * 0.36], [H * 0.12, D * 0.02], [H * 0.12, D * 0.36], [H * 0.86, -D * 0.42], [H * 0.14, -D * 0.42]]);
+      box(g, 0.4, H - 0.6, 1.7, railSteel(), sx * (w / 2 + 0.1), H / 2, -D * 0.1);
+      box(g, 0.1, 0.7, 0.5, std(0xe8c21a, 0.5, 0, { key: 'subMark' }), sx * (w / 2 + 0.33), H - 1.6, -D * 0.1);
+      // corner protectors
+      [1, H - 1].forEach((y) => [D / 2 - 1.6, -D / 2 + 1].forEach((z) => rbox(g, 1.5, 2, 2, 0.5, MAT.rubber(), sx * (w / 2 - 0.6), y, z)));
+    });
+  }
+
+  function sb18(g, w, H, D, body) {
+    cab(g, w, H, D, body, 0, 0.6);
+    const gw = w - 3, gh = H - 1.2;
+    front(g, gw, gh, 0, H / 2, D / 2, [], fineMesh(gw, gh));
+    badge(g, 1.9, 0, 2.4, D / 2 + 0.07);
+    const lip = std(0x46403b, 0.8, 0.1, { key: 'subLip' });
+    [-1, 1].forEach((sx) => {
+      // the rigging rail down each front and back edge, a latch on the front one
+      box(g, 1.4, H + 0.1, 1.7, railSteel(), sx * (w / 2 - 0.65), H / 2, D / 2 - 0.75);
+      box(g, 0.45, H - 0.6, 1.3, railSteel(), sx * (w / 2 + 0.1), H / 2, -D / 2 + 1.6);
+      box(g, 0.6, 2.4, 0.8, railSteel(), sx * (w / 2 + 0.25), H / 2, D / 2 - 0.6);
+      // two round hand cups joined by a bar
+      [D * 0.14, -D * 0.22].forEach((z) => {
+        const r = H * 0.17;
+        const rim = torus(g, r + 0.15, 0.22, lip, sx * (w / 2 + 0.02), H * 0.55, z);
+        rim.rotation.set(0, PI / 2, 0);
+        const hole = cyl(g, r, r, 0.14, black(), sx * (w / 2 + 0.06), H * 0.55, z, 28);
+        hole.rotation.z = PI / 2;
+      });
+      box(g, 0.35, 1.5, D * 0.74, railSteel(), sx * (w / 2 + 0.3), H * 0.55, -D * 0.04);
+      screws(g, sx, w + 0.7, [[H * 0.55, D * 0.3], [H * 0.55, D * 0.14], [H * 0.55, -D * 0.22], [H * 0.55, -D * 0.38]]);
+    });
+    [-1, 1].forEach((sx) => box(g, 2, 0.6, D - 4, MAT.rubber(), sx * (w / 2 - 3), -0.2, -0.5));
+  }
+
+  function jsub(g, w, H, D, body) {
+    cab(g, w, H, D, body, 0, 0.6);
+    const gw = w - 1.6, gh = H - 1.2;
+    front(g, gw, gh, 0, H / 2, D / 2, [], solidGrille(gw, gh, 5.6));
+    const frame = std(0x3a3b3f, 0.5, 0.35, { key: 'subCupFrame' });
+    // a touch of glow so the cups still read on the shaded side of a black box
+    const lip = std(0x5a5c62, 0.42, 0.5, { key: 'subCupLip', emissive: 0x1c1d20 });
+    // a moulded hand cup: an eight-sided frame, two hollows with a grip between
+    const cup = (sx, y, z, long, tall, stacked) => {
+      const c = Math.min(long, tall) * 0.22, a = long / 2, b = tall / 2;
+      const s = new T.Shape([[-a + c, -b], [a - c, -b], [a, -b + c], [a, b - c], [a - c, b], [-a + c, b], [-a, b - c], [-a, -b + c]].map(([u, v]) => new T.Vector2(u, v)));
+      const geo = new T.ExtrudeGeometry(s, { depth: 0.22, bevelEnabled: false });
+      geo.rotateY(PI / 2);
+      geo.translate(-0.11, 0, 0);
+      add(g, geo, frame, sx * (w / 2 + 0.06), y, z);
+      [-1, 1].forEach((k) => {
+        const [hy, hz, ht, hl] = stacked ? [y + k * tall * 0.22, z, tall * 0.34, long * 0.68] : [y, z + k * long * 0.22, tall * 0.68, long * 0.34];
+        rbox(g, 0.2, ht + 0.4, hl + 0.4, 0.09, lip, sx * (w / 2 + 0.11), hy, hz);
+        rbox(g, 0.2, ht, hl, 0.09, black(), sx * (w / 2 + 0.15), hy - 0.12, hz);
+      });
+      screws(g, sx, w + 0.3, [[y + b * 0.82, z + a * 0.6], [y + b * 0.82, z - a * 0.6], [y - b * 0.82, z + a * 0.6], [y - b * 0.82, z - a * 0.6]]);
+    };
+    [-1, 1].forEach((sx) => {
+      // one tall, two stacked, one tall, from the front back
+      cup(sx, H * 0.5, D * 0.25, D * 0.14, H * 0.44, true);
+      [0.71, 0.29].forEach((ky) => cup(sx, H * ky, -D * 0.02, D * 0.19, H * 0.27, false));
+      cup(sx, H * 0.5, -D * 0.31, D * 0.14, H * 0.44, true);
+      // the front rigging link and its pins
+      box(g, 0.45, H - 0.8, 1.5, railSteel(), sx * (w / 2 + 0.12), H / 2, D / 2 - 1.6);
+      [1.6, H - 1.6].forEach((y) => {
+        const pin = cyl(g, 0.3, 0.3, 1.2, screw(), sx * (w / 2 + 0.6), y, D / 2 - 1.4, 10);
+        pin.rotation.z = PI / 2;
+      });
+    });
+    // the rear grille and four wheels
+    const back = new T.Group();
+    back.rotation.y = PI;
+    back.position.z = -0.55;
+    g.add(back);
+    front(back, w - 5, H - 5, 0, H / 2, (D - 1.1) / 2 + 0.12, [], solidGrille(w - 5, H - 5, 5.6));
+    [-1, 1].forEach((sx) => [2.6, H - 2.6].forEach((wy) => {
+      const wheel = cyl(g, 1.95, 1.95, 1.6, MAT.rubber(), 0, 0, 0, 20);
+      wheel.rotation.z = PI / 2;
+      wheel.position.set(sx * (w / 2 - 3.4), wy, -D / 2 - 1.2);
+      box(g, 2.6, 1.2, 1.6, std(0x55585e, 0.4, 0.8, { key: 'wheelPlate' }), sx * (w / 2 - 3.4), wy, -D / 2 - 0.3);
+    }));
+    [-1, 1].forEach((sx) => box(g, 2, 0.6, D - 4, MAT.rubber(), sx * (w / 2 - 3), -0.2, -0.5));
+  }
+
+  // a cabinet with its grille set into the front edge, nothing showing through
   function sub(g, kind, w, H, D, y = 0, cones) {
     const sg = new T.Group();
     sg.position.y = y;
     g.add(sg);
-    const c = kind === 'ks28' || kind === 'sb18' ? LA_BROWN : DB_BLACK;
     const gen = kind === 'gen';
-    const body = gen ? mould() : paint(c);
+    const body = gen ? mould() : paint(kind === 'ks28' || kind === 'sb18' ? LA_BROWN : DB_BLACK);
+    if (kind === 'ks28') return ks28(sg, w, H, D, body);
+    if (kind === 'sb18') return sb18(sg, w, H, D, body);
+    if (kind === 'jsub') return jsub(sg, w, H, D, body);
     cab(sg, w, H, D, body, 0, 0.6);
-    const port = gen ? Math.min(4, H * 0.17) : 0;
+    const port = Math.min(4, H * 0.17);
     const rim = Math.min(1.1, H * 0.06);
     const gw = w - 2 * rim, gh = H - 2 * rim - port, gy = port + rim + gh / 2;
     front(sg, gw, gh, 0, gy, D / 2, [], solidGrille(gw, gh));
@@ -276,43 +432,12 @@
     [-1, 1].forEach((sx) => box(sg, rim, H - port - 0.3, 1.1, body, sx * (w / 2 - rim / 2 - 0.02), port + (H - port) / 2, zr));
     // a blank badge low on the grille
     box(sg, Math.min(3, w * 0.09), 0.75, 0.14, std(0x9a9da3, 0.35, 0.85, { key: 'badgeSmall' }), 0, port + rim + Math.max(0.9, gh * 0.08), D / 2 + 0.06);
-    if (gen) {
-      // port slot along the bottom and the pole socket on top
-      box(sg, gw, port - 0.6, 0.3, std(0x0c0c0d, 0.9, 0, { key: 'portSlot' }), 0, port / 2 + 0.4, D / 2 - 1.0);
-      for (let i = 1; i < 4; i++) box(sg, 0.5, port - 0.6, 0.5, mould(), -gw / 2 + (gw / 4) * i, port / 2 + 0.4, D / 2 - 0.9);
-      cyl(sg, 1.5, 1.6, 0.3, MAT.satin(), 0, H - 0.05, -0.5, 24);
-      cyl(sg, 0.72, 0.72, 0.08, std(0x050505, 0.9, 0, { key: 'poleHole' }), 0, H + 0.25, -0.5, 20);
-    }
-    const hw = w / 2 + 0.05;
-    [-1, 1].forEach((sx) => {
-      if (kind === 'ks28') {
-        // three handles a side, four stacking runners, the rigging rail
-        handle(sg, sx * hw, H * 0.68, D * 0.2);
-        handle(sg, sx * hw, H * 0.68, -D * 0.24);
-        handle(sg, sx * hw, H * 0.3, -D * 0.02);
-        [-0.36, -0.12, 0.12, 0.36].forEach((k) => box(sg, 0.45, 0.6, D * 0.14, MAT.rubber(), sx * (w / 2 + 0.15), 0.7, D * k));
-        box(sg, 0.55, H - 3, 2.6, std(0x141414, 0.4, 0.8, { key: 'rigSteel' }), sx * (w / 2 + 0.2), H / 2, D / 2 - 2.6);
-      } else if (kind === 'jsub') {
-        [0.68, 0.3].forEach((k) => { handle(sg, sx * hw, H * k, D * 0.22); handle(sg, sx * hw, H * k, -D * 0.24); });
-        box(sg, 0.55, H - 3, 2.2, std(0x141414, 0.4, 0.8, { key: 'rigSteel' }), sx * (w / 2 + 0.2), H / 2, D / 2 - 2.4);
-      } else {
-        handle(sg, sx * hw, H * 0.6, -0.5, Math.min(8, D * 0.4));
-      }
-    });
-    if (kind === 'jsub') {
-      // the rear grille and its four wheels
-      const back = new T.Group();
-      back.rotation.y = PI;
-      back.position.z = -0.55;
-      sg.add(back);
-      front(back, w - 5, H - 5, 0, H / 2, (D - 1.1) / 2 + 0.12, [], solidGrille(w - 5, H - 5));
-      [-1, 1].forEach((sx) => [2.6, H - 2.6].forEach((wy) => {
-        const wheel = cyl(sg, 1.95, 1.95, 1.6, MAT.rubber(), 0, 0, 0, 20);
-        wheel.rotation.z = PI / 2;
-        wheel.position.set(sx * (w / 2 - 3.4), wy, -D / 2 - 1.2);
-        box(sg, 2.6, 1.2, 1.6, std(0x55585e, 0.4, 0.8, { key: 'wheelPlate' }), sx * (w / 2 - 3.4), wy, -D / 2 - 0.3);
-      }));
-    }
+    // port slot along the bottom and the pole socket on top
+    box(sg, gw, port - 0.6, 0.3, std(0x0c0c0d, 0.9, 0, { key: 'portSlot' }), 0, port / 2 + 0.4, D / 2 - 1.0);
+    for (let i = 1; i < 4; i++) box(sg, 0.5, port - 0.6, 0.5, mould(), -gw / 2 + (gw / 4) * i, port / 2 + 0.4, D / 2 - 0.9);
+    cyl(sg, 1.5, 1.6, 0.3, MAT.satin(), 0, H - 0.05, -0.5, 24);
+    cyl(sg, 0.72, 0.72, 0.08, std(0x050505, 0.9, 0, { key: 'poleHole' }), 0, H + 0.25, -0.5, 20);
+    [-1, 1].forEach((sx) => handle(sg, sx * (w / 2 + 0.05), H * 0.6, -0.5, Math.min(8, D * 0.4)));
     // skids under the cabinet
     [-1, 1].forEach((sx) => box(sg, 2, 0.6, D - 4, MAT.rubber(), sx * (w / 2 - 3), -0.2, -0.5));
   }
