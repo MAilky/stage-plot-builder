@@ -67,7 +67,7 @@
       function boxPage() {
         show('boxes');
         $('wzSteps').textContent = `Step ${base + 1} of ${total}`;
-        $('wzBoxQ').textContent = boxes.length ? `I found ${boxes.length} stage box${boxes.length === 1 ? '' : 'es'} in the list. Is this right? Untick any you don't use, rename them, or add one.` : 'No stage boxes were found in the list. Add the boxes you use, or carry on and they’ll be set up for you.';
+        $('wzBoxQ').textContent = boxes.length ? `I found ${boxes.length} Stage Box${boxes.length === 1 ? '' : 'es'} in the list. Is this right? Untick any you don't use, rename them, or add one.` : 'No Stage Boxes were found in the list. Add the boxes you use, or carry on and they’ll be set up for you.';
         $('wzBoxRows').innerHTML = boxes.map((b) => {
           const count = chans.filter((c) => c.boxKey === b.key && c.keep).length;
           return `<tr data-bk="${b.key}" class="${b.keep ? '' : 'off'}">

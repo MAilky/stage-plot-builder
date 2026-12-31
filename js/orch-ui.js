@@ -78,7 +78,7 @@
     const off = o.mics === 'none';
     const unticked = o.withMics === false;
     return `<div class="row one"><label class="fld"><span class="lbl">Mic plan</span><select data-opt="mics" ${unticked ? 'disabled' : ''}>${opt(MIC_NAMES, o.mics)}</select></label></div>
-      <div class="row"><label class="fld"><span class="lbl">Stage boxes</span><select data-opt="boxSize" ${off ? 'disabled' : ''}>${opt([[0, 'None'], [8, '8-way'], [12, '12-way'], [16, '16-way']], o.boxSize)}</select></label>
+      <div class="row"><label class="fld"><span class="lbl">Stage Boxes</span><select data-opt="boxSize" ${off ? 'disabled' : ''}>${opt([[0, 'None'], [8, '8-way'], [12, '12-way'], [16, '16-way']], o.boxSize)}</select></label>
       <label class="fld"><span class="lbl">Y-split</span><select data-opt="split" ${off ? 'disabled' : ''}>${opt(SPLIT_NAMES, o.split)}</select></label></div>
       ${o.split !== 'none' && !off ? `<div class="oc-checks">${DESTS.map((d) => `<label class="check"><input type="checkbox" data-dest="${d}" ${o.splitTo.includes(d) ? 'checked' : ''}/> ${d}</label>`).join('')}</div>` : ''}
       <p class="muted" style="font-size:12px">${unticked ? '“With microphones” is unticked, so there are no mics or mic stands and only DI lines are patched.' : 'Violins, violas and cellos patch into boxes by the conductor, their cables running out between the desks. The mics, stands and boxes land on the plan and every line goes on the Channel List, ready to change. The lines list downloads as a spreadsheet from the Channel list panel.'}</p>`;
@@ -109,7 +109,7 @@
       $('ocSum').innerHTML = [
         cfg.opt.players ? `${people} player${people === 1 ? '' : 's'}${cfg.opt.conductor && cfg.kind !== 'ens' ? ' and a conductor' : ''}` : `${people} place${people === 1 ? '' : 's'}, no people`,
         fit.fits ? 'fits your stage' : `<b>needs ${size(fit.needW, fit.needD)}</b> (yours is ${size(stage.w, stage.d)})`,
-        lines ? `${lines} line${lines === 1 ? '' : 's'}${boxes.length ? ` on ${boxes.length} stage box${boxes.length === 1 ? '' : 'es'}` : ''}` : 'no mics',
+        lines ? `${lines} line${lines === 1 ? '' : 's'}${boxes.length ? ` on ${boxes.length} Stage Box${boxes.length === 1 ? '' : 'es'}` : ''}` : 'no mics',
       ].join(' · ');
     });
   }

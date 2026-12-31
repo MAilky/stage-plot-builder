@@ -324,7 +324,7 @@
         const bits = [];
         if (!risersOnly) {
           if (count.players) bits.push(cfg.opt.players ? `${count.players} players` : `${count.players} places, no people`);
-          if (count.mics) bits.push(`${count.mics} channels${count.boxes ? ` on ${count.boxes} stage box${count.boxes > 1 ? 'es' : ''}` : ''}`);
+          if (count.mics) bits.push(`${count.mics} channels${count.boxes ? ` on ${count.boxes} Stage Box${count.boxes > 1 ? 'es' : ''}` : ''}`);
           if (count.leads) bits.push(`${count.leads} Y leads needed`);
         }
         app.toast(`${risersOnly ? 'Added the risers' : (rebuild ? 'Rebuilt ' : 'Added ') + (cfg.name || 'the orchestra')}${bits.length ? ': ' + bits.join(', ') : ''}.${grown ? ` Stage made ${fmt(grown.w)} × ${fmt(grown.d)} to fit it.` : ''}`);
@@ -377,7 +377,7 @@
       const boxes = app.eng().boxes;
       const sizes = {};
       boxes.forEach((b) => (sizes[b.ch] = (sizes[b.ch] || 0) + 1));
-      Object.entries(sizes).forEach(([ch, n]) => extras.push([`${ch}-way stage box`, n]));
+      Object.entries(sizes).forEach(([ch, n]) => extras.push([`${ch}-way Stage Box`, n]));
       const leads = Object.values(state.orchestras || {}).reduce((t, x) => t + (x.leads || 0), 0);
       if (leads) extras.push(['XLR Y-split lead', leads]);
       const title = state.title || (state.info && state.info.band) || 'Lines list';

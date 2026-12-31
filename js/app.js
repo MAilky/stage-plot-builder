@@ -2765,7 +2765,7 @@
       .join('');
     return `<div class="h3-row"><h3>Channel List · ${state.channels.length} channel${state.channels.length === 1 ? '' : 's'}</h3>${state.channels.length ? '<button class="clear-all" data-act="clearChans">Clear All</button>' : ''}</div>
       ${state.channels.length ? `<table class="list ch-list"><thead><tr><th>#</th><th>Source</th><th>Mic/DI</th><th>Stand</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="empty">Inputs appear here when you add mics, drums, amps, keys or DIs. You can also add them by hand.</p>'}
-      <div class="btn-row"><button data-act="addinput">+ Add Input</button><button data-act="sortInputs" title="Order by position on stage, left to right">Order Left → Right</button><button data-act="chanUpload" title="Text PDF, Excel, CSV or TSV only, no photos or scans. Columns like Ch, Name, Mic, Stand, Box / Sat, Patch and Colour are picked up. Undo puts the old list back.">Upload Channel List…</button>${state.channels.length ? '<button data-act="exportList" title="Excel, PDF or CSV">Export Channel &amp; Patch List…</button>' : ''}</div>`;
+      <div class="btn-row"><button data-act="addinput">+ Add Input</button><button data-act="sortInputs" title="Order by position on stage, left to right">Order Left → Right</button><button data-act="chanUpload" title="Text PDF, Excel, CSV or TSV only, no photos or scans. Columns like Ch, Name, Mic, Stand, Stage Box, Patch and Colour are picked up. Undo puts the old list back.">Upload Channel List…</button>${state.channels.length ? '<button data-act="exportList" title="Excel, PDF or CSV">Export Channel &amp; Patch List…</button>' : ''}</div>`;
   }
 
   function monitorsPanel() {
@@ -3191,7 +3191,7 @@
       // one line for each unit and direction: how many, where to, which sockets
       const row = (r, first, what) => {
         const own = !!r.box;
-        const none = own ? 'Not on multipin' : r.type === 'rx' ? 'Stage boxes' : r.preamp && r.dir === 'in' ? 'Mics' : 'Not patched';
+        const none = own ? 'Not on multipin' : r.type === 'rx' ? 'Stage Boxes' : r.preamp && r.dir === 'in' ? 'Mics' : 'Not patched';
         const choices = [opt('', none, r.to)]
           .concat(own ? [] : plan.io.filter((b) => (r.dir === 'out' ? b.ins : b.outs)).map((b) => opt('io:' + b.key, b.name, r.to)))
           .concat(dests.map((x) => opt('r:' + x.id, `${tag} ${r.dir === 'out' ? 'to' : 'from'} ${x.name}`, r.to)));
@@ -3600,7 +3600,7 @@
         <p class="rk-sum">${b.cap}U split rack: ${Math.ceil(p.ways / 16)}U of XLR inputs${p.split > 1 ? ` and a multipin panel for each of the ${p.split} outputs` : ' and a multipin out'}.</p>`;
     };
     $('buildTitle').textContent = it ? 'Edit the Patch Bay' : 'Add a Patch Bay';
-    $('buildIntro').textContent = 'Every stage box runs to it. Use one of your racks, or add a 12U split rack and drag it where it sits.';
+    $('buildIntro').textContent = 'Every Stage Box runs to it. Use one of your racks, or add a 12U split rack and drag it where it sits.';
     $('buildBody').onchange = (e) => {
       const t = e.target;
       if (t.dataset.pk === 'rack') pick = t.value;
@@ -3644,7 +3644,7 @@
       : `${p.ways}-way, ${p.split > 1 ? `${p.split}-way split (${esc((SPLIT_KINDS.find((k) => k[0] === p.kind) || SPLIT_KINDS[0])[1].toLowerCase())})` : 'no split'}`;
     const goes = p.split > 1 ? `<br/>${p.to.slice(0, p.split).map((t, k) => `${'ABCD'[k]}: ${esc(t)}`).join(' · ')}` : '';
     return `<h3>Patch bay</h3>
-      <p class="muted" style="font-size:12px;margin:0 0 6px">${what}.${goes}<br/>Every stage box runs ${it.rack ? 'into that side' : 'into its front'}.</p>
+      <p class="muted" style="font-size:12px;margin:0 0 6px">${what}.${goes}<br/>Every Stage Box runs ${it.rack ? 'into that side' : 'into its front'}.</p>
       <div class="btn-row"><button data-act="patchEdit"${it.rack ? '' : ' class="primary"'}>Edit Patch Bay…</button>${it.rack ? '<button data-act="patchDel">Remove as Patch Bay</button>' : ''}</div>`;
   }
 
@@ -4103,7 +4103,7 @@
       case 'orchSec': { const o = items[0] && items[0].orch; if (o) sel = new Set(orch.of(o.id).filter((i) => i.orch.sec === o.sec).map((i) => i.id)); renderAll(); return; }
       case 'orchAll': { const o = items[0] && items[0].orch; if (o) sel = new Set(orch.of(o.id).map((i) => i.id)); renderAll(); return; }
       case 'orchEdit': { const o = items[0] && items[0].orch; if (o) orch.open({ oid: o.id }); return; }
-      case 'orchDel': { const o = items[0] && items[0].orch; if (o) areYouSure(`Remove the whole ${(state.orchestras[o.id] || {}).name || 'orchestra'}, with its channels and stage boxes?`, () => { orch.remove(o.id); sel = new Set(); commit(); toast('Removed. Undo puts it back.'); }); return; }
+      case 'orchDel': { const o = items[0] && items[0].orch; if (o) areYouSure(`Remove the whole ${(state.orchestras[o.id] || {}).name || 'orchestra'}, with its channels and Stage Boxes?`, () => { orch.remove(o.id); sel = new Set(); commit(); toast('Removed. Undo puts it back.'); }); return; }
       case 'engCsv': return downloadCableCSV();
       case 'gotoStage': return setTab('stage');
       case 'openStaging': setTab('risers'); return;
@@ -4127,7 +4127,7 @@
       }
       case 'clearBoxes': {
         const n = eng().boxes.length;
-        areYouSure(`This deletes all ${n} stage box${n === 1 ? '' : 'es'} and their cables. Channels stay on the list. Undo brings them back.`, () => { const e = eng(); dropRunsTo('box', new Set(e.boxes.map((b) => b.id))); e.boxes = []; e.routes = {}; state.channels.forEach((c) => { c.box = null; c.socket = null; }); commit(); });
+        areYouSure(`This deletes all ${n} Stage Box${n === 1 ? '' : 'es'} and their cables. Channels stay on the list. Undo brings them back.`, () => { const e = eng(); dropRunsTo('box', new Set(e.boxes.map((b) => b.id))); e.boxes = []; e.routes = {}; state.channels.forEach((c) => { c.box = null; c.socket = null; }); commit(); });
         return;
       }
       case 'chanUpload': $('chanFile').value = ''; $('chanFile').click(); return;
@@ -4679,7 +4679,7 @@
     renderAll();
     fitView();
     const skipped = r.unplaced.length - picked.length;
-    toast(`Imported ${placed} things${boxes.length ? ', ' + boxes.length + ' colour-coded stage boxes' : ''}. ${skipped ? skipped + ' pictures were skipped. ' : ''}Undo puts your old plot back.`);
+    toast(`Imported ${placed} things${boxes.length ? ', ' + boxes.length + ' colour-coded Stage Boxes' : ''}. ${skipped ? skipped + ' pictures were skipped. ' : ''}Undo puts your old plot back.`);
   }
   async function importChannelList(file, opt = {}) {
     let res;
@@ -4779,7 +4779,7 @@
     const linked = chans.filter((c) => c.itemId).length;
     setTab('engineer');
     fitView();
-    toast(`${res.warn ? res.warn + ' ' : ''}Built ${chans.filter((c) => !/^spare$/i.test(c.name)).length} channels${res.boxes.length ? ' on ' + res.boxes.length + ' stage boxes' : ''}. Drag the boxes to where they sit; the list on the left shows each box and socket. Undo puts the old list back.`);
+    toast(`${res.warn ? res.warn + ' ' : ''}Built ${chans.filter((c) => !/^spare$/i.test(c.name)).length} channels${res.boxes.length ? ' on ' + res.boxes.length + ' Stage Boxes' : ''}. Drag the boxes to where they sit; the list on the left shows each box and socket. Undo puts the old list back.`);
   }
   const sboxes = () => eng().boxes;
   function sourcesOnStage() {
@@ -5126,7 +5126,7 @@
     };
     inputs.forEach((r) => add('Mic / line (XLR)', r.cable));
     sends.forEach((r) => add('Monitor send', r.cable));
-    looms.filter((r) => r.on).forEach((r) => add(e.multi === 'ww' ? 'Stage box link (Whirlwind multipin)' : 'Stage box link (LK multipin)', r.cable));
+    looms.filter((r) => r.on).forEach((r) => add(e.multi === 'ww' ? 'Stage Box link (Whirlwind multipin)' : 'Stage Box link (LK multipin)', r.cable));
     rackLinks.forEach((r) => add(`Rack link (${r.conns.short} multipin)`, r.cable && { size: r.cable.size, n: r.cable.n * r.conns.count }));
     hand.forEach((h) => add('Mic / line (XLR)', h.cable && { size: h.cable.size, n: h.cable.n * h.count }));
     return { mw, mwA, pb, dest, main, boxes, inputs, looms, sends, hand, rackLinks, pull };
@@ -5432,7 +5432,7 @@
       const hand = run && handId(run.key);
       if (run && (hand || tab === 'engineer')) {
         const len = run.len != null ? run.len : null;
-        html = `<span>${run.key.startsWith('box:') ? 'Stage box link' : 'XLR'}${len != null ? ' · ' + inUnits('engineer', () => fmtLen(len)) : ''} · drag to steer it</span><button type="button" data-run="straight">${hand ? 'Straighten' : 'Auto route'}</button>${hand ? '<button type="button" data-run="delete">Delete</button>' : ''}<button type="button" data-run="done">Done</button>`;
+        html = `<span>${run.key.startsWith('box:') ? 'Stage Box link' : 'XLR'}${len != null ? ' · ' + inUnits('engineer', () => fmtLen(len)) : ''} · drag to steer it</span><button type="button" data-run="straight">${hand ? 'Straighten' : 'Auto route'}</button>${hand ? '<button type="button" data-run="delete">Delete</button>' : ''}<button type="button" data-run="done">Done</button>`;
       }
     }
     if (!bar) {
@@ -5509,14 +5509,14 @@
       .join('');
     const total = p.inputs.concat(p.sends).reduce((s, r) => s + (r.cable ? r.cable.size * r.cable.n : 0), 0) + p.hand.reduce((s, h) => s + h.cable.size * h.cable.n * h.count, 0);
     const loomTotal = p.looms.filter((r) => r.on && r.cable).reduce((s, r) => s + r.cable.size * r.cable.n, 0);
-    const intro = '<p class="muted" style="font-size:12px;margin:0 0 6px">Nothing is cabled until you add a stage box. Drag the boxes where they sit and each input runs into its nearest one, then on to the patch bay or monitor world. Drag any cable to steer it.</p>';
+    const intro = '<p class="muted" style="font-size:12px;margin:0 0 6px">Nothing is cabled until you add a Stage Box. Drag the boxes where they sit and each input runs into its nearest one, then on to the patch bay or monitor world. Drag any cable to steer it.</p>';
     const pi = p.pb && p.pb.it;
     const got = pi && pi.rack && rackInputs(pi.rack);
     const pbSay = !pi ? '' : pi.rack ? (got ? inputsSay(got) : 'No split, LK or input panel in it now') : `${pi.patch.ways}-way`;
     const pbSplit = !pi ? '' : pi.patch.split > 1 ? ', split to ' + pi.patch.to.slice(0, pi.patch.split).map(esc).join(', ') : pi.rack ? '' : ', no split';
     const rackSel = patchRacks().length ? `<div class="row one"><label class="fld"><span class="lbl">Existing racks</span><select id="ePatchRack">${rackChoices(pi && pi.rack ? pi.id : '', 'Choose a rack…')}</select></label></div>` : '';
     const patchSec = `<div class="h3-row"><h3>Patch bay</h3></div>${pi ? `<p style="margin:0 0 6px"><b>${esc(pi.label)}</b><br/><span class="muted" style="font-size:12px">${pbSay}${pbSplit}. Click it on the plot to move, rotate or change it.</span></p>
-      ${rackSel}<div class="btn-row"><button data-act="patchEdit">Edit Patch Bay…</button><button data-act="patchDel">Remove</button></div>` : `<p class="muted" style="font-size:12px;margin:0 0 6px">Every stage box runs to it: a split rack, or one of your own racks.${p.mw ? ' Until you add one, boxes run to monitor world.' : ''}</p>${rackSel}<div class="btn-row"><button data-act="patchAdd" class="primary">+ Add Patch Bay</button></div>`}`;
+      ${rackSel}<div class="btn-row"><button data-act="patchEdit">Edit Patch Bay…</button><button data-act="patchDel">Remove</button></div>` : `<p class="muted" style="font-size:12px;margin:0 0 6px">Every Stage Box runs to it: a split rack, or one of your own racks.${p.mw ? ' Until you add one, boxes run to monitor world.' : ''}</p>${rackSel}<div class="btn-row"><button data-act="patchAdd" class="primary">+ Add Patch Bay</button></div>`}`;
     const mwShort = '';
     if (part === 'monitors') return `
       ${fold('mWorld', 'Monitor world', p.mwA ? `<p style="margin:0 0 6px"><b>${esc(p.mwA.label)}</b> · ${fmtLen(p.mwA.w)} wide × ${fmtLen(p.mwA.d)} deep · ${p.mwA.h ? fmtLen(p.mwA.h) + ' high' : 'floor level'}</p>
@@ -5525,13 +5525,13 @@
       ${fold('mSends', 'Monitor sends · ' + p.sends.length, p.sends.length ? `<table class="list"><thead><tr><th>Mix</th><th>To</th><th>Run</th><th>Cable</th></tr></thead><tbody>${sendRows}</tbody></table>` : `<p class="empty">${p.mw ? 'Wedges and fills with a mix show here.' : 'Add monitor world to work out the sends.'}</p>`)}
 `;
     return `${intro}${patchSec}
-      <div class="h3-row"><h3>Stage boxes · ${p.boxes.length}</h3>${p.boxes.length ? '<button class="clear-all" data-act="clearBoxes">Clear All</button>' : ''}</div>
-      ${p.boxes.length ? `<table class="list sb-table"><thead><tr><th>Colour</th><th>Box</th><th>Inputs</th><th>Used</th><th title="Stage box link to the ${p.pb ? 'patch bay' : 'monitor world'}">Link</th><th></th></tr></thead><tbody>${boxRows}</tbody></table>` : '<p class="empty">No stage boxes yet, so nothing is cabled.</p>'}
+      <div class="h3-row"><h3>Stage Boxes · ${p.boxes.length}</h3>${p.boxes.length ? '<button class="clear-all" data-act="clearBoxes">Clear All</button>' : ''}</div>
+      ${p.boxes.length ? `<table class="list sb-table"><thead><tr><th>Colour</th><th>Box</th><th>Inputs</th><th>Used</th><th title="Stage Box link to the ${p.pb ? 'patch bay' : 'monitor world'}">Link</th><th></th></tr></thead><tbody>${boxRows}</tbody></table>` : '<p class="empty">No Stage Boxes yet, so nothing is cabled.</p>'}
       <div class="btn-row"><button data-act="sbAdd" class="primary">+ Add Stage Box</button><button data-act="xlrStart" title="Lay an XLR from one point to another, turning where you tap">Run an XLR</button></div>
       ${patchList(p)}
       ${p.rackLinks.length ? fold('ioRackLinks', 'Rack Links · ' + p.rackLinks.length, `<table class="list"><tbody>${p.rackLinks.map((r) => `<tr><td><button class="link-btn" data-act="rackPatch" data-id="${r.from.id}" title="Edit the Rack Patch">${esc(r.from.label)} → ${esc(r.to.label)}</button></td><td>${esc(r.names)}: ${r.lines} line${r.lines === 1 ? '' : 's'}, ${esc(r.conns.text)}</td><td>${cab(r.cable)}</td></tr>`).join('')}</tbody></table>`, true) : ''}
       ${p.hand.length ? fold('ioHand', 'XLRs you’ve run · ' + p.hand.length, `<table class="list"><tbody>${handRows}</tbody></table>`, true) : ''}
-      ${p.looms.length && p.dest ? `<p class="muted" style="font-size:12px;margin:4px 0 0">Stage box links: ${loomTotal} ${unit} in all.</p>` : ''}
+      ${p.looms.length && p.dest ? `<p class="muted" style="font-size:12px;margin:4px 0 0">Stage Box links: ${loomTotal} ${unit} in all.</p>` : ''}
       ${fold('ioPatch', 'Cable runs', `      <p class="muted" style="font-size:12px;margin:6px 0 0">Drag any cable on the plot to send it a different way. Tap one to see its dots, and double-tap a dot to take that turn out.</p>
       <div class="btn-row"><button data-act="routesReset">Reset the Automatic Runs</button></div>`)}
       ${fold('ioPull', 'Pull list' + (pull ? ` · ${total} ${unit}` : ''), `${pull ? `<table class="list"><tbody>${pull}</tbody></table><p class="muted" style="font-size:12px">XLR in all: ${total} ${unit}, not counting multipins.</p>` : '<p class="empty">Nothing to pull yet.</p>'}
@@ -5540,9 +5540,9 @@
         <div class="row one"><label class="fld"><span class="lbl">Long runs go</span><select id="eRoute"><option value="edge"${e.route === 'edge' ? ' selected' : ''}>To the upstage or downstage edge, along, back in</option><option value="direct"${e.route === 'direct' ? ' selected' : ''}>Straight across, then up or down</option></select></label></div>
         <div class="row one"><label class="fld"><span class="lbl">Multipin cable</span><select id="eMulti"><option value="lk"${e.multi === 'ww' ? '' : ' selected'}>LK</option><option value="ww"${e.multi === 'ww' ? ' selected' : ''}>Whirlwind MASS (American)</option></select></label></div>
         <div class="row"><label class="fld"><span class="lbl">Spare on every run</span><select id="eSpare">${[0, 5, 10, 15, 20, 25].map((v) => `<option value="${v}"${e.spare === v ? ' selected' : ''}>${v}%</option>`).join('')}</select></label>${numField('eEnds', 'Tails (both ends)', e.ends, { min: 0 })}</div>
-        <label class="check"><input type="checkbox" id="eShow" ${e.show ? 'checked' : ''}/> Show stage boxes on the plot (also in exports)</label>
+        <label class="check"><input type="checkbox" id="eShow" ${e.show ? 'checked' : ''}/> Show Stage Boxes on the plot (also in exports)</label>
         <label class="check"><input type="checkbox" id="eRuns" ${e.runs !== false ? 'checked' : ''} ${e.show ? '' : 'disabled'}/> Show their cable runs too</label>
-        <div class="row one"><label class="fld"><span class="lbl">Length labels</span><select id="eLabels">${[['boxes', 'Stage box links only'], ['all', 'Every run'], ['none', 'None']].map(([v, n]) => `<option value="${v}"${e.labels === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
+        <div class="row one"><label class="fld"><span class="lbl">Length labels</span><select id="eLabels">${[['boxes', 'Stage Box links only'], ['all', 'Every run'], ['none', 'None']].map(([v, n]) => `<option value="${v}"${e.labels === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
         <p class="muted" style="font-size:12px;margin:4px 0 0">Height differences between the deck, the wings and the floor are added to every run.</p>
       </details>`;
   }
@@ -5556,7 +5556,7 @@
     const cl = (c) => (c ? c.label : '');
     let csv = 'Type,Ref,From,To,Patch,Run,Cable\n';
     p.rackLinks.forEach((r) => (csv += ['Rack link', '', q(r.from.label), q(r.to.label), q(`${r.names}: ${r.lines} on ${r.conns.text}`), q(fmtLen(r.len)), q(r.cable ? r.cable.label : '')].join(',') + '\n'));
-    p.looms.filter((r) => r.on).forEach((r) => (csv += ['Stage box link', '', q(r.box.name), p.pb ? 'Patch bay' : 'Monitor world', q(r.used + '/' + r.cap), q(r.cable ? fmtLen(r.len) : ''), q(cl(r.cable))].join(',') + '\n'));
+    p.looms.filter((r) => r.on).forEach((r) => (csv += ['Stage Box link', '', q(r.box.name), p.pb ? 'Patch bay' : 'Monitor world', q(r.used + '/' + r.cap), q(r.cable ? fmtLen(r.len) : ''), q(cl(r.cable))].join(',') + '\n'));
     p.inputs.forEach((r) => (csv += ['Input', r.ch, q(r.name), q(r.rp ? r.rp.name : r.box ? r.box.name : r.hand ? endName(r.hand.b, p) : ''), q(r.rp || r.box ? socketLabel(r) : ''), q(r.cable ? fmtLen(r.len) : ''), q(cl(r.cable))].join(',') + '\n'));
     p.sends.forEach((r) => (csv += ['Monitor send', 'M' + r.mix, 'Monitor world', q(r.name), '', q(r.pts ? fmtLen(r.len) : ''), q(cl(r.cable))].join(',') + '\n'));
     p.hand.forEach((h) => (csv += ['XLR', '', q(endName(h.a, p)), q(endName(h.b, p)), '', q(fmtLen(h.len)), q((h.count > 1 ? h.count + ' x ' : '') + h.cable.label)].join(',') + '\n'));
@@ -5636,7 +5636,7 @@
       const links = p.looms.filter((l) => l.on && l.cable).map((l) => ({
         patch: l.box.name,
         colour: l.box.colour || '',
-        source: 'Stage box link',
+        source: 'Stage Box link',
         mic: `${l.box.ch}-way ${multi}`,
         position: stageSpot(l.box),
         cable: l.cable.label,

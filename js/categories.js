@@ -15,7 +15,7 @@
     People: 'Performers / Artists',
     'Safety & Markers': 'Safety & Text',
     'Strings & Wind': 'Classical',
-    'Power, DI & Stageboxes': 'Power',
+    'Power, DI & Stage Boxes': 'Power',
     'Cases & Furniture': 'Stage Furniture',
   };
   // the DJ ones are second copies of the drawn units (25 Dec)

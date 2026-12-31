@@ -402,7 +402,7 @@
   function listPane() {
     const d = app.patchData();
     const rows = d.rows, n = rows.length;
-    $('exListSum').textContent = n ? plural(n, 'channel') + (d.boxes.length ? ' on ' + plural(d.boxes.length, 'stage box', 'stage boxes') : ', no stage boxes yet')
+    $('exListSum').textContent = n ? plural(n, 'channel') + (d.boxes.length ? ' on ' + plural(d.boxes.length, 'Stage Box', 'Stage Boxes') : ', no Stage Boxes yet')
       : 'The Channel List is empty. Add mics, drums or DIs to the plot, or upload a list on the Channel List tab.';
     $('exBoxSheet').disabled = !(d.boxes.length || d.homeruns.length);
     listPreview(d);

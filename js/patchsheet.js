@@ -1,7 +1,7 @@
 /*
  * The channel list and patch as Excel or PDF, laid out like a touring patch
  * sheet (Mike, 27 Dec): the list on one A4 page with each patch cell in its box
- * colour, then the sat box layout.
+ * colour, then the stage box layout.
  *
  *   SP.patchSheet.xlsx(data) -> Promise<Uint8Array>
  *   SP.patchSheet.pdf(data)  -> Promise<Blob>
@@ -119,7 +119,7 @@
     return sh;
   }
 
-  /* ----------------------------------------------------- the sat box layout */
+  /* ----------------------------------------------------- the stage box layout */
 
   const BOX_COLS = [12.8, 17.8, 10, 12.8, 17.8];
 
@@ -136,10 +136,10 @@
   }
 
   function boxSheet(data) {
-    const sh = sheetMaker('Sat Box Patch', BOX_COLS);
+    const sh = sheetMaker('Stage Box Patch', BOX_COLS);
     const who = (data.artist || data.title || '').toUpperCase();
     sh.add(13);
-    const t = sh.add(20, [{ v: who ? `SAT BOX LAYOUT - ${who}` : 'SAT BOX LAYOUT', b: true, size: 14, align: 'center', valign: 'center' }, null, null, null, null]);
+    const t = sh.add(20, [{ v: who ? `STAGE BOX LAYOUT - ${who}` : 'STAGE BOX LAYOUT', b: true, size: 14, align: 'center', valign: 'center' }, null, null, null, null]);
     sh.merges.push(`A${t + 1}:E${t + 1}`);
     sh.add(13);
 

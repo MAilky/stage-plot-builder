@@ -40,7 +40,7 @@
     return [
       { key: 'cover', name: 'Cover', note: 'Act, venue, times, contacts and contents', has: true },
       { key: 'plot', name: 'Stage Plot', note: 'The whole plot with names and sizes', has: true },
-      { key: 'patch', name: 'Patch and Cable Plot', note: cabled ? 'Stage boxes, cable runs and channel numbers' : 'No stage boxes on the plot yet', has: cabled },
+      { key: 'patch', name: 'Patch and Cable Plot', note: cabled ? 'Stage Boxes, cable runs and channel numbers' : 'No Stage Boxes on the plot yet', has: cabled },
       { key: 'views', name: '3D Views', note: 'Audience, stage left, stage right and the back', has: true },
       { key: 'lists', name: 'Channel & Patch List', note: st.channels.length ? 'Laid out like your patch sheet' : 'The Channel List is empty', has: st.channels.length > 0 },
       { key: 'racks', name: 'Rack Drawings', note: racks.length ? `${plural(racks.length, 'rack')}: drawings and equipment list` : 'No racks on the plot', has: racks.length > 0 },

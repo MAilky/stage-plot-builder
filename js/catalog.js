@@ -271,10 +271,10 @@
   K('Projector on truss (1 / 2 / 3)', 'projtruss', 16, 16, 6, { n: 1 });
   K('VGA / S-Video / HDMI / Component / Composite ports', 'ports', 2, 1, 0.5);
 
-  C('Power, DI & Stageboxes');
+  C('Power, DI & Stage Boxes');
   K('Power drop 120V (2 / 4 outlet)', 'power', 4, 4, 3, { outlets: 4, label: '120V' });
   K('Power drop 230V (2 / 4 outlet)', 'power', 4, 4, 3, { outlets: 4, label: '230V' });
-  K('Stage box 8 / 12 / 16 / 24 channel', 'stagebox', 11, 7, 3, { ch: 12 });
+  K('Stage Box 8 / 12 / 16 / 24 channel', 'stagebox', 11, 7, 3, { ch: 12 });
 
   C('Cases & Furniture');
   K('Music stand with lamp', 'musicstandlamp', 20, 18, 44);

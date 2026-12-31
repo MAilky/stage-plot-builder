@@ -1371,7 +1371,7 @@
     rects: (i) => [102, 32 + i * 94, 626, 94], draw: (cards, opts) => dx32(cards, opts),
   });
 
-  add('io-gx4816', IO, 'GX4816 stage box (48 in, 16 out)', 5, (F) => {
+  add('io-gx4816', IO, 'GX4816 Stage Box (48 in, 16 out)', 5, (F) => {
     face(F, '#18191d');
     cheeks(F);
     label(F, 'Inputs', 466, 20, WHITE, 9); label(F, 'Outputs', 993, 20, WHITE, 9);
@@ -1545,10 +1545,10 @@
     F.jack(1090, 52, 19);
     for (let i = 0; i < 8; i++) { const x = 560 + i * 76; label(F, 'OUT ' + (i + 1), x, 128, WHITE, 5.6); xm(F, x, 166, 22); }
   };
-  add('io-dl32', IO, 'DL32 stage box (32 in, 16 out)', 3, box32('DL32', '#131416', 'AES50 SYNC'), onFace('midas dl32 stage box aes50 pro m32'));
-  add('io-dl16', IO, 'DL16 stage box (16 in, 8 out)', 2, box16('DL16', '#131416', 'STAGE BOX'), onFace('midas dl16 stage box aes50 m32'));
-  add('io-s32', IO, 'S32 stage box (32 in, 16 out)', 3, box32('S32', '#4a4c51', 'AES50 SYNC'), onFace('behringer s32 stage box aes50 x32 wing'));
-  add('io-s16', IO, 'S16 stage box (16 in, 8 out)', 2, box16('S16', '#55575c', 'STAGE BOX'), onFace('behringer s16 stage box aes50 x32 wing'));
+  add('io-dl32', IO, 'DL32 Stage Box (32 in, 16 out)', 3, box32('DL32', '#131416', 'AES50 SYNC'), onFace('midas dl32 stage box aes50 pro m32'));
+  add('io-dl16', IO, 'DL16 Stage Box (16 in, 8 out)', 2, box16('DL16', '#131416', 'STAGE BOX'), onFace('midas dl16 stage box aes50 m32'));
+  add('io-s32', IO, 'S32 Stage Box (32 in, 16 out)', 3, box32('S32', '#4a4c51', 'AES50 SYNC'), onFace('behringer s32 stage box aes50 x32 wing'));
+  add('io-s16', IO, 'S16 Stage Box (16 in, 8 out)', 2, box16('S16', '#55575c', 'STAGE BOX'), onFace('behringer s16 stage box aes50 x32 wing'));
   add('io-mini32', IO, 'Mini Stagebox 32 (32 in, 16 out)', 3, box32('MSB 32', '#272d3a', 'MINI STAGEBOX'), onFace('soundcraft mini stagebox 32 vi si madi'));
 
   add('io-dl151', IO, 'DL151 stage I/O (24 in, XLR on rear)', 2, (F) => {
