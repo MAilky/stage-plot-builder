@@ -824,10 +824,10 @@
     if (all) {
       // the off-stage areas' shading goes underneath, so the lines show on it
       if (!hide.worlds) out += worldsMarkup(hair, false, 'fill');
-      out += gridMarkup(opts.gridStep || 12, all, hair);
+      out += gridMarkup(opts.gridStep || gridSize(), all, hair);
     } else if (opts.grid) {
       const box = { x1: -st.w * 0.2, y1: -st.d * 0.2, x2: st.w * 1.2, y2: st.d * 1.2 };
-      out += `<g clip-path="url(#${opts.idp}stageClip)">${gridMarkup(opts.gridStep || 12, box, hair)}</g>`;
+      out += `<g clip-path="url(#${opts.idp}stageClip)">${gridMarkup(opts.gridStep || gridSize(), box, hair)}</g>`;
     }
     out += `${stagePath()} fill="none" stroke="#111" stroke-width="${f(hair * 3)}"/>`;
     out += marksMarkup(hair);
@@ -981,7 +981,21 @@
   let spaceDown = false;
   let placingMW = false;
   let placingPatch = false;
-  const snapV = (v, e) => (state.settings.snap && !(e && e.altKey) ? Math.round(v / state.settings.snapStep) * state.settings.snapStep : v);
+  // the grid's squares: 1 ft, or 1 m when the stage is in metric
+  const gridSize = () => (state.settings.units === 'm' ? IN_PER_M : 12);
+  // the snap step in the stage's units: one picked in the other system takes its
+  // nearest neighbour, so 6" snaps at 10 cm in metric
+  const TO_METRIC = [[1, 0.984], [3, 1.969], [6, 3.937], [12, 9.843]];
+  const TO_IMPERIAL = [[0.984, 1], [1.969, 3], [3.937, 6], [5.906, 6], [9.843, 12], [19.685, 12], [39.37, 12]];
+  function snapStep() {
+    const s = state.settings.snapStep;
+    const hit = (state.settings.units === 'm' ? TO_METRIC : TO_IMPERIAL).find(([from]) => Math.abs(s - from) < 0.01);
+    return hit ? hit[1] : s;
+  }
+  const snapOn = (e) => state.settings.snap && !(e && e.altKey);
+  const snapV = (v, e) => (snapOn(e) ? Math.round(v / snapStep()) * snapStep() : v);
+  // up and down the stage it snaps from the front edge, where the grid is measured from
+  const snapY = (v, e) => (snapOn(e) ? state.stage.d - Math.ceil((state.stage.d - v) / snapStep() - 0.5) * snapStep() : v);
 
   // Touch: one finger on an empty part of the plot slides the view, two
   // fingers pinch to zoom (and slide). Fingers on gear still move it.
@@ -1050,7 +1064,7 @@
     if (placingPatch) {
       placingPatch = false;
       svg.style.cursor = '';
-      eng().patch = { x: snapV(p.x, e), y: snapV(p.y, e) };
+      eng().patch = { x: snapV(p.x, e), y: snapY(p.y, e) };
       commit();
       return;
     }
@@ -1071,7 +1085,7 @@
       svg.style.cursor = '';
       const mw = monWorld() || addWorld('monitor');
       mw.x = snapV(p.x, e);
-      mw.y = snapV(p.y, e);
+      mw.y = snapY(p.y, e);
       commit();
       return;
     }
@@ -1166,7 +1180,7 @@
     lastPt = p;
     if (!drag) {
       if (laying && laying.a && e.pointerType !== 'touch') {
-        laying.pointer = { x: snapV(p.x, e), y: snapV(p.y, e) };
+        laying.pointer = { x: snapV(p.x, e), y: snapY(p.y, e) };
         renderOverlay();
         return;
       }
@@ -1190,7 +1204,7 @@
       const pri = drag.origs.find((o) => o.it === drag.primary) || drag.origs[0];
       if (pri) {
         dx = snapV(pri.x + dx, e) - pri.x;
-        dy = snapV(pri.y + dy, e) - pri.y;
+        dy = snapY(pri.y + dy, e) - pri.y;
       }
       drag.origs.forEach((o) => {
         o.it.x = o.x + dx;
@@ -1229,7 +1243,7 @@
     if (drag.mode === 'mw') {
       const m = drag.world;
       m.x = snapV(drag.ox + p.x - drag.start.x, e);
-      m.y = snapV(drag.oy + p.y - drag.start.y, e);
+      m.y = snapY(drag.oy + p.y - drag.start.y, e);
       drag.moved = true;
       renderScene();
       return;
@@ -1375,7 +1389,7 @@
     if (!ref) return;
     e.preventDefault();
     const p = toWorld(e);
-    addFromLibrary(ref, snapV(p.x), snapV(p.y));
+    addFromLibrary(ref, snapV(p.x), snapY(p.y));
   });
 
   /* ---------------------------------------------------- DJ units in a row */
@@ -1463,7 +1477,7 @@
     if (x === undefined) {
       const W = wrap.clientWidth, H = wrap.clientHeight;
       x = snapV(view.x + W / view.s / 2 + ((addOffset % 5) - 2) * 12);
-      y = snapV(view.y + H / view.s / 2 + ((addOffset % 5) - 2) * 12);
+      y = snapY(view.y + H / view.s / 2 + ((addOffset % 5) - 2) * 12);
       addOffset++;
     }
     const it = makeItem(ref, x, y);
@@ -1504,7 +1518,7 @@
       let best = null;
       for (let k = -r; k <= r; k++) {
         for (const [dx, dy] of [[k, -r], [k, r], [-r, k], [r, k]]) {
-          const x = snapV(it.x + dx * step), y = snapV(it.y + dy * step);
+          const x = snapV(it.x + dx * step), y = snapY(it.y + dy * step);
           if (hits(x, y)) continue;
           const d2 = (x - it.x) ** 2 + (y - it.y) ** 2;
           if (!best || d2 < best[2]) best = [x, y, d2];
@@ -1599,7 +1613,8 @@
     } else if (e.key.startsWith('Arrow')) {
       if (!items.length) return;
       e.preventDefault();
-      const st = e.shiftKey ? 12 : 1;
+      // 1" or 1 ft, and 1 cm or 10 cm when the stage is in metric
+      const st = state.settings.units === 'm' ? (e.shiftKey ? 10 : 1) * IN_PER_M / 100 : e.shiftKey ? 12 : 1;
       const dx = e.key === 'ArrowLeft' ? -st : e.key === 'ArrowRight' ? st : 0;
       const dy = e.key === 'ArrowUp' ? -st : e.key === 'ArrowDown' ? st : 0;
       items.forEach((i) => {
@@ -1829,7 +1844,7 @@
     const F = SP.performers, r = F.resolve(cfg), size = F.size(cfg);
     const x = at ? at.x : view.x + wrap.clientWidth / view.s / 2;
     const y = at ? at.y : view.y + wrap.clientHeight / view.s / 2;
-    const it = makeItem(F.refFor(r), snapV(x), snapV(y), { mo: { ...cfg }, ...size, label: cfg.who || F.labelFor(r), showLabel: true });
+    const it = makeItem(F.refFor(r), snapV(x), snapY(y), { mo: { ...cfg }, ...size, label: cfg.who || F.labelFor(r), showLabel: true });
     if (!at) freeSpot(it);
     sel = new Set([it.id]);
     commit();
@@ -2019,7 +2034,7 @@
     if (!items.length) {
       return `<p class="empty">Nothing selected.<br/>Click an item on the stage to edit it, or drag equipment in from the library on the left.</p>
       <h3>Shortcuts</h3>
-      <p class="muted" style="line-height:1.6;font-size:12px">R / Shift+R rotate by the rotation step<br/>Arrows nudge 1", Shift+arrows 1 ft<br/>Ctrl+D duplicate · Ctrl+C / Ctrl+V copy and paste<br/>Delete removes · Ctrl+Z undo · Ctrl+A select all<br/>[ ] send back / bring forward<br/>Shift-click or drag a box to select several; Ctrl/Cmd+G groups them<br/>Hold Alt while dragging to turn off snapping<br/>Double-click an item to rename it</p>`;
+      <p class="muted" style="line-height:1.6;font-size:12px">R / Shift+R rotate by the rotation step<br/>Arrows nudge ${state.settings.units === 'm' ? '1 cm, Shift+arrows 10 cm' : '1", Shift+arrows 1 ft'}<br/>Ctrl+D duplicate · Ctrl+C / Ctrl+V copy and paste<br/>Delete removes · Ctrl+Z undo · Ctrl+A select all<br/>[ ] send back / bring forward<br/>Shift-click or drag a box to select several; Ctrl/Cmd+G groups them<br/>Hold Alt while dragging to turn off snapping<br/>Double-click an item to rename it</p>`;
     }
     if (items.length > 1) {
       const grouped = selGroup(items);
@@ -2398,7 +2413,7 @@
       ids.forEach((id) => sel.add(id));
       toast(`Placed ${ids.length} barrier section${ids.length === 1 ? '' : 's'} along the front edge.`);
     } else {
-      const it = makeItem(b.type, snapV(st.w / 2), snapV(y0 + def.d / 2), { w: BAR_LEN, d: def.d, h: def.h, aspect: false, label: def.name.replace(/\s*\(.*\)$/, ''), showLabel: false });
+      const it = makeItem(b.type, snapV(st.w / 2), snapY(y0 + def.d / 2), { w: BAR_LEN, d: def.d, h: def.h, aspect: false, label: def.name.replace(/\s*\(.*\)$/, ''), showLabel: false });
       if ((def.mo || {}).kind === 'vario') it.mo = { bend: 0 };
       const runId = newRunId();
       it.run = runId; it.runIdx = 0;
@@ -2713,9 +2728,9 @@
       ${unitRow('stage')}
       <div class="row">
       <label class="fld"><span class="lbl">Snap step</span><select id="sSnapStep">${(areaUnits('stage') === 'm'
-        ? [[0.984, '2.5 cm'], [1.969, '5 cm'], [3.937, '10 cm'], [5.906, '15 cm'], [19.685, '50 cm'], [39.37, '1 m']]
-        : [[1, '1"'], [3, '3"'], [6, '6"'], [12, '1 ft']]).map(([v, n]) => `<option value="${v}"${Math.abs(s.snapStep - v) < 0.1 ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
-      <label class="check"><input type="checkbox" id="sGrid" ${s.grid ? 'checked' : ''}/> Show 1 ft grid (bold every 5 ft)</label>
+        ? [[0.984, '2.5 cm'], [1.969, '5 cm'], [3.937, '10 cm'], [5.906, '15 cm'], [9.843, '25 cm'], [19.685, '50 cm'], [39.37, '1 m']]
+        : [[1, '1"'], [3, '3"'], [6, '6"'], [12, '1 ft']]).map(([v, n]) => `<option value="${v}"${Math.abs(snapStep() - v) < 0.01 ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
+      <label class="check"><input type="checkbox" id="sGrid" ${s.grid ? 'checked' : ''}/> Show grid (${areaUnits('stage') === 'm' ? '1 m' : '1 ft'} squares, bold every 5)</label>
       <label class="check"><input type="checkbox" id="sSnap" ${s.snap ? 'checked' : ''}/> Snap to grid</label>
       <div class="row one"><label class="fld"><span class="lbl">Rotation steps</span><select id="sRot">${[[1, 'Free (1°)'], [5, '5°'], [15, '15°'], [30, '30°'], [45, '45°'], [90, '90°']].map(([v, n]) => `<option value="${v}"${s.rotStep === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>`, false)}
       ${fold('stLabels', 'Labels', `
@@ -2926,7 +2941,7 @@
     }
     // find room for the whole pair, then put the two side by side
     const gap = 3;
-    const span = { ...makeProbe(m.model), x: snapV(x), y: snapV(y), rot, w: n * def.w + (n - 1) * gap };
+    const span = { ...makeProbe(m.model), x: snapV(x), y: snapY(y), rot, w: n * def.w + (n - 1) * gap };
     freeSpot(span);
     const made = [];
     for (let k = 0; k < n; k++) {
@@ -3296,7 +3311,7 @@
   // Put a piece in monitor world, making monitor world first if there isn't one.
   function placeInMonWorld(ref, over = {}) {
     const mw = monWorld() || addWorld('monitor');
-    const it = makeItem(ref, snapV(mw.x), snapV(mw.y), over);
+    const it = makeItem(ref, snapV(mw.x), snapY(mw.y), over);
     freeSpot(it, mwBounds());
     return it;
   }
@@ -3456,7 +3471,7 @@
     const done = (target) => (r) => {
       let item = target;
       if (!item) {
-        const x = snapV(view.x + wrap.clientWidth / view.s / 2), y = snapV(view.y + wrap.clientHeight / view.s / 2);
+        const x = snapV(view.x + wrap.clientWidth / view.s / 2), y = snapY(view.y + wrap.clientHeight / view.s / 2);
         item = makeItem('rack-custom', x, y);
         applyRack(item, r);
         freeSpot(item);
@@ -3646,7 +3661,7 @@
         const mw = monWorld();
         const st = state.stage;
         // by monitor world if there is one, else downstage at the stage left edge
-        item = mw ? makeItem('patch-split', snapV(mw.x - mw.w / 2 + 18), snapV(mw.y - mw.d / 2 + 18)) : makeItem('patch-split', snapV(st.w - 18), snapV(st.d - 24));
+        item = mw ? makeItem('patch-split', snapV(mw.x - mw.w / 2 + 18), snapY(mw.y - mw.d / 2 + 18)) : makeItem('patch-split', snapV(st.w - 18), snapY(st.d - 24));
         dropPatch(item);
         item.rot = facingStage(item);
         if (mw) freeSpot(item, mwBounds());
@@ -3695,7 +3710,7 @@
       const mount = (document.querySelector('input[name="mdMount"]:checked') || {}).value || 'table';
       const mw = monWorld() || addWorld('monitor');
       const amp = state.items.find((i) => i.rack && i.rack.type === 'amp' && inWorld(i, mw));
-      const it = makeItem(ref, snapV(mw.x), snapV(mw.y), { label: getDef(ref).name.replace(/\s*\(.*\)$/, '') });
+      const it = makeItem(ref, snapV(mw.x), snapY(mw.y), { label: getDef(ref).name.replace(/\s*\(.*\)$/, '') });
       it.rot = 270;
       if (isDesk(getDef(ref))) setDeskMount(it, mount === 'amprack' ? 'none' : mount);
       if (mount === 'amprack') {
@@ -5281,7 +5296,7 @@
       const a = aabb(it);
       if (p.x >= a.x1 - tol / 3 && p.x <= a.x2 + tol / 3 && p.y >= a.y1 - tol / 3 && p.y <= a.y2 + tol / 3) return { item: it.id };
     }
-    return { x: snapV(p.x), y: snapV(p.y) };
+    return { x: snapV(p.x), y: snapY(p.y) };
   }
   const sameEnd = (a, b) => (a.item && a.item === b.item) || (a.box && a.box === b.box);
 
@@ -5349,7 +5364,7 @@
       } else if (handId(d.key) && (d.idx === 0 || d.idx === run.pts.length - 1)) d.end = d.idx === 0 ? 'a' : 'b';
       else d.at = d.idx - 1;
     }
-    const q = { x: snapV(p.x, e), y: snapV(p.y, e) };
+    const q = { x: snapV(p.x, e), y: snapY(p.y, e) };
     if (d.end) { handRun(d.key)[d.end] = q; return; }
     // square up with the point either side when close
     const around = [d.turns[d.at - 1] || run.pts[0], d.turns[d.at + 1] || run.pts[run.pts.length - 1]];

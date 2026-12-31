@@ -258,8 +258,8 @@
     return tex;
   }
 
-  // Stage deck top: black stage ply in 8 × 4 ft sheets, with white gaffer tape
-  // (2 in) laid round the edge, the way a real stage is marked up.
+  // Stage deck top: black stage ply in 8 × 4 ft sheets (2 × 1 m in metric), with
+  // white gaffer tape (2 in) laid round the edge, the way a real stage is marked up.
   const TAPE = 2;
   function stageTexture(st, shape) {
     const k = Math.max(1, Math.min(6, 2400 / Math.max(st.w, st.d)));
@@ -276,8 +276,10 @@
     }
     // sheet seams
     g.fillStyle = '#0c0c0d';
-    for (let x = 96; x < st.w; x += 96) g.fillRect(x * k - 0.6, 0, 1.2, c.height);
-    for (let y = 48; y < st.d; y += 48) g.fillRect(0, y * k - 0.6, c.width, 1.2);
+    const [sw, sd] = app.state.settings.units === 'm' ? [78.74, 39.37] : [96, 48];
+    for (let x = sw; x < st.w - 1; x += sw) g.fillRect(x * k - 0.6, 0, 1.2, c.height);
+    // measured from the front edge, like the plan's grid
+    for (let y = st.d - sd; y > 1; y -= sd) g.fillRect(0, y * k - 0.6, c.width, 1.2);
     // white tape just inside the outline
     const sh = shape || stageShape(st);
     const pts = sh.getPoints(96);
