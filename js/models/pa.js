@@ -51,6 +51,27 @@
       a.needsUpdate = true;
       return new T.MeshStandardMaterial({ color: 0x90959c, roughness: 0.34, metalness: 0.72, alphaMap: a, transparent: true, side: T.DoubleSide, depthWrite: false });
     });
+  // the solid steel grille of a PA cabinet: fine holes over dark cloth, so no
+  // driver shows through. w and h in inches keep the holes round.
+  const solidGrille = (w, h) =>
+    M('solidGrille' + Math.round(w) + 'x' + Math.round(h), () => {
+      const a = canvasTex('solidGrille', 128, 128, (c, cw, ch) => {
+        c.fillStyle = '#6a6c74';
+        c.fillRect(0, 0, cw, ch);
+        c.fillStyle = '#141416';
+        for (let row = 0; row <= 16; row++) {
+          for (let x = (row % 2) * 4; x < cw + 8; x += 8) {
+            c.beginPath();
+            c.arc(x, (row * ch) / 16, 2.8, 0, PI * 2);
+            c.fill();
+          }
+        }
+      }).clone();
+      a.wrapS = a.wrapT = T.RepeatWrapping;
+      a.repeat.set(w / 3.6, h / 3.6);
+      a.needsUpdate = true;
+      return new T.MeshStandardMaterial({ map: a, roughness: 0.42, metalness: 0.4 });
+    });
   // a small blank maker's plate with its power light, facing +z
   function plate0(g, w, x, y, z) {
     box(g, w, w * 0.3, 0.12, std(0xc4c8ce, 0.32, 0.85, { key: 'badgePlate' }), x, y, z);
@@ -217,10 +238,9 @@
     const back = H * 0.72;
     profileX(g, [[D / 2 - 1.1, 0], [D / 2 - 1.1, H], [-D / 2, H - (H - back) / 2], [-D / 2, (H - back) / 2]], w, body, 0.3);
     const gw = w - 1.2, gh = H - 0.9;
-    const parts = kind === 'kara'
-      ? [{ cone: gh * 0.42, x: -gw * 0.3, y: 0 }, { cone: gh * 0.42, x: gw * 0.3, y: 0 }, { slot: [gw * 0.12, gh * 0.85], x: 0, y: 0 }]
-      : [{ cone: gh * 0.44, x: -gw * 0.3, y: 0 }, { cone: gh * 0.44, x: gw * 0.3, y: 0 }, { horn: [gw * 0.16, gh * 0.9], x: 0, y: 0 }];
-    front(g, gw, gh, 0, H / 2, D / 2, parts);
+    front(g, gw, gh, 0, H / 2, D / 2, [], solidGrille(gw, gh));
+    // the grille's two folds either side of the horn
+    [-1, 1].forEach((sx) => box(g, 0.18, gh - 0.3, 0.12, std(0x0e0e0f, 0.6, 0.4, { key: 'grilleFold' }), sx * gw * (kind === 'kara' ? 0.11 : 0.12), H / 2, D / 2 + 0.01));
     // rigging plates at the four corners of the sides
     const steel = std(0x1a1a1a, 0.4, 0.8, { key: 'rigSteel' });
     [-1, 1].forEach((sx) => {
@@ -229,33 +249,70 @@
       box(g, 0.25, 1.2, D * 0.4, std(0x0e0e0e, 0.7), sx * (w / 2 + 0.05), H * 0.55, 0);
     });
   }
+  // a recessed handle in a side panel: a dark cup with its grip bar
+  function handle(g, x, y, z, long = 6) {
+    box(g, 0.3, 2.4, long, std(0x060606, 0.85, 0, { key: 'gripCup' }), x, y, z);
+    box(g, 0.3, 0.55, long - 1.2, std(0x2a2a2c, 0.45, 0.6, { key: 'gripBar' }), x + Math.sign(x) * 0.12, y + 0.55, z);
+  }
+  // Subwoofers: a cabinet with its grille set into the front edge, nothing
+  // showing through. KS28 (6 handles, runners, rigging rails) and J-SUB (8
+  // handles, grilles front and rear, wheels on the back) from the makers' pages.
   function sub(g, kind, w, H, D, y = 0, cones) {
     const sg = new T.Group();
     sg.position.y = y;
     g.add(sg);
     const c = kind === 'ks28' || kind === 'sb18' ? LA_BROWN : DB_BLACK;
     const gen = kind === 'gen';
-    cab(sg, w, H, D, gen ? mould() : paint(c), 0, 0.6);
+    const body = gen ? mould() : paint(c);
+    cab(sg, w, H, D, body, 0, 0.6);
     const port = gen ? Math.min(4, H * 0.17) : 0;
-    const gw = w - 1.4, gh = H - 1.4 - port;
-    const n = cones || (gen ? 1 : 2);
-    const r = Math.min(gh * 0.44, gw / n / 2 - 1);
-    const parts = [];
-    for (let i = 0; i < n; i++) parts.push({ cone: r, x: -gw / 2 + (gw / n) * (i + 0.5), y: 0 });
-    front(sg, gw, gh, 0, H / 2 + port / 2, D / 2, parts, gen ? perfPro(gw, gh) : null);
+    const rim = Math.min(1.1, H * 0.06);
+    const gw = w - 2 * rim, gh = H - 2 * rim - port, gy = port + rim + gh / 2;
+    front(sg, gw, gh, 0, gy, D / 2, [], solidGrille(gw, gh));
+    // the cabinet's edge round the grille
+    const zr = D / 2 - 0.55;
+    box(sg, w - 0.5, rim, 1.1, body, 0, H - rim / 2 - 0.02, zr);
+    box(sg, w - 0.5, rim, 1.1, body, 0, port + rim / 2 + 0.02, zr);
+    [-1, 1].forEach((sx) => box(sg, rim, H - port - 0.3, 1.1, body, sx * (w / 2 - rim / 2 - 0.02), port + (H - port) / 2, zr));
+    // a blank badge low on the grille
+    box(sg, Math.min(3, w * 0.09), 0.75, 0.14, std(0x9a9da3, 0.35, 0.85, { key: 'badgeSmall' }), 0, port + rim + Math.max(0.9, gh * 0.08), D / 2 + 0.06);
     if (gen) {
-      // port slot along the bottom, the plate, and the pole socket on top
+      // port slot along the bottom and the pole socket on top
       box(sg, gw, port - 0.6, 0.3, std(0x0c0c0d, 0.9, 0, { key: 'portSlot' }), 0, port / 2 + 0.4, D / 2 - 1.0);
       for (let i = 1; i < 4; i++) box(sg, 0.5, port - 0.6, 0.5, mould(), -gw / 2 + (gw / 4) * i, port / 2 + 0.4, D / 2 - 0.9);
-      plate0(sg, Math.min(3.4, w * 0.13), 0, port + 1.6, D / 2 + 0.02);
       cyl(sg, 1.5, 1.6, 0.3, MAT.satin(), 0, H - 0.05, -0.5, 24);
       cyl(sg, 0.72, 0.72, 0.08, std(0x050505, 0.9, 0, { key: 'poleHole' }), 0, H + 0.25, -0.5, 20);
     }
+    const hw = w / 2 + 0.05;
     [-1, 1].forEach((sx) => {
-      box(sg, 0.3, 2, 8, std(0x0a0a0a, 0.7), sx * (w / 2 + 0.05), H * 0.6, 0);
-      box(sg, 0.25, 0.5, 6.5, MAT.satin(), sx * (w / 2 + 0.15), H * 0.6 + 0.6, 0);
+      if (kind === 'ks28') {
+        // three handles a side, four stacking runners, the rigging rail
+        handle(sg, sx * hw, H * 0.68, D * 0.2);
+        handle(sg, sx * hw, H * 0.68, -D * 0.24);
+        handle(sg, sx * hw, H * 0.3, -D * 0.02);
+        [-0.36, -0.12, 0.12, 0.36].forEach((k) => box(sg, 0.45, 0.6, D * 0.14, MAT.rubber(), sx * (w / 2 + 0.15), 0.7, D * k));
+        box(sg, 0.55, H - 3, 2.6, std(0x141414, 0.4, 0.8, { key: 'rigSteel' }), sx * (w / 2 + 0.2), H / 2, D / 2 - 2.6);
+      } else if (kind === 'jsub') {
+        [0.68, 0.3].forEach((k) => { handle(sg, sx * hw, H * k, D * 0.22); handle(sg, sx * hw, H * k, -D * 0.24); });
+        box(sg, 0.55, H - 3, 2.2, std(0x141414, 0.4, 0.8, { key: 'rigSteel' }), sx * (w / 2 + 0.2), H / 2, D / 2 - 2.4);
+      } else {
+        handle(sg, sx * hw, H * 0.6, -0.5, Math.min(8, D * 0.4));
+      }
     });
-    if (kind === 'ks28') [-1, 1].forEach((sx) => box(sg, 0.6, H - 4, 3, std(0x1a1a1a, 0.4, 0.8), sx * (w / 2 + 0.2), H / 2, D / 2 - 2));
+    if (kind === 'jsub') {
+      // the rear grille and its four wheels
+      const back = new T.Group();
+      back.rotation.y = PI;
+      back.position.z = -0.55;
+      sg.add(back);
+      front(back, w - 5, H - 5, 0, H / 2, (D - 1.1) / 2 + 0.12, [], solidGrille(w - 5, H - 5));
+      [-1, 1].forEach((sx) => [2.6, H - 2.6].forEach((wy) => {
+        const wheel = cyl(sg, 1.95, 1.95, 1.6, MAT.rubber(), 0, 0, 0, 20);
+        wheel.rotation.z = PI / 2;
+        wheel.position.set(sx * (w / 2 - 3.4), wy, -D / 2 - 1.2);
+        box(sg, 2.6, 1.2, 1.6, std(0x55585e, 0.4, 0.8, { key: 'wheelPlate' }), sx * (w / 2 - 3.4), wy, -D / 2 - 0.3);
+      }));
+    }
     // skids under the cabinet
     [-1, 1].forEach((sx) => box(sg, 2, 0.6, D - 4, MAT.rubber(), sx * (w / 2 - 3), -0.2, -0.5));
   }
@@ -353,10 +410,10 @@
 
   // A constant-curvature box as L-Acoustics ARCS II and Kara are shaped: the
   // front is taller than the back, so stacked boxes fan out into an arc.
-  function arcBox(g, w, H, D, back, parts) {
+  function arcBox(g, w, H, D, back) {
     const zf = D / 2 - 1.1;
     profileX(g, [[zf, 0], [zf, H], [-D / 2, H - (H - back) / 2], [-D / 2, (H - back) / 2]], w, paint(LA_BROWN), 0.3);
-    front(g, w - 1.4, H - 1, 0, H / 2, D / 2, parts);
+    front(g, w - 1.4, H - 1, 0, H / 2, D / 2, [], solidGrille(w - 1.4, H - 1));
     const steel = std(0x1a1a1a, 0.4, 0.8, { key: 'rigSteel' });
     [-1, 1].forEach((sx) => {
       box(g, 0.45, H * 0.85, 2.6, steel, sx * (w / 2 + 0.2), H / 2, D / 2 - 2.4);
@@ -407,10 +464,7 @@
       sub(root, 'ks28', sw, sh, sd, sh);
       const aw = mm(820), ah = mm(439), ad = mm(652), back = ah - ad * Math.tan(PI / 8);
       bumper(root, aw, ad, sh * 2, (ad - 2) * Math.tan(PI / 16));
-      arcStack(root, sh * 2 + 1.2, 2, -PI / 16, PI / 8, ah, ad, (e) => {
-        const gw = aw - 1.4, gh = ah - 1;
-        arcBox(e, aw, ah, ad, back, [{ cone: gh * 0.4, x: -gw * 0.3, y: 0 }, { cone: gh * 0.4, x: gw * 0.3, y: 0 }, { slot: [gw * 0.1, gh * 0.82], x: 0, y: 0 }]);
-      });
+      arcStack(root, sh * 2 + 1.2, 2, -PI / 16, PI / 8, ah, ad, (e) => arcBox(e, aw, ah, ad, back));
     },
   });
 
@@ -426,10 +480,7 @@
       sub(root, 'sb18', sw, sh, sd, sh, 1);
       const back = kh - 2 * kd * Math.tan((5 * PI) / 180);
       bumper(root, kw - 1, kd, sh * 2, (kd - 2) * Math.tan((10 * PI) / 180));
-      arcStack(root, sh * 2 + 1.2, 3, (-10 * PI) / 180, (10 * PI) / 180, kh, kd, (e) => {
-        const gw = kw - 1.4, gh = kh - 1;
-        arcBox(e, kw, kh, kd, back, [{ cone: gh * 0.42, x: -gw * 0.3, y: 0 }, { cone: gh * 0.42, x: gw * 0.3, y: 0 }, { slot: [gw * 0.12, gh * 0.85], x: 0, y: 0 }]);
-      });
+      arcStack(root, sh * 2 + 1.2, 3, (-10 * PI) / 180, (10 * PI) / 180, kh, kd, (e) => arcBox(e, kw, kh, kd, back));
     },
   });
 
@@ -448,7 +499,7 @@
       top.rotation.x = (-22 * PI) / 180;
       root.add(top);
       profileX(top, [[td / 2 - 1.1, 0], [td / 2 - 1.1, th], [-td / 2 + 3, th], [-td / 2, th * 0.45], [-td / 2, 0]], tw, paint(LA_BROWN), 0.4);
-      front(top, tw - 1.4, th - 1.4, 0, th / 2, td / 2, [{ cone: (th - 2) * 0.45, x: 0, y: 0 }]);
+      front(top, tw - 1.4, th - 1.4, 0, th / 2, td / 2, [], solidGrille(tw - 1.4, th - 1.4));
       boxB(root, tw * 0.7, 1, 6, std(0x1a1a1a, 0.4, 0.8, { key: 'rigSteel' }), 0, sh, -td / 2 + 3);
     },
   });

@@ -5,7 +5,7 @@
    This address is not a secret: the Gemini key stays inside the script. */
 window.SP = window.SP || {};
 // Pre-release version (Mike, 28 Dec): one small step with every update (0.1.1, 0.1.2 and so on), and no 1.0 until Mike says.
-window.SP.version = '0.1.7';
+window.SP.version = '0.1.8';
 // donateUrl: Mike's PayPal link, used in the About pop-up (Donate button and About on the rail).
 // feedback: the Wix form on www.mikeplattaudio.com that emails Mike. clientId is Wix's public site id for visitors (not a secret).
 window.SP.config = Object.assign({ donateUrl: 'https://www.paypal.com/qrcodes/managed/ad014949-6d19-4d8e-b014-48501c964392', feedback: { clientId: '322f86ea-ff0e-464c-b489-ddfc1c59bec4', formId: 'e1ca4aee-f841-4d45-b719-ef9222cd51ab' }, aiUrl: 'https://script.google.com/macros/s/AKfycbwGwMfmN3WGNu404jo7sR2MuzvPaS9WTqpJNgME047KChhpmqu4iE_zWauFlEe6weLbjQ/exec' }, window.SP.config || {});
