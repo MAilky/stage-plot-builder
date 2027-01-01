@@ -248,11 +248,15 @@
     s += line(2, 2, w - 2, h - 2, ln(sw * 0.3)) + line(w - 2, 2, 2, h - 2, ln(sw * 0.3));
     [[4, 4], [w - 4, 4], [4, h - 4], [w - 4, h - 4]].forEach(([x, y]) => (s += circ(x, y, 1.2, st(sw * 0.5))));
     if (o.wheels) [[8, h - 6], [w - 8, h - 6], [8, 6], [w - 8, 6]].forEach(([x, y]) => (s += rect(x - 2, y - 1.2, 4, 2.4, st(sw * 0.4, INK), 1)));
-    const ft = (n) => {
+    // in feet, or in metres when that's what is on show
+    const metric = (o.u || (SP.units && SP.units.current())) === 'm';
+    const side = (n) => {
+      if (metric) return (n / 39.3701).toFixed(2);
       const v = Math.round((n / 12) * 10) / 10;
       return (Number.isInteger(v) ? v : v.toFixed(1)) + "'";
     };
-    const label = (o.label ? o.label + ' ' : '') + ft(w) + ' × ' + ft(h) + (o.height ? ' × ' + ft(o.height) : '');
+    const sides = [w, h, ...(o.height ? [o.height] : [])].map(side).join(' × ');
+    const label = (o.label ? o.label + ' ' : '') + sides + (metric ? ' m' : '');
     // dimensions sit along the front edge so gear on top doesn't hide them
     const size = Math.min(7, h * 0.16, (w * 1.5) / label.length);
     const ly = h - size * 1.1;

@@ -246,7 +246,7 @@
       ${pic && !own ? `<div class="row one"><label class="fld"><span class="lbl">Logo size</span><input type="range" id="pRugLogoSize" min="0.3" max="0.9" step="0.05" value="${r.logoSize}"/></label></div>` : ''}
       <div class="row">
         <label class="fld"><span class="lbl">Shape</span><select id="pRugShape">${opt('rect', 'Rectangle', r.shape)}${opt('round', 'Round / oval', r.shape)}</select></label>
-        <label class="fld"><span class="lbl">Size (wide × deep)</span><select id="pRugSize">${size ? '' : '<option value="" selected>Your own size</option>'}${SIZES.map(([w, d]) => opt(`${w}x${d}`, `${w} × ${d} ft`, size ? `${size[0]}x${size[1]}` : '')).join('')}</select></label>
+        <label class="fld"><span class="lbl">Size (wide × deep)</span><select id="pRugSize">${size ? '' : '<option value="" selected>Your own size</option>'}${SIZES.map(([w, d]) => opt(`${w}x${d}`, SP.units.text(`${w} × ${d} ft`), size ? `${size[0]}x${size[1]}` : '')).join('')}</select></label>
       </div>
       ${r.shape === 'round' ? '' : `<label class="check"><input type="checkbox" id="pRugFringe" ${r.fringe ? 'checked' : ''}/> Fringe on the short ends</label>`}
       ${list.length ? `<div class="row one"><label class="fld"><span class="lbl">Your saved designs</span><select id="pRugSaved"><option value="">Choose one…</option>${list.map((s, i) => `<option value="${i}"${i === mine ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label></div>` : ''}

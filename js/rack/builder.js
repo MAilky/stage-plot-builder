@@ -74,7 +74,7 @@
   const depthOf = (it, sp) => (isSupport(it) ? it.len || sp.railRear - sp.railFront : SP.rackDepth(it.r).mm);
   const spaceable = (u) => !!u && (u.group === 'Desk I/O racks' || !!u.spacers);
   const offOf = (it) => it.p || 0;
-  const spacerText = (p) => (p ? `${Math.abs(p)} mm ${p > 0 ? 'set back' : 'brought forward'}` : '');
+  const spacerText = (p) => (p ? `${SP.units.mm(Math.abs(p))} ${p > 0 ? 'set back' : 'brought forward'}` : '');
   // only write the flags that are set, so plain racks save as they did
   const flags = (from, to) => {
     if (from.b) to.b = 1;
@@ -218,7 +218,7 @@
   const fold = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/×/g, 'x').toLowerCase();
   const depthText = (ref) => {
     const d = SP.rackDepth(ref);
-    return `${d.about ? 'about ' : ''}${d.mm} mm deep`;
+    return `${d.about ? 'about ' : ''}${SP.units.mm(d.mm)} deep`;
   };
   // ~ marks an estimate, as it does for depths
   const weightText = (ref) => {
@@ -342,7 +342,7 @@
       // support rails last, so their ends stay in reach over what they hold
       mine.slice().sort((a, c) => isSupport(a) - isSupport(c)).forEach((it) => {
         const u = unit(it.r), rails = isSupport(it);
-        const about = rails ? `${depthOf(it, sp)} mm long` : `${depthText(it.r)}${u.faceIO ? `, connectors at the ${faceAtBack(it) ? 'back' : 'front'}` : ''}${it.sup ? ', rear support' : ''}`;
+        const about = rails ? `${SP.units.mm(depthOf(it, sp))} long` : `${depthText(it.r)}${u.faceIO ? `, connectors at the ${faceAtBack(it) ? 'back' : 'front'}` : ''}${it.sup ? ', rear support' : ''}`;
         const attrs = edit ? ` tabindex="0" role="button" aria-label="${esc(u.name)}, ${u.u}U, slot ${it.u + 1}, ${about}"` : '';
         const badge = st.view === 'rear' || (edit && side) ? depthBadge(it, sp) : '';
         const gap = it.p ? `<span class="rkb-spaced">${it.p > 0 ? '⇣' : '⇡'} ${spacerText(it.p)}</span>` : it.sup ? '<span class="rkb-spaced">Rear support</span>' : '';
@@ -361,7 +361,7 @@
     const d = SP.rackDepth(it.r);
     const mm = depthOf(it, sp);
     const fit = RC().fit(sp, mm, it.b, offOf(it));
-    return `<span class="rkb-depth ${fit.level}">${d.about && !isSupport(it) ? '~' : ''}${mm} mm</span>`;
+    return `<span class="rkb-depth ${fit.level}">${d.about && !isSupport(it) ? '~' : ''}${SP.units.mm(mm)}</span>`;
   }
 
   function drawSide(l) {
@@ -421,9 +421,10 @@
     // only the racks whose maker lets the ears move can be fitted either way
     const ears = u.rev ? pick('Ears at', 'ears', ends, s.it.t ? 1 : 0) : '';
     const support = heavy(u) ? pick('Rear support', 'sup', ['Off', 'On'], s.it.sup ? 1 : 0) : '';
-    const length = rails ? `<label class="rkb-pick"><span class="lbl">Length, mm</span><input type="number" data-len min="${LEN_MIN}" max="${LEN_MAX}" step="10" inputmode="numeric" value="${s.it.len || ''}" placeholder="${st.sp.railRear - st.sp.railFront}" aria-label="Length of the support rails in mm, empty for rail to rail"/></label>` : '';
-    const spacers = spaceable(u) ? `<label class="rkb-pick"><span class="lbl">Spacers</span><select data-space aria-label="Spacers to move it forward or back">${SPACERS.map((p) => `<option value="${p}"${p === offOf(s.it) ? ' selected' : ''}>${p ? `${Math.abs(p)} mm ${p > 0 ? 'back' : 'forward'}` : 'None'}</option>`).join('')}</select></label>` : '';
-    return `<div class="rkb-tools"><span class="nm">${esc(u.name)}<small class="${fit.level}">U${s.it.u + 1}${u.u > 1 ? '–' + (s.it.u + u.u) : ''}<span class="wh"> · ${where}</span> · ${rails ? `${depthOf(s.it, st.sp)} mm long` : depthText(s.it.r)} · ${weightText(s.it.r)} · ${esc(fit.text)}</small></span><button type="button" data-act="done" class="rkb-x" title="Done" aria-label="Close these options">✕</button><span class="rkb-acts"><button type="button" data-act="up" title="Move up a slot">↑</button><button type="button" data-act="down" title="Move down a slot">↓</button>${u.half ? '<button type="button" data-act="side" title="Other side of the shelf">⇆</button>' : ''}<button type="button" data-act="dup" title="Another one">Copy</button>${u.slots ? `<button type="button" data-act="mods" class="${st.mods ? 'on' : ''}">Modules</button>` : ''}${u.config ? '<button type="button" data-act="cards">Cards</button>' : ''}<button type="button" data-act="del" class="danger">Remove</button></span><span class="rkb-mount">${pick('Mounted on', 'mount', ['Front', 'Back'], s.it.b ? 1 : 0)}${ears}${spacers}${support}${length}</span></div>${u.slots && st.mods ? moduleForm(s.it.r) : ''}`;
+    const n = SP.units.mmNum, unitName = SP.units.mmUnit();
+    const length = rails ? `<label class="rkb-pick"><span class="lbl">Length, ${unitName}</span><input type="number" data-len min="${n(LEN_MIN)}" max="${n(LEN_MAX)}" step="${unitName === 'in' ? 0.5 : 10}" inputmode="decimal" value="${s.it.len ? n(s.it.len) : ''}" placeholder="${n(st.sp.railRear - st.sp.railFront)}" aria-label="Length of the support rails in ${unitName}, empty for rail to rail"/></label>` : '';
+    const spacers = spaceable(u) ? `<label class="rkb-pick"><span class="lbl">Spacers</span><select data-space aria-label="Spacers to move it forward or back">${SPACERS.map((p) => `<option value="${p}"${p === offOf(s.it) ? ' selected' : ''}>${p ? `${SP.units.mm(Math.abs(p))} ${p > 0 ? 'back' : 'forward'}` : 'None'}</option>`).join('')}</select></label>` : '';
+    return `<div class="rkb-tools"><span class="nm">${esc(u.name)}<small class="${fit.level}">U${s.it.u + 1}${u.u > 1 ? '–' + (s.it.u + u.u) : ''}<span class="wh"> · ${where}</span> · ${rails ? `${SP.units.mm(depthOf(s.it, st.sp))} long` : depthText(s.it.r)} · ${weightText(s.it.r)} · ${esc(fit.text)}</small></span><button type="button" data-act="done" class="rkb-x" title="Done" aria-label="Close these options">✕</button><span class="rkb-acts"><button type="button" data-act="up" title="Move up a slot">↑</button><button type="button" data-act="down" title="Move down a slot">↓</button>${u.half ? '<button type="button" data-act="side" title="Other side of the shelf">⇆</button>' : ''}<button type="button" data-act="dup" title="Another one">Copy</button>${u.slots ? `<button type="button" data-act="mods" class="${st.mods ? 'on' : ''}">Modules</button>` : ''}${u.config ? '<button type="button" data-act="cards">Cards</button>' : ''}<button type="button" data-act="del" class="danger">Remove</button></span><span class="rkb-mount">${pick('Mounted on', 'mount', ['Front', 'Back'], s.it.b ? 1 : 0)}${ears}${spacers}${support}${length}</span></div>${u.slots && st.mods ? moduleForm(s.it.r) : ''}`;
   }
 
   function summary(l) {
@@ -442,7 +443,8 @@
       if (!isSupport(it) && (!deep || mm > deep.mm)) deep = { mm, about: d.about, name: unit(it.r).name };
     }));
     const kind = sp.style === 'shock' ? 'shock-mounted case' : 'sleeve case';
-    let text = `${l.cap}U ${l.bays === 2 ? 'double-wide ' : ''}${kind}, ${Math.round(sp.W)} × ${sp.D} × ${Math.round(sp.H)} mm${sp.custom ? `, ${sp.railRear - sp.railFront} mm between the rails` : ''}. ${l.total}U used${rear ? `, ${rear} on the back` : ''}.${deep ? ` Deepest: ${deep.name}, ${deep.about ? 'about ' : ''}${deep.mm} mm.` : ''}`;
+    const n = SP.units.mmNum;
+    let text = `${l.cap}U ${l.bays === 2 ? 'double-wide ' : ''}${kind}, ${n(sp.W)} × ${n(sp.D)} × ${n(sp.H)} ${SP.units.mmUnit()}${sp.custom ? `, ${SP.units.mm(sp.railRear - sp.railFront)} between the rails` : ''}. ${l.total}U used${rear ? `, ${rear} on the back` : ''}.${deep ? ` Deepest: ${deep.name}, ${deep.about ? 'about ' : ''}${SP.units.mm(deep.mm)}.` : ''}`;
     if (l.over) text += ` It does not fit ${st.r.units}U, so the case is ${l.cap}U.`;
     if (bad) text += ` ${bad} unit${bad > 1 ? 's are' : ' is'} too deep for this case.`;
     else if (past) text += ` ${past} unit${past > 1 ? 's reach' : ' reaches'} past the other rails.`;
@@ -465,24 +467,29 @@
 
   // the depth and rail boxes: empty means the standard, shown greyed
   function sizeBoxes(l) {
-    const sp = caseOf(l);
-    $('rkbDepth').value = st.r.depth ? sp.D : '';
-    $('rkbDepth').placeholder = sp.std;
-    $('rkbRails').value = st.r.rails ? sp.railRear - sp.railFront : '';
-    $('rkbRails').placeholder = sp.auto;
+    const sp = caseOf(l), n = SP.units.mmNum, inches = SP.units.mmUnit() === 'in';
+    $('dlgRack').querySelectorAll('[data-rkunit]').forEach((x) => (x.textContent = SP.units.mmUnit()));
+    [['rkbDepth', RC().DEPTH_MIN, RC().DEPTH_MAX], ['rkbRails', RC().RAILS_MIN, RC().RAILS_MAX]].forEach(([id, lo, hi]) => {
+      Object.assign($(id), { min: n(lo), max: n(hi), step: inches ? 0.1 : 1 });
+      $(id).setAttribute('inputmode', inches ? 'decimal' : 'numeric');
+    });
+    $('rkbDepth').value = st.r.depth ? n(sp.D) : '';
+    $('rkbDepth').placeholder = n(sp.std);
+    $('rkbRails').value = st.r.rails ? n(sp.railRear - sp.railFront) : '';
+    $('rkbRails').placeholder = n(sp.auto);
   }
   // a depth or rail spacing typed in; emptied, it goes back to the standard
   function setSize(key, value) {
-    const n = Math.round(+value || 0);
+    const n = SP.units.toMm(+value || 0);
     const [lo, hi] = key === 'depth' ? [RC().DEPTH_MIN, RC().DEPTH_MAX] : [RC().RAILS_MIN, RC().RAILS_MAX];
     if (n > 0) st.r[key] = Math.max(lo, Math.min(hi, n));
     else delete st.r[key];
-    let note = n > 0 && st.r[key] !== n ? `${key === 'depth' ? 'Depth' : 'Rail spacing'} set to ${st.r[key]} mm` : '';
+    let note = n > 0 && st.r[key] !== n ? `${key === 'depth' ? 'Depth' : 'Rail spacing'} set to ${SP.units.mm(st.r[key])}` : '';
     // the rails can only be as far apart as the case holds
     const sp = caseOf(measure(st.r)), room = sp.railRear - sp.railFront;
     if (st.r.rails && st.r.rails !== room) {
       st.r.rails = room;
-      note = `${room} mm is the most a ${sp.D} mm case holds between the rails`;
+      note = `${SP.units.mm(room)} is the most a ${SP.units.mm(sp.D)} case holds between the rails`;
     }
     drawRack();
     if (note) flash(note);
@@ -522,8 +529,9 @@
     sizeBoxes(l);
     const d = $('dlgRack');
     d.querySelectorAll('.rkb-bar .rkb-views button').forEach((x) => {
-      const on = x.dataset.zoom ? x.dataset.zoom === zoom : x.dataset.side !== undefined ? editing() && +x.dataset.side === st.side : x.dataset.view === st.view;
+      const on = x.dataset.rku ? x.dataset.rku === SP.units.rack() : x.dataset.zoom ? x.dataset.zoom === zoom : x.dataset.side !== undefined ? editing() && +x.dataset.side === st.side : x.dataset.view === st.view;
       if (x.dataset.zoom) x.disabled = st.view === '3d'; // the 3D view always shows it all
+      if (x.dataset.rku) x.title = SP.units.lock ? 'Locked for the whole app' : x.dataset.rku === 'm' ? 'Sizes in millimetres' : 'Sizes in inches';
       x.classList.toggle('on', on);
       x.setAttribute('aria-pressed', on);
     });
@@ -934,6 +942,11 @@
         }
         if (b.dataset.view) { st.view = b.dataset.view; st.target = null; drawRack(); toTop(); return; }
         if (b.dataset.zoom) return setZoom(b.dataset.zoom);
+        if (b.dataset.rku) {
+          if (SP.units.lock) return flash(`Units are locked to ${SP.units.lock === 'm' ? 'metric' : 'imperial'} for the whole app`);
+          SP.units.setRack(b.dataset.rku);
+          return drawRack();
+        }
         if (b.dataset.group) { st.group = b.dataset.group; st.q = ''; $('rkbSearch').value = ''; drawCatalogue(); $('rkbList').scrollTop = 0; return; }
         if (b.dataset.add) return add(b.dataset.add);
         if (b.dataset.make) return SP.customUnits.open(null, (id) => { drawCatalogue(); add(id); });
@@ -1012,7 +1025,7 @@
       } else if (t.dataset.len !== undefined) {
         const s = selected();
         if (!s) return;
-        const n = Math.round(+t.value || 0);
+        const n = SP.units.toMm(+t.value || 0);
         if (n > 0) s.it.len = Math.max(LEN_MIN, Math.min(LEN_MAX, n));
         else delete s.it.len;
         drawRack();

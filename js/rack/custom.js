@@ -16,6 +16,8 @@
   R.GROUPS.unshift(GROUP);
 
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const LB = 2.2046226;
+  const imperial = () => SP.units.rack() === 'ft';
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const clean = (d) => {
     if (!d || !/^cu-[a-z0-9]{4,20}$/.test(d.id)) return null;
@@ -291,8 +293,8 @@
           <label class="fld own-name"><span class="lbl">Name</span><input type="text" data-f="name" maxlength="40" placeholder="Talkback box" autocomplete="off"/></label>
           <label class="fld"><span class="lbl">Height</span><select data-f="u">${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1}U</option>`).join('')}</select></label>
           <label class="fld"><span class="lbl">Width</span><select data-f="half"><option value="">Full 19 in</option><option value="1">Half rack</option></select></label>
-          <label class="fld"><span class="lbl">Depth (mm)</span><input type="number" data-f="depth" min="20" max="900" step="5" inputmode="numeric"/></label>
-          <label class="fld"><span class="lbl">Weight (kg)</span><input type="number" data-f="weight" min="0.1" max="200" step="0.1" inputmode="decimal" placeholder="Optional"/></label>
+          <label class="fld"><span class="lbl" data-lbl="depth">Depth (mm)</span><input type="number" data-f="depth" inputmode="decimal"/></label>
+          <label class="fld"><span class="lbl" data-lbl="weight">Weight (kg)</span><input type="number" data-f="weight" step="0.1" inputmode="decimal" placeholder="Optional"/></label>
         </div>
         <div class="own-tools"><button type="button" data-own="pick" class="primary">Choose a Picture</button><button type="button" data-own="fill">Fill the Panel</button><button type="button" data-own="fit">Fit It All In</button><button type="button" data-own="turn">Turn 90°</button></div>
         <div class="own-stage"><canvas aria-label="The front plate. Drag to move the picture, pinch or scroll to zoom." tabindex="0"></canvas></div>
@@ -319,7 +321,9 @@
       }
       if (act === 'save') {
         const img = st.dirty || !st.old ? compose() : st.old.img;
-        const d = clean({ id: st.id, name: field('name').value.trim() || 'My unit', u: st.u, half: st.half, depth: field('depth').value, weight: field('weight').value, ears: st.ears, img });
+        // a box left as it was keeps the exact figure, not its rounded inches or pounds
+        const typed = (k, back) => (field(k).value === st.shown[k] ? (st.old || st.fresh)[k] : back(+field(k).value || 0));
+        const d = clean({ id: st.id, name: field('name').value.trim() || 'My unit', u: st.u, half: st.half, depth: typed('depth', (v) => SP.units.toMm(v)), weight: typed('weight', (v) => (imperial() ? v / LB : v)), ears: st.ears, img });
         register(d);
         if (st.img) originals.set(d.id, { img: st.img, rot: st.rot, s: st.s, cx: st.cx, cy: st.cy });
         else originals.delete(d.id);
@@ -407,8 +411,15 @@
     field('name').value = old ? old.name : '';
     field('u').value = String(st.u);
     field('half').value = st.half ? '1' : '';
-    field('depth').value = String(old ? old.depth : 250);
-    field('weight').value = old && old.weight ? String(old.weight) : '';
+    // depth and weight in the rack builder's units; kept in mm and kg
+    st.fresh = { depth: 250 };
+    q('[data-lbl="depth"]').textContent = `Depth (${SP.units.mmUnit()})`;
+    q('[data-lbl="weight"]').textContent = `Weight (${imperial() ? 'lb' : 'kg'})`;
+    Object.assign(field('depth'), { min: SP.units.mmNum(20), max: SP.units.mmNum(900), step: imperial() ? 0.1 : 5 });
+    Object.assign(field('weight'), { min: imperial() ? 0.2 : 0.1, max: imperial() ? 440 : 200 });
+    field('depth').value = String(SP.units.mmNum(old ? old.depth : 250));
+    field('weight').value = old && old.weight ? String(imperial() ? Math.round(old.weight * LB * 10) / 10 : old.weight) : '';
+    st.shown = { depth: field('depth').value, weight: field('weight').value };
     field('ears').checked = st.ears;
     field('zoom').value = '0';
     note('');

@@ -15,6 +15,15 @@
     <input id="plotTitle" class="title-input" placeholder="Untitled stage plot" aria-label="Plot title" />
     <div class="spacer"></div>
     <span id="saveState" class="save-state">Saved in this browser</span>
+    <div class="units-lock">
+      <button id="btnUnits" class="ghost" aria-haspopup="true" aria-expanded="false">m / ft</button>
+      <div class="menu-pop" id="unitsMenu" hidden role="menu" aria-label="Units for the whole app">
+        <p class="menu-head">Units for the Whole App</p>
+        <button type="button" role="menuitemradio" data-unitlock="m">Lock to Metric (m)</button>
+        <button type="button" role="menuitemradio" data-unitlock="ft">Lock to Imperial (ft)</button>
+        <button type="button" role="menuitemradio" data-unitlock="">No Lock<small>Each section keeps its own switch</small></button>
+      </div>
+    </div>
     <div class="file-menu">
       <button id="btnFile" class="ghost" aria-haspopup="true" aria-expanded="false">File ▾</button>
       <div class="menu-pop" id="fileMenu" hidden>
@@ -24,6 +33,12 @@
         <button id="btnSave">Save to a File</button>
         <button id="btnShare">Share a View-only Link…</button>
         <button id="btnRackDrawings">Export Rack Drawings…</button>
+        <div class="menu-units" role="group" aria-label="Units for the whole app">
+          <p class="menu-head">Units for the Whole App</p>
+          <button type="button" data-unitlock="m">Lock to Metric (m)</button>
+          <button type="button" data-unitlock="ft">Lock to Imperial (ft)</button>
+          <button type="button" data-unitlock="">No Lock</button>
+        </div>
       </div>
     </div>
     <button id="btnDonate" class="donate-btn" title="About this app, tips and feedback">♥ Donate</button>
@@ -106,6 +121,7 @@
             <p><b>Slide the plot:</b> two-finger scroll on a trackpad, right-click and drag, or Space + drag.<br/><b>Zoom:</b> pinch, or Ctrl / Cmd + scroll, or the − + buttons.</p>
             <p><b>Equipment:</b> click a piece in the Equipment panel, or drag it onto the stage. Drag to move, corners to resize, the round handle to rotate (snaps to the rotation step, 15° unless you change it under Stage; hold Shift for single degrees). The dial in the item card works the same way.</p>
             <p><b>Padlocks:</b> click the padlock beside a selected piece to fix it in place. Lock Everything is at the top of Stage.</p>
+            <p><b>Metres or feet:</b> each section has its own switch. The m / ft button at the top locks the whole app to one.</p>
             <p><b>3D view:</b> drag to turn, right-drag or Shift + drag to slide, scroll to zoom.</p>
             <p class="keys">R / Shift+R rotate by the rotation step<br/>Arrows nudge 1", Shift+arrows 1 ft (in metric 1 cm and 10 cm)<br/>Ctrl+D duplicate · Ctrl+C / Ctrl+V copy and paste<br/>Delete removes · Ctrl+Z undo · Ctrl+A select all<br/>[ ] send back / bring forward<br/>Shift-click or drag a box to select several; Ctrl/Cmd+G groups them<br/>Hold Alt while dragging to turn off snapping<br/>Double-click an item to rename it</p>
           </div>
@@ -114,6 +130,7 @@
             <p><b>Slide the plot:</b> drag an empty part of the stage with one finger.<br/><b>Zoom:</b> pinch with two fingers.</p>
             <p><b>Equipment:</b> tap a piece in the Equipment panel to add it. Drag it to move it, a corner to resize it, the round handle to rotate it. Tap it to open its card, with Duplicate and Delete.</p>
             <p><b>Padlocks:</b> tap the padlock beside a selected piece to fix it in place. Lock Everything is at the top of Stage.</p>
+            <p><b>Metres or feet:</b> each section has its own switch. To lock the whole app to one, use the m / ft button at the top, or the File menu on a phone.</p>
             <p><b>3D view:</b> one finger turns the view, two fingers zoom and slide.</p>
           </div>
         </div>
@@ -206,8 +223,8 @@
           <label class="fld"><span class="lbl">Width</span><select id="rkbWide"><option value="1">Single</option><option value="2">Double</option></select></label>
           <label class="fld"><span class="lbl">Case</span><select id="rkbStyle"><option value="auto">Auto</option><option value="shock">Shock mounted, on castors</option><option value="sleeve">Sleeve rack</option></select></label>
           <div class="fld rkb-colfld"><span class="lbl">Case colour</span><button type="button" id="rkbColBtn" class="rkb-colbtn" aria-haspopup="dialog" title="The colour of the outside of the case"><span class="rkb-chip" id="rkbChip" aria-hidden="true"></span><span id="rkbColName">Black</span></button></div>
-          <label class="fld" title="The outside depth of the case. Leave it empty for the standard one."><span class="lbl">Case depth, mm</span><input type="number" id="rkbDepth" min="300" max="1200" step="1" inputmode="numeric" autocomplete="off"/></label>
-          <label class="fld" title="From the front rails to the rear rails. Leave it empty for the standard spacing."><span class="lbl">Between rails, mm</span><input type="number" id="rkbRails" min="100" max="1120" step="1" inputmode="numeric" autocomplete="off"/></label>
+          <label class="fld" title="The outside depth of the case. Leave it empty for the standard one."><span class="lbl">Case depth, <span data-rkunit>mm</span></span><input type="number" id="rkbDepth" min="300" max="1200" step="1" inputmode="numeric" autocomplete="off"/></label>
+          <label class="fld" title="From the front rails to the rear rails. Leave it empty for the standard spacing."><span class="lbl">Between rails, <span data-rkunit>mm</span></span><input type="number" id="rkbRails" min="100" max="1120" step="1" inputmode="numeric" autocomplete="off"/></label>
           <div class="fld rkb-labfld" title="What the label cards on the outside of the case show"><span class="lbl">Case label</span>
             <div class="rkb-labrow">
               <select id="rkbLabel" aria-label="Case label"><option value="u">U number</option><option value="name">Rack name</option><option value="colour">Colour</option><option value="image">Upload image</option></select>
@@ -221,6 +238,7 @@
           <div class="rkb-seg"><span class="lbl">Mount on</span><div class="rkb-views rkb-sides" role="group" aria-label="Side of the rack to mount equipment on"><button type="button" data-side="0" class="on" aria-pressed="true">Front of rack</button><button type="button" data-side="1" aria-pressed="false">Back of rack</button></div></div>
           <div class="rkb-seg"><span class="lbl">View</span><div class="rkb-views" role="group" aria-label="View of the rack"><button type="button" data-view="front" aria-pressed="false">Front</button><button type="button" data-view="rear" aria-pressed="false">Rear</button><button type="button" data-view="side" aria-pressed="false">Side</button><button type="button" data-view="3d" aria-pressed="false">3D</button></div></div>
           <div class="rkb-seg"><span class="lbl">Zoom</span><div class="rkb-views" role="group" aria-label="Zoom of the rack view"><button type="button" data-zoom="fit" aria-pressed="true" title="As wide as the space, scroll for the rest">Fit<span class="rkb-long"> width</span></button><button type="button" data-zoom="whole" aria-pressed="false" title="The whole rack on screen at once">Whole<span class="rkb-long"> rack</span></button></div></div>
+          <div class="rkb-seg"><span class="lbl">Units</span><div class="rkb-views rkb-units" role="group" aria-label="Units for rack sizes"><button type="button" data-rku="m" aria-pressed="true">mm</button><button type="button" data-rku="ft" aria-pressed="false">in</button></div></div>
           <span class="rkb-kg" id="rkbKg" role="status" hidden></span>
         </div>
         <div class="rkb-baypick" id="rkbBayPick" hidden><span>Adding to</span><button type="button" data-pickbay="0">Left bay</button><button type="button" data-pickbay="1">Right bay</button></div>
@@ -505,6 +523,7 @@
 
   <script src="vendor/three.min.js"></script>
   <script src="js/art-version.js"></script>
+  <script src="js/units.js"></script>
   <script src="js/badge-fonts.js"></script>
   <script src="js/rugs.js"></script>
   <script src="js/models.js"></script>

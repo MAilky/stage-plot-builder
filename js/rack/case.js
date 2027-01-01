@@ -75,11 +75,11 @@
     const rails = sp.railRear - sp.railFront, far = back ? 'front' : 'back';
     const clear = back ? sp.railRear : sp.clear;
     const reach = mm + off; // from its own rail
-    if (reach > clear) return { level: 'bad', text: `${Math.round(reach - clear)} mm too deep for this case` };
+    if (reach > clear) return { level: 'bad', text: `${SP.units.mm(reach - clear)} too deep for this case` };
     if (-off > (back ? sp.D - sp.railRear : sp.railFront) - LID) return { level: 'warn', text: 'the lid may not close' };
     if (reach > clear - PLUGS) return { level: 'warn', text: 'no room for plugs behind it' };
-    if (reach > rails) return { level: 'warn', text: `${Math.round(reach - rails)} mm past the ${far} rails` };
-    return { level: 'ok', text: `${Math.round(rails - reach)} mm short of the ${far} rails` };
+    if (reach > rails) return { level: 'warn', text: `${SP.units.mm(reach - rails)} past the ${far} rails` };
+    return { level: 'ok', text: `${SP.units.mm(rails - reach)} short of the ${far} rails` };
   }
 
   /* -------------------------------------------------------- drawings */
@@ -326,7 +326,7 @@
       const y = yTop + list[0].u * U + 1, h = list[0].h * U - 2;
       const size = Math.min(21, h * 0.5);
       const deep = list.reduce((a, b) => (b.depth > a.depth ? b : a));
-      const tail = ` · ${deep.about ? '~' : ''}${Math.round(deep.depth)} mm${deep.set ? `, ${Math.abs(deep.set)} mm ${deep.set > 0 ? 'back' : 'forward'}` : ''}`;
+      const tail = ` · ${deep.about ? '~' : ''}${SP.units.mm(deep.depth)}${deep.set ? `, ${SP.units.mm(Math.abs(deep.set))} ${deep.set > 0 ? 'back' : 'forward'}` : ''}`;
       const names = list.map((it) => it.name.replace(/\s*\([^)]*\)/g, ''));
       let name = names.length > 1 && names.every((n) => n === names[0]) ? `${names.length} × ${names[0]}` : names.join(' + ');
       // a shelf with units on both rails splits its length between the two names
@@ -345,8 +345,8 @@
     // sizes
     const yd = TOP + oy + body + (shock ? sp.castor + 24 : 30);
     const dim = (x1, x2, y, text) => `<path d="M${x1} ${y - 8}V${y + 8}M${x2} ${y - 8}V${y + 8}M${x1} ${y}H${x2}" stroke="#8b9098" stroke-width="2" fill="none"/><text x="${(x1 + x2) / 2}" y="${y - 7}" font-size="21" text-anchor="middle" fill="#c9ccd2">${text}</text>`;
-    s += dim(railFront, railRear, yd, `${railRear - railFront} mm between rails`);
-    s += dim(0, D, yd + 36, `${D} mm case`);
+    s += dim(railFront, railRear, yd, `${SP.units.mm(railRear - railFront)} between rails`);
+    s += dim(0, D, yd + 36, `${SP.units.mm(D)} case`);
     s += `<text x="6" y="${TOP + oy + body / 2}" font-size="19" fill="#8b9098" transform="rotate(-90 14 ${TOP + oy + body / 2})" text-anchor="middle">FRONT</text>`;
     s += `<text x="${D - 6}" y="${TOP + oy + body / 2}" font-size="19" fill="#8b9098" transform="rotate(90 ${D - 14} ${TOP + oy + body / 2})" text-anchor="middle">REAR</text>`;
     s += '</g>';

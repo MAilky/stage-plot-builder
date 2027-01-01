@@ -130,14 +130,20 @@
 
   // Each part of the app can show metres or feet on its own (decks are often
   // in feet, cable in metres). `curUnits` is set while a panel is drawn or
-  // read; everywhere else (the plot, exports) uses the Stage setting.
+  // read; everywhere else (the plot, exports) uses the Stage setting. The lock
+  // in the top bar (js/units.js) holds all of them to one.
   let curUnits = null;
-  const U = () => curUnits || state.settings.units;
+  const stageUnits = () => SP.units.lock || state.settings.units;
+  const U = () => curUnits || stageUnits();
+  SP.units.current = U;
   function areaUnits(a) {
+    if (SP.units.lock) return SP.units.lock;
     const ub = state.settings.unitsBy || {};
     if (a === 'stage') return state.settings.units;
     return ub[a] || (a === 'engineer' ? 'm' : state.settings.units);
   }
+  // a name or label, with any sizes in it in the units on show
+  const shown = (s, a) => SP.units.text(s, a ? areaUnits(a) : U());
   function inUnits(a, fn) {
     const prev = curUnits;
     curUnits = areaUnits(a);
@@ -150,20 +156,23 @@
   // an export can be measured in the other units from the plot's own
   function withUnits(u, fn) {
     const prev = curUnits;
-    curUnits = u || null;
+    curUnits = SP.units.lock || u || null;
     try {
       return fn();
     } finally {
       curUnits = prev;
     }
   }
+  const lockedTitle = () => `Locked to ${SP.units.lock === 'm' ? 'metric' : 'imperial'} for the whole app`;
   const unitRow = (a) => {
     const u = areaUnits(a);
-    return `<div class="units-row" data-units-area="${a}"><span class="lbl">Units</span><div class="unit-switch big" data-units-area="${a}"><button data-u="m" class="${u === 'm' ? 'on' : ''}">Metric · m</button><button data-u="ft" class="${u === 'ft' ? 'on' : ''}">Imperial · ft</button></div></div>`;
+    const l = SP.units.lock;
+    return `<div class="units-row" data-units-area="${a}"><span class="lbl">Units${l ? ` ${padIcon(true)}` : ''}</span><div class="unit-switch big${l ? ' locked' : ''}" data-units-area="${a}"${l ? ` title="${lockedTitle()}"` : ''}><button data-u="m" class="${u === 'm' ? 'on' : ''}">Metric · m</button><button data-u="ft" class="${u === 'ft' ? 'on' : ''}">Imperial · ft</button></div></div>`;
   };
   const unitSwitch = (a) => {
     const u = areaUnits(a);
-    return `<div class="unit-switch" data-units-area="${a}" title="Show this section in metres or feet"><button data-u="m" class="${u === 'm' ? 'on' : ''}">m</button><button data-u="ft" class="${u === 'ft' ? 'on' : ''}">ft</button></div>`;
+    const l = SP.units.lock;
+    return `<div class="unit-switch${l ? ' locked' : ''}" data-units-area="${a}" title="${l ? lockedTitle() : 'Show this section in metres or feet'}"><button data-u="m" class="${u === 'm' ? 'on' : ''}">m</button><button data-u="ft" class="${u === 'ft' ? 'on' : ''}">ft</button></div>`;
   };
 
   function toDisp(inches) {
@@ -623,7 +632,7 @@
     const named = def.art === 'box' || !SP.art[def.art];
     if (named) {
       const labelled = it.showLabel && state.settings.showLabels;
-      return SP.drawArt('box', it.w, it.d, { ...it.o, label: labelled ? '' : (it.label || def.name).replace(/\s*\(.*\)$/, '') });
+      return SP.drawArt('box', it.w, it.d, { ...it.o, label: labelled ? '' : shown(it.label || def.name).replace(/\s*\(.*\)$/, '') });
     }
     let art = SP.drawArt(def.art, it.w, it.d, def.art === 'stagebox' ? { ...it.o, stripe: (it.mo || {}).stripe } : it.o);
     // external screens beside a desk (their names are drawn with the labels)
@@ -654,7 +663,7 @@
     if (def.img) {
       return `<image href="${esc(def.img)}" x="0" y="0" width="${f(it.w)}" height="${f(it.d)}" preserveAspectRatio="none"/>`;
     }
-    const key = it.ref + '|' + f(it.w) + '|' + f(it.d) + '|' + JSON.stringify(it.o);
+    const key = it.ref + '|' + f(it.w) + '|' + f(it.d) + '|' + U() + '|' + JSON.stringify(it.o);
     let s = artCache.get(key);
     if (!s) {
       s = SP.drawArt(def.art, it.w, it.d, it.o);
@@ -701,9 +710,10 @@
     const size = s.labelSize;
     let out = '';
     if (s.showLabels && it.showLabel && it.label) {
-      const lw = it.label.length * size * 0.56 + size * 0.4;
+      const label = shown(it.label);
+      const lw = label.length * size * 0.56 + size * 0.4;
       out += `<rect x="${f(it.x - lw / 2)}" y="${f(a.y2 + size * 0.2)}" width="${f(lw)}" height="${f(size * 1.3)}" rx="${f(size * 0.3)}" fill="#fff" fill-opacity="0.85"/>`;
-      out += SP.artUtil.text(it.x, a.y2 + size * 0.85, it.label, size, { fill: it.labelColour });
+      out += SP.artUtil.text(it.x, a.y2 + size * 0.85, label, size, { fill: it.labelColour });
     }
     if (s.showLabels) screenSpots(it).forEach((p) => {
       const sz = size * 0.8, lw = p.name.length * sz * 0.6 + sz * 0.6;
@@ -742,7 +752,7 @@
     });
     return out;
   }
-  const setMarks = (patch) => { state.stage.marks = { ...SP.stage.marksOf(state.stage), ...patch }; };
+  const setMarks = (patch) => { state.stage.marks = { ...SP.stage.marksRaw(state.stage), ...patch }; };
   // one of the Stage panel's marker controls
   function markInput(t) {
     if (t.dataset.mk != null) {
@@ -930,7 +940,7 @@
     let t = '';
     if (items.length === 1) {
       const it = items[0];
-      t = `${esc(it.label || getDef(it.ref).name)} · ${fmtLen(it.w)} × ${fmtLen(it.d)} · ${clockLabel(it.rot)}`;
+      t = `${esc(shown(it.label || getDef(it.ref).name))} · ${fmtLen(it.w)} × ${fmtLen(it.d)} · ${clockLabel(it.rot)}`;
     } else if (items.length > 1) t = selGroup(items) ? `Group of ${items.length}` : `${items.length} items selected`;
     if (pt || lastPt) {
       const p = pt || lastPt;
@@ -982,14 +992,14 @@
   let placingMW = false;
   let placingPatch = false;
   // the grid's squares: 1 ft, or 1 m when the stage is in metric
-  const gridSize = () => (state.settings.units === 'm' ? IN_PER_M : 12);
+  const gridSize = () => (stageUnits() === 'm' ? IN_PER_M : 12);
   // the snap step in the stage's units: one picked in the other system takes its
   // nearest neighbour, so 6" snaps at 10 cm in metric
   const TO_METRIC = [[1, 0.984], [3, 1.969], [6, 3.937], [12, 9.843]];
   const TO_IMPERIAL = [[0.984, 1], [1.969, 3], [3.937, 6], [5.906, 6], [9.843, 12], [19.685, 12], [39.37, 12]];
   function snapStep() {
     const s = state.settings.snapStep;
-    const hit = (state.settings.units === 'm' ? TO_METRIC : TO_IMPERIAL).find(([from]) => Math.abs(s - from) < 0.01);
+    const hit = (stageUnits() === 'm' ? TO_METRIC : TO_IMPERIAL).find(([from]) => Math.abs(s - from) < 0.01);
     return hit ? hit[1] : s;
   }
   const snapOn = (e) => state.settings.snap && !(e && e.altKey);
@@ -1614,7 +1624,7 @@
       if (!items.length) return;
       e.preventDefault();
       // 1" or 1 ft, and 1 cm or 10 cm when the stage is in metric
-      const st = state.settings.units === 'm' ? (e.shiftKey ? 10 : 1) * IN_PER_M / 100 : e.shiftKey ? 12 : 1;
+      const st = stageUnits() === 'm' ? (e.shiftKey ? 10 : 1) * IN_PER_M / 100 : e.shiftKey ? 12 : 1;
       const dx = e.key === 'ArrowLeft' ? -st : e.key === 'ArrowRight' ? st : 0;
       const dy = e.key === 'ArrowUp' ? -st : e.key === 'ArrowDown' ? st : 0;
       items.forEach((i) => {
@@ -1655,11 +1665,12 @@
   /* -------------------------------------------------------------- library */
 
   function thumb(def) {
+    // sizes drawn on a picture follow the library's own m / ft switch
     // a person is tall and narrow: fill the tile's height and trim the sides
     if (def.model && SP.models && SP.models.has(def.model)) return `<img data-mref="${esc(def.id)}" alt="" style="object-fit:${def.model === 'person' ? 'cover' : 'contain'}"/>`;
     if (def.img) return `<img src="${esc(def.img)}" alt="" style="object-fit:contain"/>`;
     const pad = Math.max(def.w, def.d) * 0.08 + 2;
-    const o = def.id === 'text' ? { text: 'Text' } : def.o || {};
+    const o = def.id === 'text' ? { text: 'Text' } : { ...(def.o || {}), u: areaUnits('gear') };
     return `<svg viewBox="${f(-pad)} ${f(-pad)} ${f(def.w + pad * 2)} ${f(def.d + pad * 2)}" preserveAspectRatio="xMidYMid meet">${SP.drawArt(def.art, def.w, def.d, { ...o, sw: Math.max(def.w, def.d) / 45 })}</svg>`;
   }
 
@@ -1683,14 +1694,14 @@
       .map((c) => `<button data-cat="${esc(c)}" class="${!q && c === libCat ? 'on' : ''}">${esc(c)}</button>`)
       .join('');
     const row = (d) =>
-      `<div class="lib-row" draggable="true" data-ref="${esc(d.id)}" title="${esc(d.name)} · ${sizeLabel(d)} · click or drag onto the stage"><span class="th${d.model === 'person' ? ' tall' : ''}">${thumb(d)}</span><span class="tx"><span class="nm">${esc(d.name)}</span><span class="sz">${sizeLabel(d)}</span></span>${d.custom ? `<button class="del" data-del="${esc(d.id)}" title="Remove from library">×</button>` : ''}<button class="add" tabindex="-1" aria-hidden="true">+</button></div>`;
+      `<div class="lib-row" draggable="true" data-ref="${esc(d.id)}" title="${esc(shown(d.name, 'gear'))} · ${sizeLabel(d)} · click or drag onto the stage"><span class="th${d.model === 'person' ? ' tall' : ''}">${thumb(d)}</span><span class="tx"><span class="nm">${esc(shown(d.name, 'gear'))}</span><span class="sz">${sizeLabel(d)}</span></span>${d.custom ? `<button class="del" data-del="${esc(d.id)}" title="Remove from library">×</button>` : ''}<button class="add" tabindex="-1" aria-hidden="true">+</button></div>`;
     let html = '';
     if (q) {
       if (orch && orchSearch(q) && !riserMode) html += orchRows();
       // every word typed, in any order; accents and the times sign do not matter
       const fold = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/×/g, 'x').toLowerCase();
       const words = fold(q).split(/\s+/);
-      const hit = (d) => { const hay = fold(`${d.name} ${d.cat} ${d.find || ''}`); return words.every((w) => hay.includes(w)) || fold(d.sub || '').includes(fold(q)); };
+      const hit = (d) => { const hay = fold(`${d.name} ${SP.units.text(d.name, 'm')} ${SP.units.text(d.name, 'ft')} ${d.cat} ${d.find || ''}`); return words.every((w) => hay.includes(w)) || fold(d.sub || '').includes(fold(q)); };
       cats.forEach((cat) => {
         const list = all.filter((d) => d.cat === cat && hit(d));
         const make = cat === PERF_CAT && perfSearch(q);
@@ -1919,8 +1930,10 @@
   document.addEventListener('click', (e) => {
     const b = e.target.closest('.unit-switch [data-u]');
     if (!b) return;
+    if (SP.units.lock) return toast(`Units are locked to ${SP.units.lock === 'm' ? 'metric' : 'imperial'}. Change the lock ${window.matchMedia('(max-width: 700px)').matches ? 'in the File menu' : 'with the padlock at the top'}.`);
     const a = b.closest('.unit-switch').dataset.unitsArea;
     const s = state.settings;
+    const pa = $('dlgPa').open ? readPa() : null;
     if (a === 'stage') s.units = b.dataset.u;
     else s.unitsBy = { ...(s.unitsBy || {}), [a]: b.dataset.u };
     if (a === 'gear') {
@@ -1929,6 +1942,43 @@
     renderLibrary();
     commit({ quiet: true });
     renderAll();
+    if (pa) drawPa(pa);
+  });
+  // The units lock (Mike, 31 Dec): in the top bar, or the File menu on a phone.
+  function showLock() {
+    const l = SP.units.lock;
+    const b = $('btnUnits');
+    b.innerHTML = `${padIcon(!!l)}<span>${l || 'm / ft'}</span>`;
+    b.classList.toggle('on', !!l);
+    b.title = l ? `Units are locked to ${l === 'm' ? 'metric' : 'imperial'} for the whole app` : 'Lock the whole app to metres or feet';
+    b.setAttribute('aria-label', b.title);
+    document.querySelectorAll('[data-unitlock]').forEach((x) => {
+      const on = x.dataset.unitlock === (l || '');
+      x.classList.toggle('on', on);
+      x.setAttribute('aria-checked', on);
+    });
+  }
+  function setUnitLock(v) {
+    SP.units.setLock(v);
+    showLock();
+    renderLibrary();
+    renderAll();
+    if (SP.view3d) SP.view3d.changed();
+    const l = SP.units.lock;
+    toast(l ? `The whole app is locked to ${l === 'm' ? 'metric' : 'imperial'}.` : 'Units unlocked. Each section has its own switch again.');
+  }
+  $('btnUnits').onclick = (e) => {
+    e.stopPropagation();
+    $('fileMenu').hidden = true;
+    const m = $('unitsMenu');
+    m.hidden = !m.hidden;
+    $('btnUnits').setAttribute('aria-expanded', String(!m.hidden));
+  };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-unitlock]');
+    if (b) setUnitLock(b.dataset.unitlock);
+    $('unitsMenu').hidden = true;
+    $('btnUnits').setAttribute('aria-expanded', 'false');
   });
   $('plotFile').addEventListener('change', (e) => { const fl = e.target.files[0]; if (fl) importPlot(fl); });
   $('btnImport').onclick = (e) => { e.stopPropagation(); $('importMenu').hidden = !$('importMenu').hidden; };
@@ -1945,12 +1995,14 @@
   $('chanFile').addEventListener('change', (e) => { const fl = e.target.files[0]; if (fl) importChannelList(fl); });
   $('btnHelp').onclick = () => ($('help').hidden = !$('help').hidden);
   document.querySelectorAll('[data-version]').forEach((el) => (el.textContent = SP.version));
+  showLock();
   $('btnRackTab').onclick = () => openRackBuilder(null);
   $('help').addEventListener('click', (e) => {
     if (e.target.closest('[data-close-help]')) $('help').hidden = true;
   });
   $('btnFile').onclick = (e) => {
     e.stopPropagation();
+    $('unitsMenu').hidden = true;
     const m = $('fileMenu');
     m.hidden = !m.hidden;
     $('btnFile').setAttribute('aria-expanded', String(!m.hidden));
@@ -1992,7 +2044,7 @@
     const items = [...sel].map(getItem).filter(Boolean);
     $('inspector').hidden = !items.length;
     if (items.length) {
-      $('inspTitle').textContent = items.length === 1 ? items[0].label || getDef(items[0].ref).name : selGroup(items) ? `Group of ${items.length}` : `${items.length} items selected`;
+      $('inspTitle').textContent = items.length === 1 ? shown(items[0].label || getDef(items[0].ref).name, 'item') : selGroup(items) ? `Group of ${items.length}` : `${items.length} items selected`;
       $('inspUnits').innerHTML = unitSwitch('item');
       const locked = items.every((i) => i.lock);
       $('inspLock').innerHTML = padIcon(locked);
@@ -2034,7 +2086,7 @@
     if (!items.length) {
       return `<p class="empty">Nothing selected.<br/>Click an item on the stage to edit it, or drag equipment in from the library on the left.</p>
       <h3>Shortcuts</h3>
-      <p class="muted" style="line-height:1.6;font-size:12px">R / Shift+R rotate by the rotation step<br/>Arrows nudge ${state.settings.units === 'm' ? '1 cm, Shift+arrows 10 cm' : '1", Shift+arrows 1 ft'}<br/>Ctrl+D duplicate · Ctrl+C / Ctrl+V copy and paste<br/>Delete removes · Ctrl+Z undo · Ctrl+A select all<br/>[ ] send back / bring forward<br/>Shift-click or drag a box to select several; Ctrl/Cmd+G groups them<br/>Hold Alt while dragging to turn off snapping<br/>Double-click an item to rename it</p>`;
+      <p class="muted" style="line-height:1.6;font-size:12px">R / Shift+R rotate by the rotation step<br/>Arrows nudge ${stageUnits() === 'm' ? '1 cm, Shift+arrows 10 cm' : '1", Shift+arrows 1 ft'}<br/>Ctrl+D duplicate · Ctrl+C / Ctrl+V copy and paste<br/>Delete removes · Ctrl+Z undo · Ctrl+A select all<br/>[ ] send back / bring forward<br/>Shift-click or drag a box to select several; Ctrl/Cmd+G groups them<br/>Hold Alt while dragging to turn off snapping<br/>Double-click an item to rename it</p>`;
     }
     if (items.length > 1) {
       const grouped = selGroup(items);
@@ -2071,7 +2123,7 @@
       ${def.model === 'person' ? '<div class="btn-row"><button data-act="editPerf" class="primary">Edit Performer</button></div>' : ''}
       ${orchPanel(items)}
       ${isText ? `<div class="row one"><label class="fld"><span class="lbl">${it.ref === 'area' ? 'Area label' : 'Text'}</span><textarea id="pText" rows="2">${esc(it.o.text || '')}</textarea></label></div>` : ''}
-      <div class="row one">${textField('pLabel', 'Label on plot', it.label, def.name)}</div>
+      <div class="row one">${textField('pLabel', 'Label on plot', shown(it.label), shown(def.name))}</div>
       <label class="check"><input type="checkbox" id="pShowLabel" ${it.showLabel ? 'checked' : ''}/> Show label under item</label>
       <div class="row"><label class="fld"><span class="lbl">Label colour</span><input type="color" id="pLabelCol" value="${it.labelColour || '#111111'}"/></label><span></span></div>
       ${it.ref === 'area' ? areaLookPanel(it) : ''}
@@ -2332,7 +2384,7 @@
     const first = items[0].id === it.id, last = items[items.length - 1].id === it.id;
     if (!first && !last) return '';
     const type = barrierOpts().type;
-    const name = getDef(type).name.replace(/\s*\(.*\)$/, '');
+    const name = shown(getDef(type).name.replace(/\s*\(.*\)$/, ''));
     return `<h3>Link on</h3><div class="btn-row">${last ? '<button data-act="barrierLinkEnd" class="primary">+ Add Barrier</button>' : ''}${first ? '<button data-act="barrierLinkStart">+ Add Barrier Before</button>' : ''}</div><p class="muted" style="font-size:12px">Adds a ${esc(name)} joined to this end of the run. Pick the type in Stage, Crowd barriers.</p>`;
   }
   // Follow-edge run: 1 m pieces along the stage's own front edge, joined. Where the front
@@ -2426,12 +2478,12 @@
   function barrierPanel() {
     const b = barrierOpts();
     const kinds = SP.library.filter((d) => /^barrier/.test(d.id));
-    const opts = kinds.map((d) => `<option value="${esc(d.id)}"${d.id === b.type ? ' selected' : ''}>${esc(d.name)}</option>`).join('');
+    const opts = kinds.map((d) => `<option value="${esc(d.id)}"${d.id === b.type ? ' selected' : ''}>${esc(shown(d.name))}</option>`).join('');
     return fold('stBarrier', 'Crowd barriers', `
       <p class="muted" style="font-size:12px;margin-top:0">Straight runs go along the front edge of the stage. Corners and special pieces are placed once: set their angle on their card.</p>
       <div class="row one"><label class="fld"><span class="lbl">Barrier</span><select id="cbType">${opts}</select></label></div>
       <label class="check"><input type="checkbox" id="cbFollow" ${b.follow ? 'checked' : ''}/> Follow the front edge of the stage</label>
-      <div class="row one"><label class="fld"><span class="lbl">Distance from front (m)</span><input type="number" id="cbGap" step="0.1" min="0" value="${b.gap}"/></label></div>
+      <div class="row one">${numField('cbGap', 'Distance from front', (b.gap || 0) * M_IN, { min: 0, step: U() === 'm' ? 0.1 : 0.5 })}</div>
       <div class="btn-row"><button data-act="barrierExtR">+ Past Stage Right</button><button data-act="barrierExtL">+ Past Stage Left</button></div>
       <div class="btn-row"><button data-act="barrierAdd" class="primary">+ Add Barrier</button> <button data-act="barrierNew">Start a New Run</button></div>
       <p class="muted" style="font-size:12px">Add barrier links on to the end of the last run. Changing a Vario or corner angle keeps the rest of the run joined.</p>`, false);
@@ -2699,7 +2751,7 @@
       ${tick('mkLine', m.line, 'Centre line up the stage')}
       ${tick('mkDist', m.dist, 'Coloured markers either side of centre')}
       ${m.dist ? `<div class="row">
-        <label class="fld"><span class="lbl">One every</span><select id="mkStep"><optgroup label="Metres">${steps('m', [1, 1.5, 2, 2.5, 3, 4, 5])}</optgroup><optgroup label="Feet">${steps('ft', [3, 4, 5, 6, 8, 10, 12, 16])}</optgroup></select></label>
+        <label class="fld"><span class="lbl">One every</span><select id="mkStep">${[['m', 'Metres', [1, 1.5, 2, 2.5, 3, 4, 5]], ['ft', 'Feet', [3, 4, 5, 6, 8, 10, 12, 16]]].filter(([k]) => !SP.units.lock || k === SP.units.lock).map(([k, name, list]) => `<optgroup label="${name}">${steps(k, list)}</optgroup>`).join('')}</select></label>
         <label class="fld"><span class="lbl">Markers each side</span><input type="number" id="mkN" min="0" max="60" step="1" value="${r.count}"/></label>
       </div>
       <p class="muted" style="font-size:12px;margin:0 0 6px">Up to ${r.fit} fit each side of this stage.</p>
@@ -3323,52 +3375,65 @@
   // PA arrays (Mike, 23 Dec): pick the box and count, a stereo pair or one stack, where the
   // stacks hang, and optional delays or side hangs. Positions are in inches internally.
   const PA_BOXES = [['k1', 'L-Acoustics K1'], ['k2', 'L-Acoustics K2'], ['kara', 'L-Acoustics Kara II'], ['j8', 'd&b J8']];
-  const FT = 12;
   let paDef = null;
   function paBoxSize(kind) {
     return (SP.paBoxSize && SP.paBoxSize(kind)) || { w: 733, h: 252, d: 500 };
   }
-  function openPaDialog(def) {
-    paDef = def;
-    const d = $('dlgPa');
-    const cur = def.mo.box || 'kara';
-    const opt = (list, v) => list.map(([k, n]) => `<option value="${k}"${String(k) === String(v) ? ' selected' : ''}>${n}</option>`).join('');
-    $('paBody').innerHTML = `
+  // where the array goes, in inches: round figures in whichever units are on show
+  const paDefaults = () => (areaUnits('gear') === 'm'
+    ? { H: 7.5 * IN_PER_M, off: 5 * IN_PER_M, front: 0, DH: 3.5 * IN_PER_M, DD: 12 * IN_PER_M }
+    : { H: 300, off: 192, front: 0, DH: 144, DD: 480 });
+  // what the window holds now, lengths in inches
+  function readPa() {
+    return inUnits('gear', () => {
+      const dflt = paDefaults();
+      const len = (id, key, min) => { const v = parseFloat($(id).value); return Number.isFinite(v) ? Math.max(min, fromDisp(v)) : dflt[key]; };
+      const count = (id, d) => { const v = parseFloat($(id).value); return Math.round(Number.isFinite(v) ? Math.max(1, v) : d); };
+      return {
+        box: $('paBox').value, n: count('paN', 12), stereo: $('paStereo').value,
+        H: len('paH', 'H', 12), off: len('paOff', 'off', 0), front: len('paFront', 'front', 0),
+        delay: $('paDelay').value, dn: count('paDN', 4), DH: len('paDH', 'DH', 12), DD: len('paDD', 'DD', 0),
+      };
+    });
+  }
+  function drawPa(v) {
+    inUnits('gear', () => {
+      const opt = (list, cur) => list.map(([k, n]) => `<option value="${k}"${String(k) === String(cur) ? ' selected' : ''}>${n}</option>`).join('');
+      const len = (id, label, inches, min = 0) => numField(id, label, inches, { min: U() === 'm' ? min * 0.3 : min, step: U() === 'm' ? 0.1 : 1 });
+      const delays = [['none', 'None'], ['k1', 'K1 delay tower'], ['k2', 'K2 delay tower'], ['kara', 'Kara II delay tower'], ['side', 'Side hangs']];
+      $('paBody').innerHTML = `<div class="units-bar">${SP.units.lock ? `<span class="muted" style="font-size:12px;margin-right:8px;align-self:center">${lockedTitle()}</span>` : ''}${unitSwitch('gear')}</div>
       <div class="row">
-        <label class="fld"><span class="lbl">Box</span><select id="paBox">${opt(PA_BOXES, cur)}</select></label>
-        <label class="fld"><span class="lbl">Boxes in the array</span><input type="number" id="paN" min="1" max="24" value="${def.mo.n || 12}"/></label>
+        <label class="fld"><span class="lbl">Box</span><select id="paBox">${opt(PA_BOXES, v.box)}</select></label>
+        <label class="fld"><span class="lbl">Boxes in the array</span><input type="number" id="paN" min="1" max="24" value="${v.n}"/></label>
       </div>
       <div class="row">
-        <label class="fld"><span class="lbl">Stereo system?</span><select id="paStereo"><option value="yes" selected>Yes: two stacks, left and right</option><option value="no">No: one stack</option></select></label>
-        <label class="fld"><span class="lbl">Bumper height (ft)</span><input type="number" id="paH" min="1" value="25"/></label>
+        <label class="fld"><span class="lbl">Stereo system?</span><select id="paStereo">${opt([['yes', 'Yes: two stacks, left and right'], ['no', 'No: one stack']], v.stereo)}</select></label>
+        ${len('paH', 'Bumper height', v.H, 1)}
       </div>
       <div class="row">
-        <label class="fld"><span class="lbl">Stacks from centre line (ft)</span><input type="number" id="paOff" min="0" value="16"/></label>
-        <label class="fld"><span class="lbl">From front edge (ft)</span><input type="number" id="paFront" min="0" value="0"/></label>
+        ${len('paOff', 'Stacks from centre line', v.off)}
+        ${len('paFront', 'From front edge', v.front)}
       </div>
       <h3>Delays or side hangs</h3>
       <div class="row">
-        <label class="fld"><span class="lbl">Delay</span><select id="paDelay"><option value="none" selected>None</option><option value="k1">K1 delay tower</option><option value="k2">K2 delay tower</option><option value="kara">Kara II delay tower</option><option value="side">Side hangs</option></select></label>
-        <label class="fld"><span class="lbl">Boxes</span><input type="number" id="paDN" min="1" max="24" value="4"/></label>
+        <label class="fld"><span class="lbl">Delay</span><select id="paDelay">${opt(delays, v.delay)}</select></label>
+        <label class="fld"><span class="lbl">Boxes</span><input type="number" id="paDN" min="1" max="24" value="${v.dn}"/></label>
       </div>
       <div class="row">
-        <label class="fld"><span class="lbl">Height (ft)</span><input type="number" id="paDH" min="1" value="12"/></label>
-        <label class="fld"><span class="lbl">Tower distance out front (ft)</span><input type="number" id="paDD" min="0" value="40"/></label>
+        ${len('paDH', 'Height', v.DH, 1)}
+        ${len('paDD', 'Tower distance out front', v.DD)}
       </div>
-      <p class="muted" style="font-size:12px">A delay tower goes out front at the distance you set. Side hangs go on each side of the stage, up to 5 m back from the front edge, angled 45° out, with the same box as the array.</p>`;
-    d.showModal();
+      <p class="muted" style="font-size:12px">A delay tower goes out front at the distance you set. Side hangs go on each side of the stage, up to ${U() === 'm' ? '5 m' : '16 ft'} back from the front edge, angled 45° out, with the same box as the array.</p>`;
+    });
+  }
+  function openPaDialog(def) {
+    paDef = def;
+    drawPa({ box: def.mo.box || 'kara', n: def.mo.n || 12, stereo: 'yes', delay: 'none', dn: 4, ...paDefaults() });
+    $('dlgPa').showModal();
   }
   $('paOk').addEventListener('click', () => {
     if (!paDef) return;
-    const num = (id, min, dflt) => {
-      const v = parseFloat($(id).value);
-      return Number.isFinite(v) ? Math.max(min, v) : dflt;
-    };
-    const box = $('paBox').value;
-    const n = Math.round(num('paN', 1, 12));
-    const H = num('paH', 1, 25) * FT;
-    const off = num('paOff', 0, 16) * FT;
-    const front = num('paFront', 0, 0) * FT;
+    const { box, n, stereo, H, off, front, delay, dn, DH: dh, DD } = readPa();
     const st = state.stage;
     const cx = st.w / 2;
     const y = st.d - front;
@@ -3379,16 +3444,13 @@
       made.push(makeItem(paDef.id, x, yy, { w: b.w, d: b.d, h, rot, label: `${what || short(k)} · ${cnt} boxes`, mo: { box: k, n: cnt, flown: true } }));
     };
     place(cx + off, y, 0, box, n, H);
-    if ($('paStereo').value === 'yes') place(cx - off, y, 0, box, n, H);
-    const delay = $('paDelay').value;
-    const dn = Math.round(num('paDN', 1, 4));
-    const dh = num('paDH', 1, 12) * FT;
+    if (stereo === 'yes') place(cx - off, y, 0, box, n, H);
     if (delay === 'side') {
       const back = Math.min(5 * 39.37, st.d / 2);
       place(st.w, st.d - back, -45, box, dn, dh, 'Side hang');
       place(0, st.d - back, 45, box, dn, dh, 'Side hang');
     } else if (delay !== 'none') {
-      place(cx, st.d + num('paDD', 0, 40) * FT, 0, delay, dn, dh, `${short(delay)} delay`);
+      place(cx, st.d + DD, 0, delay, dn, dh, `${short(delay)} delay`);
     }
     sel = new Set(made.map((i) => i.id));
     commit();
@@ -3935,7 +3997,7 @@
       case 'pBend': if (it) { it.mo = { ...(it.mo || {}), bend: +t.value }; if (it.run) relinkRun(it.run); } break;
       case 'cbType': barrierOpts().type = t.value; break;
       case 'cbFollow': barrierOpts().follow = t.checked; break;
-      case 'cbGap': barrierOpts().gap = +t.value || 0; break;
+      case 'cbGap': barrierOpts().gap = Math.max(0, fromDisp(+t.value || 0)) / IN_PER_M; break;
       case 'cbR': barrierOpts().extR = +t.value || 0; break;
       case 'cbL': barrierOpts().extL = +t.value || 0; break;
       case 'sShape': state.stage.shape = t.value; break;
@@ -5562,7 +5624,7 @@
     const mwShort = '';
     if (part === 'monitors') return `
       ${fold('mWorld', 'Monitor world', p.mwA ? `<p style="margin:0 0 6px"><b>${esc(p.mwA.label)}</b> · ${fmtLen(p.mwA.w)} wide × ${fmtLen(p.mwA.d)} deep · ${p.mwA.h ? fmtLen(p.mwA.h) + ' high' : 'floor level'}</p>
-      <div class="btn-row"><button data-act="engPlace"${p.mwA.lock ? ' disabled' : ''}>Click on the plot to move it</button><button data-act="gotoStage">Size and Height…</button>${lockButton('worldLock', p.mwA.lock, 'monitor world', p.mwA.id)}</div>` : `<p class="empty">No monitor world yet. It goes downstage left, against the stage, 8 ft wide and 12 ft deep.</p><div class="btn-row"><button data-act="worldAdd" data-kind="monitor" class="primary">+ Add Monitor World</button></div>`)}
+      <div class="btn-row"><button data-act="engPlace"${p.mwA.lock ? ' disabled' : ''}>Click on the plot to move it</button><button data-act="gotoStage">Size and Height…</button>${lockButton('worldLock', p.mwA.lock, 'monitor world', p.mwA.id)}</div>` : `<p class="empty">No monitor world yet. It goes downstage left, against the stage, ${fmtLen(8 * 12)} wide and ${fmtLen(12 * 12)} deep.</p><div class="btn-row"><button data-act="worldAdd" data-kind="monitor" class="primary">+ Add Monitor World</button></div>`)}
       ${monGearPanel()}
       ${fold('mSends', 'Monitor sends · ' + p.sends.length, p.sends.length ? `<table class="list"><thead><tr><th>Mix</th><th>To</th><th>Run</th><th>Cable</th></tr></thead><tbody>${sendRows}</tbody></table>` : `<p class="empty">${p.mw ? 'Wedges and fills with a mix show here.' : 'Add monitor world to work out the sends.'}</p>`)}
 `;
@@ -5963,7 +6025,7 @@
       .map((t) => {
         const { box: [x, y, w, h], under } = templateScene(t, undefined, undefined, 'under');
         const picture = t.id === 'blank' ? '' : `<image data-picture="${t.id}" href="assets/templates/${t.id}-${variant}.webp" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"/>`;
-        return `<button class="tpl" data-tpl="${t.id}"><svg viewBox="${x} ${y} ${w} ${h}">${under}${picture}</svg><b>${esc(t.name)}</b><span>${esc(t.desc)}</span></button>`;
+        return `<button class="tpl" data-tpl="${t.id}"><svg viewBox="${x} ${y} ${w} ${h}">${under}${picture}</svg><b>${esc(t.name)}</b><span>${esc(shown(t.desc))}</span></button>`;
       })
       .join('');
   }
@@ -6314,6 +6376,8 @@
     getItem,
     fmtLen,
     withUnits,
+    areaUnits,
+    shown,
     channelNumbers,
     fileBase,
     download,

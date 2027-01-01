@@ -97,7 +97,7 @@
     const scene = app.sceneMarkup({ hair: 0.12 / k, grid: false, interactive: false, idp, hide, simple });
     let s = `<g transform="translate(${f(ox)} ${f(oy)}) scale(${k.toFixed(6)}) translate(${f(-b.x1)} ${f(-b.y1)})">${scene}</g>`;
     const y = pg.bottom - barH * 0.2, fs = barH * 0.3;
-    const metric = state.settings.units === 'm';
+    const metric = SP.units.current() === 'm';
     const L = niceBar(k, metric), len = L * (metric ? 39.3701 : 12) * k, segs = Math.min(10, L >= 5 && L % 5 === 0 ? 5 : L);
     for (let i = 0; i < segs; i++) s += `<rect x="${f(m + (i * len) / segs)}" y="${f(y - barH * 0.28)}" width="${f(len / segs)}" height="${f(barH * 0.16)}" fill="${i % 2 ? '#fff' : '#111'}" stroke="#111" stroke-width="0.2"/>`;
     s += txt(m, y - barH * 0.38, '0', fs, { anchor: 'middle' });
@@ -214,7 +214,7 @@
     add('Stage Boxes', p.looms.map((r) => [r.box.name, `${r.box.ch}-way, ${r.used} used`]));
     const pull = Object.entries(p.pull).sort().map(([k, n]) => {
       const [kind, size] = k.split('|');
-      return ['', `${n} × ${kind}, ${size} ${(state.settings.unitsBy || {}).engineer === 'ft' ? 'ft' : 'm'}`];
+      return ['', `${n} × ${kind}, ${size} ${app.areaUnits('engineer')}`];
     });
     add('Cables to Pull', pull);
     const kit = new Map();
@@ -222,7 +222,7 @@
       const def = app.getDef(i.ref);
       if (def.art === 'person' || def.model === 'person' || i.ref === 'text' || i.ref === 'area') return;
       // a desk in monitor world is not on the FOH table, whatever its library name says
-      const name = (def.name || i.label || i.ref).replace(' (on FOH table)', '');
+      const name = app.shown(def.name || i.label || i.ref).replace(' (on FOH table)', '');
       const k = (def.cat || '') + '|' + name;
       kit.set(k, (kit.get(k) || 0) + 1);
     });

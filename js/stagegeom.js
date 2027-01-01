@@ -119,7 +119,19 @@
   /* Centre and distance markers (Mike, 25 Dec): tape on the front edge, at the centre and
    * every so many metres or feet either side of it, in colours that repeat. */
   const MARKS = { centre: false, line: false, dist: false, unit: 'm', step: 1, n: null, cols: ['#e53935', '#fdd835', '#43a047', '#1e88e5'], nums: true };
-  const marksOf = (st) => ({ ...MARKS, ...(st.marks || {}) });
+  // the steps each unit offers, so a units lock can swap 2 m for 6 ft and back
+  const STEPS = { m: [1, 1.5, 2, 2.5, 3, 4, 5], ft: [3, 4, 5, 6, 8, 10, 12, 16] };
+  const marksRaw = (st) => ({ ...MARKS, ...(st.marks || {}) });
+  // as the plot shows them: the lock, if on, picks the nearest step in its unit
+  function marksOf(st) {
+    const m = marksRaw(st), lock = SP.units && SP.units.lock;
+    if (lock && m.unit !== lock) {
+      const want = m.unit === 'ft' ? m.step * 0.3048 : m.step / 0.3048;
+      m.step = STEPS[lock].reduce((a, b) => (Math.abs(b - want) < Math.abs(a - want) ? b : a));
+      m.unit = lock;
+    }
+    return m;
+  }
   // the downstage edge at x: the furthest downstage the outline reaches there
   function frontY(st, x) {
     const pts = outline(st);
@@ -158,5 +170,5 @@
     return { m, step, fit, count, tapes, line: lineY == null ? null : { x: cx, y: lineY } };
   }
 
-  SP.stage = { dims, halfW, deckAt, outline, inside, svgD, threeShape, rakeTop, frontY, marks, marksOf };
+  SP.stage = { dims, halfW, deckAt, outline, inside, svgD, threeShape, rakeTop, frontY, marks, marksOf, marksRaw };
 })();

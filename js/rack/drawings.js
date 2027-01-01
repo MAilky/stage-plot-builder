@@ -1,7 +1,7 @@
 /*
  * File menu > Export rack drawings: for every rack on the plot (or, from the
  * rack builder's own File menu, just the one in it), a sheet with
- * its front, back and side drawn to scale (A3, sizes in mm), then a sheet with
+ * its front, back and side drawn to scale (A3, sizes in mm or inches), then a sheet with
  * its equipment list and a 3D view. Vector PDF, with the unit faces as images.
  */
 (function () {
@@ -52,7 +52,7 @@
   }
 
   // support rails are listed with the length they are set to
-  const listName = (it) => (it.unit.support ? `Rack support rails, ${it.depth} mm` : it.unit.name);
+  const listName = (it) => (it.unit.support ? `Rack support rails, ${SP.units.mm(it.depth)}` : it.unit.name);
   // what each rack on the plot holds and the case it is in
   function rackData(it) {
     const mo = it.mo || {};
@@ -115,7 +115,7 @@
           // on spacers or with a rear support: said on the face, shaded if set back
           if (it.p > 0) s += `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="#000" fill-opacity="0.16"/>`;
           const size = it.p ? Math.min(24, h * 0.55) : Math.min(17, h * 0.3);
-          const label = it.p ? `${Math.abs(it.p)} mm ${it.p > 0 ? 'set back' : 'forward'}` : 'rear support';
+          const label = it.p ? `${SP.units.mm(Math.abs(it.p))} ${it.p > 0 ? 'set back' : 'forward'}` : 'rear support';
           // a rear support is behind the face, so its note keeps low and out of the way
           const lw = label.length * size * 0.56 + 14, lx = x + w * 0.1, ly = it.p ? y + h / 2 : y + h - size * 0.9;
           s += `<rect x="${f(lx)}" y="${f(ly - size * 0.68)}" width="${f(lw)}" height="${f(size * 1.36)}" rx="${f(size * 0.6)}" fill="#08090b" fill-opacity="0.85"/>`;
@@ -151,7 +151,7 @@
     const plot = (state.info && state.info.band) || state.title || 'Stage Plot';
     const kind = r.sp.style === 'shock' ? 'shock-mounted case on castors' : 'sleeve rack';
     let s = txt(M, M + 7, `${r.name}`, 7, { bold: true });
-    s += txt(M, M + 13.5, `${r.cap}U ${r.bays === 2 ? 'double-wide ' : ''}${kind} · ${Math.round(r.sp.W)} × ${r.sp.D} × ${Math.round(r.sp.H)} mm (W × D × H) · about ${both(loadOf(r).total)} loaded`, 3.6, { fill: '#333' });
+    s += txt(M, M + 13.5, `${r.cap}U ${r.bays === 2 ? 'double-wide ' : ''}${kind} · ${SP.units.mmNum(r.sp.W)} × ${SP.units.mmNum(r.sp.D)} × ${SP.units.mmNum(r.sp.H)} ${SP.units.mmUnit()} (W × D × H) · about ${both(loadOf(r).total)} loaded`, 3.6, { fill: '#333' });
     s += txt(PW - M, M + 5, plot, 4.2, { bold: true, anchor: 'end' });
     s += txt(PW - M, M + 10.5, `Rack Drawings · ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`, 3, { anchor: 'end', fill: '#444' });
     s += txt(PW - M, M + 15, sheet, 3, { anchor: 'end', fill: '#444' });
@@ -197,8 +197,8 @@
           // U numbers down the left of the units, the case height outside them
           const box = front.bays[0], u = box.h / r.cap / k;
           for (let n = 0; n < r.cap; n++) s += txt(x - 1.5, vy + box.y / k + u * (n + 0.5) + 0.9, String(n + 1), Math.min(2.4, u * 0.8), { anchor: 'end', fill: '#555' });
-          s += dimV(x - NUMW - 2, vy, vy + r.sp.H / k, `${Math.round(r.sp.H)} mm`);
-          s += dimH(x, x + vw, vy + vh + 3, `${Math.round(r.sp.W)} mm`);
+          s += dimV(x - NUMW - 2, vy, vy + r.sp.H / k, SP.units.mm(r.sp.H));
+          s += dimH(x, x + vw, vy + vh + 3, SP.units.mm(r.sp.W));
         }
         x += vw + GAP;
       });
@@ -209,7 +209,7 @@
     if (tooDeep.length) notes.push(`Too deep for this case: ${clip([...new Set(tooDeep.map((it) => it.unit.name))].join(', '), 90)}`);
     if (clashes(r).length) notes.push(`Front and back units that run into each other: ${clip(clashes(r).join(', '), 90)}`);
     if (notes.length) s += txt(M, PH - M - 10, clip(notes.join('. '), 230), 3.2, { fill: '#b3261e', bold: true });
-    s += footer(`Scale 1:${k} when printed at A3. Sizes in mm. Depths marked ~ are typical figures, not published ones. Check sizes with the case maker before ordering.`, mark);
+    s += footer(`Scale 1:${k} when printed at A3. Sizes in ${SP.units.mmUnit() === 'in' ? 'inches' : 'mm'}. Depths marked ~ are typical figures, not published ones. Check sizes with the case maker before ordering.`, mark);
     return s;
   }
 
@@ -224,7 +224,7 @@
     let y = M + 27;
     // desk racks get a second line saying which cards are fitted, or how far
     // their spacers move them
-    const under = (it) => [it.p ? `On spacers, ${Math.abs(it.p)} mm ${it.p > 0 ? 'set back from' : 'forward of'} the rails` : '', it.sup ? 'With rear support to the rear rails' : '', it.unit.cards || ''].filter(Boolean).join('. ');
+    const under = (it) => [it.p ? `On spacers, ${SP.units.mm(Math.abs(it.p))} ${it.p > 0 ? 'set back from' : 'forward of'} the rails` : '', it.sup ? 'With rear support to the rear rails' : '', it.unit.cards || ''].filter(Boolean).join('. ');
     const fitted = rows.filter(({ it }) => under(it)).length;
     // room left under the list for the weights added up
     const lh = Math.min(6.4, (PH - M - (mark ? 17 : 14) - y) / Math.max(1, rows.length + 2.4 + fitted * 0.72));
@@ -244,7 +244,7 @@
       const u = it.unit;
       const at = u.u > 1 ? `${it.u + 1}–${it.u + u.u}` : String(it.u + 1);
       const wt = SP.rackWeight(u.id);
-      const cells = [at, ...(r.bays === 2 ? [b ? 'Right' : 'Left'] : []), listName(it), `${it.b ? 'Back' : 'Front'}${it.unit.faceIO ? `, I/O ${it.b !== it.t ? 'back' : 'front'}` : ''}`, `${u.u}U`, u.half ? (it.s ? 'Half, right' : 'Half, left') : 'Full', `${it.about ? '~' : ''}${it.depth} mm`, `${wt.about ? '~' : ''}${SP.kg(wt.kg)} / ${SP.lb(wt.kg)}`];
+      const cells = [at, ...(r.bays === 2 ? [b ? 'Right' : 'Left'] : []), listName(it), `${it.b ? 'Back' : 'Front'}${it.unit.faceIO ? `, I/O ${it.b !== it.t ? 'back' : 'front'}` : ''}`, `${u.u}U`, u.half ? (it.s ? 'Half, right' : 'Half, left') : 'Full', `${it.about ? '~' : ''}${SP.units.mm(it.depth)}`, `${wt.about ? '~' : ''}${SP.kg(wt.kg)} / ${SP.lb(wt.kg)}`];
       put(cells, false, RC().fit(r.sp, it.depth, it.b, it.p).level === 'bad' ? '#b3261e' : '#111');
       if (under(it)) {
         y += lh * 0.72;
@@ -377,14 +377,14 @@
     const cases = [];
     racks.forEach((r) => {
       rows.push([{ v: `${r.name} · ${r.cap}U${r.bays === 2 ? ' double wide' : ''}`, b: true, size: 12 }]);
-      rows.push(head(['U', 'Position', 'Equipment', 'Height', 'Depth (mm)', 'Weight (kg)', 'Weight (lb)', 'Weight figure']));
+      rows.push(head(['U', 'Position', 'Equipment', 'Height', `Depth (${SP.units.mmUnit()})`, 'Weight (kg)', 'Weight (lb)', 'Weight figure']));
       r.items.forEach((units, b) => units.slice().sort((a, c) => a.u - c.u || a.s - c.s).forEach((it) => {
         const u = it.unit;
         const name = u.cards ? `${u.name}: ${u.cards}` : listName(it);
-        const where = [r.bays === 2 ? (b ? 'Right bay' : 'Left bay') : '', it.b ? 'Back' : 'Front', u.half ? (it.s ? 'right half' : 'left half') : '', it.p ? `spacers ${Math.abs(it.p)} mm ${it.p > 0 ? 'back' : 'forward'}` : '', it.sup ? 'rear support' : ''].filter(Boolean).join(', ');
+        const where = [r.bays === 2 ? (b ? 'Right bay' : 'Left bay') : '', it.b ? 'Back' : 'Front', u.half ? (it.s ? 'right half' : 'left half') : '', it.p ? `spacers ${SP.units.mm(Math.abs(it.p))} ${it.p > 0 ? 'back' : 'forward'}` : '', it.sup ? 'rear support' : ''].filter(Boolean).join(', ');
         const wt = SP.rackWeight(u.id);
         rows.push([cell(u.u > 1 ? `${it.u + 1}-${it.u + u.u}` : String(it.u + 1), { align: 'center' }), cell(where), cell(name), cell(`${u.u}U`, { align: 'center' }),
-          cell(it.depth ? `${it.about ? '~' : ''}${Math.round(it.depth)}` : '', { align: 'center' }), num(wt.kg), num(wt.kg * LB), cell(wt.about ? 'Estimate' : 'Published')]);
+          cell(it.depth ? `${it.about ? '~' : ''}${SP.units.mmNum(it.depth)}` : '', { align: 'center' }), num(wt.kg), num(wt.kg * LB), cell(wt.about ? 'Estimate' : 'Published')]);
         count(name, wt.kg);
         if (it.sup) count('Rear rack support (pair)', SP.SUPPORT_KG);
       }));

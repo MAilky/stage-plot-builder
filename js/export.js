@@ -292,20 +292,39 @@
 
   // metric or imperial (the stage's own until you pick), and what the grid covers
   let unitPick = '', areaPick = 'stage';
-  const unitsNow = () => unitPick || app.state.settings.units;
+  const unitsNow = () => SP.units.lock || unitPick || app.state.settings.units;
   const press = (attr, v) => document.querySelectorAll(`#dlgExport [${attr}]`).forEach((b) => {
     const on = b.getAttribute(attr) === v;
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', on);
   });
+  // page sizes are written in the units on show too
+  const PAGES = { A4: [210, 297], A3: [297, 420], A2: [420, 594], A1: [594, 841], A5: [148, 210], Letter: [215.9, 279.4], Tabloid: [279.4, 431.8] };
+  function pageNames() {
+    const lock = SP.units.lock;
+    document.querySelectorAll('#exPaper option, #exPackPaper option').forEach((o) => {
+      const size = PAGES[o.value];
+      if (!size) return;
+      if (!o.dataset.name) o.dataset.name = o.textContent;
+      const sides = !lock ? null : lock === 'ft' ? `${size.map((v) => Math.round((v / 25.4) * 10) / 10).join(' × ')} in` : `${size.map(Math.round).join(' × ')} mm`;
+      o.textContent = sides ? o.dataset.name.replace(/\(.*\)/, `(${sides})`) : o.dataset.name;
+    });
+  }
   function showChoices() {
+    pageNames();
+    const locked = !!SP.units.lock;
+    const group = document.querySelector('#dlgExport [data-exunits]').parentElement;
+    group.classList.toggle('locked', locked);
+    group.title = locked ? `Locked to ${SP.units.lock === 'm' ? 'metric' : 'imperial'} for the whole app` : '';
     press('data-exunits', unitsNow());
     press('data-exarea', areaPick);
+    $('exGrid').closest('label').title = `Squares to measure by: ${unitsNow() === 'm' ? '1 m' : '1 ft'}`;
     $('exGridWrap').hidden = !$('exGrid').checked;
   }
   $('dlgExport').addEventListener('click', (e) => {
     const u = e.target.closest('[data-exunits]'), a = e.target.closest('[data-exarea]');
     if (!u && !a) return;
+    if (u && SP.units.lock) return say(`Units are locked to ${SP.units.lock === 'm' ? 'metric' : 'imperial'}. Change the lock in the top bar or the File menu.`);
     if (u) unitPick = u.dataset.exunits;
     else areaPick = a.dataset.exarea;
     showChoices();

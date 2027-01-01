@@ -61,6 +61,23 @@ button.ghost:hover { background: var(--accent-soft); border-color: transparent; 
 .menu-pop[hidden] { display: none; }
 .menu-pop button { text-align: left; border: 0; background: none; padding: 8px 10px; border-radius: 6px; }
 .menu-pop button:hover { background: var(--accent-soft); }
+/* the units lock (Mike, 31 Dec): in the top bar, or the File menu on a phone */
+.units-lock { position: relative; }
+#btnUnits { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.appbar #btnUnits.on { border: 1px solid rgba(255,255,255,.55); border-radius: 999px; }
+.menu-head { margin: 4px 10px 2px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.menu-pop [data-unitlock].on { font-weight: 700; }
+.menu-pop button[data-unitlock].on { background: var(--accent-soft); border-color: transparent; color: #141416; }
+.menu-pop [data-unitlock] { position: relative; padding-right: 28px; }
+.menu-pop [data-unitlock].on::after { content: '✓'; position: absolute; right: 10px; top: 8px; }
+.menu-pop [data-unitlock] small { display: block; color: var(--muted); font-size: 11px; font-weight: 400; }
+.menu-units { display: none; gap: 2px; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
+.menu-units button { color: #141416; }
+@media (max-width: 700px) { .units-lock { display: none; } .menu-units { display: grid; } }
+/* a phone's File menu starts at the left edge: hung off its button it ran off the screen */
+@media (max-width: 700px) { #fileMenu { position: fixed; top: 52px; left: 8px; right: auto; max-height: calc(100vh - 60px); overflow: auto; } }
+.unit-switch.locked button { cursor: not-allowed; }
+.unit-switch.locked button:not(.on) { opacity: .35; }
 .appbar .primary { padding: 7px 18px; border-radius: 999px; font-weight: 600; }
 
 /* ------------------------------------------------------------ workbench */
