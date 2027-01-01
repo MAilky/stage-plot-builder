@@ -17,7 +17,9 @@
   const ICON_KEY = 'spb.customIcons.v1';
   const svg = $('canvas');
   const wrap = $('canvasWrap');
-  const { esc, f } = SP.artUtil;
+  const { f } = SP.artUtil;
+  // names with an inch mark in them go into value="…" too, so quotes are escaped here
+  const esc = (t) => SP.artUtil.esc(t).replace(/"/g, '&quot;');
 
   /* ---------------------------------------------------------------- state */
 
@@ -810,13 +812,20 @@
     state.items.filter(shown).forEach((it) => (out += annotationMarkup(it)));
     return out;
   }
-  function gridMarkup(step, b, hair) {
+  // a line every square, darker at each metre or foot and darker again every five.
+  // On screen, squares too fine to tell apart (closer than `gap`) wait for a zoom
+  function gridMarkup(step, unit, b, hair, gap) {
     const d = state.stage.d;
-    const line = (x1, y1, x2, y2, n) => `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="${n % 5 ? '#e6e6e6' : '#c4c4c4'}" stroke-width="${f(hair)}"/>`;
-    let g = '';
-    for (let n = Math.ceil(b.x1 / step); n * step <= b.x2; n++) g += line(n * step, b.y1, n * step, b.y2, n);
-    for (let n = Math.ceil((d - b.y2) / step); n * step <= d - b.y1; n++) g += line(b.x1, d - n * step, b.x2, d - n * step, n);
-    return g;
+    const per = Math.round(unit / step);
+    const fine = per > 1 && step >= gap;
+    const s = fine ? step : unit;
+    const every = fine ? per : 1;
+    const paths = ['', '', ''];
+    const add = (n, seg) => (paths[n % every ? 0 : (n / every) % 5 ? 1 : 2] += seg);
+    for (let n = Math.ceil(b.x1 / s - 1e-6); n * s <= b.x2 + 1e-6; n++) add(n, `M${f(n * s)} ${f(b.y1)}L${f(n * s)} ${f(b.y2)}`);
+    for (let n = Math.ceil((d - b.y2) / s - 1e-6); n * s <= d - b.y1 + 1e-6; n++) add(n, `M${f(b.x1)} ${f(d - n * s)}L${f(b.x2)} ${f(d - n * s)}`);
+    const ink = fine ? ['#ececec', '#d2d2d2', '#b6b6b6'] : ['', '#e6e6e6', '#c4c4c4'];
+    return paths.map((p, i) => (p ? `<path class="grid" d="${p}" fill="none" stroke="${ink[i]}" stroke-width="${f(hair)}"/>` : '')).join('');
   }
   function stageMarkup(opts, hide) {
     const hair = opts.hair;
@@ -831,13 +840,15 @@
     out += `${stagePath()} fill="#fff" stroke="none"/>`;
     // the grid: on the stage only, or (opts.gridAll, a box) over the whole plot
     const all = opts.grid && opts.gridAll;
+    const step = opts.gridStep || gridSize(), unit = opts.gridUnit || (stageUnits() === 'm' ? IN_PER_M : 12);
+    const gap = opts.interactive ? hair * 4 : 0;
     if (all) {
       // the off-stage areas' shading goes underneath, so the lines show on it
       if (!hide.worlds) out += worldsMarkup(hair, false, 'fill');
-      out += gridMarkup(opts.gridStep || gridSize(), all, hair);
+      out += gridMarkup(step, unit, all, hair, gap);
     } else if (opts.grid) {
       const box = { x1: -st.w * 0.2, y1: -st.d * 0.2, x2: st.w * 1.2, y2: st.d * 1.2 };
-      out += `<g clip-path="url(#${opts.idp}stageClip)">${gridMarkup(opts.gridStep || gridSize(), box, hair)}</g>`;
+      out += `<g clip-path="url(#${opts.idp}stageClip)">${gridMarkup(step, unit, box, hair, gap)}</g>`;
     }
     out += `${stagePath()} fill="none" stroke="#111" stroke-width="${f(hair * 3)}"/>`;
     out += marksMarkup(hair);
@@ -991,16 +1002,35 @@
   let spaceDown = false;
   let placingMW = false;
   let placingPatch = false;
-  // the grid's squares: 1 ft, or 1 m when the stage is in metric
-  const gridSize = () => (stageUnits() === 'm' ? IN_PER_M : 12);
+  // grid squares and snap steps, each system with its own sizes (inches)
+  const CM = IN_PER_M / 100;
+  const inCm = (list) => list.map(([cm, n]) => [cm * CM, n]);
+  const GRIDS = {
+    m: inCm([[5, '5 cm'], [10, '10 cm'], [20, '20 cm'], [25, '25 cm'], [50, '50 cm'], [100, '1 m']]),
+    ft: [[1, '1"'], [2, '2"'], [3, '3"'], [4, '4"'], [6, '6"'], [12, '1 ft']],
+  };
+  const STEPS = {
+    m: inCm([[1, '1 cm'], [2, '2 cm'], [2.5, '2.5 cm'], [5, '5 cm'], [10, '10 cm'], [15, '15 cm'], [20, '20 cm'], [25, '25 cm'], [50, '50 cm'], [100, '1 m']]),
+    ft: [[0.5, '½"'], [1, '1"'], [2, '2"'], [3, '3"'], [4, '4"'], [6, '6"'], [9, '9"'], [12, '1 ft']],
+  };
+  const listed = (list, v) => list.find(([x]) => Math.abs(x - v) < 0.01);
+  // the squares picked for a system: 1 ft or 1 m until you choose smaller
+  function gridSize(sys = stageUnits()) {
+    const hit = listed(GRIDS[sys], state.settings[sys === 'm' ? 'gridM' : 'gridFt']);
+    return (hit || GRIDS[sys][GRIDS[sys].length - 1])[0];
+  }
+  const gridLabel = (sys = stageUnits()) => listed(GRIDS[sys], gridSize(sys))[1];
   // the snap step in the stage's units: one picked in the other system takes its
   // nearest neighbour, so 6" snaps at 10 cm in metric
-  const TO_METRIC = [[1, 0.984], [3, 1.969], [6, 3.937], [12, 9.843]];
-  const TO_IMPERIAL = [[0.984, 1], [1.969, 3], [3.937, 6], [5.906, 6], [9.843, 12], [19.685, 12], [39.37, 12]];
+  const TO_METRIC = [[0.5, 0.394], [1, 0.984], [2, 1.969], [3, 1.969], [4, 3.937], [6, 3.937], [9, 9.843], [12, 9.843]];
+  const TO_IMPERIAL = [[0.394, 0.5], [0.787, 1], [0.984, 1], [1.969, 2], [3.937, 4], [5.906, 6], [7.874, 9], [9.843, 12], [19.685, 12], [39.37, 12]];
   function snapStep() {
-    const s = state.settings.snapStep;
-    const hit = (stageUnits() === 'm' ? TO_METRIC : TO_IMPERIAL).find(([from]) => Math.abs(s - from) < 0.01);
-    return hit ? hit[1] : s;
+    const sys = stageUnits();
+    let s = state.settings.snapStep;
+    const other = listed(sys === 'm' ? TO_METRIC : TO_IMPERIAL, s);
+    if (other) s = other[1];
+    const own = listed(STEPS[sys], s);
+    return own ? own[0] : s;
   }
   const snapOn = (e) => state.settings.snap && !(e && e.altKey);
   const snapV = (v, e) => (snapOn(e) ? Math.round(v / snapStep()) * snapStep() : v);
@@ -1694,7 +1724,7 @@
       .map((c) => `<button data-cat="${esc(c)}" class="${!q && c === libCat ? 'on' : ''}">${esc(c)}</button>`)
       .join('');
     const row = (d) =>
-      `<div class="lib-row" draggable="true" data-ref="${esc(d.id)}" title="${esc(shown(d.name, 'gear'))} · ${sizeLabel(d)} · click or drag onto the stage"><span class="th${d.model === 'person' ? ' tall' : ''}">${thumb(d)}</span><span class="tx"><span class="nm">${esc(shown(d.name, 'gear'))}</span><span class="sz">${sizeLabel(d)}</span></span>${d.custom ? `<button class="del" data-del="${esc(d.id)}" title="Remove from library">×</button>` : ''}<button class="add" tabindex="-1" aria-hidden="true">+</button></div>`;
+      `<div class="lib-row" draggable="true" data-ref="${esc(d.id)}" title="${esc(shown(d.name, 'gear'))} · ${esc(sizeLabel(d))} · click or drag onto the stage"><span class="th${d.model === 'person' ? ' tall' : ''}">${thumb(d)}</span><span class="tx"><span class="nm">${esc(shown(d.name, 'gear'))}</span><span class="sz">${sizeLabel(d)}</span></span>${d.custom ? `<button class="del" data-del="${esc(d.id)}" title="Remove from library">×</button>` : ''}<button class="add" tabindex="-1" aria-hidden="true">+</button></div>`;
     let html = '';
     if (q) {
       if (orch && orchSearch(q) && !riserMode) html += orchRows();
@@ -2779,11 +2809,11 @@
       ${fold('stGrid', 'Grid and snapping', `
       ${unitRow('stage')}
       <div class="row">
-      <label class="fld"><span class="lbl">Snap step</span><select id="sSnapStep">${(areaUnits('stage') === 'm'
-        ? [[0.984, '2.5 cm'], [1.969, '5 cm'], [3.937, '10 cm'], [5.906, '15 cm'], [9.843, '25 cm'], [19.685, '50 cm'], [39.37, '1 m']]
-        : [[1, '1"'], [3, '3"'], [6, '6"'], [12, '1 ft']]).map(([v, n]) => `<option value="${v}"${Math.abs(snapStep() - v) < 0.01 ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
-      <label class="check"><input type="checkbox" id="sGrid" ${s.grid ? 'checked' : ''}/> Show grid (${areaUnits('stage') === 'm' ? '1 m' : '1 ft'} squares, bold every 5)</label>
-      <label class="check"><input type="checkbox" id="sSnap" ${s.snap ? 'checked' : ''}/> Snap to grid</label>
+      <label class="fld"><span class="lbl">Grid squares</span><select id="sGridStep">${GRIDS[areaUnits('stage')].map(([v, n]) => `<option value="${v}"${Math.abs(gridSize() - v) < 0.01 ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label class="fld"><span class="lbl">Snap step</span><select id="sSnapStep">${STEPS[areaUnits('stage')].map(([v, n]) => `<option value="${v}"${Math.abs(snapStep() - v) < 0.01 ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
+      <label class="check"><input type="checkbox" id="sGrid" ${s.grid ? 'checked' : ''}/> Show grid</label>
+      <label class="check"><input type="checkbox" id="sSnap" ${s.snap ? 'checked' : ''}/> Snap to the step</label>
+      <p class="muted" style="font-size:12px;margin:2px 0 6px">Darker lines every ${areaUnits('stage') === 'm' ? 'metre and 5 m' : 'foot and 5 ft'}. The finest squares appear as you zoom in.</p>
       <div class="row one"><label class="fld"><span class="lbl">Rotation steps</span><select id="sRot">${[[1, 'Free (1°)'], [5, '5°'], [15, '15°'], [30, '30°'], [45, '45°'], [90, '90°']].map(([v, n]) => `<option value="${v}"${s.rotStep === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>`, false)}
       ${fold('stLabels', 'Labels', `
       <label class="check"><input type="checkbox" id="sLabels" ${s.showLabels ? 'checked' : ''}/> Show item labels</label>
@@ -4002,6 +4032,7 @@
       case 'cbL': barrierOpts().extL = +t.value || 0; break;
       case 'sShape': state.stage.shape = t.value; break;
       case 'sSnapStep': s.snapStep = +t.value; break;
+      case 'sGridStep': s[stageUnits() === 'm' ? 'gridM' : 'gridFt'] = +t.value; break;
       case 'sVenueBg': s.venueBg = t.value; break;
       case 'sGrid': s.grid = t.checked; break;
       case 'sSnap': s.snap = t.checked; break;
@@ -6378,6 +6409,8 @@
     withUnits,
     areaUnits,
     shown,
+    gridSize,
+    gridLabel,
     channelNumbers,
     fileBase,
     download,

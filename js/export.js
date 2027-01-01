@@ -134,7 +134,7 @@
   // Plot only: just the drawing, as large as the page allows (or cropped tight
   // to the drawing when there is no page), centred, with no title block or lists.
   // the grid squares follow the export's units; "whole plot" covers the box
-  const gridOpts = (o, box) => ({ grid: o.grid, gridStep: o.units === 'm' ? IN_PER_M : 12, gridAll: o.gridAll ? box : null });
+  const gridOpts = (o, box) => ({ grid: o.grid, gridStep: app.gridSize(o.units), gridUnit: o.units === 'm' ? IN_PER_M : 12, gridAll: o.gridAll ? box : null });
 
   function buildPlotOnly(o) {
     const b = app.worldBounds(o.paper === 'fit' ? 6 : 12);
@@ -225,7 +225,7 @@
       foot += txt(fx + len, fy - fh * 0.62, L + (metric ? ' m' : ' ft'), fh * 0.32, { anchor: 'middle' });
       fx += len + fh;
     }
-    if (o.scaleBar) foot += txt(fx, fy - fh * 0.18, `Scale 1:${ratio} on ${o.paper}  ·  Stage ${app.fmtLen(state.stage.w)} wide × ${app.fmtLen(state.stage.d)} deep${o.grid ? `  ·  grid squares ${o.units === 'm' ? '1 m' : '1 ft'}` : ''}`, fh * 0.36, { fill: '#444' });
+    if (o.scaleBar) foot += txt(fx, fy - fh * 0.18, `Scale 1:${ratio} on ${o.paper}  ·  Stage ${app.fmtLen(state.stage.w)} wide × ${app.fmtLen(state.stage.d)} deep${o.grid ? `  ·  grid squares ${app.gridLabel(o.units)}` : ''}`, fh * 0.36, { fill: '#444' });
     if (o.scaleBar) foot += txt(W - m, fy - fh * 0.18, 'Not for structural use. Confirm sizes with the venue.', fh * 0.3, { anchor: 'end', fill: '#888' });
     page += foot;
 
@@ -318,7 +318,7 @@
     group.title = locked ? `Locked to ${SP.units.lock === 'm' ? 'metric' : 'imperial'} for the whole app` : '';
     press('data-exunits', unitsNow());
     press('data-exarea', areaPick);
-    $('exGrid').closest('label').title = `Squares to measure by: ${unitsNow() === 'm' ? '1 m' : '1 ft'}`;
+    $('exGrid').closest('label').title = `Squares to measure by: ${app.gridLabel(unitsNow())}`;
     $('exGridWrap').hidden = !$('exGrid').checked;
   }
   $('dlgExport').addEventListener('click', (e) => {
