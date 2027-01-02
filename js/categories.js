@@ -66,7 +66,7 @@
     'DJ Kit': [[/^rl-dj-/, 'DJ setups'], [/cdj|media-player|cd-/, 'Players'], [/turntable|sl1[12]|plx/, 'Turntables'], [/xone/, 'Xone mixers'], [/djm|dj-mixer/, 'DJM mixers'], [/xdj|opus|ddj|controller/, 'All-in-ones & controllers'], [/.*/, 'Tables & monitors']],
     Percussion: [[/pad-electronic|sample-pad|drum-machine/, 'Electronic pads'], [/stand|table/, 'Stands & tables'], [/pan\b|pans|steel-pan|tenor-pan|guitar-pan/, 'Steel pans'], [/conga|bongo|cajon|djembe|timbale|tambourine|tabla|dhol|daf|doumbek|dumbek|tarabuka|nagada|darbuka|matka|tambora|tamborim|surdo|atabaque|caja|guira|tambor/, 'Hand & Latin drums'], [/.*/, 'Small percussion']],
     'Mixing Desks': [[/^(foh|mon-desk|g-mixing)/, 'Generic desks'], [/.*/, 'Digital consoles']],
-    'Stage Monitors': [[/wedge|db-m|drumfill/, 'Wedges'], [/sidefill/, 'Side fills'], [/iem|in-ear|personal-monitor/, 'In-ear monitors'], [/.*/, 'Other']],
+    'Stage Monitors': [[/wedge|db-m/, 'Wedges'], [/drumfill/, 'Drum fills'], [/sidefill|dj-texas/, 'Side fills'], [/iem|in-ear|personal-monitor/, 'In-ear monitors'], [/.*/, 'Other']],
     'Lighting & Rigging': [[/truss|tbar|batten/, 'Truss & rigging'], [/par|profile|fresnel|followspot|blinder|moving|strobe/, 'Lights'], [/hazer|fogger|fan|mirrorball|lx-desk/, 'Effects & control'], [/.*/, 'Other']],
     'Video & Conference': [[/screen|led-wall|projector|projection/, 'Screens & projection'], [/tv|confidence|playback/, 'Displays & playback'], [/camera/, 'Cameras'], [/laptop|tablet/, 'Laptops & tablets'], [/.*/, 'Other']],
     'Racks & Cases': [[/rack/, 'Racks'], [/case|trunk|flight/, 'Cases & trunks'], [/.*/, 'Outboard']],

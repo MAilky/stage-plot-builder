@@ -116,11 +116,28 @@
   C('Monitors');
   R('db-m2', 'd&b M2 wedge (2×12" + 1.4")', 'wedge', mm(680), mm(560), mm(419), { twin: true }, { art: 'wedge', mon: true });
   R('db-m4', 'd&b M4 wedge (15" coax)', 'wedge', mm(580), mm(505), mm(363), { lip: 0.24, coax: true }, { art: 'wedge', mon: true });
-  R('sidefill-kara', 'Side fill: 3 × Kara II on a KS28', 'linearray', mm(1342), mm(700), 53, { box: 'kara', n: 3, subs: 1 }, { art: 'speaker', mon: true, o: { label: 'SIDEFILL' } });
-  R('sidefill-arcs', 'Side fill: 2 × ARCS II on 2 × KS28', 'sidefill-arcs', mm(1342), mm(700), 79, {}, { art: 'speaker', mon: true, o: { label: 'SIDEFILL' } });
-  R('sidefill-flown', 'Side fill, flown: 6 × K2', 'linearray', mm(1338), mm(400), 264, { box: 'k2', n: 6, flown: true, splay: [0, 2, 3, 5, 7.5, 10] }, { art: 'speaker', mon: true, o: { label: 'SIDEFILL' } });
-  R('dj-texas', 'DJ side fill: 3 × Kara II on 2 × SB18', 'dj-texas', mm(733), mm(728), 74, {}, { art: 'speaker', mon: true, o: { label: 'SIDEFILL' } });
-  R('drumfill-sb18', 'Drum fill: SB18 with a 12" top', 'drumfill-la', mm(701), mm(728), 36, {}, { art: 'speaker', mon: true, o: { label: 'DRUM FILL' } });
+  // Drum fills (Mike, 2 Jan 2027): an M2 on its end on a B2 sub (the default),
+  // subs on their own, or a pair of ARCS II
+  const DRUMFILL = (label) => ({ art: 'speaker', mon: true, o: { label } });
+  const DRUMSUB = { art: 'sub', mon: true, o: { label: 'DRUM SUB' } };
+  R('drumfill-b2m2', 'Drum fill: M2 on end on a B2 sub', 'drumfill-b2m2', mm(1160), mm(1046), mm(1260), {}, { ...DRUMFILL('DRUM FILL'), find: 'd&b drum fill sub wedge' });
+  R('drumfill-18', 'Drum fill: 1 × 18" sub', 'sub', mm(600), mm(700), mm(680), { kind: 'gen' }, { ...DRUMSUB, find: 'drum sub only single 18' });
+  R('drumfill-218', 'Drum fill: 2 × 18" sub', 'sub', mm(1120), mm(750), mm(580), { kind: 'gen' }, { ...DRUMSUB, find: 'drum sub only double 18' });
+  R('drumfill-ks28', 'Drum fill: KS28 sub', 'sub', mm(1342), mm(700), mm(550), { kind: 'ks28' }, { ...DRUMSUB, find: 'l-acoustics drum sub only' });
+  R('drumfill-sb18sub', 'Drum fill: SB18 sub', 'sub', mm(701), mm(728), mm(540), { kind: 'sb18' }, { ...DRUMSUB, find: 'l-acoustics drum sub only' });
+  R('drumfill-2sb18', 'Drum fill: 2 × SB18 subs', 'sub', mm(701), mm(728), mm(1080), { kind: 'sb18', n: 2 }, { ...DRUMSUB, find: 'l-acoustics drum sub only' });
+  R('drumfill-arcs', 'Drum fill: 2 × ARCS II', 'drumfill-arcs', mm(862), mm(724), mm(820), {}, { ...DRUMFILL('DRUM FILL'), find: 'l-acoustics arcs pair' });
+  R('drumfill-sb18', 'Drum fill: SB18 with a 12" top', 'drumfill-la', mm(701), mm(728), 36, {}, DRUMFILL('DRUM FILL'));
+  // Side fills: on the ground, KS28s lying flat on wheels with two ARCS II
+  // upright on top; or flown
+  const SIDEFILL = { art: 'speaker', mon: true, o: { label: 'SIDEFILL' } };
+  const GROUND = (n) => [mm(1390), mm(724), mm(178 + n * 550 + 820)];
+  [[1, 'sidefill-arcs-1'], [2, 'sidefill-arcs'], [3, 'sidefill-arcs-3']].forEach(([n, id]) =>
+    R(id, `Side fill: ${n} × KS28 + 2 × ARCS II`, 'sidefill-arcs', ...GROUND(n), { subs: n }, { ...SIDEFILL, find: 'l-acoustics side fill on wheels' }));
+  R('sidefill-flown-kara', 'Side fill, flown: 6 × Kara II', 'linearray', mm(733), mm(500), 216, { box: 'kara', n: 6, flown: true, splay: [0, 2, 3, 5, 7.5, 10] }, { ...SIDEFILL, find: 'l-acoustics side fill hang' });
+  R('sidefill-flown', 'Side fill, flown: 6 × K2', 'linearray', mm(1338), mm(400), 264, { box: 'k2', n: 6, flown: true, splay: [0, 2, 3, 5, 7.5, 10] }, SIDEFILL);
+  R('sidefill-kara', 'Side fill: 3 × Kara II on a KS28', 'linearray', mm(1342), mm(700), 53, { box: 'kara', n: 3, subs: 1 }, SIDEFILL);
+  R('dj-texas', 'DJ side fill: 3 × Kara II on 2 × SB18', 'dj-texas', mm(733), mm(728), 74, {}, SIDEFILL);
 
   C('PA');
   R('kara-flown', 'L-Acoustics Kara II array, flown (12 boxes)', 'linearray', mm(733), mm(500), 300, { box: 'kara', n: 12, flown: true }, { art: 'linearray', o: { label: 'KARA' } });
@@ -501,8 +518,8 @@
   use('stagebox-12', 'stagebox', { ch: 12 });
   use('stagebox-24', 'stagebox', { ch: 24 });
   use('stagebox-48', 'stagebox', { ch: 48 });
-  // saved plots with a stage box at its old, bigger size take the real one
-  [['stagebox-8', [10, 6, 4]], ['stagebox-16', [20, 10, 8]], ['stagebox-32', [24, 14, 10]], ['g-stage-box-8-12-16-24-channel', [12, 8, 6]]].forEach(([id, was]) => {
+  // saved plots with a stage box (or the ARCS side fill) at its old size take the new one
+  [['stagebox-8', [10, 6, 4]], ['stagebox-16', [20, 10, 8]], ['stagebox-32', [24, 14, 10]], ['g-stage-box-8-12-16-24-channel', [12, 8, 6]], ['rl-sidefill-arcs', [mm(1342), mm(700), 79]]].forEach(([id, was]) => {
     if (byId[id]) byId[id].was = was;
   });
   use('cable-ramp', 'cableramp');

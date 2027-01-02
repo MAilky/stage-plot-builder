@@ -3001,42 +3001,67 @@
     const def = getDef(m.model);
     if (!def || !m.model) return toast('Pick a monitor first.');
     const st = state.stage;
-    const name = m.name || def.name;
+    // an unnamed fill is labelled plainly, and autoMixNames says which side it is
+    const fill = m.kind === 'drumfill' ? 'Drum fill' : m.kind === 'sidefill' ? 'Side fill' : '';
+    const name = m.name || fill || def.name;
     // "Drums" and "Keys" find the kit or the keyboard even when it is called something else
     const loc = String(m.loc || '').toLowerCase();
-    const byKind = /drum|kit/.test(loc) ? state.items.find((i) => getDef(i.ref).model === 'drumkit' || getDef(i.ref).kitSetup) : /key|piano|synth/.test(loc) ? state.items.find((i) => getDef(i.ref).cat === 'Keys / Pianos') : null;
+    // a drum fill with no spot named still goes to the kit
+    const byKind = /drum|kit/.test(loc) || (m.kind === 'drumfill' && !loc) ? state.items.find((i) => getDef(i.ref).model === 'drumkit' || getDef(i.ref).kitSetup) : /key|piano|synth/.test(loc) ? state.items.find((i) => getDef(i.ref).cat === 'Keys / Pianos') : null;
     const p = byKind ? { x: byKind.x, y: byKind.y, item: true } : posPoint(m.loc);
     const n = m.kind === 'iem' ? 1 : m.pair ? 2 : 1;
     const it0 = p && p.item ? state.items.find((i) => i.x === p.x && i.y === p.y) : null;
     let x = p ? p.x : st.w / 2, y = p ? p.y : st.d - def.d / 2 - 6;
     let rot = 0; // a wedge's speaker already faces upstage, towards whoever it is for
+    let drummer = null;
+    const facing = (ax, ay, b) => Math.round((Math.atan2(ax - b.x, b.y - ay) * 180) / Math.PI + 360) % 360;
     if (m.kind === 'drumfill' && it0) {
-      // beside the kit, level with the drummer
-      x = it0.x - it0.w / 2 - def.w / 2 - 6;
-      y = it0.y - it0.d * 0.15;
+      // off the drummer's right hand, level with their seat and turned to face them
+      const t = (it0.rot * Math.PI) / 180, s = Math.sin(t), c = Math.cos(t);
+      drummer = { x: it0.x + 0.2 * it0.d * s, y: it0.y - 0.2 * it0.d * c };
+      // turned, its depth runs sideways; leave room for the kit's channel numbers
+      const away = it0.w / 2 + def.d / 2 + 20;
+      x = drummer.x - c * away;
+      y = drummer.y - s * away;
+      rot = facing(x, y, drummer);
     } else if (m.kind === 'sidefill') {
+      // at the side of the stage, facing across it
       x = x <= st.w / 2 ? def.d / 2 + 6 : st.w - def.d / 2 - 6;
       y = p ? p.y : st.d * 0.45;
-      rot = x < st.w / 2 ? 90 : 270;
+      rot = x < st.w / 2 ? 270 : 90;
     } else if (it0 && m.kind !== 'iem') {
       y = Math.min(st.d - def.d / 2 - 2, it0.y + it0.d / 2 + def.d / 2 + 8); // in front of them
     }
-    // find room for the whole pair, then put the two side by side
-    const gap = 3;
-    const span = { ...makeProbe(m.model), x: snapV(x), y: snapY(y), rot, w: n * def.w + (n - 1) * gap };
-    freeSpot(span);
     const made = [];
-    for (let k = 0; k < n; k++) {
-      const off = n === 2 ? (k ? 1 : -1) * (def.w / 2 + gap / 2) : 0;
-      const rad = (rot * Math.PI) / 180;
-      const it = makeItem(m.model, span.x + off * Math.cos(rad), span.y + off * Math.sin(rad), { label: name });
-      it.rot = rot;
+    const put = (px, py, r) => {
+      const it = makeItem(m.model, px, py, { label: name });
+      it.rot = r;
       made.push(it);
+    };
+    if (m.kind === 'sidefill' && n === 2) {
+      // a pair of side fills is one each side of the stage
+      [[def.d / 2 + 6, 270], [st.w - def.d / 2 - 6, 90]].forEach(([px, r]) => {
+        const one = { ...makeProbe(m.model), x: snapV(px), y: snapY(y), rot: r };
+        freeSpot(one);
+        put(one.x, one.y, r);
+      });
+    } else {
+      // find room for the whole pair, then put the two side by side
+      const gap = 3;
+      const span = { ...makeProbe(m.model), x: snapV(x), y: snapY(y), rot, w: n * def.w + (n - 1) * gap };
+      freeSpot(span);
+      if (drummer) rot = facing(span.x, span.y, drummer);
+      for (let k = 0; k < n; k++) {
+        const off = n === 2 ? (k ? 1 : -1) * (def.w / 2 + gap / 2) : 0;
+        const rad = (rot * Math.PI) / 180;
+        put(span.x + off * Math.cos(rad), span.y + off * Math.sin(rad), rot);
+      }
     }
     // makeItem added one mix per monitor; keep a single mix for the pair
     const ids = new Set(made.map((i) => i.id));
     state.mixes = state.mixes.filter((x2) => !ids.has(x2.itemId));
     const mix = { id: uid('m'), itemId: made[0].id, name, notes: '', loc: m.loc, kind: m.kind, pair: !!m.pair, stereo: !!m.stereo, amp: m.kind === 'iem' ? '' : m.amp, model: m.model };
+    if (!m.name && fill) mix.auto = true;
     state.mixes.push(mix);
     made.slice(1).forEach((i) => (i.mixOf = mix.id));
     sel = new Set(made.map((i) => i.id));
@@ -4155,10 +4180,10 @@
       if (!it || m.edited) return;
       const def = getDef(it.ref);
       if (!(m.auto || !m.name || m.name === def.name)) return;
-      if (it.label && it.label !== def.name) { m.name = it.label; delete m.auto; return; }
+      if (it.label && it.label !== def.name && !/^(Drum|Side) fill$/.test(it.label)) { m.name = it.label; delete m.auto; return; }
       const kind = /drum ?fill/i.test(def.name) ? 'drumfill' : /side ?fill/i.test(def.name) ? 'sidefill' : monKindOf(def);
       let base = 'Drum fill';
-      if (kind === 'sidefill') base = 'Side fill ' + (it.x < st.w / 2 ? 'SR' : 'SL');
+      if (kind === 'sidefill') base = state.items.some((x) => x.mixOf === m.id) ? 'Side fills' : 'Side fill ' + (it.x < st.w / 2 ? 'SR' : 'SL');
       else if (kind !== 'drumfill') {
         const zone = (it.y > (st.d * 2) / 3 ? 'DS' : it.y < st.d / 3 ? 'US' : 'MS') + (it.x < st.w / 3 ? 'R' : it.x > (st.w * 2) / 3 ? 'L' : 'C');
         base = `${mixWho(it, kind !== 'iem') || zone} ${kind === 'iem' ? 'IEM' : kind === 'wedge' ? 'wedge' : 'monitor'}`;

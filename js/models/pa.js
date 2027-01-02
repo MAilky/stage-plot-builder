@@ -531,7 +531,12 @@
       }
     },
   });
-  S.define('sub', { build: (g, o, w, h, d) => sub(g, o.kind || 'ks28', w, h, d, 0, o.cones) });
+  S.define('sub', {
+    build(g, o, w, h, d) {
+      const n = o.n || 1;
+      for (let i = 0; i < n; i++) sub(g, o.kind || 'ks28', w, h / n, d, (i * h) / n, o.cones);
+    },
+  });
 
   // A constant-curvature box as L-Acoustics ARCS II and Kara are shaped: the
   // front is taller than the back, so stacked boxes fan out into an arc.
@@ -578,18 +583,142 @@
     }
   }
 
-  /* Side fill: two ARCS II on two KS28s (Mike, 25 Dec). */
+  // L-Acoustics ARCS II standing on end (the data sheet's upright, 439 wide,
+  // 820 high, 652 deep): a 22.5° wedge in plan, a curved grille, end caps,
+  // coupling rails down each side. Its front faces +z; y = 0 is its foot.
+  const ARCS2 = { w: mm(439), h: mm(820), d: mm(652) };
+  ARCS2.back = ARCS2.w - 2 * ARCS2.d * Math.tan(PI / 16);
+  function arcs2(g) {
+    const { w: W, h: H, d: D, back: B } = ARCS2;
+    const body = paint(LA_BROWN);
+    const zf = D / 2 - 1.1;
+    // the plan outline, drawn with y = -z and stood up by the turn below
+    const wedge = (front, rear, z0, z1, depth, y, mat) => {
+      const sh = new T.Shape();
+      sh.moveTo(-front / 2, -z1);
+      sh.lineTo(front / 2, -z1);
+      sh.lineTo(rear / 2, -z0);
+      sh.lineTo(-rear / 2, -z0);
+      sh.closePath();
+      const geo = new T.ExtrudeGeometry(sh, { depth, bevelEnabled: false });
+      geo.rotateX(-PI / 2);
+      return add(g, geo, mat, 0, y, 0);
+    };
+    const wAt = (z) => B + ((W - B) * (z + D / 2)) / D;
+    wedge(wAt(zf), B, -D / 2, zf, H - 2.2, 1.1, body);
+    // the curved front: a slice of a big cylinder whose edges meet the sides
+    const half = wAt(zf) / 2 - 0.15, sag = 1.25;
+    const R = (half * half + sag * sag) / (2 * sag), th = Math.asin(half / R);
+    const curve = (r, h, y, mat) => {
+      const m = add(g, new T.CylinderGeometry(r, r, h, 24, 1, true, -th, th * 2), mat, 0, y, zf - (R - sag));
+      return m;
+    };
+    curve(R - 0.25, H - 2.4, H / 2, std(0x0c0c0c, 0.95, 0, { key: 'baffle', side: T.DoubleSide }));
+    curve(R, H - 2.3, H / 2, fineMesh(half * 2, H - 2.3));
+    // the end caps follow the same curve
+    [0, H - 1.1].forEach((y) => {
+      wedge(wAt(zf) + 0.15, B + 0.15, -D / 2, zf, 1.1, y, body);
+      const lip = new T.Shape();
+      for (let i = 0; i <= 16; i++) {
+        const a = -th + (2 * th * i) / 16;
+        const px = R * Math.sin(a), pz = zf - (R - sag) + R * Math.cos(a);
+        if (i) lip.lineTo(px, -pz); else lip.moveTo(px, -pz);
+      }
+      lip.closePath();
+      const geo = new T.ExtrudeGeometry(lip, { depth: 1.1, bevelEnabled: false });
+      geo.rotateX(-PI / 2);
+      add(g, geo, body, 0, y, 0);
+    });
+    // a coupling knob top and bottom, and a blank badge low on the grille
+    [2, H - 2].forEach((y) => {
+      const k = cyl(g, 0.55, 0.7, 1.1, std(0x101011, 0.5, 0.4, { key: 'arcsKnob' }), 0, 0, 0, 14);
+      k.rotation.x = PI / 2;
+      k.position.set(0, y, D / 2 - 0.3);
+    });
+    box(g, 1.5, 1.5, 0.12, std(0x9a9da3, 0.35, 0.85, { key: 'badgeSmall' }), 0, H * 0.16, zf + sag + 0.06);
+    // rails down each side, near the top and bottom, following the taper
+    const ang = Math.atan((W - B) / 2 / D), rail = std(0x16161a, 0.4, 0.75, { key: 'arcsRail' });
+    [-1, 1].forEach((sx) => [2.7, H - 2.7].forEach((y) => {
+      const r = box(g, 0.28, 1.3, D - 2.6, rail, sx * (wAt(-0.4) / 2 + 0.08), y, -0.4);
+      r.rotation.y = sx * ang;
+      [-0.36, -0.12, 0.12, 0.36].forEach((k) => {
+        const z = -0.4 + D * k;
+        const s = cyl(g, 0.26, 0.26, 0.12, screw(), 0, 0, 0, 8);
+        s.rotation.z = PI / 2;
+        s.position.set(sx * (wAt(z) / 2 + 0.24), y, z);
+      });
+    }));
+    // the connector plate on the back
+    box(g, B - 2, 7, 0.16, std(0x222224, 0.45, 0.6, { key: 'arcsPlate' }), 0, H * 0.72, -D / 2 - 0.08);
+    [-1.4, 1.4].forEach((x) => {
+      const c = cyl(g, 0.75, 0.75, 0.3, std(0x0a0a0a, 0.5, 0, { key: 'arcsSkt' }), 0, 0, 0, 14);
+      c.rotation.x = PI / 2;
+      c.position.set(x, H * 0.72, -D / 2 - 0.25);
+    });
+  }
+  // Two of them upright side by side, their sides touching, so they fan out
+  // into a 45° arc (HF up). Centred on x = 0, standing at height y.
+  function arcsPair(g, y) {
+    const { w: W, d: D, back: B } = ARCS2;
+    const a = Math.atan((W - B) / 2 / D);
+    const off = (B / 2) * Math.cos(a) + (D / 2) * Math.sin(a);
+    [-1, 1].forEach((sx) => {
+      const e = new T.Group();
+      e.position.set(sx * (off + 0.04), y, 0);
+      e.rotation.y = sx * a;
+      g.add(e);
+      arcs2(e);
+    });
+  }
+  // the wheeled steel board the side fill subs sit on, with two braked castors
+  // and a rigging arm up each side of the bottom sub. Returns its top.
+  function chariot(g, w, d, subH) {
+    const steel = std(0x1b1c1e, 0.45, 0.75, { key: 'chariotSteel' });
+    const wheel = 4.9, plate = 0.5, deck = 1.6;
+    const top = wheel + plate + deck;
+    const y = wheel + plate;
+    [-1, 1].forEach((k) => {
+      boxB(g, w, deck, 2.2, steel, 0, y, k * (d / 2 - 1.1));
+      boxB(g, 2.2, deck, d - 4.4, steel, k * (w / 2 - 1.1), y, 0);
+      boxB(g, 2.2, deck - 0.3, d - 4.4, steel, k * w * 0.18, y, 0);
+    });
+    [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => {
+      const x = sx * (w / 2 - 3), z = sz * (d / 2 - 2.8);
+      boxB(g, 4, plate, 4, MAT.satin(), x, wheel, z);
+      [-1, 1].forEach((f) => box(g, 0.3, wheel * 0.75, 1.6, std(0x55585e, 0.4, 0.8, { key: 'wheelPlate' }), x + f * 1.05, wheel * 0.64, z));
+      const t = cyl(g, wheel / 2, wheel / 2, 1.7, MAT.rubber(), 0, 0, 0, 22);
+      t.rotation.z = PI / 2;
+      t.position.set(x, wheel / 2, z);
+      const hub = cyl(g, 0.8, 0.8, 1.9, MAT.satin(), 0, 0, 0, 12);
+      hub.rotation.z = PI / 2;
+      hub.position.set(x, wheel / 2, z);
+      if (sz > 0) box(g, 2.2, 0.35, 1.4, std(0xb3261e, 0.6, 0.1, { key: 'brake' }), x, wheel * 0.86, z + 2.1);
+    }));
+    [-1, 1].forEach((sx) => {
+      const x = sx * (mm(1342) / 2 + 0.55), z = -mm(700) * 0.1 - 1.9;
+      boxB(g, 0.45, subH * 0.55 + deck, 1.5, steel, x, y, z);
+      const pin = cyl(g, 0.3, 0.3, 1.1, screw(), 0, 0, 0, 10);
+      pin.rotation.z = PI / 2;
+      pin.position.set(x, top + subH * 0.5, z);
+    });
+    return top;
+  }
+
+  /* Side fill: one, two or three KS28s lying flat on wheels, with two ARCS II
+   * upright on top, HF up (Mike, 2 Jan 2027). */
   S.define('sidefill-arcs', {
     build(g, o, w, h, d) {
       const [sw, sh, sd] = SUB.ks28;
+      const cw = mm(1390), cd = mm(720), n = o.subs || 2;
       const root = new T.Group();
-      root.scale.setScalar(w / sw);
+      root.scale.setScalar(w / cw);
       g.add(root);
-      sub(root, 'ks28', sw, sh, sd, 0);
-      sub(root, 'ks28', sw, sh, sd, sh);
-      const aw = mm(820), ah = mm(439), ad = mm(652), back = ah - ad * Math.tan(PI / 8);
-      bumper(root, aw, ad, sh * 2, (ad - 2) * Math.tan(PI / 16));
-      arcStack(root, sh * 2 + 1.2, 2, -PI / 16, PI / 8, ah, ad, (e) => arcBox(e, aw, ah, ad, back));
+      let y = chariot(root, cw, cd, sh);
+      for (let i = 0; i < n; i++) {
+        sub(root, 'ks28', sw, sh, sd, y);
+        y += sh;
+      }
+      arcsPair(root, y);
     },
   });
 
@@ -629,6 +758,81 @@
     },
   });
 
+
+  // d&b B2-SUB (1160 × 580 × 920 mm plus its four rear wheels): one full-width
+  // grille, eight hand cups (four a side) and catches on the front edges.
+  function b2sub(g, w, H, D) {
+    const body = paint(DB_BLACK);
+    cab(g, w, H, D, body, 0, 0.6);
+    const gw = w - 1.6, gh = H - 1.2;
+    front(g, gw, gh, 0, H / 2, D / 2, [], solidGrille(gw, gh, 5.6));
+    box(g, 2, 2, 0.12, std(0x9a9da3, 0.35, 0.85, { key: 'badgeSmall' }), -w / 2 + 4.5, 3.6, D / 2 + 0.07);
+    const lip = std(0x5a5c62, 0.42, 0.5, { key: 'subCupLip', emissive: 0x1c1d20 });
+    const frame = std(0x3a3b3f, 0.5, 0.35, { key: 'subCupFrame' });
+    [-1, 1].forEach((sx) => {
+      // [z from the back, height, length, tall] in mm, from the maker's drawing
+      [[107, 313, 156, 192, true], [343, 490, 220, 173, false], [343, 101, 220, 173, false], [719, 313, 156, 192, true]].forEach(([zb, yc, len, tall, upright]) => {
+        const z = -D / 2 + mm(zb), y = mm(yc), l = mm(len), t = mm(tall);
+        rbox(g, 0.2, t, l, 0.09, frame, sx * (w / 2 + 0.06), y, z);
+        const [ht, hl] = upright ? [t * 0.36, l * 0.72] : [t * 0.7, l * 0.38];
+        [-1, 1].forEach((k) => {
+          const [hy, hz] = upright ? [y + k * t * 0.22, z] : [y, z + k * l * 0.22];
+          rbox(g, 0.2, ht + 0.4, hl + 0.4, 0.09, lip, sx * (w / 2 + 0.11), hy, hz);
+          rbox(g, 0.2, ht, hl, 0.09, black(), sx * (w / 2 + 0.15), hy - 0.1, hz);
+        });
+      });
+      box(g, 0.35, 2.4, 0.8, railSteel(), sx * (w / 2 + 0.12), H / 2, D / 2 - 0.9);
+    });
+    // connector plate and four wheels on the back
+    box(g, w * 0.38, H * 0.72, 0.12, std(0x222224, 0.45, 0.6, { key: 'arcsPlate' }), 0, H / 2, -D / 2 - 0.06);
+    box(g, 2.2, 2.6, 0.12, std(0x0a0a0a, 0.5, 0, { key: 'arcsSkt' }), 0, H / 2, -D / 2 - 0.14);
+    [-1, 1].forEach((sx) => [2.9, H - 2.9].forEach((wy) => {
+      const x = sx * (w / 2 - 3.9);
+      box(g, 3.4, 3.4, 0.4, MAT.satin(), x, wy, -D / 2 - 0.2);
+      box(g, 0.35, 1.6, 3.2, std(0x55585e, 0.4, 0.8, { key: 'wheelPlate' }), x + 1.1, wy, -D / 2 - 1.9);
+      const t = cyl(g, 1.97, 1.97, 1.4, MAT.rubber(), 0, 0, 0, 20);
+      t.rotation.z = PI / 2;
+      t.position.set(x, wy, -D / 2 - 2.9);
+    }));
+    [-1, 1].forEach((sx) => box(g, 2, 0.6, D - 4, MAT.rubber(), sx * (w / 2 - 3), -0.2, -0.5));
+  }
+
+  /* Drum fill: a B2 sub with an M2 wedge stood on its end on top, its sloped
+   * face turned to the drummer (Mike, 2 Jan 2027). */
+  S.define('drumfill-b2m2', {
+    build(g, o, w, h, d) {
+      const bw = mm(1160), bh = mm(580), bd = mm(920), total = mm(1046);
+      const root = new T.Group();
+      root.scale.setScalar(w / bw);
+      g.add(root);
+      const base = new T.Group();
+      base.position.z = total / 2 - bd / 2; // the wheels sit behind the cabinet
+      root.add(base);
+      b2sub(base, bw, bh, bd);
+      // the M2 as drawn for the floor, then stood on one end and turned so the
+      // sloped grille looks straight out over the front of the sub
+      const ww = mm(680), wh = mm(419), wd = mm(560), lip = wh * 0.2, crest = wd / 2 - wd * 0.14;
+      const turn = new T.Group();
+      turn.position.set(0, bh, 0);
+      turn.rotation.y = -Math.atan2(-(crest + wd / 2), -(wh - lip));
+      base.add(turn);
+      const stood = new T.Group();
+      stood.position.set(wh / 2, ww / 2 + 0.15, 0);
+      stood.rotation.z = PI / 2;
+      turn.add(stood);
+      S.registry.wedge.build(stood, { twin: true }, ww, wh, wd);
+    },
+  });
+
+  /* Drum fill: two ARCS II stood on end side by side. */
+  S.define('drumfill-arcs', {
+    build(g, o, w, h, d) {
+      const root = new T.Group();
+      root.scale.setScalar(w / mm(862));
+      g.add(root);
+      arcsPair(root, 0);
+    },
+  });
 
   // the moulded, lightly textured finish of the generic cabinets
   function mould() {
