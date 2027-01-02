@@ -33,45 +33,51 @@
   ];
 
   C('Staging & Risers');
-  // metric decks, 2 × 1 m and smaller, on 20 to 100 cm legs (Mike, 2 Jan 2027)
-  const M = (v) => Math.round(v * 39.3701 * 100) / 100;
-  const DECK = (id, name, wm, dm, hm, mo = {}, o = {}) => R(id, name, 'litedeck', M(wm), M(dm), M(hm), { unitL: M(mo.l || 2), unitS: M(mo.s || 1), ...(mo.skirt ? { skirt: true } : {}), ...(mo.wheels ? { wheels: true } : {}) }, { art: 'riser', free: true, o });
+  // Risers (Mike, 2 Jan 2027): the list is top sizes only, on 30 cm (12") legs;
+  // the height and a skirt are chosen in the item's properties.
+  const M = (m) => Math.round((m / 0.0254) * 100) / 100;
+  const FIND = 'riser deck stage litedeck steeldeck drum rolling castors wheels skirt';
+  const DECK = (id, name, wm, dm, hm, mo = {}, o = {}) => R(id, name, 'litedeck', M(wm), M(dm), M(hm), { unitL: M(mo.l || 2), unitS: M(mo.s || 1), ...(mo.skirt ? { skirt: true } : {}), ...(mo.wheels ? { wheels: true } : {}) }, { art: 'riser', free: true, o, find: FIND });
+  DECK('deck-21', 'Riser 2×1 m', 2, 1, 0.3);
+  DECK('deck-22', 'Riser 2×2 m', 2, 2, 0.3);
+  DECK('deck-11', 'Riser 1×1 m', 1, 1, 0.3, { l: 1 });
+  DECK('deck-205', 'Riser 2×0.5 m', 2, 0.5, 0.3, { s: 0.5 });
+  DECK('deck-105', 'Riser 1×0.5 m', 1, 0.5, 0.3, { l: 1, s: 0.5 });
+  DECK('deck-32', 'Riser 3×2 m', 3, 2, 0.3, { l: 1, s: 2 });
+  DECK('band-riser-m', 'Riser 5×4 m', 5, 4, 0.3, { l: 1, s: 2 });
+  const FT = (id, name, w, d, mo = {}) => R(id, name, 'litedeck', w, d, 12, mo, { art: 'riser', free: true, o: {}, find: FIND });
+  FT('litedeck-84', 'Riser 8×4 ft', 96, 48);
+  FT('litedeck-82', 'Riser 8×2 ft', 96, 24, { unitS: 24 });
+  FT('litedeck-44', 'Riser 4×4 ft', 48, 48, { unitL: 48 });
+  FT('litedeck-42', 'Riser 4×2 ft', 48, 24, { unitL: 48, unitS: 24 });
+  FT('litedeck-88', 'Riser 8×8 ft', 96, 96);
+  FT('litedeck-128', 'Riser 12×8 ft', 144, 96, { unitL: 48, unitS: 96 });
+  FT('litedeck-1612', 'Riser 16×12 ft', 192, 144);
+  // The fixed-height, drum and rolling risers of earlier versions: off the list
+  // (js/categories.js), still defined so saved plots and templates open as they were.
   DECK('deck-21-20', 'Riser 2×1 m, 20 cm high', 2, 1, 0.2);
-  DECK('deck-21', 'Riser 2×1 m, 40 cm high', 2, 1, 0.4);
   DECK('deck-21-60', 'Riser 2×1 m, 60 cm high', 2, 1, 0.6);
   DECK('deck-21-80', 'Riser 2×1 m, 80 cm high', 2, 1, 0.8);
   DECK('deck-21-100', 'Riser 2×1 m, 1 m high', 2, 1, 1);
-  DECK('deck-22', 'Riser 2×2 m, 40 cm high', 2, 2, 0.4);
-  DECK('deck-11', 'Riser 1×1 m, 40 cm high', 1, 1, 0.4, { l: 1 });
   DECK('deck-11-20', 'Riser 1×1 m, 20 cm high', 1, 1, 0.2, { l: 1 });
-  DECK('deck-205', 'Riser 2×0.5 m, 40 cm high', 2, 0.5, 0.4, { s: 0.5 });
   DECK('deck-205-20', 'Riser 2×0.5 m, 20 cm high', 2, 0.5, 0.2, { s: 0.5 });
   DECK('deck-205-60', 'Riser 2×0.5 m, 60 cm high', 2, 0.5, 0.6, { s: 0.5 });
-  DECK('deck-105', 'Riser 1×0.5 m, 40 cm high', 1, 0.5, 0.4, { l: 1, s: 0.5 });
   DECK('drum-riser-m', 'Drum riser 2×2 m', 2, 2, 0.4, {}, { label: 'DRUMS' });
   DECK('drum-riser-skirt-m', 'Drum riser 2×2 m, black skirt', 2, 2, 0.4, { skirt: true }, { label: 'DRUMS' });
   DECK('drum-riser-big-m', 'Drum riser 3×2 m', 3, 2, 0.6, {}, { label: 'DRUMS' });
   DECK('rolling-riser-m', 'Rolling riser 2×2 m', 2, 2, 0.6, { wheels: true }, { wheels: true, label: 'ROLLING' });
-  DECK('band-riser-m', 'Band riser 5×4 m, 60 cm high', 5, 4, 0.6);
-
-  R('litedeck-84', 'LiteDeck riser 8×4 ft, 16" high', 'litedeck', 96, 48, 16, {}, { art: 'riser', free: true, o: {} });
-  R('litedeck-84-24', 'LiteDeck riser 8×4 ft, 24" high', 'litedeck', 96, 48, 24, {}, { art: 'riser', free: true, o: {} });
-  R('litedeck-44', 'LiteDeck riser 4×4 ft', 'litedeck', 48, 48, 16, { unitL: 48 }, { art: 'riser', free: true, o: {} });
-  R('drum-riser', 'Drum riser 8×8 ft (2 × LiteDeck 8×4 on legs)', 'litedeck', 96, 96, 20, {}, { art: 'riser', free: true, o: { label: 'DRUMS' } });
-  R('drum-riser-skirt', 'Drum riser 8×8 ft, black skirt', 'litedeck', 96, 96, 20, { skirt: true }, { art: 'riser', free: true, o: { label: 'DRUMS' } });
-  R('drum-riser-big', 'Drum riser 12×8 ft (3 × LiteDeck 8×4)', 'litedeck', 144, 96, 24, { unitL: 96 }, { art: 'riser', free: true, o: { label: 'DRUMS' } });
-  R('rolling-riser', 'Rolling riser 8×8 ft (LiteDeck on castors)', 'litedeck', 96, 96, 24, { wheels: true }, { art: 'riser', free: true, o: { wheels: true, label: 'ROLLING' } });
-  // more deck sizes and heights (Mike, 17 Dec: the 8×2 ft was missing)
-  R('litedeck-82', 'LiteDeck riser 8×2 ft, 16" high', 'litedeck', 96, 24, 16, { unitS: 24 }, { art: 'riser', free: true, o: {} });
-  R('litedeck-82-8', 'LiteDeck riser 8×2 ft, 8" high', 'litedeck', 96, 24, 8, { unitS: 24 }, { art: 'riser', free: true, o: {} });
-  R('litedeck-82-24', 'LiteDeck riser 8×2 ft, 24" high', 'litedeck', 96, 24, 24, { unitS: 24 }, { art: 'riser', free: true, o: {} });
-  R('litedeck-84-8', 'LiteDeck riser 8×4 ft, 8" high', 'litedeck', 96, 48, 8, {}, { art: 'riser', free: true, o: {} });
-  R('litedeck-84-32', 'LiteDeck riser 8×4 ft, 32" high', 'litedeck', 96, 48, 32, {}, { art: 'riser', free: true, o: {} });
-  R('litedeck-84-40', 'LiteDeck riser 8×4 ft, 40" high', 'litedeck', 96, 48, 40, {}, { art: 'riser', free: true, o: {} });
-  R('litedeck-42', 'LiteDeck riser 4×2 ft, 16" high', 'litedeck', 48, 24, 16, { unitL: 48, unitS: 24 }, { art: 'riser', free: true, o: {} });
-  R('litedeck-44-8', 'LiteDeck riser 4×4 ft, 8" high', 'litedeck', 48, 48, 8, { unitL: 48 }, { art: 'riser', free: true, o: {} });
-  R('litedeck-88', 'LiteDeck riser 8×8 ft, 16" high', 'litedeck', 96, 96, 16, {}, { art: 'riser', free: true, o: {} });
-  R('litedeck-1612', 'Riser 16×12 ft band riser, 24" high', 'litedeck', 192, 144, 24, {}, { art: 'riser', free: true, o: {} });
+  const WAS = (id, name, w, d, h, mo = {}, o = {}) => R(id, name, 'litedeck', w, d, h, mo, { art: 'riser', free: true, o });
+  WAS('litedeck-84-24', 'LiteDeck riser 8×4 ft, 24" high', 96, 48, 24);
+  WAS('drum-riser', 'Drum riser 8×8 ft (2 × LiteDeck 8×4 on legs)', 96, 96, 20, {}, { label: 'DRUMS' });
+  WAS('drum-riser-skirt', 'Drum riser 8×8 ft, black skirt', 96, 96, 20, { skirt: true }, { label: 'DRUMS' });
+  WAS('drum-riser-big', 'Drum riser 12×8 ft (3 × LiteDeck 8×4)', 144, 96, 24, { unitL: 96 }, { label: 'DRUMS' });
+  WAS('rolling-riser', 'Rolling riser 8×8 ft (LiteDeck on castors)', 96, 96, 24, { wheels: true }, { wheels: true, label: 'ROLLING' });
+  WAS('litedeck-82-8', 'LiteDeck riser 8×2 ft, 8" high', 96, 24, 8, { unitS: 24 });
+  WAS('litedeck-82-24', 'LiteDeck riser 8×2 ft, 24" high', 96, 24, 24, { unitS: 24 });
+  WAS('litedeck-84-8', 'LiteDeck riser 8×4 ft, 8" high', 96, 48, 8);
+  WAS('litedeck-84-32', 'LiteDeck riser 8×4 ft, 32" high', 96, 48, 32);
+  WAS('litedeck-84-40', 'LiteDeck riser 8×4 ft, 40" high', 96, 48, 40);
+  WAS('litedeck-44-8', 'LiteDeck riser 4×4 ft, 8" high', 48, 48, 8, { unitL: 48 });
   R('steps-2', 'Stage steps (2 treads)', 'steps', 48, 24, 16, { steps: 2 }, { art: 'stairs', free: true, o: { steps: 2 } });
   R('steps-4', 'Stage steps (4 treads)', 'steps', 48, 48, 32, { steps: 4 }, { art: 'stairs', free: true, o: { steps: 4 } });
   R('steps', 'Stage steps (3 treads)', 'steps', 48, 36, 24, { steps: 3 }, { art: 'stairs', free: true, o: { steps: 3 } });
@@ -401,6 +407,7 @@
     Object.assign(d, patch);
   }
   ['riser-8x4', 'riser-8x8', 'riser-6x8', 'riser-drum', 'deck-2x1m', 'Riser 8x4'].forEach((id) => use(id, 'litedeck'));
+  Object.assign(byId['riser-6x8'], { h: 12, find: 'riser deck stage litedeck skirt' }); // listed by top size, on 12" legs
   use('riser-4x4', 'litedeck', { unitL: 48 });
   use('riser-rolling', 'litedeck', { wheels: true });
   ['stairs-3', 'stairs-2', 'Stairs'].forEach((id) => use(id, 'steps'));

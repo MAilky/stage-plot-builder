@@ -36,6 +36,11 @@
     'g-truss-square', 'g-cooling-fan', 'g-led-wall', 'g-projection-screen-3-widths', 'g-projector-on-stage',
     'g-podium-with-without-mic', 'g-table-rectangle', 'g-table-round', 'g-equipment-rack',
     'g-drum-shield-1-2-3-panels', 'g-wings-left-right', 'g-riser-8x4', 'riser-8x4', 'riser-8x8', 'riser-4x4', 'riser-drum', 'riser-rolling', 'g-stairs', 'stairs-2', 'stairs-3',
+    // risers are listed by top size; height, skirt and castors are set on the item (Mike, 2 Jan 2027)
+    'deck-2x1m', 'rl-deck-21-20', 'rl-deck-21-60', 'rl-deck-21-80', 'rl-deck-21-100', 'rl-deck-11-20', 'rl-deck-205-20', 'rl-deck-205-60',
+    'rl-drum-riser-m', 'rl-drum-riser-skirt-m', 'rl-drum-riser-big-m', 'rl-rolling-riser-m',
+    'rl-drum-riser', 'rl-drum-riser-skirt', 'rl-drum-riser-big', 'rl-rolling-riser', 'rl-litedeck-82-8', 'rl-litedeck-82-24',
+    'rl-litedeck-84-8', 'rl-litedeck-84-24', 'rl-litedeck-84-32', 'rl-litedeck-84-40', 'rl-litedeck-44-8',
   ]);
   // Names that promised choices the item does not have, or that a hidden copy said better (25 Dec)
   const NAMES = {

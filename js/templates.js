@@ -77,7 +77,7 @@
         add('rl-drum-riser-skirt', 18, 6);
         add.drummer(add('rl-kit-ludwig', 18, 6, { showLabel: false }));
         add('rl-drumfill-sb18', 20.9, 3.6, { rot: front(20.9, 3.6, 18, 4.6), label: 'Drum fill' });
-        add('rl-litedeck-84', 6, 5);
+        add('rl-litedeck-84', 6, 5, { h: 16 });
         add.keys(add('rl-nord-double', 6, 4.9, { label: 'Keys', rot: 180 }));
         add('rl-db-m2', 3.3, 4.2, { rot: wedgeAt(3.3, 4.2, 6, 3.7), label: 'Keys wedge' });
         add('rl-km210', 8.7, 4.6, { rot: front(6, 3.7, 8.7, 4.6), label: 'Keys BV' });

@@ -464,10 +464,28 @@
     return s;
   };
 
+  // a riser's skirt seen from above: a wavy line just outside the deck, as pleats
+  function skirtLine(w, h) {
+    const out = 1.5, wave = 1.6, step = 4.5;
+    let d = `M ${f(-out)} ${f(-out)}`;
+    const side = (x0, y0, x1, y1, nx, ny) => {
+      const n = Math.max(2, Math.round(Math.hypot(x1 - x0, y1 - y0) / step));
+      for (let i = 1; i <= n; i++) {
+        const m = (i - 0.5) / n, push = i % 2 ? wave : -wave;
+        d += ` Q ${f(x0 + (x1 - x0) * m + nx * push)} ${f(y0 + (y1 - y0) * m + ny * push)} ${f(x0 + ((x1 - x0) * i) / n)} ${f(y0 + ((y1 - y0) * i) / n)}`;
+      }
+    };
+    side(-out, -out, w + out, -out, 0, -1);
+    side(w + out, -out, w + out, h + out, 1, 0);
+    side(w + out, h + out, -out, h + out, 0, 1);
+    side(-out, h + out, -out, -out, -1, 0);
+    return `<path d="${d} Z" fill="none" stroke="${INK}" stroke-width="0.9" pointer-events="none"/>`;
+  }
   // a rock to stand on is drawn as a rock; an angled deck gets arrows down the slope
   A.riser = (w, h, sw, o) => {
     if (o.rock) return A.rock(w, h, sw);
     let s = riserTop(w, h, sw, o);
+    if (o.skirt) s += skirtLine(w, h);
     if (o.rake) [0.3, 0.7].forEach((x) => [0.3, 0.45].forEach((y) => (s += pline([[w * x - 4, h * y], [w * x, h * y + 4], [w * x + 4, h * y]], ln(sw * 0.9)))));
     return s;
   };
@@ -1021,7 +1039,7 @@
   SP.artUtil = {
     planParts,
     swFor, fitText, text, esc, f, np, INK, st, ln, rect, circ, ell, line, path, poly, pline,
-    guitarLike, drumShell, cymbal, kick, personTop, wedgeTop, speakerTop, ampTop, keyboardTop, micStand, trussStraight,
+    guitarLike, drumShell, cymbal, kick, personTop, wedgeTop, speakerTop, ampTop, keyboardTop, micStand, trussStraight, skirtLine,
   };
 
   // Draw a library-style item at its size. Returns an SVG string of the art.

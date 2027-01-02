@@ -650,7 +650,7 @@
       const labelled = it.showLabel && state.settings.showLabels;
       return SP.drawArt('box', it.w, it.d, { ...it.o, label: labelled ? '' : shown(it.label || def.name).replace(/\s*\(.*\)$/, '') });
     }
-    let art = SP.drawArt(def.art, it.w, it.d, def.art === 'stagebox' ? { ...it.o, stripe: (it.mo || {}).stripe } : it.o);
+    let art = SP.drawArt(def.art, it.w, it.d, def.art === 'stagebox' ? { ...it.o, stripe: (it.mo || {}).stripe } : artO(def, it));
     // external screens beside a desk (their names are drawn with the labels)
     if (isDesk(def) && SP.models && SP.models.deskScreenAt) {
       const sc = screensOf(it, def), at = SP.models.deskScreenAt(it.w, it.d);
@@ -669,7 +669,9 @@
       const url = SP.models.planImage(def, it);
       if (url) {
         const frame = SP.models.frameOf(url);
-        if (!frame) return `<image href="${url}" x="0" y="0" width="${f(it.w)}" height="${f(it.d)}" preserveAspectRatio="none"/>`;
+        // from above, a skirt hardly shows on the model: it is drawn round the deck
+        const skirt = def.model === 'litedeck' && moOf(def, it).skirt ? SP.artUtil.skirtLine(it.w, it.d) : '';
+        if (!frame) return `<image href="${url}" x="0" y="0" width="${f(it.w)}" height="${f(it.d)}" preserveAspectRatio="none"/>${skirt}`;
         // drawn past its footprint: taps still go by the footprint, so a boom
         // never blocks the singer or pedalboard under it
         const [w, d] = frame;
@@ -679,10 +681,11 @@
     if (def.img) {
       return `<image href="${esc(def.img)}" x="0" y="0" width="${f(it.w)}" height="${f(it.d)}" preserveAspectRatio="none"/>`;
     }
-    const key = it.ref + '|' + f(it.w) + '|' + f(it.d) + '|' + U() + '|' + JSON.stringify(it.o);
+    const o = artO(def, it);
+    const key = it.ref + '|' + f(it.w) + '|' + f(it.d) + '|' + U() + '|' + JSON.stringify(o);
     let s = artCache.get(key);
     if (!s) {
-      s = SP.drawArt(def.art, it.w, it.d, it.o);
+      s = SP.drawArt(def.art, it.w, it.d, o);
       if (artCache.size > 800) artCache.clear();
       artCache.set(key, s);
     }
@@ -2158,6 +2161,7 @@
       $('inspLock').setAttribute('aria-pressed', locked);
       $('inspLock').title = locked ? 'Unlock position' : 'Lock position';
       $('inspectBody').innerHTML = inUnits('item', itemPanel);
+      $('inspectBody').querySelectorAll('input[data-mixed]').forEach((c) => (c.indeterminate = true));
     }
     updateHud();
   }
@@ -2215,6 +2219,7 @@
       <div class="btn-row">${grouped ? '<button data-act="ungroup">Ungroup</button>' : '<button data-act="group" class="primary">Group</button>'}${!grouped && someGrouped ? '<button data-act="ungroup">Ungroup All</button>' : ''}</div>
       <p class="muted" style="font-size:12px;margin:2px 0 0">${grouped ? 'Click any piece to pick up the whole group. Ungroup to edit pieces on their own.' : 'Group these to move and turn them as one piece.'}</p>
       ${orchPanel(items)}
+      ${items.every(isRiser) ? riserPanel(items) : ''}
       <h3>Rotate as one</h3>
       <div class="rot-row">${dialPicker(items[0].rot, allL)}<div class="rot-ctl">
         <div class="rot-btns"><button data-act="rot90L"${stuck}>⟲ 90°</button><button data-act="rot180"${stuck}>180°</button><button data-act="rot90R"${stuck}>⟳ 90°</button></div>
@@ -2243,6 +2248,7 @@
     return `
       ${def.model === 'person' ? '<div class="btn-row"><button data-act="editPerf" class="primary">Edit Performer</button></div>' : ''}
       ${orchPanel(items)}
+      ${isRiser(it) ? riserPanel(items) : ''}
       ${isText ? `<div class="row one"><label class="fld"><span class="lbl">${it.ref === 'area' ? 'Area label' : 'Text'}</span><textarea id="pText" rows="2">${esc(it.o.text || '')}</textarea></label></div>` : ''}
       <div class="row one">${textField('pLabel', 'Label on plot', shown(it.label), shown(def.name))}</div>
       <label class="check"><input type="checkbox" id="pShowLabel" ${it.showLabel ? 'checked' : ''}/> Show label under item</label>
@@ -2306,6 +2312,35 @@
           <option value="fill" ${hz === 'fill' ? 'selected' : ''}>Fill: whole area hatched</option>
         </select></label>
       </div>`;
+  }
+
+  // Risers (Mike, 2 Jan 2027): the list gives the top size; the height of the
+  // legs and the skirt are chosen on the item, for one riser or several at once.
+  const isRiser = (it) => getDef(it.ref).model === 'litedeck';
+  const RISER_CM = [20, 30, 40, 50, 60, 80, 100], RISER_IN = [8, 12, 16, 24, 32, 40];
+  // a skirt or castors are 3D options (mo): the plan drawing needs them too
+  const artO = (def, it) => {
+    if (def.model !== 'litedeck') return it.o;
+    const mo = moOf(def, it);
+    return { ...it.o, skirt: !!mo.skirt, wheels: !!mo.wheels };
+  };
+  function riserPanel(items) {
+    const metric = U() === 'm';
+    const label = (h) => (metric ? fmtLen(h) : `${Math.round(h * 10) / 10}"`);
+    const list = metric ? RISER_CM.map((cm) => Math.round((cm / 2.54) * 100) / 100) : RISER_IN;
+    const h = items[0].h || 0;
+    const same = items.every((i) => Math.abs((i.h || 0) - h) < 0.05);
+    const near = same ? list.find((v) => Math.abs(v - h) < 0.7) : undefined;
+    const first = !same ? '<option value="" selected disabled>Mixed</option>' : near === undefined ? `<option value="${h}" selected>${label(h)}</option>` : '';
+    const opts = first + list.map((v) => `<option value="${v}"${v === near ? ' selected' : ''}>${label(v)}</option>`).join('');
+    const box = (k) => {
+      const n = items.filter((i) => moOf(getDef(i.ref), i)[k]).length;
+      return n === items.length ? ' checked' : n ? ' data-mixed' : '';
+    };
+    return `<h3>${items.length > 1 ? 'Risers' : 'Riser'}</h3>
+      <div class="row"><label class="fld"><span class="lbl">Height</span><select id="pRiserH">${opts}</select></label><span></span></div>
+      <label class="check"><input type="checkbox" id="pSkirt"${box('skirt')}/> Riser skirt round the edges</label>
+      <label class="check"><input type="checkbox" id="pCastors"${box('wheels')}/> On castors</label>`;
   }
 
   // Drum kits are a set, real size (Mike, 17 Dec): no stretching
@@ -4199,6 +4234,14 @@
         if (it) SP.rugs.set(it, t);
         break;
       case 'pScreenL': case 'pScreenR': if (it) setScreen(it, t.id === 'pScreenL' ? 'l' : 'r', t.value); break;
+      case 'pRiserH': case 'pSkirt': case 'pCastors':
+        [...sel].map(getItem).filter((i) => i && isRiser(i)).forEach((r) => {
+          if (t.id === 'pRiserH') {
+            if (+t.value > 0) r.h = +t.value;
+            r.label = (r.label || '').replace(/,\s*[\d.]+\s*(cm|m|")\s*high$/, ''); // an old name that gave the height
+          } else r.mo = { ...(r.mo || {}), [t.id === 'pSkirt' ? 'skirt' : 'wheels']: t.checked };
+        });
+        break;
       case 'pShowLabel': if (it) it.showLabel = t.checked; break;
       case 'pAspect': if (it) it.aspect = t.checked; break;
       case 'pFlip': if (it) it.flip = t.checked; break;
@@ -5056,7 +5099,7 @@
       const pics = o.pics.map(map);
       const at = offstage(t, map(o.at));
       if (/drum/i.test(t)) {
-        if (o.box) { const rz = put('riser-drum', map(o.box), 'Drums'); rz.w = Math.round(o.box.w / ppi); rz.d = Math.round(o.box.h / ppi); state.items.unshift(state.items.pop()); }
+        if (o.box) { const rz = put('riser-drum', map(o.box), 'Drums'); rz.w = Math.round(o.box.w / ppi); rz.d = Math.round(o.box.h / ppi); rz.h = 12; state.items.unshift(state.items.pop()); }
         const kitAt = o.pics.length ? map(o.pics.slice().sort((p, q) => q.w * q.h - p.w * p.h)[0]) : map(o.box || o.at);
         kitFirst(put('kit-5', kitAt, null, { showLabel: false }));
         placed++;

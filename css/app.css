@@ -322,6 +322,7 @@ table.ch-list td.act { grid-column: 5; grid-row: 2; justify-self: end; width: au
 .toast {
   position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 8px 14px;
   border-radius: 8px; font-size: 13px; z-index: 100; opacity: 0; transition: opacity .2s; pointer-events: none;
+  width: max-content; max-width: calc(100vw - 24px); /* not squeezed into half a phone screen */
 }
 .toast.show { opacity: 1; }
 
