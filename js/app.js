@@ -2931,8 +2931,9 @@
       <div class="row three">${numField('rigTrim', 'Trim height', rig().trim, { min: 1 })}<label class="fld"><span class="lbl">Lights per truss</span><input type="number" id="rigPer" min="2" max="16" step="1" value="${rig().perTruss}"/></label><label class="fld"><span class="lbl">Colour</span><select id="rigColour">${[['warm', 'Warm white'], ['cool', 'Cool white'], ['amber', 'Amber'], ['blue', 'Blue'], ['magenta', 'Magenta'], ['mixed', 'Mixed']].map(([v, n]) => `<option value="${v}"${rig().colour === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
       <p class="muted" style="font-size:12px;margin:0">A generic rig to make the stage picture; trim is measured from the stage deck.</p>`, false)}
       ${fold('stBg', 'Venue background', `
-      <div class="row one"><label class="fld"><span class="lbl">Background behind the stage (3D)</span><select id="sVenueBg">${[['smoke', 'Dark smoke (default)'], ['default', 'Plain grey (old look)'], ['black', 'Black'], ['grey', 'Grey'], ['blackfloor', 'Black floor']].map(([v, n]) => `<option value="${v}"${(s.venueBg || 'smoke') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
-      <p class="muted" style="font-size:12px;margin:0">Changes only the 3D view: the backdrop and floor colour.</p>`, false)}
+      <div class="row one"><label class="fld"><span class="lbl">Background behind the stage (3D)</span><select id="sVenueBg">${[['smoke', 'Dark smoke (default)'], ['smoke2', 'Smoke'], ['smoke3', 'Light smoke'], ['custom', 'Custom']].map(([v, n]) => `<option value="${v}"${(s.venueBg || 'smoke') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
+      ${s.venueBg === 'custom' ? `<div class="row">${[['sVenueWall', 'Wall colour', s.venueWall || SP.venueColours.wall], ['sVenueSky', 'Sky colour', s.venueSky || SP.venueColours.sky]].map(([id, n, v]) => `<label class="fld"><span class="lbl">${n}</span><input type="color" data-swatches id="${id}" class="venue-colour" value="${esc(v)}"/></label>`).join('')}</div>` : ''}
+      <p class="muted" style="font-size:12px;margin:0">Changes only the 3D view.</p>`, false)}
       ${barrierPanel()}`;
   }
 
@@ -4150,6 +4151,8 @@
       case 'sSnapStep': s.snapStep = +t.value; break;
       case 'sGridStep': s[stageUnits() === 'm' ? 'gridM' : 'gridFt'] = +t.value; break;
       case 'sVenueBg': s.venueBg = t.value; break;
+      case 'sVenueWall': s.venueWall = t.value; break;
+      case 'sVenueSky': s.venueSky = t.value; break;
       case 'sGrid': s.grid = t.checked; break;
       case 'sSnap': s.snap = t.checked; break;
       case 'sRot': s.rotStep = +t.value; break;
@@ -5992,6 +5995,9 @@
   function loadState(data) {
     const base = defaultState();
     state = { ...base, ...data, settings: { ...base.settings, ...(data.settings || {}) }, info: { ...base.info, ...(data.info || {}) } };
+    // the venue backgrounds were cut to three shades of smoke and your own (2 Jan 2027)
+    const was = { black: 'smoke', blackfloor: 'smoke', grey: 'smoke2', default: 'smoke3' }[state.settings.venueBg];
+    if (was) state.settings.venueBg = was;
     // rack units of your own travel with the plot, and are kept by this browser
     if (state.customUnits) SP.customUnits.merge(state.customUnits, !VIEW_ONLY);
     delete state.customUnits;

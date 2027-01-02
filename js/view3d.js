@@ -14,14 +14,41 @@
   const svg2d = document.getElementById('canvas');
   if (!T || !host) return;
 
-  // Venue background choices for the 3D view. bg null = the page's own grey.
+  // Venue background choices for the 3D view: three shades of smoke, darkest
+  // first, or walls and sky in colours of your own (Mike, 2 Jan 2027)
   const VENUE_BG = {
-    default: { bg: null, floor: 0xcfd0d3 },
-    black: { bg: 0x000000, floor: 0x0d0d0f },
     smoke: { bg: 0x2b2d31, floor: 0x3b3d42, fog: [0x2b2d31, 0.0004] },
-    grey: { bg: 0x8e9196, floor: 0xa7a9ad },
-    blackfloor: { bg: null, floor: 0x0b0b0c },
+    smoke2: { bg: 0x4b4e55, floor: 0x5b5e65, fog: [0x4b4e55, 0.0004] },
+    smoke3: { bg: 0x74777f, floor: 0x84878e, fog: [0x74777f, 0.0004] },
   };
+  // the room round the stage for your own colours: far enough out for whatever
+  // stands off it, with floor for the audience in front
+  function venueRoom(st) {
+    const r = { x0: -Math.max(240, st.w * 0.6), z0: -Math.max(180, st.d * 0.6), z1: st.d + Math.max(720, st.d * 2.5) };
+    r.x1 = st.w - r.x0;
+    app.state.items.forEach((it) => {
+      const m = Math.max(it.w || 0, it.d || 0) / 2 + 60;
+      r.x0 = Math.min(r.x0, it.x - m);
+      r.x1 = Math.max(r.x1, it.x + m);
+      r.z0 = Math.min(r.z0, it.y - m);
+      r.z1 = Math.max(r.z1, it.y + m);
+    });
+    return r;
+  }
+  // Walls that face into the room: from outside it the near one is not drawn,
+  // so the stage is never hidden. The side walls are a shade darker.
+  function venueWalls(r, colour) {
+    const H = 240, W = r.x1 - r.x0, D = r.z1 - r.z0, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+    [[W, cx, r.z0, 0, 1], [W, cx, r.z1, Math.PI, 1], [D, r.x0, cz, Math.PI / 2, 0.72], [D, r.x1, cz, -Math.PI / 2, 0.72]].forEach(([w, x, z, turn, k]) => {
+      // unlit, so the wall is the colour that was picked
+      const m = new T.MeshBasicMaterial({ color: new T.Color(colour).multiplyScalar(k), toneMapped: false });
+      const wall = new T.Mesh(new T.PlaneGeometry(w, H), m);
+      wall.position.set(x, H / 2, z);
+      wall.rotation.y = turn;
+      wall.userData.venue = true;
+      root.add(wall);
+    });
+  }
   const COLORS = {
     floor: 0xcfd0d3,
     stageSide: 0x26262a,
@@ -523,18 +550,22 @@
     root.clear();
 
     // venue background and floor colour, as chosen in the stage panel
-    const vb = VENUE_BG[app.state.settings.venueBg || 'smoke'] || VENUE_BG.smoke;
-    scene.background = vb.bg == null ? null : new T.Color(vb.bg);
+    const set = app.state.settings;
+    const own = set.venueBg === 'custom';
+    const vb = own ? { bg: set.venueSky || SP.venueColours.sky, floor: VENUE_BG.smoke.floor } : VENUE_BG[set.venueBg] || VENUE_BG.smoke;
+    scene.background = new T.Color(vb.bg);
     scene.fog = vb.fog ? new T.FogExp2(vb.fog[0], vb.fog[1]) : null;
     M.floor.color.set(vb.floor);
 
-    // floor
-    const floor = new T.Mesh(new T.PlaneGeometry(st.w * 8 + 2400, st.d * 8 + 2400), M.floor);
+    // floor: in your own colours it stops at the walls, so the sky shows beyond them
+    const room = own ? venueRoom(st) : { x0: -st.w * 3.5 - 1200, x1: st.w * 4.5 + 1200, z0: -st.d * 3.5 - 1200, z1: st.d * 4.5 + 1200 };
+    const floor = new T.Mesh(new T.PlaneGeometry(room.x1 - room.x0, room.z1 - room.z0), M.floor);
     floor.rotation.x = -Math.PI / 2;
-    floor.position.set(st.w / 2, 0, st.d / 2);
+    floor.position.set((room.x0 + room.x1) / 2, 0, (room.z0 + room.z1) / 2);
     floor.receiveShadow = true;
     floor.userData.floor = true;
     root.add(floor);
+    if (own) venueWalls(room, set.venueWall || SP.venueColours.wall);
 
     // stage deck
     if (deckTop > 0) {
