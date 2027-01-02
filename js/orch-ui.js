@@ -97,7 +97,7 @@
   function sketch() {
     cancelAnimationFrame(drawn);
     drawn = requestAnimationFrame(() => {
-      const plan = O.layout(cfg);
+      const plan = O.layout({ ...cfg, metric: ctx.metric });
       const mics = O.mics(plan, cfg);
       const boxes = cfg.opt.boxSize && mics.length ? O.patch(mics, cfg.opt.boxSize, plan) : [];
       const stage = ctx.stage;
@@ -105,7 +105,8 @@
       $('ocPreview').innerHTML = O.preview(plan, stage, { boxes });
       const people = O.headcount(cfg.n);
       const lines = mics.length;
-      const size = (w, d) => `${ctx.fmt(Math.ceil(w / 12) * 12)} × ${ctx.fmt(Math.ceil(d / 12) * 12)}`;
+      const step = ctx.metric ? 39.3701 / 10 : 12;
+      const size = (w, d) => `${ctx.fmt(Math.ceil(w / step - 0.001) * step)} × ${ctx.fmt(Math.ceil(d / step - 0.001) * step)}`;
       $('ocSum').innerHTML = [
         cfg.opt.players ? `${people} player${people === 1 ? '' : 's'}${cfg.opt.conductor && cfg.kind !== 'ens' ? ' and a conductor' : ''}` : `${people} place${people === 1 ? '' : 's'}, no people`,
         fit.fits ? 'fits your stage' : `<b>needs ${size(fit.needW, fit.needD)}</b> (yours is ${size(stage.w, stage.d)})`,
@@ -176,7 +177,7 @@
   }
 
   let bound = false;
-  // open({ cfg, preset, editing, stage: {w,d}, fmt, onDone(cfg, {risersOnly}) })
+  // open({ cfg, preset, editing, stage: {w,d}, metric, fmt, onDone(cfg, {risersOnly}) })
   function open(o) {
     ctx = o;
     if (!bound) {

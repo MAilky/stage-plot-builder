@@ -264,19 +264,26 @@ table.list td.act button { padding: 0 4px; border: 0; background: none; color: v
 table.list td.act button:hover { color: var(--ink); }
 table.list tr.hl td { background: var(--accent-soft); }
 .src { font-size: 11px; color: var(--muted); display: block; padding-left: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
-/* input list: source, mic and stand on one line, what it is and the arrows below,
-   so nothing is squeezed (the Mic and Stand boxes used to be cut off) */
+/* input list: source, mic and stand on one line and what it is below, so nothing
+   is squeezed (the Mic and Stand boxes used to be cut off); three dots on the
+   left to drag a channel by */
 table.ch-list, .ch-list thead, .ch-list tbody { display: block; }
-.ch-list tr { display: grid; grid-template-columns: 22px minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+.ch-list tr { display: grid; grid-template-columns: 16px 22px minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+table.ch-list td.grip { grid-column: 1; grid-row: 1 / span 2; align-self: stretch; display: flex; padding: 0; }
+/* a wider spot to catch with a finger: it reaches into the panel's margin */
+.ch-list td.grip button { flex: 1; display: flex; align-items: center; justify-content: center; border: 0; background: none; margin-left: -10px; padding: 0 0 0 8px; color: #9a9aa2; cursor: grab; touch-action: none; }
+.ch-list td.grip button:hover, .ch-list td.grip button:focus-visible { color: var(--ink); }
+.ch-list tr.dragging { position: relative; z-index: 2; background: #fff; box-shadow: 0 4px 14px rgba(0,0,0,0.22); }
+.ch-list tr.dragging td.grip button { cursor: grabbing; color: var(--ink); }
 table.ch-list th, table.ch-list td { border-bottom: 0; min-width: 0; }
 .ch-list tr { border-bottom: 1px solid #ececef; }
 .ch-list thead tr { border-bottom-color: var(--line); }
 table.ch-list td input { width: 100%; padding: 3px; font-size: 11.5px; }
-.ch-list td.num { grid-row: 1 / span 2; }
-.ch-list td.meta { grid-column: 2 / span 2; grid-row: 2; display: flex; align-items: center; gap: 4px; }
+.ch-list td.num { grid-column: 2; grid-row: 1 / span 2; }
+.ch-list td.meta { grid-column: 3 / span 2; grid-row: 2; display: flex; align-items: center; gap: 4px; }
 .ch-list td.meta .src { max-width: none; min-width: 0; padding-left: 3px; }
 .ch-list td.meta .ch-grp { margin-left: 2px; flex: none; }
-table.ch-list td.act { grid-column: 4; grid-row: 2; justify-self: end; width: auto; }
+table.ch-list td.act { grid-column: 5; grid-row: 2; justify-self: end; width: auto; }
 .ch-list tr.hl td { background: transparent; }
 .ch-list tr.hl { background: var(--accent-soft); }
 

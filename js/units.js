@@ -27,9 +27,11 @@ window.SP = window.SP || {};
   const PAIR_M = new RegExp(`${N}\\s*[×x]\\s*${N}\\s*m\\b`, 'g');
   const DECK = /\bLiteDeck (\d+)×(\d+)(?![\d.]|\s*(?:ft|m)\b)/g;
   const metres = (feet) => ((feet * 12) / IN_PER_M).toFixed(2);
+  // riser decks are sold in feet or in metres: their names stay as sold (Mike, 2 Jan 2027)
+  const AS_SOLD = /^(LiteDeck riser|Riser|Rolling riser|Drum riser|Band riser|Stage deck)\b/;
   function text(s, system) {
     s = String(s == null ? '' : s);
-    if (!/\d/.test(s)) return s;
+    if (!/\d/.test(s) || AS_SOLD.test(s)) return s;
     if (system === 'm') {
       return s
         .replace(PAIR_FT, (m, a, b) => `${metres(a)} × ${metres(b)} m`)
@@ -50,7 +52,7 @@ window.SP = window.SP || {};
       put('spb.unitLock', lock);
     },
     // what is being drawn or typed in right now (app.js points this at the plot)
-    current: () => lock || 'ft',
+    current: () => lock || 'm',
     len,
     text: (s, system) => text(s, system || U.current()),
     // racks are specified in millimetres, so they start in metric

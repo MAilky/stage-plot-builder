@@ -33,6 +33,27 @@
   ];
 
   C('Staging & Risers');
+  // metric decks, 2 × 1 m and smaller, on 20 to 100 cm legs (Mike, 2 Jan 2027)
+  const M = (v) => Math.round(v * 39.3701 * 100) / 100;
+  const DECK = (id, name, wm, dm, hm, mo = {}, o = {}) => R(id, name, 'litedeck', M(wm), M(dm), M(hm), { unitL: M(mo.l || 2), unitS: M(mo.s || 1), ...(mo.skirt ? { skirt: true } : {}), ...(mo.wheels ? { wheels: true } : {}) }, { art: 'riser', free: true, o });
+  DECK('deck-21-20', 'Riser 2×1 m, 20 cm high', 2, 1, 0.2);
+  DECK('deck-21', 'Riser 2×1 m, 40 cm high', 2, 1, 0.4);
+  DECK('deck-21-60', 'Riser 2×1 m, 60 cm high', 2, 1, 0.6);
+  DECK('deck-21-80', 'Riser 2×1 m, 80 cm high', 2, 1, 0.8);
+  DECK('deck-21-100', 'Riser 2×1 m, 1 m high', 2, 1, 1);
+  DECK('deck-22', 'Riser 2×2 m, 40 cm high', 2, 2, 0.4);
+  DECK('deck-11', 'Riser 1×1 m, 40 cm high', 1, 1, 0.4, { l: 1 });
+  DECK('deck-11-20', 'Riser 1×1 m, 20 cm high', 1, 1, 0.2, { l: 1 });
+  DECK('deck-205', 'Riser 2×0.5 m, 40 cm high', 2, 0.5, 0.4, { s: 0.5 });
+  DECK('deck-205-20', 'Riser 2×0.5 m, 20 cm high', 2, 0.5, 0.2, { s: 0.5 });
+  DECK('deck-205-60', 'Riser 2×0.5 m, 60 cm high', 2, 0.5, 0.6, { s: 0.5 });
+  DECK('deck-105', 'Riser 1×0.5 m, 40 cm high', 1, 0.5, 0.4, { l: 1, s: 0.5 });
+  DECK('drum-riser-m', 'Drum riser 2×2 m', 2, 2, 0.4, {}, { label: 'DRUMS' });
+  DECK('drum-riser-skirt-m', 'Drum riser 2×2 m, black skirt', 2, 2, 0.4, { skirt: true }, { label: 'DRUMS' });
+  DECK('drum-riser-big-m', 'Drum riser 3×2 m', 3, 2, 0.6, {}, { label: 'DRUMS' });
+  DECK('rolling-riser-m', 'Rolling riser 2×2 m', 2, 2, 0.6, { wheels: true }, { wheels: true, label: 'ROLLING' });
+  DECK('band-riser-m', 'Band riser 5×4 m, 60 cm high', 5, 4, 0.6);
+
   R('litedeck-84', 'LiteDeck riser 8×4 ft, 16" high', 'litedeck', 96, 48, 16, {}, { art: 'riser', free: true, o: {} });
   R('litedeck-84-24', 'LiteDeck riser 8×4 ft, 24" high', 'litedeck', 96, 48, 24, {}, { art: 'riser', free: true, o: {} });
   R('litedeck-44', 'LiteDeck riser 4×4 ft', 'litedeck', 48, 48, 16, { unitL: 48 }, { art: 'riser', free: true, o: {} });

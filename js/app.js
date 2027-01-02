@@ -28,8 +28,9 @@
     return {
       v: 1,
       title: '',
-      stage: { w: 32 * 12, d: 20 * 12, shape: 'rect', height: 36 },
-      settings: { units: 'ft', grid: true, snap: true, snapStep: 6, rotStep: 15, showLabels: true, labelSize: 6, showChannels: true, showDims: true, venueBg: 'smoke2', venueV: 2 },
+      // metric first, a 15 × 10 m stage 1 m high (Mike, 2 Jan 2027)
+      stage: { w: 15 * IN_PER_M, d: 10 * IN_PER_M, shape: 'rect', height: IN_PER_M },
+      settings: { units: 'm', grid: true, snap: true, snapStep: 6, rotStep: 15, showLabels: true, labelSize: 6, showChannels: true, showDims: true, venueBg: 'smoke2', venueV: 2 },
       items: [],
       channels: [],
       mixes: [],
@@ -170,6 +171,11 @@
     } finally {
       curUnits = prev;
     }
+  }
+  // a stage size worked out for you, rounded up to half a metre or a whole foot
+  function neat(inches) {
+    const step = areaUnits('stage') === 'm' ? IN_PER_M / 2 : 12;
+    return Math.ceil(inches / step - 0.001) * step;
   }
   const lockedTitle = () => `Locked to ${SP.units.lock === 'm' ? 'metric' : 'imperial'} for the whole app`;
   const unitRow = (a) => {
@@ -1890,6 +1896,7 @@
     ? SP.orchPlace({
         get state() { return state; },
         makeItem, removeItems, getDef, clone, uid, eng, commit, fitView, toast, areYouSure, inUnits, fmtLen,
+        metric: () => areaUnits('stage') === 'm',
         cablePlan: () => cablePlan(),
         patchItem: () => patchItem(),
         applyPatch: (it, p) => applyPatch(it, p),
@@ -2914,7 +2921,7 @@
       <div class="row"><label class="fld"><span class="lbl">Drape material</span><select id="setMat">${Object.entries(DROP_MATS).map(([k, m]) => `<option value="${k}"${(setd().mat || 'black') === k ? ' selected' : ''}>${m[0]}</option>`).join('')}</select></label>${numField('setDW', 'Drape width', setd().drapeW || state.stage.w + 24, { min: 1 })}</div>
       <div class="row">${numField('setH', 'Drape height', setd().height, { min: 1 })}<span></span></div>
       <div class="lock-line"><label class="check"><input type="checkbox" id="setWall" ${setd().wall ? 'checked' : ''}/> Video wall</label>${setd().wall ? lockButton('wallLock', setd().wallLock, 'the video wall') : ''}</div>
-      <div class="row">${numField('setWW', 'Wall width', setd().wallW || state.stage.w, { min: 1 })}${numField('setWH', 'Wall height', setd().wallH || 12 * 12, { min: 1 })}</div>
+      <div class="row">${numField('setWW', 'Wall width', setd().wallW || state.stage.w, { min: 1 })}${numField('setWH', 'Wall height', setd().wallH || 4 * IN_PER_M, { min: 1 })}</div>
       <div class="row">${numField('setWX', 'Wall centre, from stage right', setd().wallX != null ? setd().wallX : state.stage.w / 2, { min: 0, off: setd().wallLock })}${numField('setWB', 'Wall bottom, above the deck', (setd().wallB != null ? setd().wallB : 24), { min: 0, off: setd().wallLock })}</div>
       <div class="btn-row"><button data-act="backdropUpload">${setd().backdrop ? 'Replace Wall Picture' : 'Upload Wall Picture'}</button>${setd().backdrop ? '<button data-act="backdropRemove" class="danger">Remove Picture</button>' : ''}</div>
       ${setd().backdrop ? `<img class="logo-prev" src="${setd().backdrop.img}" alt="Video wall picture"/>` : ''}
@@ -2947,21 +2954,24 @@
     d.showModal();
   }
 
+  // the three dots a Channel List row is dragged by
+  const GRIP_DOTS = '<svg viewBox="0 0 4 16" width="4" height="16" aria-hidden="true"><circle cx="2" cy="2" r="1.8"/><circle cx="2" cy="8" r="1.8"/><circle cx="2" cy="14" r="1.8"/></svg>';
+
   function inputsPanel() {
     const rows = state.channels
       .map((c, i) => {
         const it = c.itemId ? getItem(c.itemId) : null;
         const hl = it && sel.has(it.id) ? ' class="hl"' : '';
-        return `<tr data-ch="${c.id}"${hl}><td class="num">${i + 1}</td>
+        return `<tr data-ch="${c.id}"${hl}><td class="grip"><button type="button" data-grip title="Drag to move" aria-label="Move channel ${i + 1}: drag, or press the up and down arrow keys">${GRIP_DOTS}</button></td><td class="num">${i + 1}</td>
         <td><input data-f="name" value="${esc(c.name)}" title="${esc(c.name)}" placeholder="Source"/></td>
         <td><input data-f="mic" value="${esc(c.mic)}" title="${esc(c.mic)}" placeholder="Mic / DI"/></td>
         <td><input data-f="stand" value="${esc(c.stand)}" title="${esc(c.stand)}" placeholder="Stand"/></td>
         <td class="meta">${c.group ? `<span class="ch-grp">${esc(c.group)}</span>` : ''}${it ? `<span class="src" data-pick="${it.id}">${esc(it.label || getDef(it.ref).name)}</span>` : ''}</td>
-        <td class="act"><button data-mv="-1" title="Move up">↑</button><button data-mv="1" title="Move down">↓</button><button data-rm title="Remove">×</button></td></tr>`;
+        <td class="act"><button data-rm title="Remove">×</button></td></tr>`;
       })
       .join('');
     return `<div class="h3-row"><h3>Channel List · ${state.channels.length} channel${state.channels.length === 1 ? '' : 's'}</h3>${state.channels.length ? '<button class="clear-all" data-act="clearChans">Clear All</button>' : ''}</div>
-      ${state.channels.length ? `<table class="list ch-list"><thead><tr><th>#</th><th>Source</th><th>Mic/DI</th><th>Stand</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="empty">Inputs appear here when you add mics, drums, amps, keys or DIs. You can also add them by hand.</p>'}
+      ${state.channels.length ? `<table class="list ch-list"><thead><tr><th></th><th>#</th><th>Source</th><th>Mic/DI</th><th>Stand</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="empty">Inputs appear here when you add mics, drums, amps, keys or DIs. You can also add them by hand.</p>'}
       <div class="btn-row"><button data-act="addinput">+ Add Input</button><button data-act="sortInputs" title="Order by position on stage, left to right">Order Left → Right</button><button data-act="chanUpload" title="Text PDF, Excel, CSV or TSV only, no photos or scans. Columns like Ch, Name, Mic, Stand, Stage Box, Patch and Colour are picked up. Undo puts the old list back.">Upload Channel List…</button>${state.channels.length ? '<button data-act="exportList" title="Excel, PDF or CSV">Export Channel &amp; Patch List…</button>' : ''}</div>`;
   }
 
@@ -4223,6 +4233,95 @@
     move(e);
   });
 
+  // Channel List rows are moved by dragging the three dots on their left
+  // (Mike, 2 Jan 2027), with a finger or a mouse. The row follows the pointer
+  // and the others make way; the list scrolls when you drag near its ends.
+  function dragChannel(grip, start) {
+    const box = $('drawerBody');
+    const row = grip.closest('tr');
+    const list = row.parentNode;
+    const grab = start.clientY - row.getBoundingClientRect().top;
+    let y = start.clientY, dy = 0, frame = 0;
+    const middle = (el) => {
+      const r = el.getBoundingClientRect();
+      return r.top + r.height / 2;
+    };
+    const follow = () => {
+      const mid = y - grab + row.offsetHeight / 2;
+      let moved = false;
+      // the neighbour moves, not the dragged row, so its dots keep the focus
+      while (row.previousElementSibling && mid < middle(row.previousElementSibling)) {
+        list.insertBefore(row.previousElementSibling, row.nextElementSibling);
+        moved = true;
+      }
+      while (row.nextElementSibling && mid > middle(row.nextElementSibling)) {
+        list.insertBefore(row.nextElementSibling, row);
+        moved = true;
+      }
+      if (moved) [...list.children].forEach((r, i) => (r.querySelector('.num').textContent = i + 1));
+      const home = row.getBoundingClientRect().top - dy;
+      const ends = list.getBoundingClientRect();
+      dy = Math.min(Math.max(y - grab, ends.top), ends.bottom - row.offsetHeight) - home;
+      row.style.transform = `translateY(${dy}px)`;
+    };
+    const scroll = () => {
+      const r = box.getBoundingClientRect();
+      const edge = 40;
+      const speed = y < r.top + edge ? y - r.top - edge : y > r.bottom - edge ? y - r.bottom + edge : 0;
+      if (speed) {
+        box.scrollTop += Math.max(-14, Math.min(14, speed / 3));
+        follow();
+      }
+      frame = requestAnimationFrame(scroll);
+    };
+    const move = (ev) => {
+      if (ev.pointerId !== start.pointerId) return;
+      y = ev.clientY;
+      follow();
+    };
+    const end = (ev) => {
+      if (ev.pointerId !== start.pointerId) return;
+      cancelAnimationFrame(frame);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      row.classList.remove('dragging');
+      row.style.transform = '';
+      const ids = [...list.children].map((r) => r.dataset.ch);
+      const was = state.channels.map((c) => c.id);
+      if (ev.type === 'pointercancel' || ids.join() === was.join() || ids.length !== was.length) return renderPanel();
+      state.channels = ids.map((id) => state.channels[was.indexOf(id)]);
+      commit();
+    };
+    row.classList.add('dragging');
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    frame = requestAnimationFrame(scroll);
+  }
+  $('drawerBody').addEventListener('pointerdown', (e) => {
+    const grip = e.target.closest('[data-grip]');
+    if (!grip || e.button > 0) return;
+    e.preventDefault();
+    grip.focus({ preventScroll: true });
+    dragChannel(grip, e);
+  });
+  // the same from the keyboard
+  $('drawerBody').addEventListener('keydown', (e) => {
+    const grip = e.target.closest('[data-grip]');
+    if (!grip || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    e.stopPropagation(); // or the arrows would nudge what is selected on the plot
+    const id = grip.closest('tr').dataset.ch;
+    const from = state.channels.findIndex((c) => c.id === id);
+    const to = from + (e.key === 'ArrowUp' ? -1 : 1);
+    if (from < 0 || to < 0 || to >= state.channels.length) return;
+    state.channels.splice(to, 0, ...state.channels.splice(from, 1));
+    commit();
+    const again = $('drawerBody').querySelector(`tr[data-ch="${id}"] [data-grip]`);
+    if (again) again.focus();
+  });
+
   panel.addEventListener('click', (e) => {
     const t = e.target;
     const items = [...sel].map(getItem).filter(Boolean);
@@ -4531,17 +4630,18 @@
   // Off-stage areas: monitor world, lighting world, wings. Each has a size and
   // a floor height, and sits beside (or below) the stage on the venue floor.
   // Defaults (Mike, 23 Dec): every off-stage area starts at the stage's height and bumps
-  // up against the stage. Lighting world sits stage right, level with the front, 8 ft off
-  // stage and 12 ft upstage. The SR and SL wings come out 12 ft from the side, as long as the
-  // stage width. The upstage back wing is 12 ft deep and the stage width plus 8 ft.
+  // up against the stage. Lighting world sits stage right, level with the front. The SR and
+  // SL wings come out 3.5 m from the side, as long as the stage width. The upstage back wing
+  // is 3.5 m deep and the stage width plus 2.5 m.
+  const inM = (v) => v * IN_PER_M; // metres to inches
   const WORLD_KINDS = {
-    monitor: { label: 'Monitor world', w: 8 * 12, d: 12 * 12 },
-    lighting: { label: 'Lighting world', w: 8 * 12, d: 12 * 12 },
-    foh: { label: 'FOH', w: 16 * 12, d: 10 * 12 },
+    monitor: { label: 'Monitor world', w: inM(2.5), d: inM(3.5) },
+    lighting: { label: 'Lighting world', w: inM(2.5), d: inM(3.5) },
+    foh: { label: 'FOH', w: inM(5), d: inM(3) },
     wingSR: { label: 'SR wing' },
     wingSL: { label: 'SL wing' },
     backwing: { label: 'Upstage back wing' },
-    wing: { label: 'Wing', w: 16 * 12, d: 16 * 12 }, // older plots
+    wing: { label: 'Wing', w: inM(5), d: inM(5) }, // older plots
   };
   function worlds() {
     if (!state.worlds) state.worlds = [];
@@ -4552,12 +4652,12 @@
     const k = WORLD_KINDS[kind];
     const n = worlds().filter((w) => w.kind === kind).length;
     const size = {
-      wingSR: { w: 12 * 12, d: st.w }, wingSL: { w: 12 * 12, d: st.w },
-      backwing: { w: st.w + 8 * 12, d: 12 * 12 },
+      wingSR: { w: inM(3.5), d: st.w }, wingSL: { w: inM(3.5), d: st.w },
+      backwing: { w: st.w + inM(2.5), d: inM(3.5) },
     }[kind] || { w: k.w, d: k.d };
     const wd = { id: uid('w'), kind, label: k.label + (n ? ' ' + (n + 1) : ''), w: size.w, d: size.d, h: kind === 'foh' ? 0 : st.height || 0 };
     const up = n * (size.d + 24); // extra ones stack upstage of the first
-    if (kind === 'foh') Object.assign(wd, { x: st.w / 2, y: st.d + 60 * 12 });
+    if (kind === 'foh') Object.assign(wd, { x: st.w / 2, y: st.d + inM(18) });
     else if (kind === 'monitor') Object.assign(wd, { x: st.w + size.w / 2 + n * (size.w + 24), y: st.d - size.d / 2 }); // downstage left (Mike, 23 Dec)
     else if (kind === 'lighting') Object.assign(wd, { x: -size.w / 2, y: st.d - size.d / 2 - up }); // SR, front level with the stage
     else if (kind === 'wingSR') Object.assign(wd, { x: -size.w / 2, y: st.d / 2 });
@@ -4591,11 +4691,11 @@
     star: ['Star cloth', 0x070818, 'stars'],
   };
   function setd() {
-    if (!state.set) state.set = { drape: false, backdrop: null, fit: 'fit', height: 16 * 12, mat: 'black', drapeW: null, wall: false, wallW: null, wallH: 12 * 12 };
+    if (!state.set) state.set = { drape: false, backdrop: null, fit: 'fit', height: 5 * IN_PER_M, mat: 'black', drapeW: null, wall: false, wallW: null, wallH: 4 * IN_PER_M };
     return state.set;
   }
   function rig() {
-    if (!state.rig) state.rig = { us: false, ms: false, ds: false, front: false, beams: true, trim: 22 * 12, colour: 'warm', perTruss: 6 };
+    if (!state.rig) state.rig = { us: false, ms: false, ds: false, front: false, beams: true, trim: 7 * IN_PER_M, colour: 'warm', perTruss: 6 };
     return state.rig;
   }
   // truss lines across the stage: [key, label, y]
@@ -4607,7 +4707,7 @@
     if (r.us) out.push(['us', 'US TRUSS', 30]);
     if (r.ms) out.push(['ms', 'MS TRUSS', d / 2]);
     if (r.ds) out.push(['ds', 'DS TRUSS', d - 30]);
-    if (r.front) out.push(['front', 'FRONT TRUSS', d + 12 * 12]);
+    if (r.front) out.push(['front', 'FRONT TRUSS', d + 3.5 * IN_PER_M]);
     return out;
   }
   function setMarkup(hair) {
@@ -4782,8 +4882,8 @@
     if (ai && ai.stageW) ppi = (sp.x2 - sp.x1) / (ai.stageW * 12 * 0.85);
     // keep it a sensible size: 10 to 80 ft across
     ppi = Math.min(Math.max(ppi, (sp.x2 - sp.x1) / (80 * 12)), (sp.x2 - sp.x1) / (6 * 12) || ppi);
-    st.w = ai && ai.stageW ? Math.round(ai.stageW * 12) : Math.max(16 * 12, Math.ceil(((sp.x2 - sp.x1) / ppi + 72) / 12) * 12);
-    st.d = ai && ai.stageD ? Math.round(ai.stageD * 12) : Math.max(12 * 12, Math.ceil(((sp.y2 - sp.y1) / ppi + 72) / 12) * 12);
+    st.w = ai && ai.stageW ? Math.round(ai.stageW * 12) : neat(Math.max(16 * 12, (sp.x2 - sp.x1) / ppi + 72));
+    st.d = ai && ai.stageD ? Math.round(ai.stageD * 12) : neat(Math.max(12 * 12, (sp.y2 - sp.y1) / ppi + 72));
     const ox = (sp.x1 + sp.x2) / 2;
     const top = Math.max(24, (st.d - (sp.y2 - sp.y1) / ppi) / 2);
     const map = (p) => ({ x: Math.round(st.w / 2 + (p.x - ox) / ppi), y: Math.round(top + (p.y - sp.y1) / ppi) });
@@ -4857,8 +4957,8 @@
     // make the stage big enough for what's on it
     const needW = (sp.x2 - sp.x1) / ppi + 48, needD = (sp.y2 - sp.y1) / ppi + 48;
     // a new plot: size the stage to what was drawn on it
-    st.w = Math.max(16 * 12, Math.ceil(needW / 12) * 12);
-    st.d = Math.max(12 * 12, Math.ceil(needD / 12) * 12);
+    st.w = neat(Math.max(16 * 12, needW));
+    st.d = neat(Math.max(12 * 12, needD));
     const ox = (sp.x1 + sp.x2) / 2, oy = sp.y1;
     const map = (p) => ({ x: Math.round(st.w / 2 + (p.x - ox) / ppi), y: Math.round(24 + (p.y - oy) / ppi) });
     const offstage = (t, p) => {
@@ -5775,7 +5875,7 @@
     const mwShort = '';
     if (part === 'monitors') return `
       ${fold('mWorld', 'Monitor world', p.mwA ? `<p style="margin:0 0 6px"><b>${esc(p.mwA.label)}</b> · ${fmtLen(p.mwA.w)} wide × ${fmtLen(p.mwA.d)} deep · ${p.mwA.h ? fmtLen(p.mwA.h) + ' high' : 'floor level'}</p>
-      <div class="btn-row"><button data-act="engPlace"${p.mwA.lock ? ' disabled' : ''}>Click on the plot to move it</button><button data-act="gotoStage">Size and Height…</button>${lockButton('worldLock', p.mwA.lock, 'monitor world', p.mwA.id)}</div>` : `<p class="empty">No monitor world yet. It goes downstage left, against the stage, ${fmtLen(8 * 12)} wide and ${fmtLen(12 * 12)} deep.</p><div class="btn-row"><button data-act="worldAdd" data-kind="monitor" class="primary">+ Add Monitor World</button></div>`)}
+      <div class="btn-row"><button data-act="engPlace"${p.mwA.lock ? ' disabled' : ''}>Click on the plot to move it</button><button data-act="gotoStage">Size and Height…</button>${lockButton('worldLock', p.mwA.lock, 'monitor world', p.mwA.id)}</div>` : `<p class="empty">No monitor world yet. It goes downstage left, against the stage, ${fmtLen(WORLD_KINDS.monitor.w)} wide and ${fmtLen(WORLD_KINDS.monitor.d)} deep.</p><div class="btn-row"><button data-act="worldAdd" data-kind="monitor" class="primary">+ Add Monitor World</button></div>`)}
       ${monGearPanel()}
       ${fold('mSends', 'Monitor sends · ' + p.sends.length, p.sends.length ? `<table class="list"><thead><tr><th>Mix</th><th>To</th><th>Run</th><th>Cable</th></tr></thead><tbody>${sendRows}</tbody></table>` : `<p class="empty">${p.mw ? 'Wedges and fills with a mix show here.' : 'Add monitor world to work out the sends.'}</p>`)}
 `;
@@ -6083,11 +6183,14 @@
 
   function buildTemplate(t, people = SP.peoplePref.get(), mics = SP.micsPref.get()) {
     const fresh = defaultState();
-    fresh.settings = { ...fresh.settings, units: state.settings.units };
     fresh.info = { ...state.info, notes: '', date: today() };
     state = fresh;
-    state.stage.w = t.stage.w * 12;
-    state.stage.d = t.stage.d * 12;
+    // a template's positions are in feet on the stage it was drawn for (w × d);
+    // the stage it gets is a neat size in metres (m), with everything centred on it
+    const [W, D] = t.stage.m ? t.stage.m.map((v) => v * IN_PER_M) : [t.stage.w * 12, t.stage.d * 12];
+    state.stage.w = W;
+    state.stage.d = D;
+    const dx = (W - t.stage.w * 12) / 2, dy = (D - t.stage.d * 12) / 2;
     const add = (ref, x, y, extra = {}) => {
       if (!people && isPerson({ ref })) return null;
       const def = getDef(ref);
@@ -6098,7 +6201,7 @@
       if (!mics && def.model === 'lectern') over.mo = { ...(def.mo || {}), ...over.mo, mic: false };
       if (over.w) over.w *= 12;
       if (over.d) over.d *= 12;
-      const it = makeItem(ref, x * 12, y * 12, over);
+      const it = makeItem(ref, x * 12 + dx, y * 12 + dy, over);
       kitFirst(it);
       if (extra.label) state.mixes.forEach((m) => m.itemId === it.id && (m.name = extra.label));
       return it;
@@ -6114,7 +6217,7 @@
     // a real Audio I/O stage box (feet), shown without its cable runs
     add.box = (ch, x, y) => {
       const e = eng();
-      e.boxes.push({ id: uid('sb'), name: 'SB' + (e.boxes.length + 1), ch, x: x * 12, y: y * 12 });
+      e.boxes.push({ id: uid('sb'), name: 'SB' + (e.boxes.length + 1), ch, x: x * 12 + dx, y: y * 12 + dy });
       e.runs = false;
     };
     // kit that is only waiting (the next act backstage): drawn, not patched or named
@@ -6150,7 +6253,7 @@
     // off-stage areas (wings, monitor world) and set dressing, sizes in feet
     add.world = (kind, x, y, w, d, label) => {
       const wd = addWorld(kind);
-      Object.assign(wd, { x: x * 12, y: y * 12, w: w * 12, d: d * 12 });
+      Object.assign(wd, { x: x * 12 + dx, y: y * 12 + dy, w: w * 12, d: d * 12 });
       if (label) wd.label = label;
     };
     add.drape = (o) => Object.assign(setd(), { drape: true }, o);

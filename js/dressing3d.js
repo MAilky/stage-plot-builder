@@ -217,7 +217,7 @@
     }
     if (sd.wall) {
       // the video wall sits just in front of the drape, on the deck
-      const W = sd.wallW || st.w, Hh = sd.wallH || 12 * 12;
+      const W = sd.wallW || st.w, Hh = sd.wallH || 4 * 39.3701;
       let screen;
       if (sd.backdrop) {
         screen = picturePlane(T, sd.backdrop.img, sd.backdrop.ar || 16 / 9, sd.fit || 'fit', W, Hh).mesh;

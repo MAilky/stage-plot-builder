@@ -21,14 +21,15 @@
     const of = (oid) => S().items.filter((i) => i.orch && i.orch.id === oid);
     const fmt = (v) => app.inUnits('stage', () => app.fmtLen(v));
 
-    // make the stage bigger in 2 ft steps, keeping what is already on it where
+    // make the stage bigger in 2 ft (or half metre) steps, keeping what is already on it where
     // it was: centred across, and the front half still at the front
     function grow(plan) {
       const s = S().stage;
       if (O.fit(plan.bounds, s).fits) return null;
       const f = O.fit(plan.bounds, { w: s.w, d: s.d });
-      const w = Math.max(s.w, Math.ceil(f.needW / 24) * 24);
-      const d = Math.max(s.d, Math.ceil(f.needD / 24) * 24);
+      const step = app.metric() ? 39.3701 / 2 : 24;
+      const w = Math.max(s.w, Math.ceil(f.needW / step - 0.001) * step);
+      const d = Math.max(s.d, Math.ceil(f.needD / step - 0.001) * step);
       const dx = (w - s.w) / 2, dy = d - s.d, mid = s.d / 2;
       const move = (p) => {
         p.x += dx;
@@ -54,7 +55,7 @@
 
     function build(cfg, oid, risersOnly) {
       const state = S();
-      const plan = O.layout(risersOnly ? { ...cfg, opt: { ...cfg.opt, risers: true } } : cfg);
+      const plan = O.layout({ ...cfg, metric: app.metric(), ...(risersOnly ? { opt: { ...cfg.opt, risers: true } } : {}) });
       const o = plan.opt;
       const grown = o.grow === false ? null : grow(plan);
       const stage = state.stage;
@@ -344,6 +345,7 @@
         tab: opts.tab,
         editing: !!was,
         stage: { w: stage.w, d: stage.d },
+        metric: app.metric(),
         fmt,
         onDone: (cfg, how = {}) => {
           if (how.risersOnly) return run(cfg, null, true);

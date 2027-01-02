@@ -1,6 +1,7 @@
 /*
  * Starting templates. Positions are in feet from the stage's upstage-left
- * corner (top-left of the plot). The front of the stage is at the bottom.
+ * corner (top-left of the plot) on the `w` × `d` ft stage they were drawn for;
+ * `m` is the stage they get, in metres, with everything centred on it. The front of the stage is at the bottom.
  * `add(libraryId, xFt, yFt, extra)` places an item centred at that point.
  * People are left out when "With performers / models" is unticked.
  * `add.drummer(kit)`, `add.keys(keyboard)` and `add.percussion(congas)` put a
@@ -32,15 +33,15 @@
     {
       id: 'blank',
       name: 'Blank stage',
-      desc: 'An empty 32 × 20 ft stage.',
-      stage: { w: 32, d: 20 },
+      desc: 'An empty 15 × 10 m stage.',
+      stage: { w: 32, d: 20, m: [15, 10] },
       build() {},
     },
     {
       id: 'rock4',
       name: 'Four-piece band',
       desc: 'Drums on a riser, guitar, bass, lead vocal, wedges.',
-      stage: { w: 32, d: 24 },
+      stage: { w: 32, d: 24, m: [10, 7.5] },
       build(add) {
         add('riser-drum', 16, 6);
         add.drummer(add('kit-5', 16, 6, { showLabel: false }));
@@ -71,7 +72,7 @@
       id: 'realrock',
       name: 'Rock band full setup',
       desc: 'Drum and keys risers, amps, side fills, flown PA, sub stacks, monitor and lighting worlds.',
-      stage: { w: 36, d: 26 },
+      stage: { w: 36, d: 26, m: [11, 8] },
       build(add) {
         add('rl-drum-riser-skirt', 18, 6);
         add.drummer(add('rl-kit-ludwig', 18, 6, { showLabel: false }));
@@ -128,7 +129,7 @@
       id: 'acoustic',
       name: 'Acoustic duo',
       desc: 'Two seated players with acoustic guitars and vocals.',
-      stage: { w: 20, d: 12 },
+      stage: { w: 20, d: 12, m: [6, 4] },
       build(add) {
         const gtr1 = add('gtr-acoustic', 5.2, 6.5, { rot: 0 });
         add.holds(gtr1, 'g-acoustic-guitarist-seated-male-female', 7, 6, { label: 'Player 1', mo: { sex: 'm', hair: 'short', beard: 'short', top: 'shirt', topCol: '#2f4d74' } });
@@ -145,7 +146,7 @@
       id: 'dj',
       name: 'DJ set',
       desc: 'DJ riser with players, mixer and big side fills.',
-      stage: { w: 24, d: 16 },
+      stage: { w: 24, d: 16, m: [7.5, 5] },
       build(add) {
         // Mike's layout (25 Dec): the booth at the front edge of the riser
         add('riser-8x8', 12, 6);
@@ -163,7 +164,7 @@
       id: 'worship',
       name: 'Worship band',
       desc: 'Drums behind a screen, keys, guitars, bass, vocals and a pulpit.',
-      stage: { w: 36, d: 24 },
+      stage: { w: 36, d: 24, m: [11, 7.5] },
       build(add) {
         add('rl-drum-riser-big', 18, 5.5);
         add.drummer(add('kit-4', 18, 4.6, { showLabel: false }));
@@ -194,8 +195,8 @@
     {
       id: 'festival',
       name: 'Festival stage',
-      desc: '60 × 40 ft stage: the full band on rolling risers, backstage, wings, monitor world and a K1 PA.',
-      stage: { w: 60, d: 40 },
+      desc: '18.5 × 12.5 m stage: the full band on rolling risers, backstage, wings, monitor world and a K1 PA.',
+      stage: { w: 60, d: 40, m: [18.5, 12.5] },
       build(add) {
         // a 26 ft backdrop with the backstage behind it, wings and the two worlds
         add.drape({ height: 26 * 12, mat: 'star' });

@@ -71,6 +71,7 @@
   const ORDER = ['vn1', 'vn2', 'vn3', 'va', 'vc', 'db', 'cond', 'fl', 'ob', 'cl', 'bn', 'sax', 'hn', 'syn', 'pf', 'cel', 'hp', 'tpt', 'cnt', 'flug', 'thn', 'bar', 'euph', 'tbn', 'tba', 'perc', 'timp', 'kit', 'gtr', 'bgtr', 'ch', 'solo', 'main'];
   const STANDING = { upright: 1, mallets: 1, choir: 1, vocal: 1, conductor: 1 };
   // width and depth a player takes up with their seat and instrument
+  const METRE = 39.3701; // inches
   const SIZE = { violin: [30, 32], viola: [32, 32], cello: [34, 38], upright: [38, 36], flute: [34, 28], oboe: [26, 30], clarinet: [26, 30], bassoon: [28, 30], sax: [28, 28], horn: [28, 30], trumpet: [26, 36], trombone: [30, 46], tuba: [32, 34], euph: [30, 32], baritone: [30, 32], thorn: [28, 30], mallets: [30, 24], drums: [86, 70], harp: [40, 44], pianist: [28, 32], keys: [54, 36], electric: [42, 32], bass: [50, 34], choir: [22, 18], vocal: [28, 26], conductor: [34, 34] };
 
   /* ------------------------------------------------------------- presets */
@@ -554,7 +555,8 @@
     let left = n.ch, row = 0, no = 0;
     while (left > 0) {
       const c = Math.min(per, left);
-      const v = v0 + row * 26;
+      // tiers of 2 ft decks, or of half-metre ones in a metric plot
+      const v = v0 + row * (P.opt.metric ? METRE / 2 : 26);
       range(c).forEach((i) => {
         const u = (i - (c - 1) / 2) * 23;
         P.player('ch', u, v, norm(Math.atan2(u, v) * DEG * 0.4), { n: ++no, level: 'ch' + row, grp: 'ch-' + (row + 1) });
@@ -776,7 +778,7 @@
       rot = norm(Math.round(rot / 5) * 5);
       if (Math.abs(((rot + 180) % 360) - 180) < 12) rot = 0;
       const R = rgt(rot), F = fwd(rot);
-      let x1 = 1e9, x2 = -1e9, y1 = 1e9, y2 = -1e9;
+      let x1 = 1e9, x2 = -1e9, y1 = 1e9, y2 = -1e9, c1 = 1e9, c2 = -1e9;
       list.forEach((e) => {
         const [w, d] = e.kind === 'stand' ? [18, 10] : e.kind === 'player' ? SIZE[e.pose] || [30, 30] : [e.w, e.d];
         const c = Math.abs(Math.cos(rad(e.rot - rot))), s = Math.abs(Math.sin(rad(e.rot - rot)));
@@ -784,20 +786,26 @@
         const x = e.u * R[0] + e.v * R[1], y = e.u * F[0] + e.v * F[1];
         x1 = Math.min(x1, x - hw); x2 = Math.max(x2, x + hw);
         y1 = Math.min(y1, y - hd); y2 = Math.max(y2, y + hd);
+        c1 = Math.min(c1, y); c2 = Math.max(c2, y);
       });
-      // choir steps are 2 ft deep, everything else 4 ft
-      const deep = level.startsWith('ch') ? 24 : 48;
-      const cols = Math.max(1, Math.ceil((x2 - x1 - 10) / 48)), rows = Math.max(1, Math.ceil((y2 - y1 - 14) / deep));
-      const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
+      // 4 ft decks, or 1 m ones in a metric plot; choir steps are half as deep
+      const choir = level.startsWith('ch');
+      const one = o.metric ? METRE : 48, deep = choir ? one / 2 : one;
+      const [two_, one_] = o.metric ? (choir ? ['rl-deck-205', 'rl-deck-105'] : ['rl-deck-21', 'rl-deck-11']) : choir ? ['rl-litedeck-82', 'rl-litedeck-42'] : ['rl-litedeck-84', 'rl-litedeck-44'];
+      // a 1 m deck takes the rows a 4 ft one would: the same people, a bit closer to its edges
+      const cols = Math.max(1, Math.ceil((x2 - x1 - 10) / one)), rows = Math.max(1, Math.ceil((y2 - y1 - 14 - (choir ? 24 : 48) + deep) / deep));
+      // a single 1 m row leans towards the middle of the seats and stands on it, so
+      // the front stands (trombones) do not hang off
+      const cx = (x1 + x2) / 2, cy = o.metric && !choir && rows === 1 ? (y1 + y2 + c1 + c2) / 4 : (y1 + y2) / 2;
       const at = (x, y) => [x * R[0] + y * F[0], x * R[1] + y * F[1]];
       for (let j = 0; j < rows; j++) {
         const y = cy + (j - (rows - 1) / 2) * deep;
-        let x = cx - (cols * 48) / 2;
+        let x = cx - (cols * one) / 2;
         for (let i = 0; i < cols; ) {
           const two = cols - i >= 2;
-          const w = two ? 96 : 48;
+          const w = two ? 2 * one : one;
           const [u, v] = at(x + w / 2, y);
-          const ref = deep === 24 ? (two ? 'rl-litedeck-82' : 'rl-litedeck-42') : two ? 'rl-litedeck-84' : 'rl-litedeck-44';
+          const ref = two ? two_ : one_;
           made.push({ kind: 'riser', ref, level, u, v, rot, w, d: deep, h });
           x += w;
           i += two ? 2 : 1;
@@ -812,7 +820,8 @@
 
   function layout(cfg) {
     const n = { ...cfg.n };
-    const o = { ...DEFAULTS, ...cfg.opt, ht: { ...DEFAULTS.ht, ...((cfg.opt || {}).ht || {}) } };
+    // cfg.metric: the plot is in metres, so the risers are metric decks
+    const o = { ...DEFAULTS, ...cfg.opt, ht: { ...DEFAULTS.ht, ...((cfg.opt || {}).ht || {}) }, metric: !!cfg.metric };
     const P = makePlan(o);
     const kind = LAYOUT[cfg.kind] ? cfg.kind : 'orch';
     const conductor = o.conductor && kind !== 'ens';

@@ -162,6 +162,10 @@
   });
   const shown = keep.filter((it) => best[norm(it.name)] === it);
   shown.forEach((it) => { it.name = SP.neutralName(it.name); it.cat = SP.neutralName(it.cat); });
+  // the metric decks come before the ones sold in feet (Mike, 2 Jan 2027)
+  const at = shown.map((it, i) => (it.sub === 'Decks & risers' ? i : -1)).filter((i) => i >= 0);
+  const metric = (it) => (/×[\d.]+ m\b/.test(it.name) ? 0 : 1);
+  at.map((i) => shown[i]).sort((a, b) => metric(a) - metric(b)).forEach((it, k) => (shown[at[k]] = it));
   SP.library.length = 0;
   SP.library.push(...shown);
   SP.categories = [...new Set(shown.map((i) => i.cat))];
