@@ -3209,6 +3209,9 @@
     ['la-la8', 'L-Acoustics LA8 (4 channels, 2U)', 4, 2],
     ['la-la4x', 'L-Acoustics LA4X (4 channels, 2U)', 4, 2],
     ['la-la716', 'L-Acoustics LA7.16 (16 channels, 2U)', 16, 2],
+    ['la-la716i', 'L-Acoustics LA7.16i (16 channels, 2U)', 16, 2],
+    ['la-la116i', 'L-Acoustics LA1.16i (16 channels, 1U)', 16, 1],
+    ['la-la2xi', 'L-Acoustics LA2Xi (4 channels, 1U)', 4, 1],
     ['ps-x8', 'Powersoft X8 (8 channels, 2U)', 8, 2],
     ['ps-x4', 'Powersoft X4 (4 channels, 1U)', 4, 1],
     ['lg-plm20000q', 'Lab.gruppen PLM 20000Q (4 channels, 2U)', 4, 2],
@@ -3220,7 +3223,7 @@
     'sh-pa821b': 'pa821b', 'sh-pa421b': 'pa421b', 'se-ac3200': 'ac3200', 'se-ac41': 'ac41', 'sh-ad4q': 'rx-ad4q', 'sh-ad4d': 'rx-ad4d', 'sh-ulxd4q': 'rx-ulxd4q', 'sh-ulxd4d': 'rx-ulxd4d', 'sh-ulxd4': 'rx-ulxd4', 'sh-slxd4d': 'rx-slxd4dp', 'sh-qlxd4': 'rx-qlxd4',
     'se-em6000': 'rx-em6000', 'se-emdx4': 'rx-emdx4', 'se-emdx2': 'rx-emdx2', 'se-emg4': 'rx-emg4', 'sh-ua845': 'ua845', 'se-asa3000': 'asa3000', 'se-asa1': 'asa1', 'sh-axt600': 'axt600',
     'g-switch': 'net-switch', 'g-power': 'power-1u', 'g-charger': 'charger-shelf', 'g-drawer': 'drawer-2u', 'g-blank': 'blank-1u',
-    'db-d80': 'amp-d80', 'db-d40': 'amp-d40', 'db-d20': 'amp-d20', 'la-la12x': 'amp-la12x', 'la-la8': 'amp-la8', 'la-la4x': 'amp-la4x', 'la-la716': 'amp-la716', 'ps-x8': 'amp-x8', 'ps-x4': 'amp-x4', 'lg-plm20000q': 'amp-plm20000q',
+    'db-d80': 'amp-d80', 'db-d40': 'amp-d40', 'db-d20': 'amp-d20', 'la-la12x': 'amp-la12x', 'la-la8': 'amp-la8', 'la-la4x': 'amp-la4x', 'la-la716': 'amp-la716', 'la-la716i': 'amp-la716i', 'la-la116i': 'amp-la116i', 'la-la2xi': 'amp-la2xi', 'ps-x8': 'amp-x8', 'ps-x4': 'amp-x4', 'lg-plm20000q': 'amp-plm20000q',
   };
   const needAmpCh = () => state.mixes.reduce((s, m) => s + ampChannels(m), 0);
   const needIem = () => state.mixes.filter((m) => m.kind === 'iem').length;
@@ -3517,7 +3520,7 @@
   }
   // PA arrays (Mike, 23 Dec): pick the box and count, a stereo pair or one stack, where the
   // stacks hang, and optional delays or side hangs. Positions are in inches internally.
-  const PA_BOXES = [['k1', 'L-Acoustics K1'], ['k2', 'L-Acoustics K2'], ['kara', 'L-Acoustics Kara II'], ['j8', 'd&b J8']];
+  const PA_BOXES = [['k1', 'L-Acoustics K1'], ['k1sb', 'L-Acoustics K1-SB'], ['k2', 'L-Acoustics K2'], ['k3', 'L-Acoustics K3'], ['kara', 'L-Acoustics Kara II'], ['karaiii', 'L-Acoustics Kara IIi'], ['kiva', 'L-Acoustics Kiva II'], ['l1', 'L-Acoustics L1 / L1D'], ['l2', 'L-Acoustics L2 / L2D'], ['a15f', 'L-Acoustics A15 Focus'], ['a15w', 'L-Acoustics A15 Wide'], ['a10f', 'L-Acoustics A10 Focus'], ['a10w', 'L-Acoustics A10 Wide'], ['j8', 'd&b J8']];
   let paDef = null;
   function paBoxSize(kind) {
     return (SP.paBoxSize && SP.paBoxSize(kind)) || { w: 733, h: 252, d: 500 };
@@ -3543,7 +3546,7 @@
     inUnits('gear', () => {
       const opt = (list, cur) => list.map(([k, n]) => `<option value="${k}"${String(k) === String(cur) ? ' selected' : ''}>${n}</option>`).join('');
       const len = (id, label, inches, min = 0) => numField(id, label, inches, { min: U() === 'm' ? min * 0.3 : min, step: U() === 'm' ? 0.1 : 1 });
-      const delays = [['none', 'None'], ['k1', 'K1 delay tower'], ['k2', 'K2 delay tower'], ['kara', 'Kara II delay tower'], ['side', 'Side hangs']];
+      const delays = [['none', 'None'], ['k1', 'K1 delay tower'], ['k2', 'K2 delay tower'], ['k3', 'K3 delay tower'], ['kara', 'Kara II delay tower'], ['side', 'Side hangs']];
       $('paBody').innerHTML = `<div class="units-bar">${SP.units.lock ? `<span class="muted" style="font-size:12px;margin-right:8px;align-self:center">${lockedTitle()}</span>` : ''}${unitSwitch('gear')}</div>
       <div class="row">
         <label class="fld"><span class="lbl">Box</span><select id="paBox">${opt(PA_BOXES, v.box)}</select></label>

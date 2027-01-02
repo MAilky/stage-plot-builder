@@ -11,7 +11,7 @@
   // in-ear transmitters: lines in, two for each stereo mix
   const IEM = { 'iem-p10t': 4, 'iem-adtq': 8, 'iem-adtd': 4, 'iem-sr2050': 4, 'iem-srg4': 2, 'iem-p9t': 2, 'iem-p3t': 2, 'tx-mtk982': 4, 'tx-mtk952': 2 };
   // amplifier inputs
-  const AMPS = { 'amp-d80': 4, 'amp-d40': 4, 'amp-d20': 4, 'amp-la12x': 4, 'amp-la8': 4, 'amp-la4x': 4, 'amp-la716': 16, 'amp-plm20000q': 4, 'amp-x8': 8, 'amp-x4': 4 };
+  const AMPS = { 'amp-d80': 4, 'amp-d40': 4, 'amp-d20': 4, 'amp-la12x': 4, 'amp-la8': 4, 'amp-la4x': 4, 'amp-la716': 16, 'amp-la716i': 2, 'amp-la116i': 2, 'amp-la2xi': 4, 'amp-plm20000q': 4, 'amp-x8': 8, 'amp-x4': 4 };
   // outboard and processors: lines in and out, one number for both or [in, out]
   const FX = {
     'shelford-channel': 1, p5025: 2, 'newton-channel': 1, p5211: 2, 'rmp-d8': 8, '1073spx': 1, '1073dpx': 2, '1073opx': 8, 'neve-8801': 1,
@@ -23,7 +23,7 @@
     ds201: 2, p5033: 1, 'dbx-160sl': 2, provla3: 2, scl2: 2, b369: 2, mdx4600: 4, zener: 1, xpressor: 2, alpha: 2, omnipressor: 1, comp2a: 1, comp54: 1, herchild: 1,
     successor: 2, lin76: 1, wa1b: 1, cl2a: 2, creme: 2, ad2044: 2, ngbus: 2, ngtube: 2, spl2230: 2, ta1vp: 1, red2: 2, red3: 2,
     m7: 2, h9000: 2, pcm96: 2, m350: 2, d1976: 2,
-    lm44: 4, lm26: [2, 6], lmx48: [4, 8], lmx88: 8, pa2: [2, 6],
+    lm44: 4, lm26: [2, 6], lmx48: [4, 8], lmx88: 8, pa2: [2, 6], 'la-p1': 4,
   };
   // converters and interfaces used as the rack's I/O: analogue lines in and out
   const IFACE = {

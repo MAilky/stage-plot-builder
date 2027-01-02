@@ -153,4 +153,22 @@
   m4350('sw-4350-16m4v', 'M4350-16M4V', { ether: 8, rj: 0, up: 4 }, '2.5g ethercon poe');
   m4350('sw-4350-8x8f', 'M4350-8X8F', { rj: 8, sfp: 8, half: true }, '10g half width');
   m4350('sw-4350-12x12f', 'M4350-12X12F', { rj: 12, sfp: 12, half: true }, '10g half width');
+
+  /* ------------------------------------------- L-Acoustics LS10, half width */
+
+  add('la-ls10', GROUP, 'LS10 AVB switch', 1, (F) => {
+    F.panel('#141518', { finish: 'matte' });
+    F.ears([], { line: false });
+    F.text('LS10', 118, 38, 19, WHITE, { bold: true });
+    [['PWR', '#39d98a'], ['FLT', '#2b2d31'], ['RST', '#2b2d31']].forEach(([t, c], i) => { F.led(40 + i * 22, 74, c, 3.4); label(F, t, 40 + i * 22, 91, 4.4); });
+    for (let i = 0; i < 10; i++) { F.led(122 + i * 15, 74, '#39d98a', 2.8); label(F, String(i + 1), 122 + i * 15, 91, 4); }
+    for (let i = 0; i < 5; i++) { etherface(F, 306 + i * 59, 50); label(F, String(i + 1), 306 + i * 59, 97, 5.4); }
+  }, { half: true, faceIO: true, find: 'l-acoustics ls10 milan avb network switch', rear: { kind: 'custom', draw(p) {
+    const K = SP.rearKit, h = p.h, w = p.w, mid = h / 2;
+    p.rect(0.25, 0.02, w - 0.5, h - 0.04, '#17181b', { r: 0.05 });
+    [6, 7, 8].forEach((n, i) => K.ethercon(p, 0.9 + i * 1.05, mid, String(n)));
+    [9, 10].forEach((n, i) => { K.sfp(p, 4.15 + i * 0.8, mid); K.label(p, `SFP ${n}`, 4.15 + i * 0.8, mid + 0.5); });
+    ['24V IN', '24V OUT'].forEach((t, i) => { const x = 6.1 + i * 0.75; p.circle(x, mid, 0.2, '#b9bdc3'); p.circle(x, mid, 0.12, '#0b0c0d'); K.label(p, t, x, mid + 0.5); });
+    K.iec(p, w - 1.0, mid, 'AC IN', false);
+  } } });
 })();

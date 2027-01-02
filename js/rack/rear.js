@@ -57,6 +57,17 @@
     [[-0.11, 0], [0.11, 0], [0, -0.12]].forEach(([dx, dy]) => p.rect(x + dx - 0.03, y + dy - 0.05, 0.06, 0.1, '#cfd2d8'));
     label(p, t, x, y + 0.79);
   }
+  // a plug-in terminal block with n screw terminals, starting at x; returns its end
+  function euro(p, x, y, n, t) {
+    const w = n * 0.2 + 0.08;
+    p.rect(x, y - 0.24, w, 0.48, '#121316', { r: 0.04, stroke: '#565a61', sw: 0.02 });
+    for (let i = 0; i < n; i++) {
+      p.screw(x + 0.14 + i * 0.2, y - 0.09, 0.065, '#c9ccd1');
+      p.rect(x + 0.09 + i * 0.2, y + 0.06, 0.1, 0.11, '#000000', { stroke: '#3a3d43', sw: 0.01 });
+    }
+    label(p, t, x + w / 2, y + 0.45);
+    return x + w;
+  }
   function ethercon(p, x, y, t) {
     p.rect(x - 0.47, y - 0.56, 0.94, 1.12, p.grad(x - 0.47, y - 0.56, x + 0.47, y + 0.56, [[0, '#dfe2e6'], [1, '#9ea2a9']]), { r: 0.14 });
     p.circle(x, y, 0.37, '#17181b');
@@ -429,6 +440,11 @@
     ua844: { kind: 'distro', n: 4 }, axt630: { kind: 'distro', n: 4 }, spl2216: { kind: 'distro', n: 5 }, 'asa-ewd': { kind: 'halfdistro' },
     pa421b: { kind: 'combiner', n: 4 }, ac3200: { kind: 'combiner', n: 8 }, csi16t: { kind: 'combiner', n: 16 }, ac41: { kind: 'halfdistro', combine: true },
     ad600: { kind: 'manager' }, mat244: { kind: 'manager' }, sbrc: { kind: 'charger' }, 'chg-l6000': { kind: 'charger' },
+    // L-Acoustics install amps (their terminal blocks), processor and converter
+    'amp-la2xi': { kind: 'install', tb: [[3, 'IN 1'], [3, 'IN 2'], [3, 'IN 3'], [3, 'IN 4'], [3, 'LINK'], [3, 'LINK'], [4, 'OUT 1-2'], [4, 'OUT 3-4'], [10, 'GPIO'], [2, '24V']] },
+    'amp-la116i': { kind: 'install', tb: [[12, 'IN / LINK / GPIO']].concat(Array.from({ length: 8 }, (_, i) => [4, `OUT ${i * 2 + 1}-${i * 2 + 2}`])) },
+    'amp-la716i': { kind: 'install', rows: 2, mains: '32a', tb: [[12, 'IN / LINK / GPIO']].concat(Array.from({ length: 8 }, (_, i) => [4, `OUT ${i * 2 + 1}-${i * 2 + 2}`])) },
+    'la-p1': { kind: 'p1' }, 'la-lc16d': { kind: 'lc16d' },
     'power-cond': { kind: 'outlets', n: 8 }, 'power-1u': { kind: 'outlets', n: 10, inlet: 'C20 16A IN' },
     'patch-xlr-12': { kind: 'patch', n: 12 }, 'patch-xlr-24': { kind: 'patch', n: 24 }, 'patch-rj45-8': { kind: 'patch', n: 8, type: 'rj45' }, 'patch-nl4-8': { kind: 'patch', n: 8, type: 'nl4' }, 'net-switch': { kind: 'switch' }, 'charger-shelf': { kind: 'charger' },
     'drawer-2u': { kind: 'drawer' }, 'drawer-3u': { kind: 'drawer' }, 'blank-1u': { kind: 'blank' }, 'blank-2u': { kind: 'blank' }, 'blank-3u': { kind: 'blank' }, 'vent-1u': { kind: 'blank', vents: 'louvre' }, 'vent-2u': { kind: 'blank', vents: 'louvre' }, 'perf-1u': { kind: 'blank', vents: 'perf' }, 'perf-2u': { kind: 'blank', vents: 'perf' }, 'brush-1u': { kind: 'blank', brush: true },
@@ -786,6 +802,42 @@
       iec(p, R - 1.5, y);
       p.vents(L + 0.6, h * 0.3, 9, h * 0.4);
       serial(p, L + 10.4, h * 0.34, unit.name);
+      return;
+    }
+    if (kind === 'install') {
+      // network sockets, then the plug-in terminal blocks
+      const two = spec.rows === 2 && h > 3;
+      const y1 = two ? h * 0.3 : y, y2 = two ? h * 0.72 : y;
+      let x = L + 0.5;
+      [1, 2].forEach((n) => { ethercon(p, x, y1, `AVB ${n}`); x += 1.05; });
+      x -= 0.3;
+      spec.tb.forEach(([n, t], i) => {
+        if (two && i === 1) { p.vents(x + 0.4, y1 - 0.4, R - 2 - x - 0.4, 0.8); x = L + 0.1; }
+        x = euro(p, x, two && i ? y2 : y1, n, t) + 0.2;
+      });
+      if (spec.mains === '32a') powercon(p, R - 0.7, y1, '#2b64b8', '32A MAINS');
+      else iec(p, R - 0.8, y, 'AC IN', false);
+      return;
+    }
+    if (kind === 'p1') {
+      let x = L + 0.45;
+      [[4, false, 'LINE IN '], [2, false, 'AES IN '], [4, true, 'OUT '], [2, true, 'AES OUT ']].forEach(([n, male, t]) => {
+        for (let i = 0; i < n; i++) { xlr(p, x, y, male, t + (i + 1)); x += 0.96; }
+        x += 0.12;
+      });
+      [1, 2].forEach((n) => { ethercon(p, x + 0.03, y, `AVB ${n}`); x += 1.05; });
+      iec(p, R - 1.5, y, 'AC IN', true);
+      return;
+    }
+    if (kind === 'lc16d') {
+      let x = L + 0.55;
+      [1, 2].forEach((n) => { ethercon(p, x, y, `AVB ${n}`); x += 1.05; });
+      db25(p, x + 0.75, y, 'AES/EBU 1-8');
+      x += 2.4;
+      ['MADI IN', 'MADI OUT', 'WORD CLK'].forEach((t) => { bnc(p, x, y, t); x += 0.95; });
+      x = euro(p, x + 0.1, y, 10, 'GPIO') + 0.4;
+      p.vents(x, h * 0.25, R - 2 - x, h * 0.5);
+      iec(p, R - 0.8, y, 'AC IN', false);
       return;
     }
     if (kind === 'amp') {

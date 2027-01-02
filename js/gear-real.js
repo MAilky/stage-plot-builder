@@ -137,6 +137,8 @@
   C('Monitors');
   R('db-m2', 'd&b M2 wedge (2×12" + 1.4")', 'wedge', mm(680), mm(560), mm(419), { twin: true }, { art: 'wedge', mon: true });
   R('db-m4', 'd&b M4 wedge (15" coax)', 'wedge', mm(580), mm(505), mm(363), { lip: 0.24, coax: true }, { art: 'wedge', mon: true });
+  R('la-wedge-x12', 'X12 wedge', 'la-wedge', mm(496), mm(430), mm(375), { box: 'x12w' }, { art: 'wedge', mon: true, find: 'l-acoustics coaxial monitor' });
+  R('la-wedge-x15', 'X15 HiQ wedge', 'la-wedge', mm(580), mm(430), mm(375), { box: 'x15w' }, { art: 'wedge', mon: true, find: 'l-acoustics coaxial monitor' });
   // Drum fills (Mike, 2 Jan 2027): an M2 on its end on a B2 sub (the default),
   // subs on their own, or a pair of ARCS II
   const DRUMFILL = (label) => ({ art: 'speaker', mon: true, o: { label } });
@@ -145,10 +147,10 @@
   R('drumfill-18', 'Drum fill: 1 × 18" sub', 'sub', mm(600), mm(700), mm(680), { kind: 'gen' }, { ...DRUMSUB, find: 'drum sub only single 18' });
   R('drumfill-218', 'Drum fill: 2 × 18" sub', 'sub', mm(1120), mm(750), mm(580), { kind: 'gen' }, { ...DRUMSUB, find: 'drum sub only double 18' });
   R('drumfill-ks28', 'Drum fill: KS28 sub', 'sub', mm(1342), mm(700), mm(550), { kind: 'ks28' }, { ...DRUMSUB, find: 'l-acoustics drum sub only' });
-  R('drumfill-sb18sub', 'Drum fill: SB18 sub', 'sub', mm(701), mm(728), mm(540), { kind: 'sb18' }, { ...DRUMSUB, find: 'l-acoustics drum sub only' });
-  R('drumfill-2sb18', 'Drum fill: 2 × SB18 subs', 'sub', mm(701), mm(728), mm(1080), { kind: 'sb18', n: 2 }, { ...DRUMSUB, find: 'l-acoustics drum sub only' });
+  R('drumfill-sb18sub', 'Drum fill: SB18 sub', 'sub', mm(750), mm(707), mm(553), { kind: 'sb18' }, { ...DRUMSUB, find: 'l-acoustics drum sub only' });
+  R('drumfill-2sb18', 'Drum fill: 2 × SB18 subs', 'sub', mm(750), mm(707), mm(1106), { kind: 'sb18', n: 2 }, { ...DRUMSUB, find: 'l-acoustics drum sub only' });
   R('drumfill-arcs', 'Drum fill: 2 × ARCS II', 'drumfill-arcs', mm(862), mm(724), mm(820), {}, { ...DRUMFILL('DRUM FILL'), find: 'l-acoustics arcs pair' });
-  R('drumfill-sb18', 'Drum fill: SB18 with a 12" top', 'drumfill-la', mm(701), mm(728), 36, {}, DRUMFILL('DRUM FILL'));
+  R('drumfill-sb18', 'Drum fill: SB18 with a 12" top', 'drumfill-la', mm(750), mm(707), 37, {}, DRUMFILL('DRUM FILL'));
   // Side fills: on the ground, KS28s lying flat on wheels with two ARCS II
   // upright on top; or flown
   const SIDEFILL = { art: 'speaker', mon: true, o: { label: 'SIDEFILL' } };
@@ -158,7 +160,7 @@
   R('sidefill-flown-kara', 'Side fill, flown: 6 × Kara II', 'linearray', mm(733), mm(500), 216, { box: 'kara', n: 6, flown: true, splay: [0, 2, 3, 5, 7.5, 10] }, { ...SIDEFILL, find: 'l-acoustics side fill hang' });
   R('sidefill-flown', 'Side fill, flown: 6 × K2', 'linearray', mm(1338), mm(400), 264, { box: 'k2', n: 6, flown: true, splay: [0, 2, 3, 5, 7.5, 10] }, SIDEFILL);
   R('sidefill-kara', 'Side fill: 3 × Kara II on a KS28', 'linearray', mm(1342), mm(700), 53, { box: 'kara', n: 3, subs: 1 }, SIDEFILL);
-  R('dj-texas', 'DJ side fill: 3 × Kara II on 2 × SB18', 'dj-texas', mm(733), mm(728), 74, {}, SIDEFILL);
+  R('dj-texas', 'DJ side fill: 3 × Kara II on 2 × SB18', 'dj-texas', mm(750), mm(707), 75, {}, SIDEFILL);
 
   C('PA');
   R('kara-flown', 'L-Acoustics Kara II array, flown (12 boxes)', 'linearray', mm(733), mm(500), 300, { box: 'kara', n: 12, flown: true }, { art: 'linearray', o: { label: 'KARA' } });
@@ -169,6 +171,36 @@
   R('j8-flown', 'd&b J8 array, flown (12 boxes)', 'linearray', mm(1100), mm(570), 330, { box: 'j8', n: 12, flown: true }, { art: 'linearray', o: { label: 'J8' } });
   R('ks28', 'L-Acoustics KS28 sub', 'sub', mm(1342), mm(700), mm(550), { kind: 'ks28' }, { art: 'sub', o: { label: 'KS28' } });
   R('substack', 'Sub stack: 4 × KS28 with a Kara II fill on top', 'linearray', mm(1342), mm(700), 98, { box: 'kara', n: 1, subs: 4 }, { art: 'sub', o: { label: 'SUBS' } });
+
+  // The rest of the L-Acoustics range (Mike, 2 Jan 2027). Sizes come with the
+  // models (js/models/la.js); maker names stay out of the item names.
+  const LAB = SP.la.BOXES;
+  const LA = (id, name, model, box, h, mo, extra) => R(id, name, model, mm(LAB[box].w), mm(LAB[box].d), h || mm(LAB[box].h), mo, { find: 'l-acoustics', ...extra });
+  const hang = (box, n, name, label) => LA(box + '-flown', `${name} array, flown (${n} boxes)`, 'linearray', box, 300, { box, n, flown: true }, { art: 'linearray', o: { label }, find: 'l-acoustics line source hang' });
+  hang('k1sb', 8, 'K1-SB', 'K1-SB');
+  hang('k3', 12, 'K3', 'K3');
+  hang('kiva', 12, 'Kiva II', 'KIVA');
+  hang('l1', 6, 'L1', 'L1');
+  hang('l2', 4, 'L2', 'L2');
+  hang('a15f', 4, 'A15 Focus', 'A15');
+  hang('a15w', 3, 'A15 Wide', 'A15');
+  hang('a10f', 4, 'A10 Focus', 'A10');
+  hang('a10w', 3, 'A10 Wide', 'A10');
+  // single boxes, to fly, stack or stand anywhere
+  [['k1', 'K1 box'], ['k1sb', 'K1-SB box'], ['k2', 'K2 box'], ['k3', 'K3 box'], ['k3i', 'K3i box'], ['kara', 'Kara II box'], ['karaiii', 'Kara IIi box'], ['kiva', 'Kiva II box'], ['l1', 'L1 box'], ['l1d', 'L1D box'], ['l2', 'L2 box'], ['l2d', 'L2D box'],
+    ['a10f', 'A10 Focus box'], ['a10w', 'A10 Wide box'], ['a10if', 'A10i Focus box'], ['a10iw', 'A10i Wide box'], ['a15f', 'A15 Focus box'], ['a15w', 'A15 Wide box'], ['a15if', 'A15i Focus box'], ['a15iw', 'A15i Wide box']]
+    .forEach(([box, name]) => LA('box-' + box, name, 'la-box', box, 0, { box }, { art: 'speaker', o: { label: name.replace(/ box$/, '').toUpperCase() } }));
+  R('box-arcs2', 'ARCS II box', 'arcs2', mm(439), mm(652), mm(820), {}, { art: 'speaker', o: { label: 'ARCS II' }, find: 'l-acoustics arcs constant curvature' });
+  // point source and fills
+  [['x4i', 'X4i speaker'], ['5xt', '5XT speaker'], ['x6i', 'X6i speaker'], ['x8', 'X8 speaker'], ['x8i', 'X8i speaker'], ['x12', 'X12 speaker'], ['syva', 'Syva column'], ['syvalow', 'Syva Low'], ['soka', 'Soka column']]
+    .forEach(([box, name]) => LA('spk-' + box, name, 'la-box', box, 0, { box }, { art: 'speaker', o: { label: name.replace(/ (speaker|column)$/, '').toUpperCase() } }));
+  [['syvalow', 'Syva Low'], ['syvasub', 'Syva Sub']].forEach(([under, name]) =>
+    R('spk-syva-on-' + under, `Syva on ${name}`, 'la-box', mm(LAB[under].w), mm(LAB[under].d), mm(LAB[under].h + LAB.syva.h), { box: 'syva', under }, { art: 'speaker', o: { label: 'SYVA' }, find: 'l-acoustics column' }));
+  // subs on their own
+  [['sb6i', 'SB6i sub'], ['sb10i', 'SB10i sub'], ['sb15m', 'SB15m sub'], ['sb18iii', 'SB18 IIi sub'], ['ks21', 'KS21 sub'], ['ks21i', 'KS21i sub'], ['syvasub', 'Syva Sub']]
+    .forEach(([kind, name]) => LA('lasub-' + kind, name, 'sub', kind, 0, { kind }, { art: 'sub', o: { label: name.replace(/ sub$/i, '').toUpperCase() } }));
+  R('lasub-sb18', 'SB18 sub', 'sub', mm(750), mm(707), mm(553), { kind: 'sb18' }, { art: 'sub', o: { label: 'SB18' }, find: 'l-acoustics' });
+  R('lasub-cs1', 'CS1 sub', 'sub', mm(1514), mm(1117), mm(588), { kind: 'cs1' }, { art: 'sub', o: { label: 'CS1' }, find: 'l-acoustics' });
   R('jsub', 'd&b J-SUB', 'sub', mm(1100), mm(1062), mm(540), { kind: 'jsub' }, { art: 'sub', o: { label: 'J-SUB' } });
   R('sd12', 'DiGiCo SD12 (on FOH table)', 'deskphoto', mm(1124), mm(795), 30 + mm(389), { desk: 'sd12', table: 30 }, { art: 'mixer', o: { ch: 26 }, range: 'SD and S series' });
   R('q5', 'DiGiCo Quantum 5 (on FOH table)', 'deskphoto', mm(1465), mm(838), 30 + mm(458), { desk: 'q5', table: 30 }, { art: 'mixer', o: { ch: 37 }, range: 'Quantum series' });
@@ -540,7 +572,9 @@
   use('stagebox-24', 'stagebox', { ch: 24 });
   use('stagebox-48', 'stagebox', { ch: 48 });
   // saved plots with a stage box (or the ARCS side fill) at its old size take the new one
-  [['stagebox-8', [10, 6, 4]], ['stagebox-16', [20, 10, 8]], ['stagebox-32', [24, 14, 10]], ['g-stage-box-8-12-16-24-channel', [12, 8, 6]], ['rl-sidefill-arcs', [mm(1342), mm(700), 79]]].forEach(([id, was]) => {
+  [['stagebox-8', [10, 6, 4]], ['stagebox-16', [20, 10, 8]], ['stagebox-32', [24, 14, 10]], ['g-stage-box-8-12-16-24-channel', [12, 8, 6]], ['rl-sidefill-arcs', [mm(1342), mm(700), 79]],
+    // the SB18 items were sized as the SB18 IIi
+    ['rl-drumfill-sb18sub', [mm(701), mm(728), mm(540)]], ['rl-drumfill-2sb18', [mm(701), mm(728), mm(1080)]], ['rl-drumfill-sb18', [mm(701), mm(728), 36]], ['rl-dj-texas', [mm(733), mm(728), 74]]].forEach(([id, was]) => {
     if (byId[id]) byId[id].was = was;
   });
   use('cable-ramp', 'cableramp');

@@ -233,6 +233,8 @@
 
   /* line array element, side profile slightly trapezoid (front taller) */
   function element(g, kind, w, H, D) {
+    // the L-Acoustics boxes are drawn one by one (js/models/la.js)
+    if (window.SP.la && window.SP.la.draw(g, kind, w, H, D)) return;
     const c = ['kara', 'k1', 'k2'].includes(kind) ? LA_BROWN : DB_BLACK;
     const body = paint(c);
     const back = H * 0.72;
@@ -416,10 +418,11 @@
     sg.position.y = y;
     g.add(sg);
     const gen = kind === 'gen';
-    const body = gen ? mould() : paint(kind === 'ks28' || kind === 'sb18' ? LA_BROWN : DB_BLACK);
-    if (kind === 'ks28') return ks28(sg, w, H, D, body);
+    const body = gen ? mould() : paint(['ks28', 'sb18', 'cs1'].includes(kind) ? LA_BROWN : DB_BLACK);
+    if (kind === 'ks28' || kind === 'cs1') return ks28(sg, w, H, D, body);
     if (kind === 'sb18') return sb18(sg, w, H, D, body);
     if (kind === 'jsub') return jsub(sg, w, H, D, body);
+    if (window.SP.la && window.SP.la.draw(sg, kind, w, H, D)) return;
     cab(sg, w, H, D, body, 0, 0.6);
     const port = Math.min(4, H * 0.17);
     const rim = Math.min(1.1, H * 0.06);
@@ -443,11 +446,22 @@
   }
   // width, height, depth from the makers' spec sheets (J8 approximate)
   const ELEM = { kara: [mm(733), mm(252), mm(500)], k1: [mm(1342), mm(438), mm(520)], k2: [mm(1338), mm(354), mm(400)], j8: [mm(1100), mm(360), mm(570)] };
+  if (window.SP.la) Object.keys(window.SP.la.BOXES).forEach((k) => (ELEM[k] = window.SP.la.size(k)));
   // the angles each box can be set to against the one above, and how far a hang opens
+  const K_ANGLES = [0, 1, 2, 3, 4, 5, 7.5, 10];
   const ANGLES = {
     k1: [[0, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5], 5],
+    k1sb: [[0], 0],
     k2: [[0.25, 1, 2, 3, 4, 5, 7.5, 10], 7.5],
-    kara: [[0, 1, 2, 3, 4, 5, 7.5, 10], 10],
+    k3: [[0.25, 1, 2, 3, 4, 5, 7.5, 10], 10],
+    k3i: [[0.25, 1, 2, 3, 4, 5, 7.5, 10], 10],
+    kara: [K_ANGLES, 10],
+    karaiii: [K_ANGLES, 10],
+    kiva: [[0, 1, 2, 3, 4, 5, 7.5, 10, 12.5, 15], 15],
+    // constant curvature: each box is the next one's angle
+    l1: [[5], 5],
+    l2: [[10], 10],
+    a10f: [[10], 10], a15f: [[10], 10], a10w: [[30], 30], a15w: [[30], 30],
     j8: [[0, 1, 2, 3, 4, 5, 6, 7], 7],
   };
   // a flown array hangs as a J: nearly straight at the top for the long throw, then
@@ -466,14 +480,20 @@
   // sheets), d&b cabinets black (Mike, 23 and 25 Dec)
   const LA_BROWN = 0x3a332f, DB_BLACK = 0x161616;
   if (window.SP) window.SP.paBoxSize = (kind) => (ELEM[kind] ? { w: ELEM[kind][0], h: ELEM[kind][1], d: ELEM[kind][2] } : null);
-  const SUB = { ks28: [mm(1342), mm(550), mm(700)], jsub: [mm(1100), mm(540), mm(1062)], sb18: [mm(701), mm(540), mm(728)] };
+  // width, height, depth of the subs
+  const SUB = { ks28: [mm(1342), mm(550), mm(700)], jsub: [mm(1100), mm(540), mm(1062)], sb18: [mm(750), mm(553), mm(707)] };
+  if (window.SP.la) ['sb6i', 'sb10i', 'sb15m', 'sb18iii', 'ks21', 'ks21i', 'syvasub'].forEach((k) => (SUB[k] = window.SP.la.size(k)));
+  SUB.cs1 = [mm(1514), mm(588), mm(1117)];
 
   S.define('linearray', {
     build(g, o, w, h, d) {
-      const kind = o.box || 'kara';
+      const kind = ELEM[o.box] ? o.box : 'kara';
       const [ew, eh, ed] = ELEM[kind];
       const n = o.n || 8;
-      const subW = o.flown || o.subs === 0 ? 0 : SUB[o.sub || (kind === 'kara' ? 'ks28' : 'jsub')][0];
+      const subKind = o.sub || (kind === 'j8' ? 'jsub' : 'ks28');
+      const subW = o.flown || o.subs === 0 ? 0 : SUB[subKind][0];
+      // a flown L1 or L2 hang ends in its own down-fill box, the L1D or L2D
+      const down = (i) => n > 1 && i === n - 1 && (kind === 'l1' || kind === 'l2');
       const s = w / Math.max(ew, subW); // allow resizing
       const root = new T.Group();
       root.scale.setScalar(s);
@@ -483,21 +503,25 @@
         // hang from a bumper; h is the height of the bumper
         const top = h / s;
         const steel = std(0x1a1a1a, 0.4, 0.8, { key: 'rigSteel' });
-        boxB(root, ew + 2, 2.4, ed + 2, steel, 0, top, 0);
-        [-1, 1].forEach((sx) => rod(root, [sx * ew * 0.3, top + 2.4, 0], [sx * ew * 0.3, top + 90, 0], 0.25, steel, 6));
+        let frame = top + 2.4;
+        if (window.SP.la && window.SP.la.BOXES[kind]) frame = window.SP.la.bumper(root, kind, ew, ed, top);
+        else boxB(root, ew + 2, 2.4, ed + 2, steel, 0, top, 0);
+        [-1, 1].forEach((sx) => rod(root, [sx * ew * 0.3, frame, 0], [sx * ew * 0.3, top + 90, 0], 0.25, steel, 6));
         let pivot = new T.Group();
         pivot.position.set(0, top, ed / 2);
         root.add(pivot);
         for (let i = 0; i < n; i++) {
+          const k = down(i) ? kind + 'd' : kind;
+          const [bw, bh, bd] = ELEM[k];
           const p = new T.Group();
-          p.rotation.x = i ? (splay[i] * PI) / 180 : -(o.tilt ?? 1) * (PI / 180);
+          p.rotation.x = i ? ((down(i) ? splay[i] / 2 : splay[i]) * PI) / 180 : -(o.tilt ?? 1) * (PI / 180);
           pivot.add(p);
           const e = new T.Group();
-          e.position.set(0, -eh, -ed / 2);
+          e.position.set(0, -bh, -bd / 2);
           p.add(e);
-          element(e, kind, ew, eh, ed);
+          element(e, k, bw, bh, bd);
           const next = new T.Group();
-          next.position.set(0, -eh, 0);
+          next.position.set(0, -bh, 0);
           p.add(next);
           pivot = next;
         }
@@ -505,7 +529,6 @@
       }
       // ground stack on subs, elements angled up toward the audience
       let y = 0;
-      const subKind = o.sub || (kind === 'kara' ? 'ks28' : 'jsub');
       const [sw, sh, sd] = SUB[subKind];
       for (let i = 0; i < (o.subs ?? 1); i++) {
         sub(root, subKind, Math.max(sw, ew), sh, sd, y);
@@ -656,6 +679,15 @@
       c.position.set(x, H * 0.72, -D / 2 - 0.25);
     });
   }
+  // one ARCS II on its own
+  S.define('arcs2', {
+    build(g, o, w) {
+      const root = new T.Group();
+      root.scale.setScalar(w / ARCS2.w);
+      g.add(root);
+      arcs2(root);
+    },
+  });
   // Two of them upright side by side, their sides touching, so they fan out
   // into a 45° arc (HF up). Centred on x = 0, standing at height y.
   function arcsPair(g, y) {

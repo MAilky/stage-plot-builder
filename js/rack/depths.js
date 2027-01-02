@@ -33,7 +33,7 @@
     lm44: [290, P], lm26: [290, A], lmx48: [404, P], lmx88: [404, P],
     // amplifiers
     'amp-d80': [531, P], 'amp-d40': [465, P], 'amp-d20': [460, P], 'amp-la12x': [455, P], 'amp-la8': [420, P], 'amp-la4x': [406, P],
-    'amp-la716': [510, P], 'amp-plm20000q': [424, A], 'amp-x8': [450, P], 'amp-x4': [450, A],
+    'amp-la716': [510, P], 'amp-la716i': [510, A], 'amp-la116i': [400, A], 'amp-la2xi': [400, A], 'la-p1': [300, A], 'la-ls10': [200, A], 'la-lc16d': [300, A], 'amp-plm20000q': [424, A], 'amp-x8': [450, P], 'amp-x4': [450, A],
     // radio and in-ears
     'rx-ad4q': [333, P], 'rx-ad4d': [333, P], 'rx-ulxd4q': [274, P], 'rx-ulxd4d': [274, P], 'rx-emdx4': [373, P],
     'iem-p10t': [343, P], 'iem-adtq': [343, A], 'iem-srg4': [150, A], spectera: [373, P], pa821b: [170, A], ua845: [200, A], axt600: [360, A],

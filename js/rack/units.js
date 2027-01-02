@@ -1874,7 +1874,78 @@
   add('amp-la12x', 'Amplifiers', 'LA12X amplifier', 2, laAmp('LA12X', 4, 250), { find: 'l-acoustics la12x la 12x amplified controller' });
   add('amp-la8', 'Amplifiers', 'LA8 amplifier', 2, laAmp('LA8', 4, 230), { find: 'l-acoustics la8 la 8 amplified controller' });
   add('amp-la4x', 'Amplifiers', 'LA4X amplifier', 2, laAmp('LA4X', 4, 210), { find: 'l-acoustics la4x la 4x amplified controller' });
-  add('amp-la716', 'Amplifiers', 'LA7.16 amplifier', 2, laAmp('LA7.16', 16, 270), { find: 'l-acoustics la7.16 la716 amplified controller' });
+  // The rest of the L-Acoustics electronics (Mike, 2 Jan 2027), drawn from the
+  // makers' pictures with model names only
+  const ledRow = (F, x, y, list, pitch, size = 4.8) => list.forEach((t, i) => { F.led(x + i * pitch, y, '#2fe05a', 3); label(F, t, x + i * pitch, y + 14, FAINT, size); });
+  const honeycomb = (F, x, w) => {
+    const H = F.H;
+    F.rect(x, 7, w, H - 14, '#25262b', { r: 4 });
+    F.perf(x + 4, 11, w - 8, H - 22, '#08080a');
+  };
+  // an install amp: holes across the face and a gloss band with the name and lamps
+  const bandAmp = (model, chans) => (F) => {
+    const H = F.H;
+    F.panel('#101114', { finish: 'matte' });
+    F.ears([[18, 18], [18, H - 18], [1182, 18], [1182, H - 18]]);
+    honeycomb(F, 52, 1096);
+    F.rect(140, H * 0.26, 920, H * 0.48, '#09090b', { r: 5, stroke: 'rgba(255,255,255,0.1)', sw: 1.2 });
+    F.text(model, 232, H / 2 + 1, 27, WHITE, { bold: true, max: 150 });
+    const y = H / 2 - 6;
+    ledRow(F, 620, y, ['POWER', 'L-NET', 'STATUS'], 40);
+    ledRow(F, 765, y, Array.from({ length: chans }, (_, i) => String(i + 1)), chans > 4 ? 17 : 34, chans > 4 ? 4.2 : 5);
+  };
+  add('amp-la2xi', 'Amplifiers', 'LA2Xi amplifier', 1, bandAmp('LA2Xi', 4), { find: 'l-acoustics la2xi la 2xi amplified controller install' });
+  add('amp-la116i', 'Amplifiers', 'LA1.16i amplifier', 1, bandAmp('LA1.16i', 16), { find: 'l-acoustics la1.16i la116i amplified controller install' });
+  // the 2U chassis: holes, handles, and either a screen or a row of lamps
+  const bigAmp = (model, scr) => (F) => {
+    const H = F.H;
+    F.panel('#101114', { finish: 'matte' });
+    F.ears([[18, 18], [18, H - 18], [1182, 18], [1182, H - 18]]);
+    honeycomb(F, 96, 1008);
+    [66, 1134].forEach((x) => F.handle(x, 22, H - 22, { col: 'black', w: 24 }));
+    F.rect(140, H / 2 - 26, 190, 52, '#09090b', { r: 5 });
+    F.text(model, 235, H / 2 + 1, 27, WHITE, { bold: true, max: 170 });
+    if (scr) {
+      F.rect(372, 30, 380, H - 60, '#09090b', { r: 10 });
+      F.screen(396, 46, 250, H - 92, { n: 16, title: '12:00  K1 + KS28', cols: ['#2fbf5a'] });
+      F.circle(704, H / 2, 40, '#050506', { stroke: '#3a3c42', sw: 3 });
+      F.knob(704, H / 2, 29, 'black', { a: -20, scale: false, style: 'metal' });
+    } else {
+      F.rect(560, H / 2 - 22, 500, 44, '#09090b', { r: 5 });
+      ledRow(F, 580, H / 2 - 7, ['POWER', 'L-NET', 'STATUS'], 38);
+      ledRow(F, 712, H / 2 - 7, Array.from({ length: 16 }, (_, i) => String(i + 1)), 21, 4.4);
+    }
+  };
+  add('amp-la716', 'Amplifiers', 'LA7.16 amplifier', 2, bigAmp('LA7.16', true), { find: 'l-acoustics la7.16 la716 amplified controller' });
+  add('amp-la716i', 'Amplifiers', 'LA7.16i amplifier', 2, bigAmp('LA7.16i', false), { find: 'l-acoustics la7.16i la716i amplified controller install' });
+  add('la-p1', 'System processors', 'P1 processor', 1, (F) => {
+    const H = F.H;
+    F.panel('#121316', { finish: 'matte' });
+    F.ears([[18, 18], [18, H - 18], [1182, 18], [1182, H - 18]]);
+    [62, 1138].forEach((x) => F.handle(x, 14, H - 14, { col: 'black', w: 20 }));
+    F.text('P1', 262, H / 2 + 1, 28, WHITE, { bold: true });
+    F.screen(360, 14, 260, H - 30, { n: 9, title: 'G1: FOH', cols: ['#2f7fd0', '#38b26a', '#38b26a'] });
+    F.circle(692, H / 2, 30, '#050506', { stroke: '#3a3c42', sw: 2.4 });
+    F.knob(692, H / 2, 22, 'black', { a: 0, scale: false, style: 'metal' });
+    label(F, 'MENU', 645, H / 2 + 2, FAINT, 5.4);
+    [0, 1].forEach((i) => F.rect(752, H / 2 - 16 + i * 20, 26, 10, '#0a0a0c', { stroke: '#8d9196', sw: 1.4 }));
+    label(F, 'USB', 765, H / 2 + 28, FAINT, 5);
+    [0, 1, 2, 3].forEach((i) => { F.xlr(850 + i * 66, H / 2 - 4, 25); label(F, String(i + 1), 850 + i * 66, H - 14, FAINT, 5.4); });
+    label(F, 'MIC INPUTS', 949, 13, FAINT, 5);
+  }, { find: 'l-acoustics p1 avb processor measurement platform milan' });
+  add('la-lc16d', 'Interfaces & converters', 'LC16D converter', 1, (F) => {
+    const H = F.H;
+    F.panel('#131417', { finish: 'matte' });
+    F.ears([[18, 18], [18, H - 18], [1182, 18], [1182, H - 18]]);
+    ['MAINS', 'PoE', 'CONTROL', 'STATUS'].forEach((t, i) => { const y = 24 + i * 21; F.led(84, y, '#2fe05a', 3.4); F.text(t, 96, y, 6, FAINT, { align: 'left' }); });
+    F.text('LC16D', 250, H / 2 + 1, 27, WHITE, { bold: true });
+    label(F, 'CLOCK REFERENCE', 470, 16, FAINT, 6);
+    F.led(420, 42, '#2fe05a', 3.4); label(F, 'INTERNAL', 420, 58, FAINT, 4.8);
+    ['WORD CLOCK', 'NETWORK', 'MADI', 'AES/EBU 1'].forEach((t, i) => { const y = 34 + i * 18; F.led(474, y, i ? '#1c3a22' : '#2fe05a', 3.4); F.text(t, 486, y, 5.4, FAINT, { align: 'left' }); });
+    label(F, 'AES/EBU IN', 760, 20, FAINT, 5.6); label(F, 'AES/EBU OUT', 760, H - 14, FAINT, 5.6);
+    for (let i = 0; i < 8; i++) { const x = 640 + i * 34; F.led(x, 42, '#2fe05a', 3); F.led(x, 72, '#2fe05a', 3); label(F, `${i * 2 + 1}-${i * 2 + 2}`, x, 57, FAINT, 4.4); }
+    ['MADI', 'AVB', 'ASIO'].forEach((t, i) => { F.led(960, 32 + i * 25, i < 2 ? '#2fe05a' : '#1c3a22', 3.4); F.text(t, 972, 32 + i * 25, 5.6, FAINT, { align: 'left' }); });
+  }, { find: 'l-acoustics lc16d aes madi avb milan network audio converter' });
 
   add('amp-plm20000q', 'Amplifiers', 'PLM 20000Q amplifier', 2, (F) => {
     ampFace(F, 'PLM 20000Q', { sub: 'POWERED LOUDSPEAKER MANAGEMENT', nx: 320, vent: 170 });

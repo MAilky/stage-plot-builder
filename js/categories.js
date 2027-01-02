@@ -74,7 +74,7 @@
     'Stage Furniture': [[/chair|stool|sofa/, 'Seating'], [/table|lectern|podium/, 'Tables & lecterns'], [/stand/, 'Stands'], [/.*/, 'Floor & decor']],
     'Staging & Risers': [[/stair|steps/, 'Steps & stairs'], [/thrust|catwalk|front-/, 'Thrusts & catwalks'], [/gobo|backdrop|wings|shield|legs|baffle/, 'Backdrops & panels'], [/litedeck|riser|deck|platform/, 'Decks & risers'], [/.*/, 'Other']],
     'Performers / Artists': [[/^p-|man-|woman-|generic/, 'Figures & markers'], [/conductor|dancer|crew|presenter/, 'Crew & presenters'], [/.*/, 'Musicians']],
-    'PA Systems': [[/flown/, 'Flown arrays'], [/^(sub-|rl-ks28|rl-jsub|rl-substack|g-subwoofer|ks28)/, 'Subs'], [/^(di|di-st)$|g-di-box/, 'DI boxes'], [/.*/, 'Ground stacks']],
+    'PA Systems': [[/flown/, 'Flown arrays'], [/^(sub-|rl-ks28|rl-jsub|rl-substack|rl-lasub-|g-subwoofer|ks28)/, 'Subs'], [/^rl-box-/, 'Array boxes'], [/^rl-spk-/, 'Point source and fills'], [/^(di|di-st)$|g-di-box/, 'DI boxes'], [/.*/, 'Ground stacks']],
     // Extras: by what the piece is (0.1.9, when the list grew)
     Extras: [[/^x-(oak|blossom|willow|birch|pine|bare|fir|palm|palm-small|palm-tall|tree|olive|topiary|monstera|fern|snake-plant|pampas|grass|bamboo|hedge|ivy|flowers|cactus)$/, 'Trees & plants'], [/^x-(boulder|boulder-small|rocks|rock-podium|stones|stump|log|campfire|toadstools|hay-bale)$/, 'Rocks & ground'], [/^x-(flat|flat-angled|flat-brick|flat-window|flat-door|rake|rake-long|arch|column|column-broken|lamp-post|bench|picket-fence|railings|scaffold)$/, 'Set pieces'], [/^x-(chesterfield|wingback|std-lamp|tripod-lamp|candelabra|bookcase|throne|lanterns|candles|light-star)$/, 'Furniture & lamps'], [/^x-(gazebo|quick-change|fcase|wardrobe)/, 'Cases & backstage'], [/.*/, 'Props']],
   };
@@ -162,6 +162,14 @@
   });
   const shown = keep.filter((it) => best[norm(it.name)] === it);
   shown.forEach((it) => { it.name = SP.neutralName(it.name); it.cat = SP.neutralName(it.cat); });
+  // flown arrays from the biggest boxes down
+  const HANGS = ['k1', 'k1sb', 'k2', 'k3', 'kara', 'kiva', 'l1', 'l2', 'a15f', 'a15w', 'a10f', 'a10w', 'j8'];
+  const hang = (it) => {
+    const k = it.name.startsWith('Line array') ? -1 : HANGS.indexOf((it.mo && it.mo.box) || '');
+    return k < 0 ? HANGS.length : k;
+  };
+  const up = shown.map((it, i) => (it.sub === 'Flown arrays' ? i : -1)).filter((i) => i >= 0);
+  up.map((i) => shown[i]).sort((a, b) => hang(a) - hang(b)).forEach((it, k) => (shown[up[k]] = it));
   // the metric decks come before the ones sold in feet (Mike, 2 Jan 2027)
   const at = shown.map((it, i) => (it.sub === 'Decks & risers' ? i : -1)).filter((i) => i >= 0);
   const metric = (it) => (/×[\d.]+ m\b/.test(it.name) ? 0 : 1);

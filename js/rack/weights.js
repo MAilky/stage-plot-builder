@@ -11,7 +11,7 @@
   const SP = (window.SP = window.SP || {});
 
   const PUB = {
-    'amp-d80': 19, 'amp-d40': 13.8, 'amp-d20': 10.8, 'amp-la12x': 14.5, 'amp-la8': 12.2, 'amp-la4x': 11.3, 'amp-la716': 15.8, 'amp-plm20000q': 17,
+    'amp-d80': 19, 'amp-d40': 13.8, 'amp-d20': 10.8, 'amp-la12x': 14.5, 'amp-la8': 12.2, 'amp-la4x': 11.3, 'amp-la716': 15.8, 'amp-la716i': 14.5, 'amp-la116i': 5.6, 'amp-la2xi': 4.4, 'la-p1': 3.7, 'la-ls10': 1.5, 'la-lc16d': 2, 'amp-plm20000q': 17,
     'amp-x8': 24, 'amp-x4': 15, 'rx-ad4q': 4.8, 'rx-ulxd4q': 3.45, 'rx-ulxd4d': 3.36, 'rx-emdx4': 4.56, 'iem-p10t': 4.7, 'iem-adtq': 4.7,
     'iem-srg4': 0.98, 'pa821b': 4.53, 'ua845': 3.32, 'axt600': 5.5, 'rx-slxd4dp': 0.93, 'rx-slxd4': 0.82, 'rx-slxd4qp': 1.75, 'rx-qlxd4': 0.78,
     'rx-blx4r': 1, 'rx-em6000': 5.2, 'rx-em9046': 17, 'rx-emdx2': 1, 'rx-ewdem': 1, 'iem-sr2050': 2.7, 'rx-em2050': 2.9, 'iem-p9t': 0.85,
