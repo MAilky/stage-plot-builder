@@ -280,6 +280,8 @@
   const NO_LABEL_ART = new Set(['riser', 'number', 'arrow', 'truss', 'trusscorner', 'power', 'powerstrip', 'di', 'stagebox', 'mic', 'micstraight', 'pedalboard', 'cable', 'cableramp', 'drummat', 'rug', 'exit', 'extinguisher', 'firstaid', 'wedge', 'iem']);
 
   function makeItem(ref, x, y, over = {}) {
+    // 3D is view only (Mike, 2 Jan 2027): adding a piece goes back to the plan
+    if (SP.view3d && SP.view3d.active) SP.view3d.show(false);
     const def = getDef(ref);
     if (def.custom && !state.custom[ref]) state.custom[ref] = def;
     const it = {
@@ -1472,6 +1474,8 @@
 
   // Drop from library
   wrap.addEventListener('dragover', (e) => {
+    // nothing can be dropped onto the 3D view
+    if (SP.view3d && SP.view3d.active) return;
     if ([...e.dataTransfer.types].includes('text/x-spb')) {
       e.preventDefault();
       e.dataTransfer.dropEffect = 'copy';
@@ -1482,7 +1486,7 @@
   wrap.addEventListener('drop', (e) => {
     svg.classList.remove('drop-target');
     const ref = e.dataTransfer.getData('text/x-spb');
-    if (!ref) return;
+    if (!ref || (SP.view3d && SP.view3d.active)) return;
     e.preventDefault();
     const p = toWorld(e);
     addFromLibrary(ref, snapV(p.x), snapY(p.y));
@@ -1633,7 +1637,8 @@
       spaceDown = true;
       e.preventDefault();
     }
-    if (typing(e) || VIEW_ONLY) return;
+    // 3D is view only (Mike, 2 Jan 2027): the editing keys are for the plan
+    if (typing(e) || VIEW_ONLY || (SP.view3d && SP.view3d.active)) return;
     const mod = e.ctrlKey || e.metaKey;
     const items = [...sel].map(getItem).filter(Boolean);
     if (mod && e.key.toLowerCase() === 'z') {
@@ -2140,7 +2145,6 @@
       $('inspectBody').innerHTML = inUnits('item', itemPanel);
     }
     updateHud();
-    if (SP.view3d) SP.view3d.mark();
   }
 
   // the card, or the round button that brings it up, or neither
@@ -2172,19 +2176,13 @@
       const x1 = -Math.sin(a) * r1, y1 = Math.cos(a) * r1, x2 = -Math.sin(a) * 69, y2 = Math.cos(a) * 69;
       ticks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" class="${d % 90 === 0 ? 'major' : ''}"/>`;
     }
-    const lbl = (d, t) => {
-      const a = (d * Math.PI) / 180;
-      return `<text x="${(-Math.sin(a) * 47).toFixed(1)}" y="${(Math.cos(a) * 47 + 4).toFixed(1)}">${t}</text>`;
-    };
-    return `<div class="dial${off ? ' off' : ''}" data-dial title="Drag the pointer to rotate. Hold Shift for single degrees.">
-      <svg viewBox="-80 -80 160 160">
+    return `<div class="dial-wrap"><div class="dial${off ? ' off' : ''}" data-dial title="Drag the pointer to rotate. Down is towards the audience. Hold Shift for single degrees.">
+      <svg viewBox="-75 -75 150 150">
         <circle r="72" class="ring"/>${ticks}
-        ${lbl(0, '0°')}${lbl(90, '90°')}${lbl(180, '180°')}${lbl(270, '270°')}
-        <text y="79" class="aud">audience</text>
-        <g class="ptr" style="transform: rotate(${rot}deg)"><line x1="0" y1="0" x2="0" y2="52"/><path d="M0 64 L-7 50 L7 50 Z"/><circle cy="57" r="10" class="grab"/></g>
-        <circle r="5" class="hub"/>
+        <g class="ptr" style="transform: rotate(${rot}deg)"><line x1="0" y1="0" x2="0" y2="50"/><path d="M0 66 L-11 46 L11 46 Z"/><circle cy="54" r="15" class="grab"/></g>
+        <circle r="7" class="hub"/>
       </svg>
-    </div>`;
+    </div><span class="dial-cap">audience</span></div>`;
   }
 
   function itemPanel() {
@@ -2203,8 +2201,10 @@
       <p class="muted" style="font-size:12px;margin:2px 0 0">${grouped ? 'Click any piece to pick up the whole group. Ungroup to edit pieces on their own.' : 'Group these to move and turn them as one piece.'}</p>
       ${orchPanel(items)}
       <h3>Rotate as one</h3>
-      ${dialPicker(items[0].rot, allL)}
-      <div class="btn-row" style="justify-content:center"><button data-act="rotL"${stuck}>⟲ ${state.settings.rotStep}°</button><button data-act="rot90L"${stuck}>⟲ 90°</button><button data-act="rot180"${stuck}>180°</button><button data-act="rot90R"${stuck}>⟳ 90°</button><button data-act="rotR"${stuck}>⟳ ${state.settings.rotStep}°</button></div>
+      <div class="rot-row">${dialPicker(items[0].rot, allL)}<div class="rot-ctl">
+        <div class="rot-btns"><button data-act="rot90L"${stuck}>⟲ 90°</button><button data-act="rot180"${stuck}>180°</button><button data-act="rot90R"${stuck}>⟳ 90°</button></div>
+        <div class="rot-btns"><button data-act="rotL"${stuck}>⟲ ${state.settings.rotStep}°</button><button data-act="rotR"${stuck}>⟳ ${state.settings.rotStep}°</button></div>
+      </div></div>
       <h3>Align and space</h3>
       <div class="btn-row"><button data-act="alignL"${stuck}>Align Left</button><button data-act="alignC"${stuck}>Centre</button><button data-act="alignR"${stuck}>Align Right</button></div>
       <div class="btn-row"><button data-act="alignT"${stuck}>Align Top</button><button data-act="alignM"${stuck}>Middle</button><button data-act="alignB"${stuck}>Align Bottom</button></div>
@@ -2237,12 +2237,13 @@
       ${it.lock ? `<p class="muted lock-note">${padIcon(true)} Locked in place. Unlock it with the padlock to move it.</p>` : ''}
       <div class="row">${numField('pX', 'From stage right edge', it.x, { off: it.lock })}${numField('pY', 'From front edge', fromFront, { off: it.lock })}</div>
       <h3>Rotation</h3>
-      ${dialPicker(it.rot, it.lock)}
-      <div class="row three">
-        <button data-act="rotL"${it.lock ? ' disabled' : ''} title="Rotate anticlockwise">⟲ ${state.settings.rotStep}°</button>
-        <label class="fld"><span class="unit-in"><input type="number" id="pRot" step="1" value="${Math.round(it.rot * 10) / 10}"${it.lock ? ' disabled' : ''}/><span class="unit-tag">°</span></span></label>
-        <button data-act="rotR"${it.lock ? ' disabled' : ''} title="Rotate clockwise">⟳ ${state.settings.rotStep}°</button>
-      </div>
+      <div class="rot-row">${dialPicker(it.rot, it.lock)}<div class="rot-ctl">
+        <label class="fld"><span class="unit-in"><input type="number" id="pRot" aria-label="Rotation in degrees" step="1" value="${Math.round(it.rot * 10) / 10}"${it.lock ? ' disabled' : ''}/><span class="unit-tag">°</span></span></label>
+        <div class="rot-btns">
+          <button data-act="rotL"${it.lock ? ' disabled' : ''} title="Rotate anticlockwise">⟲ ${state.settings.rotStep}°</button>
+          <button data-act="rotR"${it.lock ? ' disabled' : ''} title="Rotate clockwise">⟳ ${state.settings.rotStep}°</button>
+        </div>
+      </div></div>
       <label class="check"><input type="checkbox" id="pFlip" ${it.flip ? 'checked' : ''}/> Mirror (left/right)</label>
       ${def.kitSetup || (def.model === 'drumkit' && it.mo && it.mo.fixed) ? kitSetupPanel(it) : ''}
       ${def.model === 'drumkit' ? kitLookPanel(it, def) : ''}
@@ -3988,7 +3989,13 @@
       case 'pD': if (it && ok() && num() > 0) { const nd = fromDisp(num()); if (it.aspect) it.w *= nd / it.d; it.d = nd; } break;
       case 'pH': if (it && ok()) it.h = fromDisp(num()); break;
       case 'pE': if (it && ok()) it.elev = fromDisp(num()); break;
-      case 'pRot': if (it && ok()) it.rot = ((num() % 360) + 360) % 360; break;
+      case 'pRot':
+        if (it && ok()) {
+          it.rot = ((num() % 360) + 360) % 360;
+          const ptr = $('inspectBody').querySelector('.dial .ptr'); // the dial beside it follows
+          if (ptr) ptr.style.transform = `rotate(${it.rot}deg)`;
+        }
+        break;
       case 'pDeskMount': if (it) setDeskMount(it, t.value); break;
       case 'pStance': if (it) setAmpStance(it, t.value); break;
       case 'pCabSide': if (it) setCabSide(it, t.value === '1'); break;
@@ -6483,18 +6490,6 @@
   // Used by export.js
   SP.app = {
     select: (ids) => { sel = new Set(ids); renderPanel(); renderScene(); },
-    selection: () => sel,
-    // a click or a tap on a piece in the 3D view: pick it, and open its card if asked
-    pickPiece: (id, open) => {
-      if (VIEW_ONLY) return;
-      const it = id && getItem(id);
-      if (!it) sel.clear();
-      else if (!sel.has(id)) sel = withGroups([id]);
-      selRun = null;
-      if (it && open) propsFor = selKey();
-      renderScene();
-      renderPanel();
-    },
     relinkRun,
     runItems,
     barrierAppendPiece,
