@@ -164,6 +164,8 @@
     const size = (v, lo, hi) => (+v > 0 ? Math.max(lo, Math.min(hi, Math.round(+v))) : 0);
     const depth = size(r && r.depth, RC().DEPTH_MIN, RC().DEPTH_MAX), rails = size(r && r.rails, RC().RAILS_MIN, RC().RAILS_MAX);
     const card = cleanCard(r && r.caseLabel);
+    // a playback rack keeps its Output Patch, and is opened as one
+    const pb = SP.pbPatch.clean(r && r.pb);
     return {
       type: 'custom',
       name: String((r && r.name) || '').slice(0, 40),
@@ -175,6 +177,7 @@
       ...(depth ? { depth } : {}),
       ...(rails ? { rails } : {}),
       ...(card ? { caseLabel: card } : {}),
+      ...(pb ? { pb } : {}),
       v: 2,
       bays,
     };
@@ -229,6 +232,12 @@
   const loadOf = (l, sp = caseOf(l)) => SP.rackLoad(l.items.flat().map((it) => ({ ref: it.r, sup: it.sup })), sp);
 
   let st = null;
+  // the Playback Builder (Mike, 2 Jan 2027) is the same window, filled with what
+  // a playback rig is made of, and with an Output Patch
+  const PB_GROUPS = () => ['Playback & MIDI', 'DI boxes & switchers', 'Interfaces & converters', 'Computers & plugin servers', 'Network switches', 'Mains distros', 'UPS & battery backup', 'Power & rack parts', ...(SP.customUnits ? [SP.customUnits.GROUP] : [])];
+  const PB_START = { units: 8, pb: { outs: [] } };
+  const pbMode = () => !!(st && st.r.pb);
+  const outShown = () => pbMode() && st.right === 'out';
   let painter = null;
   let seq = 0;
   const keyed = (r) => { r.bays.forEach((list) => list.forEach((it) => (it.k = ++seq))); return r; };
@@ -258,24 +267,183 @@
 
   function drawCatalogue() {
     const words = fold(st.q.trim()).split(/\s+/).filter(Boolean);
+    const pb = pbMode();
+    const shown = pb ? PB_GROUPS().filter((g) => SP.rackUnits.GROUPS.includes(g)) : SP.rackUnits.GROUPS;
     const list = SP.rackUnits.LIST.filter((u) => {
       if (words.length) {
         const hay = fold(`${u.name} ${u.group} ${u.find}`);
         return words.every((w) => hay.includes(w));
       }
+      if (st.group === 'All') return !pb || u.custom || shown.includes(u.group);
       // 'Your own units' also lists the distros you have built
-      return st.group === 'All' || u.group === st.group || (u.custom && SP.customUnits && st.group === SP.customUnits.GROUP);
+      return u.group === st.group || (u.custom && SP.customUnits && st.group === SP.customUnits.GROUP);
     });
-    $('rkbGroups').innerHTML = ['All', ...SP.rackUnits.GROUPS].map((g) => `<button type="button" data-group="${esc(g)}" class="${!words.length && g === st.group ? 'on' : ''}">${esc(g)}</button>`).join('');
-    const groups = SP.rackUnits.GROUPS.filter((g) => list.some((u) => u.group === g));
+    $('rkbGroups').innerHTML = ['All', ...shown].map((g) => `<button type="button" data-group="${esc(g)}" class="${!words.length && g === st.group ? 'on' : ''}">${esc(g)}</button>`).join('');
+    // a search looks through everything, playback sections first
+    const groups = (pb ? [...new Set([...shown, ...SP.rackUnits.GROUPS])] : shown).filter((g) => list.some((u) => u.group === g));
     const item = (u) => `<button type="button" class="rkb-item" data-add="${esc(u.id)}" title="Add ${esc(u.name)}"><span class="rkb-thumb${u.half ? ' half' : ''}">${face(u.id, 16)}</span><span class="rkb-meta"><span class="nm">${esc(u.name)}</span><span class="sz">${u.u}U${u.half ? ', half width' : ''} · ${depthText(u.id)} · <span class="nw">${weightText(u.id)}</span></span></span><span class="plus" aria-hidden="true">+</span></button>`;
     // your own units carry an edit button beside them
     const row = (u) => (u.custom ? `<div class="rkb-own">${item(u)}<button type="button" class="rkb-edit" data-edit="${esc(u.id)}" title="Edit ${esc(u.name)}" aria-label="Edit ${esc(u.name)}">✎</button></div>` : item(u));
+    // in a playback rack the Apollos and DirectOut converters lead the interfaces
+    const first = (u) => (!pb ? 0 : u.id.startsWith('pb-') ? 0 : /^(prodigy|andiamo)/.test(u.id) ? 1 : 2);
+    st.rigShown = pb && !words.length && ['All', 'Playback & MIDI'].includes(st.group) && !measure(st.r).count;
+    const rig = st.rigShown ? '<button type="button" class="rkb-make" data-rig="1">+ Add a Redundant Rig<small>2 × PlayAUDIO1U, an SW8 switcher and a ProD8 DI, with the Output Patch filled in</small></button>' : '';
     const make = SP.customUnits && !words.length && (st.group === 'All' || st.group === SP.customUnits.GROUP) ? '<button type="button" class="rkb-make" data-make="1">+ Make Your Own Unit</button>' : '';
     const power = SP.distro && !words.length && ['All', 'Mains distros', SP.customUnits.GROUP].includes(st.group) ? '<button type="button" class="rkb-make" data-distro="1">+ Build a Power Distro</button>' : '';
     const panel = SP.ioPanel && !words.length && ['All', 'XLR splits & multipin', SP.customUnits.GROUP].includes(st.group) ? '<button type="button" class="rkb-make" data-panel="1">+ Build an I/O Panel</button>' : '';
-    $('rkbList').innerHTML = make + panel + power + (groups.map((g) => `<h4>${esc(g)}</h4>` + list.filter((u) => u.group === g).sort((a, b) => !!b.custom - !!a.custom).map(row).join('')).join('') || (make ? '' : '<p class="muted">Nothing matches that search.</p>'));
+    const units = groups.map((g) => `<h4>${esc(g)}</h4>` + list.filter((u) => u.group === g).sort((a, b) => !!b.custom - !!a.custom || first(a) - first(b)).map(row).join('')).join('') || (make ? '' : '<p class="muted">Nothing matches that search.</p>');
+    // a playback rack shows its equipment first, the makers of your own after it
+    $('rkbList').innerHTML = pb ? rig + units + make + panel + power : make + panel + power + units;
     watch($('rkbList'));
+  }
+
+  /* -------------------------------------------------------- Output Patch */
+
+  const GRIP = '<svg viewBox="0 0 4 16" width="4" height="16" aria-hidden="true"><circle cx="2" cy="2" r="1.8"/><circle cx="2" cy="8" r="1.8"/><circle cx="2" cy="14" r="1.8"/></svg>';
+
+  // the right-hand side: the equipment to add or, in a playback rack, its patch
+  function drawRight() {
+    const out = outShown();
+    ['rkbSearch', 'rkbGroups', 'rkbList'].forEach((id) => ($(id).hidden = out));
+    $('rkbOut').hidden = !out;
+    $('rkbRtabs').querySelectorAll('button').forEach((x) => {
+      const on = x.dataset.right === (out ? 'out' : 'add');
+      x.classList.toggle('on', on);
+      x.setAttribute('aria-pressed', on);
+    });
+    if (out) drawOut();
+    countOuts();
+  }
+  function countOuts() {
+    const n = st.r.pb ? st.r.pb.outs.length : 0;
+    const label = n ? `Output Patch (${n})` : 'Output Patch';
+    $('rkbTabOut').textContent = label;
+    $('rkbRtabs').querySelector('[data-right="out"]').textContent = label;
+  }
+  function drawOut() {
+    const box = $('rkbOut');
+    const was = box.scrollTop;
+    const src = SP.pbPatch.sources(st.r);
+    const outs = st.r.pb.outs;
+    const info = SP.pbPatch.rows(st.r);
+    const used = new Map();
+    outs.forEach((o) => o.from && used.set(o.from, (used.get(o.from) || 0) + 1));
+    const options = (o, i) => `<option value="">Choose a socket</option>${info[i].missing ? `<option value="${esc(o.from)}" selected>Not in the rack</option>` : ''}` +
+      src.map((s) => `<optgroup label="${esc(s.name)}">${Array.from({ length: s.outs }, (_, n) => {
+        const key = `${s.key}:${n + 1}`;
+        return `<option value="${esc(key)}"${key === o.from ? ' selected' : used.has(key) ? ' class="used"' : ''}>${esc(s.name)} out ${n + 1}${used.has(key) && key !== o.from ? ' (used)' : ''}</option>`;
+      }).join('')}</optgroup>`).join('');
+    const row = (o, i) => `<li data-out-id="${esc(o.id)}"${info[i].missing || used.get(o.from) > 1 ? ' class="bad"' : ''}><button type="button" class="rkb-dots" data-outgrip title="Drag to move" aria-label="Move output ${i + 1}: drag, or press the up and down arrow keys">${GRIP}</button><span class="num">${i + 1}</span><input type="text" data-outname list="rkbPbNames" maxlength="40" autocomplete="off" value="${esc(o.name)}" placeholder="Name" aria-label="Name of output ${i + 1}"/><select data-outfrom aria-label="Socket for output ${i + 1}">${options(o, i)}</select><button type="button" class="rkb-outdel" data-out="del" title="Remove" aria-label="Remove output ${i + 1}">×</button></li>`;
+    const warn = SP.pbPatch.problems(st.r);
+    box.innerHTML = `<p class="rkb-outintro">The outputs of this rack. On the plot, each one is an input on the Channel List, cabled to a Stage Box.</p>
+      <div class="rkb-outbar"><button type="button" data-out="add">+ Add Output</button><button type="button" data-out="auto">Auto Fill</button><button type="button" data-out="clear"${outs.length ? '' : ' disabled'}>Clear</button></div>
+      ${warn.length ? `<p class="rkb-outwarn" role="status">${warn.map(esc).join('<br/>')}</p>` : ''}
+      ${outs.length ? `<ol class="rkb-outrows">${outs.map(row).join('')}</ol>` : ''}
+      ${!src.length ? '<p class="muted">Add a playback interface, a switcher or DI boxes to the rack to give it outputs.</p>' : outs.length ? '' : '<p class="muted">No outputs yet. Auto Fill names them in the usual order, or add them one at a time.</p>'}
+      <datalist id="rkbPbNames">${SP.pbPatch.NAMES.map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist>`;
+    box.scrollTop = was;
+  }
+  const outRow = (id) => $('rkbOut').querySelector(`[data-out-id="${id}"]`);
+  function outAct(what, li) {
+    const outs = st.r.pb.outs;
+    if (what === 'add') {
+      const o = SP.pbPatch.addOut(st.r);
+      if (!o) return flash('That is as many outputs as a rack can have');
+      drawOut();
+      countOuts();
+      const el = outRow(o.id).querySelector('input');
+      el.focus({ preventScroll: true });
+      el.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    let at = -1;
+    if (what === 'auto') {
+      if (!SP.pbPatch.autoFill(st.r)) flash(SP.pbPatch.sources(st.r).length ? 'Every output has its socket already' : 'Add a playback unit, a switcher or DI boxes first');
+    } else if (what === 'clear') st.r.pb.outs = [];
+    else if (what === 'del' && li) {
+      at = outs.findIndex((o) => o.id === li.dataset.outId);
+      if (at >= 0) outs.splice(at, 1);
+    }
+    drawOut();
+    countOuts();
+    // the keyboard stays where it was: on the next line, or on adding one
+    if (at >= 0) (st.r.pb.outs[at] ? outRow(st.r.pb.outs[at].id).querySelector('.rkb-outdel') : $('rkbOut').querySelector('[data-out="add"]')).focus({ preventScroll: true });
+  }
+  // outputs are moved by dragging the three dots, as on the Channel List
+  function dragOut(grip, start) {
+    const box = $('rkbOut');
+    const row = grip.closest('li');
+    const list = row.parentNode;
+    const grab = start.clientY - row.getBoundingClientRect().top;
+    let y = start.clientY, dy = 0, frame = 0;
+    const middle = (el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
+    const follow = () => {
+      const mid = y - grab + row.offsetHeight / 2;
+      let moved = false;
+      // the neighbour moves, not the dragged row, so its dots keep the focus
+      while (row.previousElementSibling && mid < middle(row.previousElementSibling)) {
+        list.insertBefore(row.previousElementSibling, row.nextElementSibling);
+        moved = true;
+      }
+      while (row.nextElementSibling && mid > middle(row.nextElementSibling)) {
+        list.insertBefore(row.nextElementSibling, row);
+        moved = true;
+      }
+      if (moved) [...list.children].forEach((r, i) => (r.querySelector('.num').textContent = i + 1));
+      const home = row.getBoundingClientRect().top - dy;
+      const ends = list.getBoundingClientRect();
+      dy = Math.min(Math.max(y - grab, ends.top), ends.bottom - row.offsetHeight) - home;
+      row.style.transform = `translateY(${dy}px)`;
+    };
+    const scroll = () => {
+      const r = box.getBoundingClientRect();
+      const edge = 40;
+      const speed = y < r.top + edge ? y - r.top - edge : y > r.bottom - edge ? y - r.bottom + edge : 0;
+      if (speed) {
+        box.scrollTop += Math.max(-14, Math.min(14, speed / 3));
+        follow();
+      }
+      frame = requestAnimationFrame(scroll);
+    };
+    const move = (ev) => {
+      if (ev.pointerId !== start.pointerId) return;
+      y = ev.clientY;
+      follow();
+    };
+    const end = (ev) => {
+      if (ev.pointerId !== start.pointerId) return;
+      cancelAnimationFrame(frame);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      row.classList.remove('dragging');
+      row.style.transform = '';
+      const ids = [...list.children].map((r) => r.dataset.outId);
+      const outs = st.r.pb && st.r.pb.outs;
+      if (outs && ev.type !== 'pointercancel' && ids.length === outs.length) st.r.pb.outs = ids.map((id) => outs.find((o) => o.id === id));
+      if (outShown()) drawOut();
+    };
+    row.classList.add('dragging');
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    frame = requestAnimationFrame(scroll);
+  }
+  // two playback interfaces, the switcher and DI boxes, with the outputs named
+  function addRig() {
+    let at = 0;
+    SP.pbPatch.RIG.forEach((ref) => {
+      const pos = freeAt(st.r.bays[0], ref, at, 0, 0);
+      if (!pos) return;
+      st.r.bays[0].push({ r: ref, u: pos.u, s: 0, k: ++seq });
+      at = pos.u + unit(ref).u;
+    });
+    sortBay(st.r.bays[0]);
+    SP.pbPatch.autoFill(st.r);
+    Object.assign(st, { sel: null, target: null, mods: false, view: 'rack', side: 0 });
+    drawRack();
+    drawRight();
+    flash('Rig added, with the Output Patch filled in');
   }
 
   function moduleForm(ref) {
@@ -428,7 +596,7 @@
   }
 
   function summary(l) {
-    if (!l.count) return 'Empty rack. Add equipment, then drag each unit to the slot you want.';
+    if (!l.count) return pbMode() ? 'Empty rack. Add a redundant rig, or units one at a time, then set the Output Patch.' : 'Empty rack. Add equipment, then drag each unit to the slot you want.';
     const sp = caseOf(l);
     let deep = null, bad = 0, past = 0, clash = 0, rear = 0;
     l.items.forEach((list) => list.forEach((it) => {
@@ -557,6 +725,12 @@
     applyZoom();
     watch($('rkbBays'));
     $('rkbTabRack').textContent = `Rack (${l.count})`;
+    if (pbMode()) {
+      // its sockets change with the units in it, and the rig is offered while empty
+      if (outShown()) drawOut();
+      countOuts();
+      if (st.rigShown === !!l.count) drawCatalogue();
+    }
   }
 
   /* ------------------------------------------------------------ scrolling */
@@ -904,7 +1078,8 @@
 
   function tabs() {
     const d = $('dlgRack');
-    d.querySelectorAll('.rkb-tabs button').forEach((x) => x.classList.toggle('on', x.dataset.tab === d.dataset.view));
+    const now = d.dataset.view === 'add' && outShown() ? 'out' : d.dataset.view;
+    d.querySelectorAll('.rkb-tabs button').forEach((x) => x.classList.toggle('on', x.dataset.tab === now));
   }
 
   let wired = false;
@@ -929,8 +1104,28 @@
         if (b.id === 'rkbLabCol') return SP.swatches.isOpen(b) ? SP.swatches.close() : chooseLabelColour();
         if (b.id === 'rkbLabImg') return $('rkbLabFile').click();
         if (b.dataset.rkb === 'close') return d.close();
-        if (b.dataset.rkb === 'clear') { st.r.bays = [[], []]; st.sel = null; st.target = null; st.mods = false; return drawRack(); }
-        if (b.dataset.tab) { d.dataset.view = b.dataset.tab; if (b.dataset.tab === 'rack') st.target = null; tabs(); drawRack(); return watch(d); }
+        if (b.dataset.rkb === 'clear') {
+          st.r.bays = [[], []];
+          // the outputs keep their names, without the sockets that went
+          if (st.r.pb) st.r.pb.outs.forEach((o) => (o.from = ''));
+          st.sel = null;
+          st.target = null;
+          st.mods = false;
+          return drawRack();
+        }
+        if (b.dataset.tab) {
+          d.dataset.view = b.dataset.tab === 'rack' ? 'rack' : 'add';
+          if (b.dataset.tab === 'rack') st.target = null;
+          else st.right = b.dataset.tab;
+          drawRight();
+          tabs();
+          drawRack();
+          return watch(d);
+        }
+        if (b.dataset.right) { st.right = b.dataset.right; return drawRight(); }
+        if (b.dataset.rig) return addRig();
+        if (b.dataset.out) return outAct(b.dataset.out, b.closest('[data-out-id]'));
+        if (b.dataset.outgrip !== undefined) return;
         if (b.dataset.side !== undefined) {
           st.side = +b.dataset.side;
           st.view = 'rack';
@@ -963,7 +1158,7 @@
           st.sel = null;
           st.bay = at.b;
           const narrow = window.matchMedia('(max-width: 760px)').matches;
-          if (st.target && narrow) { d.dataset.view = 'add'; tabs(); }
+          if (st.target && narrow) { d.dataset.view = 'add'; st.right = 'add'; drawRight(); tabs(); }
           drawRack();
           if (st.target) flash(`Adding at U${at.u + 1}: pick a unit`);
         }
@@ -998,6 +1193,25 @@
     d.addEventListener('keydown', (e) => {
       // Escape shuts the File menu first, not the whole builder
       if (e.key === 'Escape' && !$('rkbFileMenu').hidden) { e.preventDefault(); fileMenu(false); $('rkbFileBtn').focus(); return; }
+      // in the Output Patch, Enter goes on to the next name and the arrows move a line
+      const line = e.target.closest && e.target.closest('[data-out-id]');
+      if (line && e.key === 'Enter' && e.target.matches('[data-outname]')) {
+        e.preventDefault();
+        const next = line.nextElementSibling;
+        if (next) next.querySelector('input').focus();
+        else outAct('add');
+        return;
+      }
+      if (line && e.target.closest('[data-outgrip]') && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        e.preventDefault();
+        const id = line.dataset.outId, outs = st.r.pb.outs;
+        const from = outs.findIndex((o) => o.id === id), to = from + (e.key === 'ArrowUp' ? -1 : 1);
+        if (from < 0 || to < 0 || to >= outs.length) return;
+        outs.splice(to, 0, ...outs.splice(from, 1));
+        drawOut();
+        outRow(id).querySelector('[data-outgrip]').focus();
+        return;
+      }
       const u = e.target.closest && e.target.closest('.rkb-unit');
       if (!u || !editing()) return;
       st.dragged = false;
@@ -1010,7 +1224,13 @@
     });
     d.addEventListener('change', (e) => {
       const t = e.target;
-      if (t.id === 'rkbLabel') pickShow(t.value);
+      if (t.dataset.outfrom !== undefined) {
+        const id = t.closest('[data-out-id]').dataset.outId;
+        const o = st.r.pb.outs.find((x) => x.id === id);
+        if (o) o.from = t.value;
+        drawOut();
+        outRow(id).querySelector('select').focus({ preventScroll: true });
+      } else if (t.id === 'rkbLabel') pickShow(t.value);
       else if (t.id === 'rkbLabFile') { pickLabelPicture(t.files[0]); t.value = ''; }
       else if (t.id === 'rkbDepth') setSize('depth', t.value);
       else if (t.id === 'rkbRails') setSize('rails', t.value);
@@ -1055,6 +1275,18 @@
     // a label picture that was still being read in is painted by now
     window.addEventListener('sp:models-ready', () => { if (d.open && st.view === '3d') draw3d(); });
     $('rkbSearch').addEventListener('input', (e) => { st.q = e.target.value; drawCatalogue(); });
+    $('rkbOut').addEventListener('input', (e) => {
+      if (!e.target.matches('[data-outname]')) return;
+      const o = st.r.pb.outs.find((x) => x.id === e.target.closest('[data-out-id]').dataset.outId);
+      if (o) o.name = e.target.value.slice(0, 40);
+    });
+    $('rkbOut').addEventListener('pointerdown', (e) => {
+      const grip = e.target.closest('[data-outgrip]');
+      if (!grip || e.button > 0) return;
+      e.preventDefault();
+      grip.focus({ preventScroll: true });
+      dragOut(grip, e);
+    });
     const bays = $('rkbBays');
     // turning the 3D view
     let turn = null;
@@ -1210,8 +1442,14 @@
 
   // the builder's fields, from the rack it is holding
   function fields() {
-    $('rkbTitle').textContent = st.editing ? 'Edit the Rack' : 'Rack Builder';
+    const pb = pbMode();
+    $('rkbTitle').textContent = st.editing ? (pb ? 'Edit the Playback Rack' : 'Edit the Rack') : pb ? 'Playback Builder' : 'Rack Builder';
     $('rkbOk').textContent = st.editing ? 'Save Rack' : 'Add to Plot';
+    $('rkbName').placeholder = pb ? 'Playback rig' : 'FOH drive rack';
+    $('dlgRack').classList.toggle('pb', pb);
+    $('rkbTabOut').hidden = !pb;
+    $('rkbRtabs').hidden = !pb;
+    drawRight();
     $('rkbName').value = st.r.name;
     $('rkbU').value = String(st.r.units);
     $('rkbWide').value = String(st.r.wide);
@@ -1223,7 +1461,11 @@
   // put another rack in the builder. It is a new one: the rack on the plot that
   // was being edited, if any, stays as it was.
   function swap(rack) {
-    Object.assign(st, { r: keyed(tidy(rack)), ok: st.okNew, editing: false, bay: 0, sel: null, target: null, view: 'rack', side: 0, mods: false });
+    const was = pbMode();
+    Object.assign(st, { r: keyed(tidy(rack)), ok: st.okNew, editing: false, bay: 0, sel: null, target: null, view: 'rack', side: 0, mods: false, right: 'add' });
+    // the other kind of rack starts on its own list of equipment
+    if (pbMode() !== was) Object.assign(st, { group: 'All', q: '' });
+    $('rkbSearch').value = st.q;
     st.saved = current();
     fields();
     $('dlgRack').dataset.view = 'rack';
@@ -1236,9 +1478,10 @@
   const ask = (text, yes, label) => SP.app.areYouSure(text, yes, label);
 
   function newRack() {
-    const go = () => swap({ units: 12 });
+    const pb = pbMode();
+    const go = () => swap(pb ? PB_START : { units: 12 });
     if (!unsaved()) return go();
-    ask('Start a new rack? What you have changed here is not saved to a file and will be lost.', go, 'Start new');
+    ask(`Start a new ${pb ? 'playback rack' : 'rack'}? What you have changed here is not saved to a file and will be lost.`, go, 'Start new');
   }
 
   // data: what a rack file holds, already read
@@ -1270,7 +1513,8 @@
     const rack = tidy(r);
     rack.name = (rack.name || '').trim();
     const out = { type: FILE_TYPE, v: 1, rack, customUnits: SP.customUnits ? SP.customUnits.used({ items: [{ rack }] }) : {} };
-    SP.app.download(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }), SP.app.fileBase(rack.name ? `Rack Build (${rack.name})` : 'Rack Build') + '.rack.json');
+    const kind = rack.pb ? 'Playback Rack' : 'Rack Build';
+    SP.app.download(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }), SP.app.fileBase(rack.name ? `${kind} (${rack.name})` : kind) + '.rack.json');
   }
   function saveFile() {
     saveRack(st.r);
@@ -1281,7 +1525,7 @@
   function drawing() {
     const rack = tidy(st.r);
     if (!measure(rack).count) return flash('Add some equipment first');
-    SP.rackDrawings.exportPDF({ ref: 'rack-custom', rack, mo: build(rack).mo, label: rack.name.trim() || 'Rack' }, flash);
+    SP.rackDrawings.exportPDF({ ref: 'rack-custom', rack, mo: build(rack).mo, label: rack.name.trim() || (rack.pb ? 'Playback Rack' : 'Rack') }, flash);
   }
 
   function fileMenu(show) {
@@ -1292,12 +1536,14 @@
 
   // rack = the one being edited, or null for a new one. ok(r) gets the result;
   // okNew(r) does if a new or opened rack takes its place. file: a rack file to
-  // start from, as { data, name }.
-  function open(rack, ok, okNew = ok, file = null) {
+  // start from, as { data, name }. opts.playback: a new playback rack.
+  function open(rack, ok, okNew = ok, file = null, opts = {}) {
     wire();
     const d = $('dlgRack');
-    const r = keyed(tidy(rack || { units: 12 }));
-    st = { r, ok, okNew, editing: !!rack, bay: 0, sel: null, target: null, view: 'rack', side: 0, yaw: 0.55, pitch: 0.28, group: (st && st.group) || 'All', q: '', mods: false };
+    const r = keyed(tidy(rack || (opts.playback ? PB_START : { units: 12 })));
+    // the last section picked is kept for the same kind of rack
+    const group = (st && !!st.r.pb === !!r.pb && st.group) || 'All';
+    st = { r, ok, okNew, editing: !!rack, bay: 0, sel: null, target: null, view: 'rack', side: 0, yaw: 0.55, pitch: 0.28, group, q: '', mods: false, right: 'add' };
     st.saved = current();
     $('rkbSearch').value = '';
     $('rkbU').innerHTML = `<option value="0">Fit the equipment</option>` + Array.from({ length: MAX_U }, (_, i) => `<option value="${i + 1}">${i + 1}U</option>`).join('');

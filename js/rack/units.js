@@ -55,11 +55,11 @@
   }
 
   const LIST = [];
-  const GROUPS = ['Preamps & channel strips', 'Interfaces & converters', 'Compressors & gates', 'Equalisers', 'Reverb & effects', 'System processors', 'Computers & plugin servers', 'Amplifiers', 'Radio & in-ears', 'Rack mixers', 'Desk I/O racks', 'XLR splits & multipin', 'Network switches', 'Mains distros', 'UPS & battery backup', '500 series', 'Power & rack parts'];
+  const GROUPS = ['Preamps & channel strips', 'Interfaces & converters', 'Playback & MIDI', 'DI boxes & switchers', 'Compressors & gates', 'Equalisers', 'Reverb & effects', 'System processors', 'Computers & plugin servers', 'Amplifiers', 'Radio & in-ears', 'Rack mixers', 'Desk I/O racks', 'XLR splits & multipin', 'Network switches', 'Mains distros', 'UPS & battery backup', '500 series', 'Power & rack parts'];
   // faceIO: its connectors are on the face, the side it shows on its rails.
   // rev: the maker lets the rack ears move to the other end (ends: what those
   // two ends are called, the usual one first).
-  const add = (id, group, name, u, draw, o = {}) => LIST.push({ id, group, name, u, half: !!o.half, find: o.find || '', faceIO: !!o.faceIO, rev: !!o.rev, ends: o.ends || null, support: !!o.support, rear: o.rear || null, draw: (p) => draw(frame(p, o.ref || 1200), p) });
+  const add = (id, group, name, u, draw, o = {}) => LIST.push({ id, group, name, u, half: !!o.half, find: o.find || '', faceIO: !!o.faceIO, rev: !!o.rev, ends: o.ends || null, support: !!o.support, rear: o.rear || null, short: o.short || '', draw: (p) => draw(frame(p, o.ref || 1200), p) });
 
   const WHITE = '#eef0ee';
   const FAINT = 'rgba(232,234,232,0.72)';

@@ -218,7 +218,7 @@
         <input type="file" id="rackFile" accept=".json,application/json" hidden />
       </div>
       <button type="button" class="icon-btn" data-rkb="close" aria-label="Close">×</button></div>
-    <div class="rkb-tabs"><button type="button" data-tab="rack" id="rkbTabRack" class="on">Rack</button><button type="button" data-tab="add">Add Equipment</button></div>
+    <div class="rkb-tabs"><button type="button" data-tab="rack" id="rkbTabRack" class="on">Rack</button><button type="button" data-tab="add">Add Equipment</button><button type="button" data-tab="out" id="rkbTabOut" hidden>Output Patch</button></div>
     <div class="rkb-main">
       <section class="rkb-left">
         <div class="rkb-opts">
@@ -255,9 +255,11 @@
         <p class="rkb-toast" id="rkbToast" aria-hidden="true"></p>
       </section>
       <section class="rkb-cat">
+        <div class="rkb-rtabs" id="rkbRtabs" role="group" aria-label="Show equipment or the output patch" hidden><button type="button" data-right="add" class="on">Add Equipment</button><button type="button" data-right="out">Output Patch</button></div>
         <input type="search" id="rkbSearch" placeholder="Search by model, maker or type" autocomplete="off"/>
         <div class="rkb-chips" id="rkbGroups"></div>
         <div class="rkb-list" id="rkbList"></div>
+        <div class="rkb-out" id="rkbOut" hidden></div>
         <p class="rkb-note" id="rkbNote" aria-live="polite"></p>
       </section>
     </div>
@@ -606,6 +608,8 @@
   <script src="js/rack/rf.js"></script>
   <script src="js/rack/io.js"></script>
   <script src="js/rack/interfaces.js"></script>
+  <script src="js/rack/playback.js"></script>
+<script src="js/rack/pbpatch.js"></script>
   <script src="js/rack/ups.js"></script>
   <script src="js/rack/servers.js"></script>
   <script src="js/rack/mixers.js"></script>

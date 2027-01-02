@@ -12,7 +12,7 @@
 
   const PUB = {
     'amp-d80': 19, 'amp-d40': 13.8, 'amp-d20': 10.8, 'amp-la12x': 14.5, 'amp-la8': 12.2, 'amp-la4x': 11.3, 'amp-la716': 15.8, 'amp-la716i': 14.5, 'amp-la116i': 5.6, 'amp-la2xi': 4.4, 'la-p1': 3.7, 'la-ls10': 1.5, 'la-lc16d': 2, 'amp-plm20000q': 17,
-    'amp-x8': 24, 'amp-x4': 15, 'rx-ad4q': 4.8, 'rx-ulxd4q': 3.45, 'rx-ulxd4d': 3.36, 'rx-emdx4': 4.56, 'iem-p10t': 4.7, 'iem-adtq': 4.7,
+    'amp-x8': 24, 'amp-x4': 15, 'pb-sw8': 4.2, 'pb-prod8': 3.26, 'pb-jd6': 3.6, 'pb-pa1u': 2.7, 'pb-pa2u': 3.8, 'pb-x8': 3.95, 'rx-ad4q': 4.8, 'rx-ulxd4q': 3.45, 'rx-ulxd4d': 3.36, 'rx-emdx4': 4.56, 'iem-p10t': 4.7, 'iem-adtq': 4.7,
     'iem-srg4': 0.98, 'pa821b': 4.53, 'ua845': 3.32, 'axt600': 5.5, 'rx-slxd4dp': 0.93, 'rx-slxd4': 0.82, 'rx-slxd4qp': 1.75, 'rx-qlxd4': 0.78,
     'rx-blx4r': 1, 'rx-em6000': 5.2, 'rx-em9046': 17, 'rx-emdx2': 1, 'rx-ewdem': 1, 'iem-sr2050': 2.7, 'rx-em2050': 2.9, 'iem-p9t': 0.85,
     'iem-p3t': 0.78, 'iem-adtd': 4.6, 'tx-mtk982': 4, 'axt630': 4.6, 'ad600': 3.7, 'sbrc': 4.4, 'chg-l6000': 5.1, 'ac3200': 4, 'ac41': 1.47,
@@ -31,6 +31,7 @@
   };
   const EST = {
     'mx-gb2r16': 14.5,
+    'pb-sw8usb': 4.4, 'pb-utrack': 2.7, 'pb-bbr': 2.6, 'pb-bbp': 2.5, 'pb-mioxl': 1.8, 'pb-mioxm': 0.9, 'pb-x8p': 4, 'pb-x16': 3.9,
     'shelford-channel': 5.2, 'p5025': 4.2, 'diode-comp': 4.2, 'newton-channel': 4.5, 'p5211': 4.2, 'p5045': 3.6, 'portico2-mbp': 6, 'mbt': 5.5,
     'orbit-5057': 4.2, 'satellite-5059': 6.5, 'mbc': 4.2, 'optofet': 3.6, 'rmp-d8': 6, '1073spx': 4.5, '1073dpx': 8, '1073opx': 8.5, 'neve-8801': 5.5,
     'neve-33609': 8, 'neve-2254': 4.5, 'dbx-266xs': 1.9, 'dbx-286s': 1.9, 'ua-1176': 5.5, 'wa2a': 5.5, 'kt2a': 4.8, 'wa76': 4.8,

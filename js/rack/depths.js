@@ -9,6 +9,7 @@
   const A = 0; // about
   const D = {
     // Rupert Neve Designs
+    'pb-sw8': [152, P], 'pb-sw8usb': [190, A], 'pb-prod8': [159, P], 'pb-jd6': [159, P], 'pb-pa1u': [200, P], 'pb-pa2u': [200, P], 'pb-utrack': [200, A], 'pb-bbr': [160, P], 'pb-bbp': [160, P], 'pb-mioxl': [150, A], 'pb-mioxm': [130, A], 'pb-x8': [305, P], 'pb-x8p': [305, P], 'pb-x16': [305, P],
     'srv-titan': [392, P], 'srv-extremec': [284, P], 'srv-axisscope': [284, P], 'srv-axisproton': [210, A], 'fa-transform': [360, P], 'sonnet-mini-1u': [213, P], 'sonnet-mini-2u': [132, P],
     'shelford-channel': [260, P], p5025: [235, A], 'diode-comp': [210, P], 'newton-channel': [206, P],
     p5211: [235, A], p5045: [235, A], 'portico2-mbp': [235, A], mbt: [235, A], 'orbit-5057': [229, P],

@@ -301,6 +301,45 @@
   }
   const patchOf = (r) => (app.rackPatchList && r.it.id ? app.rackPatchList(r.it.id) : null);
 
+  // a playback rack's Output Patch, with each output's number on the Channel List
+  function outputsOf(r) {
+    const rack = r.it.rack;
+    if (!(rack && rack.pb) || !SP.pbPatch) return [];
+    const chans = app.state.channels || [];
+    return SP.pbPatch.rows(rack).map((o) => {
+      const at = r.it.id ? chans.findIndex((c) => c.itemId === r.it.id && c.pbOut === o.id) : -1;
+      return { ...o, ch: at < 0 ? '' : at + 1 };
+    });
+  }
+  function outputPage(r, state, sheet, rows, credit) {
+    let s = header(r, state, sheet);
+    const w = PW - M * 2, cols = [['Output', 24], ['Name', 0], ['From', 110], ['Channel List', 40]];
+    const fixed = cols.reduce((a, [, c]) => a + c, 0);
+    const widths = cols.map(([, c]) => c || w - fixed);
+    let y = M + 27;
+    s += txt(M, y, 'Output Patch', 5, { bold: true });
+    y += 9;
+    const lh = Math.min(6.4, (PH - M - 14 - y) / Math.max(1, rows.length + 2));
+    const size = Math.min(3.4, lh * 0.58);
+    const put = (cells, bold) => {
+      let x = M;
+      cells.forEach((c, i) => {
+        s += txt(x + 1.5, y, clip(String(c), Math.floor(widths[i] / (size * 0.52))), size, { bold });
+        x += widths[i];
+      });
+    };
+    put(cols.map((c) => c[0]), true);
+    s += line(M, y + lh * 0.3, M + w, y + lh * 0.3, 0.4);
+    y += lh;
+    rows.forEach((o) => {
+      put([o.n, o.name || 'No name yet', o.from || 'No socket yet', o.ch]);
+      s += line(M, y + lh * 0.3, M + w, y + lh * 0.3, 0.12, '#bbb');
+      y += lh;
+    });
+    s += footer('The outputs of the playback rack, each an input on the Channel List.', credit);
+    return s;
+  }
+
   // a 3D picture of the case on a white page
   function picture(r) {
     if (!SP.models || !SP.models.snapshot) return null;
@@ -340,6 +379,8 @@
       const n = `Rack ${i + 1} of ${racks.length}`;
       out.push(drawingPage(r, state, `${n} · Drawings`, credit));
       out.push(listPage(r, state, `${n} · Equipment List`, picture(r), credit));
+      const outputs = outputsOf(r);
+      if (outputs.length) out.push(outputPage(r, state, `${n} · Output Patch`, outputs, credit));
       const patch = patchOf(r);
       if (patch && patch.rows.length) out.push(patchPage(r, state, `${n} · Rack Patch`, patch, credit));
     });
@@ -416,6 +457,16 @@
       patched.push([cell(patch.says)]);
       patched.push([]);
     });
+    const outputs = [];
+    racks.forEach((r) => {
+      const list = outputsOf(r);
+      if (!list.length) return;
+      outputs.push([{ v: `${r.name} · Output Patch`, b: true, size: 12 }]);
+      outputs.push(head(['Output', 'Name', 'From', 'Channel List']));
+      list.forEach((o) => outputs.push([cell(o.n, { align: 'center' }), cell(o.name), cell(o.from), cell(o.ch, { align: 'center' })]));
+      outputs.push([]);
+    });
+    if (outputs.length) sheets.push({ name: 'Output Patch', widths: [10, 30, 30, 14], rows: outputs });
     if (patched.length) sheets.push({ name: 'Rack Patch', widths: [44, 12, 30, 50], rows: patched });
     const what = racks.length === 1 ? `Rack Equipment (${racks[0].name})` : 'Rack Equipment';
     app.download(new Blob([SP.xlsxWrite(sheets, { font: 'Arial', size: 10 })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), app.fileBase(what) + '.xlsx');

@@ -1040,6 +1040,26 @@ details.fold > summary:hover h3 { color: #141416; }
 .rkb-note.show { opacity: 1; }
 .rkb-space { flex: 1; }
 .dlg-rack .dlg-actions { margin-top: 8px; }
+/* the Playback Builder (Mike, 2 Jan 2027): the Output Patch beside the equipment */
+.rkb-cat > [hidden], .rkb-tabs button[hidden] { display: none; }
+.rkb-rtabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 8px; }
+.rkb-rtabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.rkb-make small { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; opacity: .8; }
+.rkb-out { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+.rkb-outintro { margin: 0 0 8px; font-size: 12px; color: var(--muted); }
+.rkb-outbar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.rkb-outwarn { margin: 0 0 8px; font-size: 12px; color: var(--danger); }
+.rkb-outrows { list-style: none; margin: 0 0 8px; padding: 0; border-top: 1px solid var(--line); }
+.rkb-outrows li { display: grid; grid-template-columns: 18px 20px minmax(0, 1fr) minmax(0, 1fr) 28px; gap: 5px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); background: var(--panel); }
+.rkb-outrows li.dragging { position: relative; z-index: 2; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.rkb-outrows li.bad select { border-color: var(--danger); }
+.rkb-outrows .num { font-size: 12px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.rkb-outrows input, .rkb-outrows select { width: 100%; min-width: 0; }
+.rkb-dots { align-self: stretch; display: flex; align-items: center; justify-content: center; min-width: 0; padding: 0; border: 0; background: none; color: #9a9aa2; cursor: grab; touch-action: none; }
+.rkb-dots:hover, .rkb-dots:focus-visible { color: var(--ink); }
+.rkb-dots svg { fill: currentColor; }
+.rkb-outrows li.dragging .rkb-dots { cursor: grabbing; color: var(--ink); }
+.rkb-outdel { min-width: 0; padding: 0; height: 28px; border-color: transparent; font-size: 16px; color: var(--muted); }
 /* small screens: the whole side scrolls, the rack is drawn in full and the options stay at the foot of the screen */
 @media (max-width: 760px), (max-height: 640px) {
   .rkb-left { overflow-y: auto; overscroll-behavior: contain; }
@@ -1053,6 +1073,9 @@ details.fold > summary:hover h3 { color: #141416; }
 @media (max-width: 760px) {
   .dlg-rack { width: 100vw; max-width: 100vw; height: 100%; max-height: 100%; margin: 0; border-radius: 0; padding: 10px; }
   .rkb-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+  .dlg-rack.pb .rkb-tabs { grid-template-columns: 1fr 1fr 1fr; }
+  .dlg-rack.pb .rkb-tabs button { padding-left: 4px; padding-right: 4px; font-size: 12.5px; }
+  .rkb-rtabs { display: none; }
   .rkb-tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
   .rkb-main { grid-template-columns: minmax(0, 1fr); position: relative; }
   .dlg-rack[data-view='add'] .rkb-left, .dlg-rack[data-view='rack'] .rkb-cat { display: none; }

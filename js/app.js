@@ -1805,7 +1805,8 @@
         const list = all.filter((d) => d.cat === cat && hit(d));
         const make = cat === PERF_CAT && perfSearch(q);
         const rk = cat === RACK_CAT && rackSearch(q);
-        if (list.length || make || rk) html += `<div class="lib-sec">${esc(cat)}</div>` + (rk ? rackRow : '') + list.map(row).join('') + (make ? createRow : '');
+        const pk = cat === PB_CAT && pbSearch(q);
+        if (list.length || make || rk || pk) html += `<div class="lib-sec">${esc(cat)}</div>` + (rk ? rackRow : '') + (pk ? pbRow : '') + list.map(row).join('') + (make ? createRow : '');
       });
       if (!cats.includes(PERF_CAT) && perfSearch(q) && !riserMode) html += `<div class="lib-sec">${esc(PERF_CAT)}</div>` + createRow;
     } else {
@@ -1822,6 +1823,7 @@
       } else html = list.map(row).join('');
       if (orch && libCat === ORCH_CAT) html = orchRows() + html;
       if (libCat === RACK_CAT) html = rackRow + html;
+      if (libCat === PB_CAT) html = pbRow + html;
     }
     $('libList').innerHTML = html || '<p class="empty" style="padding:12px">No equipment matches that search.</p>';
   }
@@ -1841,6 +1843,10 @@
   const RACK_CAT = 'Racks & Cases';
   const RACK_WORDS = 'rack racks builder outboard preamp preamps compressor compressors gate gates equaliser equalizer eq reverb effects processor processors amp amps amplifier amplifiers radio receiver receivers iem patch panel drawer power conditioner 500 series neve avalon lake dbx bricasti lexicon eventide manley warm ssl api drawmer behringer d&b l-acoustics shure sennheiser powersoft 1176 1073 160a distressor'.split(' ');
   const rackSearch = (q) => q.length >= 2 && q.split(/\s+/).every((w) => RACK_WORDS.some((x) => x.startsWith(w)));
+  const pbRow = `<div class="lib-row lib-create" role="button" tabindex="0" data-pbb="1" title="Playback interfaces, switchers and DI boxes in a rack, with the outputs that go to the Stage Box"><span class="th"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 9h18M6 6.5h1M9 6.5h1M10 12.2v5.3l4.8-2.6z"/></svg></span><span class="tx"><span class="nm">Playback Builder…</span><span class="sz">Rack a playback rig and patch its outputs</span></span></div>`;
+  const PB_CAT = 'Playback & Computers';
+  const PB_WORDS = 'playback builder rig tracks click backing track backup redundant switcher switch sw8 radial prod8 jd6 di box playaudio iconnectivity mioxl mioxm midi cymatic utrack joeco blackbox black apollo uad universal audio interface sound card computer laptop mac'.split(' ');
+  const pbSearch = (q) => q.length >= 2 && q.split(/\s+/).every((w) => PB_WORDS.some((x) => x.startsWith(w)));
   // searching for any kind of player offers to make one
   const PERF_WORDS = 'create performer person people man men woman women non-binary wheelchair seated standing singer vocalist guitarist bassist drummer keyboardist pianist percussionist violinist cellist trumpeter trombonist saxophonist accordionist piper conductor dj dancer crew presenter musician player artist guitar bass keys drums violin cello trumpet trombone sax mandolin banjo resonator accordion bagpipes dulcimer hurdy'.split(' ');
   const perfSearch = (q) => q.length >= 2 && q.split(/\s+/).every((w) => PERF_WORDS.some((x) => x.startsWith(w)));
@@ -1876,6 +1882,7 @@
     const t = e.target.closest('.lib-row');
     if (t && t.dataset.orch) return orch.open({ preset: t.dataset.orch, tab: t.dataset.orchTab });
     if (t && t.dataset.rackb) return openRackBuilder(null);
+    if (t && t.dataset.pbb) return openPlaybackBuilder();
     if (t && t.classList.contains('lib-create')) return createPerformer();
     if (t) addFromLibrary(t.dataset.ref);
   });
@@ -1884,6 +1891,7 @@
       e.preventDefault();
       if (e.target.dataset.orch) orch.open({ preset: e.target.dataset.orch, tab: e.target.dataset.orchTab });
       else if (e.target.dataset.rackb) openRackBuilder(null);
+      else if (e.target.dataset.pbb) openPlaybackBuilder();
       else createPerformer();
     }
   });
@@ -3282,7 +3290,7 @@
   const caseSize = (sp) => ({ w: Math.round((sp.W / 25.4) * 100) / 100, d: Math.round((sp.D / 25.4) * 100) / 100, h: Math.round((sp.H / 25.4) * 100) / 100 });
   const rackTitle = (r) => (r.type === 'custom' ? 'Rack' : r.type === 'amp' ? 'Amp rack' : r.type === 'rf' ? 'RF rack' : 'IEM rack');
   function rackLabel(r, b) {
-    if (r.type === 'custom') return r.name || `RACK ${b.cap}U`;
+    if (r.type === 'custom') return r.name || (r.pb ? 'Playback Rack' : `RACK ${b.cap}U`);
     if (r.type === 'amp') return `AMPS ×${r.amps}`;
     if (r.type === 'rf') return `RF ${b.rxCh} ch`;
     return `IEM ${b.mixes}-way`;
@@ -3299,7 +3307,7 @@
     delete it.mo.faces2;
     const got = it.patch && it.patch.rack && rackInputs(r);
     if (got) Object.assign(it.patch, { ways: got.ways, split: got.split });
-    if (!it.label || it.label === getDef(it.ref).name || it.label === oldName || /^(IEM \d|RF \d|AMPS ×|RACK \d+U$)/.test(it.label)) it.label = rackLabel(r, b);
+    if (!it.label || it.label === getDef(it.ref).name || it.label === oldName || /^(IEM \d|RF \d|AMPS ×|RACK \d+U$|Playback Rack$)/.test(it.label)) it.label = rackLabel(r, b);
     return b;
   }
   /* ----------------------------------------------------------- rack patch */
@@ -3318,7 +3326,7 @@
     return state.items.filter((i) => (i.rack || i.patch) && i !== it).map((i) => {
       const name = i.label || getDef(i.ref).name;
       const n = (seen[name] = (seen[name] || 0) + 1);
-      return { id: i.id, name: n > 1 ? `${name} (${n})` : name, patch: !!i.patch, io: !!i.rack && SP.rackPatch.lines(rackEntries(i)).io.length > 0 };
+      return { id: i.id, name: n > 1 ? `${name} (${n})` : name, patch: !!i.patch, io: !!i.rack && !i.rack.pb && SP.rackPatch.lines(rackEntries(i)).io.length > 0 };
     });
   }
   // the other rack's name, as the patch list and exports call it
@@ -3675,7 +3683,7 @@
     d.showModal();
   }
   // The rack builder (Mike, 25 Dec): outboard, amps, radio and patching in any order.
-  function openRackBuilder(it, file) {
+  function openRackBuilder(it, file, opts) {
     const done = (target) => (r) => {
       let item = target;
       if (!item) {
@@ -3685,10 +3693,53 @@
         freeSpot(item);
       } else applyRack(item, r);
       syncRx(item);
+      const added = syncPb(item);
       sel = new Set([item.id]);
       commit();
+      if (added) toast(`${added} playback ${added === 1 ? 'output' : 'outputs'} added to the Channel List`);
     };
-    SP.rackBuilder.open(it ? it.rack : null, done(it), done(null), file);
+    SP.rackBuilder.open(it ? it.rack : null, done(it), done(null), file, opts);
+  }
+  // the Playback Builder (Mike, 2 Jan 2027): the same window, for a playback rig
+  const openPlaybackBuilder = () => openRackBuilder(null, null, { playback: true });
+  // A playback rack's Output Patch is on the Channel List: one input for each
+  // output, cabled like any other. it.pbOuts is what was written for each, so
+  // ones you delete stay deleted, and your own changes stay until that output is
+  // changed in the builder.
+  function syncPb(it) {
+    const had = it.pbOuts || {};
+    const rows = it.rack && it.rack.pb ? SP.pbPatch.rows(it.rack) : [];
+    if (!rows.length && !Object.keys(had).length) return 0;
+    const mine = new Map(state.channels.filter((c) => c.itemId === it.id && c.pbOut).map((c) => [c.pbOut, c]));
+    const now = {};
+    let added = 0;
+    rows.forEach((o, i) => {
+      const next = { name: o.name || `Playback ${o.n}`, mic: o.di ? 'DI' : 'Line', notes: o.from };
+      const c = mine.get(o.id), last = had[o.id];
+      if (c) Object.keys(next).forEach((k) => { if (!last || next[k] !== last[k]) c[k] = next[k]; });
+      else if (!last) {
+        const ch = { id: uid('c'), itemId: it.id, name: next.name, mic: next.mic, stand: '', notes: next.notes, pbOut: o.id };
+        // beside its neighbours on the list
+        const before = rows.slice(0, i).reverse().map((p) => mine.get(p.id)).find(Boolean);
+        const after = rows.slice(i + 1).map((p) => mine.get(p.id)).find(Boolean);
+        const at = before ? state.channels.indexOf(before) + 1 : after ? state.channels.indexOf(after) : state.channels.length;
+        state.channels.splice(at, 0, ch);
+        mine.set(o.id, ch);
+        added++;
+      }
+      now[o.id] = next;
+    });
+    state.channels = state.channels.filter((c) => !(c.itemId === it.id && c.pbOut && !now[c.pbOut]));
+    // outputs moved about in the builder: the list follows, in the same places
+    const order = Object.keys(now);
+    if (order.filter((id) => had[id]).join() !== Object.keys(had).filter((id) => now[id]).join()) {
+      const slots = state.channels.map((c, i) => (c.itemId === it.id && c.pbOut ? i : -1)).filter((i) => i >= 0);
+      const moved = slots.map((i) => state.channels[i]).sort((a, b) => order.indexOf(a.pbOut) - order.indexOf(b.pbOut));
+      slots.forEach((i, k) => (state.channels[i] = moved[k]));
+    }
+    if (order.length) it.pbOuts = now;
+    else delete it.pbOuts;
+    return added;
   }
   function customRackPanel(it) {
     const r = it.rack;
@@ -3702,9 +3753,11 @@
       const name = `${u.name}${e.b ? ' (back of rack)' : ''}${fitted}`;
       count.set(name, (count.get(name) || 0) + 1);
     }));
-    return `<h3>${esc(r.name || 'Rack')}</h3>
+    const outs = r.pb ? SP.pbPatch.rows(r) : [];
+    const patch = outs.length ? `<p class="muted" style="font-size:12px;margin:0 0 6px"><b>Output Patch</b><br/>${outs.map((o) => `${o.n}. ${esc(o.name || 'No name yet')}${o.from ? `, ${esc(o.from)}` : ''}`).join('<br/>')}</p>` : '';
+    return `<h3>${esc(r.name || (r.pb ? 'Playback Rack' : 'Rack'))}</h3>
       <p class="muted" style="font-size:12px;margin:0 0 6px">${b.cap}U ${b.bays === 2 ? 'double wide' : b.mo.sleeve ? 'sleeve' : 'case'}, ${b.total}U used.<br/>${[...count].map(([n, q]) => `${q > 1 ? q + ' × ' : ''}${esc(n)}`).join('<br/>') || 'Empty.'}</p>
-      <div class="btn-row"><button data-act="rackEdit" class="primary">Edit Rack…</button></div>`;
+      ${patch}<div class="btn-row"><button data-act="rackEdit" class="primary">${r.pb ? 'Edit Playback Rack…' : 'Edit Rack…'}</button></div>`;
   }
   function rackPanel(it) {
     const r = it.rack;

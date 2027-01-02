@@ -68,7 +68,9 @@
     'Mixing Desks': [[/^(foh|mon-desk|g-mixing)/, 'Generic desks'], [/.*/, 'Digital consoles']],
     'Stage Monitors': [[/wedge|db-m/, 'Wedges'], [/drumfill/, 'Drum fills'], [/sidefill|dj-texas/, 'Side fills'], [/iem|in-ear|personal-monitor/, 'In-ear monitors'], [/.*/, 'Other']],
     'Lighting & Rigging': [[/truss|tbar|batten/, 'Truss & rigging'], [/par|profile|fresnel|followspot|blinder|moving|strobe/, 'Lights'], [/hazer|fogger|fan|mirrorball|lx-desk/, 'Effects & control'], [/.*/, 'Other']],
-    'Video & Conference': [[/screen|led-wall|projector|projection/, 'Screens & projection'], [/tv|confidence|playback/, 'Displays & playback'], [/camera/, 'Cameras'], [/laptop|tablet/, 'Laptops & tablets'], [/.*/, 'Other']],
+    'Video & Conference': [[/screen|led-wall|projector|projection/, 'Screens & projection'], [/tv|confidence/, 'Displays'], [/camera/, 'Cameras'], [/.*/, 'Other']],
+    // computers and playback rigs, with the Playback Builder (Mike, 2 Jan 2027)
+    'Playback & Computers': [[/^playback$/, 'Playback rigs'], [/laptop|tablet/, 'Laptops & tablets'], [/.*/, 'Other']],
     'Racks & Cases': [[/rack/, 'Racks'], [/case|trunk|flight/, 'Cases & trunks'], [/.*/, 'Outboard']],
     'Safety & Text': [[/cable/, 'Cables & ramps'], [/extinguisher|first-aid|exit|sandbag/, 'Safety'], [/.*/, 'Markers & text']],
     'Stage Furniture': [[/chair|stool|sofa/, 'Seating'], [/table|lectern|podium/, 'Tables & lecterns'], [/stand/, 'Stands'], [/.*/, 'Floor & decor']],
@@ -79,7 +81,7 @@
     Extras: [[/^x-(oak|blossom|willow|birch|pine|bare|fir|palm|palm-small|palm-tall|tree|olive|topiary|monstera|fern|snake-plant|pampas|grass|bamboo|hedge|ivy|flowers|cactus)$/, 'Trees & plants'], [/^x-(boulder|boulder-small|rocks|rock-podium|stones|stump|log|campfire|toadstools|hay-bale)$/, 'Rocks & ground'], [/^x-(flat|flat-angled|flat-brick|flat-window|flat-door|rake|rake-long|arch|column|column-broken|lamp-post|bench|picket-fence|railings|scaffold)$/, 'Set pieces'], [/^x-(chesterfield|wingback|std-lamp|tripod-lamp|candelabra|bookcase|throne|lanterns|candles|light-star)$/, 'Furniture & lamps'], [/^x-(gazebo|quick-change|fcase|wardrobe)/, 'Cases & backstage'], [/.*/, 'Props']],
   };
   // The order the lists show in the library (Mike, 23 Dec). Anything not named goes after these.
-  const CAT_ORDER = ['Drums', 'Amplifiers', 'Classical', 'DJ Kit', 'Guitars', 'Keys / Pianos', 'Percussion', 'Mics & Stands', 'Mixing Desks', 'PA Systems', 'Stage Monitors', 'Staging & Risers', 'Stage Furniture', 'Lighting & Rigging', 'Video & Conference', 'Racks & Cases', 'Safety & Text', 'Power', 'Performers / Artists', 'Extras'];
+  const CAT_ORDER = ['Drums', 'Amplifiers', 'Classical', 'DJ Kit', 'Guitars', 'Keys / Pianos', 'Percussion', 'Mics & Stands', 'Mixing Desks', 'PA Systems', 'Stage Monitors', 'Staging & Risers', 'Stage Furniture', 'Lighting & Rigging', 'Video & Conference', 'Playback & Computers', 'Racks & Cases', 'Safety & Text', 'Power', 'Performers / Artists', 'Extras'];
   SP.categoryOrder = CAT_ORDER;
   SP.subOrder = {};
   Object.keys(SUBS).forEach((c) => { SP.subOrder[c] = [...new Set(SUBS[c].map(([, n]) => n))]; });
@@ -114,7 +116,7 @@
     [/^(cable|cable-ramp)$/, 'Safety & Text'],
     [/^g-sandbag$/, 'Safety & Text'],
     [/^g-cooling-fan$/, 'Lighting & Rigging'],
-    [/^g-laptop$/, 'Video & Conference'],
+    [/^(laptop|g-laptop|tablet|playback)$/, 'Playback & Computers'],
     [/^g-(sampler|graphic-eq|compressor|noise-gates|cd-player)$/, 'Flight Cases & Racks'],
   ];
   // Brand names are taken out of gear names and categories (Mike, 23 Dec). Model numbers

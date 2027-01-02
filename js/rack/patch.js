@@ -28,6 +28,9 @@
   // converters and interfaces used as the rack's I/O: analogue lines in and out
   const IFACE = {
     'rn-mp8r': [8, 0], 'rn-a16r': [16, 16], 'rn-d16r': [16, 16], red4pre: [12, 8], red8pre: [16, 16], red8line: [8, 8], red16line: [16, 16], clarett8: [8, 10], scar18i20: [8, 10], isac8x: [8, 8],
+    // playback gear: A and B inputs on the switchers, the DI boxes' jacks
+    'pb-sw8': [16, 8], 'pb-sw8usb': [0, 8], 'pb-prod8': [8, 8], 'pb-jd6': [6, 6], 'pb-pa1u': [0, 12], 'pb-pa2u': [4, 24],
+    'pb-utrack': [24, 24], 'pb-bbr': [24, 24], 'pb-bbp': [0, 24], 'pb-x8': [12, 8], 'pb-x8p': [16, 8], 'pb-x16': [16, 16],
     andiamo: [32, 32], 'andiamo-dante': [32, 32], 'prodigy-mc': [16, 16], 'prodigy-mp': [16, 16], 'prodigy-mx': [16, 16], ax32: [32, 32], ax64: [64, 64], 'ax-center': [8, 8], penta720: [16, 16], penta721s: [8, 8],
   };
   // XLR splits and input panels: how many sockets
@@ -216,5 +219,5 @@
     return out;
   }
 
-  SP.rackPatch = { RX, lines, plan, auto, connectors, lineName, names };
+  SP.rackPatch = { RX, lines, plan, auto, connectors, lineName, names, kind };
 })();
