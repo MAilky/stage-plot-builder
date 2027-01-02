@@ -185,18 +185,20 @@
   const LINE = {
     k1: { notch: 150, deep: 62, ends: 'k1', slots: true },
     k1sb: { ends: 'k1', slots: true },
-    k2: { notch: 150, deep: 46, ends: 'links' },
-    k3: { notch: 130, deep: 46, ends: 'links' },
+    k2: { notch: 150, deep: 46, ends: 'k2' },
+    k3: { notch: 130, deep: 46, ends: 'k3' },
     k3i: { notch: 130, deep: 46, ends: 'plain' },
-    kara: { notch: 130, deep: 44, ends: 'moons' },
+    // cab: how deep the cabinet is where the rear rigging arm sticks out behind
+    kara: { notch: 130, deep: 44, ends: 'kara', cab: 383 },
     karaiii: { notch: 125, deep: 40, ends: 'plain' },
-    kiva: { notch: 96, deep: 30, ends: 'small' },
+    kiva: { notch: 96, deep: 30, ends: 'kiva' },
   };
 
   function lineBox(g, kind, W, H, D) {
     const o = LINE[kind];
-    const zf = D / 2 - 0.3, back = backHeight(kind, H, D), y0 = (H - back) / 2;
-    const side = (z) => [[z, 0], [z, H], [-D / 2, H - y0], [-D / 2, y0]];
+    const cab = o.cab ? mm(o.cab) : D, zb = D / 2 - cab;
+    const zf = D / 2 - 0.3, back = backHeight(kind, H, cab), y0 = (H - back) / 2;
+    const side = (z) => [[z, 0], [z, H], [zb, H - y0], [zb, y0]];
     const shell = o.ends === 'k1' ? k1Paint : body;
     const notch = o.notch ? mm(o.notch) : 0, deep = o.deep ? mm(o.deep) : 0;
     if (notch) {
@@ -233,11 +235,11 @@
       });
     }
     // the sockets on the back
-    box(g, Math.min(8.6, W * 0.22), back * 0.78, 0.18, rig(), 0, H / 2, -D / 2 - 0.08);
+    box(g, Math.min(8.6, W * 0.22), back * 0.78, 0.18, rig(), 0, H / 2, zb - 0.08);
     [-1, 1].forEach((k) => {
       const c = cyl(g, 0.72, 0.72, 0.3, dark(), 0, 0, 0, 14);
       c.rotation.x = PI / 2;
-      c.position.set(0, H / 2 + k * back * 0.17, -D / 2 - 0.26);
+      c.position.set(0, H / 2 + k * back * 0.17, zb - 0.26);
     });
   }
 
@@ -280,40 +282,106 @@
     box(g, mm(20), y(49), mm(12), rig(), sx * (W / 2 - mm(10)), y(204), D / 2 + mm(4));
   }
 
+  // A hand hold shaped like a D on an end face: its flat side at y0, the round
+  // side going up (k = 1) or down (k = -1), w wide around z and h tall
+  function dHold(g, sx, x, y0, z, w, h, k) {
+    const shape = (pad) => {
+      const r = [[z - w / 2 - pad, y0 - k * pad]];
+      for (let i = 0; i <= 12; i++) {
+        const a = (PI * i) / 12;
+        r.push([z - Math.cos(a) * (w / 2 + pad), y0 + k * Math.sin(a) * (h + pad)]);
+      }
+      r.push([z + w / 2 + pad, y0 - k * pad]);
+      return r;
+    };
+    profileX(g, shape(0.25), 0.14, lip()).position.x = x + sx * 0.02;
+    profileX(g, shape(0), 0.14, dark()).position.x = x + sx * 0.07;
+  }
+  // Kara II, from the maker's drawing (mm back from the front): the front plate
+  // and its two pins, two D-shaped holds, and the arm behind the cabinet that
+  // sets the angle
+  function karaEnd(g, sx, x, H, D) {
+    const z = (f) => D / 2 - mm(f), mid = H / 2;
+    box(g, 0.3, H - 0.1, mm(55), rig(), sx * (x + 0.15), mid, z(30));
+    rbox(g, 0.12, mm(110), mm(16), 0.04, dark(), sx * (x + 0.31), mid, z(40));
+    [40, -44].forEach((v) => {
+      disc(g, sx, x + 0.33, mid + mm(v), z(18), mm(15), dark());
+      disc(g, sx, x + 0.45, mid + mm(v), z(18), mm(8), pin());
+    });
+    [1, -1].forEach((k) => dHold(g, sx, sx * x, mid + k * mm(22), z(171), mm(130), mm(51), k));
+    fixings(g, sx, sx * x, [111, 229].flatMap((f) => [[mid + mm(51), z(f)], [mid - mm(51), z(f)]]).concat([[mid + mm(50), z(338)], [mid - mm(50), z(338)]]));
+    const len = D - mm(383), back = z(383);
+    box(g, 0.34, mm(162), len, rig(), sx * (x - 0.17), mid, back - len / 2);
+    box(g, 0.06, mm(178), 0.08, dark(), sx * (x + 0.01), mid, back);
+    [55, -55].forEach((v) => {
+      disc(g, sx, x + 0.02, mid + mm(v), back - mm(35), mm(11), bolt());
+      const ring = torus(g, mm(20), mm(6), rig(), sx * (x - mm(22)), mid + mm(v), -D / 2, 0, 16);
+      ring.rotation.set(PI / 2, 0, 0);
+    });
+  }
+  // Kiva II: the front plate, a D-shaped grip behind it and the seam along the side
+  function kivaEnd(g, sx, x, H, D) {
+    const z = (f) => D / 2 - mm(f), mid = H / 2;
+    box(g, 0.3, H - 0.1, mm(80), rig(), sx * (x + 0.15), mid, z(42));
+    [mm(22), H - mm(22)].forEach((y) => {
+      disc(g, sx, x + 0.33, y, z(60), mm(11), bolt());
+      disc(g, sx, x + 0.35, y, z(60), mm(5), dark());
+    });
+    const grip = (pad) => {
+      const r = [[z(82) + pad, mid - mm(55) - pad]];
+      for (let i = 0; i <= 12; i++) {
+        const a = -PI / 2 + (PI * i) / 12;
+        r.push([z(82) - Math.cos(a) * (mm(70) + pad), mid + Math.sin(a) * (mm(55) + pad)]);
+      }
+      r.push([z(82) + pad, mid + mm(55) + pad]);
+      return r;
+    };
+    profileX(g, grip(0.2), 0.14, lip()).position.x = sx * (x + 0.02);
+    profileX(g, grip(0), 0.14, dark()).position.x = sx * (x + 0.07);
+    const len = D - mm(165);
+    box(g, 0.05, mm(4), len, dark(), sx * (x + 0.01), mid, -D / 2 + len / 2);
+  }
+  // K2 and K3, from the maker's drawings: a scooped side with the bar across it,
+  // the front link plate (K2 with its lug on top) and the rear plates with the
+  // angle holes
+  function linkEnd(g, kind, sx, x, H, D, back) {
+    const mid = H / 2, zf = D / 2, zb = -D / 2;
+    const drop = (z) => ((zf - z) / D) * ((H - back) / 2);
+    const front = zf - mm(62), rear = zb + mm(100);
+    profileX(g, [[rear, drop(rear) + mm(18)], [front, drop(front) + mm(18)], [front, H - drop(front) - mm(18)], [rear, H - drop(rear) - mm(18)]], 0.06, std(0x2b2623, 0.9, 0.05, { key: 'laScoop' })).position.x = sx * (x + 0.02);
+    box(g, 0.3, H - 0.1, mm(62), rig(), sx * (x + 0.15), mid, zf - mm(31));
+    [0.73, 0.27].forEach((ky) => disc(g, sx, x + 0.22, H * ky, front, mm(22), rig()));
+    box(g, 0.06, H - 0.3, mm(5), lip(), sx * (x + 0.31), mid, front + mm(3));
+    if (kind === 'k2') {
+      box(g, 0.3, mm(48), mm(34), rig(), sx * (x + 0.15), H + mm(20), zf - mm(34));
+      disc(g, sx, x + 0.3, H + mm(30), zf - mm(34), mm(8), dark());
+      // the rear cover, bowed toward the front
+      const cover = (pad) => [[zb, drop(zb) + 0.1], [zb + mm(95) + pad, drop(zb + mm(95)) + 0.1], [zb + mm(124) + pad, mid], [zb + mm(95) + pad, H - drop(zb + mm(95)) - 0.1], [zb, H - drop(zb) - 0.1]];
+      profileX(g, cover(mm(5)), 0.28, lip()).position.x = sx * (x + 0.13);
+      profileX(g, cover(0), 0.3, rig()).position.x = sx * (x + 0.15);
+    } else {
+      [mm(46), H - mm(46)].forEach((y) => disc(g, sx, x + 0.33, y, zf - mm(34), mm(16), dark()));
+      [1, -1].forEach((k) => rbox(g, 0.3, back / 2 - mm(38), mm(94), 0.1, rig(), sx * (x + 0.15), mid + k * (back / 4 + mm(9)), zb + mm(52)));
+      [[28, 112], [62, 123], [32, 95], [71, 102], [44, 69], [76, 75]].forEach(([f, v]) => disc(g, sx, x + 0.33, mid + mm(v), zb + mm(f), mm(7), dark()));
+    }
+    const bar = cyl(g, mm(15), mm(15), front - rear, std(0x55555a, 0.4, 0.7, { key: 'laBar' }), 0, 0, 0, 12);
+    bar.rotation.x = PI / 2;
+    bar.position.set(sx * (x + 0.5), mid, (front + rear) / 2);
+    const ring = torus(g, mm(18), mm(5), bolt(), sx * (x + 0.2), mid - mm(55), zb + mm(150), 0, 16);
+    ring.rotation.set(0, PI / 2, 0);
+    disc(g, sx, x + 0.33, mid - mm(40), zf - mm(30), mm(17), dark());
+    disc(g, sx, x + 0.45, mid - mm(40), zf - mm(30), mm(9), pin());
+  }
+
   function lineEnds(g, style, W, H, D, back) {
     const x = W / 2;
     [-1, 1].forEach((sx) => {
       if (style === 'k1') return k1End(g, sx, x, W, H, D);
-      if (style === 'plain') {
-        pocket(g, sx, sx * x, H * 0.5, -D * 0.06, D * 0.22, H * 0.3);
-        fixings(g, sx, sx * x, [[H * 0.8, D * 0.36], [H * 0.2, D * 0.36], [H * 0.72, -D * 0.38], [H * 0.28, -D * 0.38]]);
-        return;
-      }
-      // the rigging plates down the front and back edges of each end
-      const front = style === 'small' ? 1.3 : 2.5;
-      box(g, 0.3, H - 0.2, front, rig(), sx * (x + 0.15), H / 2, D / 2 - 0.5 - front / 2);
-      fixings(g, sx, sx * (x + 0.3), [[H * 0.86, D / 2 - 0.5 - front / 2], [H * 0.62, D / 2 - 0.5 - front / 2], [H * 0.14, D / 2 - 0.5 - front / 2]]);
-      if (style !== 'small') {
-        box(g, 0.3, back - 0.3, 2.2, rig(), sx * (x + 0.15), H / 2, -D / 2 + 1.3);
-        fixings(g, sx, sx * (x + 0.3), [[H / 2 + back * 0.36, -D / 2 + 1.3], [H / 2 - back * 0.36, -D / 2 + 1.3]]);
-        const p = cyl(g, 0.45, 0.45, 0.8, pin(), 0, 0, 0, 12);
-        p.rotation.z = PI / 2;
-        p.position.set(sx * (x + 0.6), H * 0.4, D / 2 - 0.5 - front / 2);
-      }
-      if (style === 'links') {
-        // K2 and K3: two scooped holds and the steel arm that sets the angle
-        [-1, 1].forEach((kz) => pocket(g, sx, sx * x, H * 0.5, kz * D * 0.14, D * 0.16, H * 0.46));
-        const arm = box(g, 0.28, 0.9, D * 0.66, rig(), sx * (x + 0.28), H * 0.5, -D * 0.04);
-        arm.rotation.x = 0.12;
-        box(g, 0.18, 1.2, 0.8, tag(), sx * (x + 0.4), H * 0.18, -D / 2 + 1.3);
-      } else if (style === 'moons') {
-        moons(g, sx, sx * x, H * 0.5, D * 0.04, Math.min(H * 0.3, mm(62)));
-        // the loop handle at the back
-        [-1, 1].forEach((k) => box(g, 0.5, 0.5, 1.4, rig(), sx * (x + 0.5), H / 2 + k * back * 0.3, -D / 2 + 0.4));
-        box(g, 0.5, back * 0.6 + 0.5, 0.5, rig(), sx * (x + 0.5), H / 2, -D / 2 - 0.2);
-      } else {
-        pocket(g, sx, sx * x, H * 0.5, -D * 0.12, D * 0.3, H * 0.34);
-      }
+      if (style === 'kara') return karaEnd(g, sx, x, H, D);
+      if (style === 'kiva') return kivaEnd(g, sx, x, H, D);
+      if (style === 'k2' || style === 'k3') return linkEnd(g, style, sx, x, H, D, back);
+      pocket(g, sx, sx * x, H * 0.5, -D * 0.06, D * 0.22, H * 0.3);
+      fixings(g, sx, sx * x, [[H * 0.8, D * 0.36], [H * 0.2, D * 0.36], [H * 0.72, -D * 0.38], [H * 0.28, -D * 0.38]]);
     });
   }
 
@@ -393,7 +461,9 @@
   /* ------------------------------------- A series: constant curvature boxes */
 
   function aBox(g, kind, W, H, D) {
-    const back = backHeight(kind, H, D), Wb = W * 0.64;
+    // from above an A10 or A15 is a rectangle; only its height narrows toward
+    // the back (maker's drawings)
+    const back = backHeight(kind, H, D), Wb = W;
     const th = ((BOXES[kind].angle / 2) * PI) / 180;
     const R = H / 2 / Math.sin(th), sag = R * (1 - Math.cos(th));
     const zf = D / 2 - 0.4 - sag;
@@ -418,14 +488,30 @@
       side.position.set((sx * (W + Wb)) / 4, H / 2, (zf - D / 2) / 2);
       side.rotation.y = sx * ang;
       g.add(side);
-      if (H > 15) [-1, 1].forEach((kz) => pocket(side, sx, 0, 0, kz * D * 0.1, D * 0.1, H * 0.42));
-      else pocket(side, sx, 0, 0, 0, D * 0.2, H * 0.44);
+      if (sx > 0 && /^a10/.test(kind)) {
+        // the A10's pole socket, in the end by the wave guide
+        const ring = cyl(side, mm(68), mm(68), 0.14, lip(), 0, 0, 0, 28);
+        ring.rotation.z = PI / 2;
+        ring.position.set(0.05, 0, 0);
+        rbox(side, 0.16, mm(74), mm(74), 0.6, dark(), 0.09, 0, 0);
+      } else [-1, 1].forEach((kz) => pocket(side, sx, 0, 0, kz * D * 0.1, D * 0.1, H * 0.42));
       // the rigging plates at the front and back of the side
       [D * 0.3, -D * 0.3].forEach((z) => box(side, 0.25, 1.5, 1.2, rig(), sx * 0.1, back * 0.38, z));
       [D * 0.3, -D * 0.3].forEach((z) => box(side, 0.25, 1.5, 1.2, rig(), sx * 0.1, -back * 0.38, z));
     });
-    // a hold in the top
-    rbox(g, W * 0.3, 0.16, D * 0.16, 0.06, dark(), 0, H - (H - back) / 4 + 0.04, -D * 0.12);
+    // on the top and under the foot: a rail near each end, front to back, and
+    // three fixing points in the middle
+    const len = zf + D / 2 - mm(20), zm = (zf - D / 2) / 2, slope = Math.atan((H - back) / 2 / (zf + D / 2));
+    [1, -1].forEach((k) => {
+      const y = H / 2 + k * (H / 2 - (H - back) / 4 + 0.05);
+      [-1, 1].forEach((sx) => {
+        const x = sx * (W / 2 - mm(55));
+        const rail = box(g, mm(30), 0.14, len, rig(), x, y, zm);
+        rail.rotation.x = -k * slope;
+        [-0.4, -0.13, 0.13, 0.4].forEach((f) => cyl(g, mm(5), mm(5), 0.06, bolt(), x, y + k * (f * len * Math.tan(slope) + 0.1), zm + f * len, 8));
+      });
+      [-1, 0, 1].forEach((i) => cyl(g, mm(6), mm(6), 0.06, dark(), 0, y + k * (i * mm(45) * Math.tan(slope) + 0.02), zm + i * mm(45), 10));
+    });
   }
 
   /* ---------------------------------------------- X series, coaxial boxes */

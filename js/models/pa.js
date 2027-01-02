@@ -487,6 +487,17 @@
     const steel = std(0x161617, 0.45, 0.75, { key: 'laRig' });
     [-1, 1].forEach((sx) => box(g, 0.24, gap + 1.2, mm(34), steel, sx * (w / 2 + 0.44), H + gap / 2, z));
   }
+  // K2, K3 and Kara II hinge at the front: a link at the back of each end holds
+  // the angle, across the gap between the two rear rigging parts
+  const rearPart = { k2: (H) => H - mm(68), k3: (H) => H - mm(70), kara: () => mm(162) };
+  function rearLinks(g, kind, w, H, D, deg, below) {
+    if (!rearPart[kind]) return;
+    const part = rearPart[kind](H), gap = H - part - (D - mm(40)) * Math.tan((deg * PI) / 180);
+    if (!(gap > 0.1)) return;
+    const y = below ? H / 2 - part / 2 - gap / 2 : H / 2 + part / 2 + gap / 2;
+    const steel = std(0x161617, 0.45, 0.75, { key: 'laRig' });
+    [-1, 1].forEach((sx) => box(g, 0.24, gap + 1.2, mm(34), steel, sx * (w / 2 + 0.12), y, -D / 2 + mm(40)));
+  }
   // L-Acoustics cabinets are their dark grey-brown (Pantone 426 C on the spec
   // sheets), d&b cabinets black (Mike, 23 and 25 Dec)
   const LA_BROWN = 0x3a332f, DB_BLACK = 0x161616;
@@ -532,7 +543,10 @@
           e.position.set(0, -bh, (-hinge * bd) / 2);
           p.add(e);
           element(e, k, bw, bh, bd);
-          if (hinge < 0 && i) frontArms(e, bw, bh, bd, splay[i]);
+          if (i) {
+            if (hinge < 0) frontArms(e, bw, bh, bd, splay[i]);
+            else rearLinks(e, k, bw, bh, bd, splay[i], false);
+          }
           const next = new T.Group();
           next.position.set(0, -bh, 0);
           p.add(next);
@@ -561,6 +575,7 @@
         e.position.set(0, 0, (-hinge * ed) / 2);
         p.add(e);
         element(e, kind, ew, eh, ed);
+        if (i && hinge > 0) rearLinks(e, kind, ew, eh, ed, Math.min(splay[i] || 2, 3), true);
         const next = new T.Group();
         next.position.set(0, eh, 0);
         p.add(next);

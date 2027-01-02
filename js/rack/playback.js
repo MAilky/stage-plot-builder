@@ -391,43 +391,73 @@
     },
   });
 
-  // the two BlackBox faces: a control disc, 24 track lamps and meters, a small
-  // colour screen and buttons under a clear cover
+  // the two BlackBox faces, set out like the real panel: 24 track meters and
+  // lamps on the left, a lit control disc, buttons under a clear cover and a
+  // tall colour screen at the right-hand end
   const blackBox = (rec) => (F) => {
     F.panel('#141518', { finish: 'satin' });
     shade(F, [[0, 'rgba(255,255,255,0.1)'], [0.4, 'rgba(255,255,255,0)'], [1, 'rgba(0,0,0,0.3)']]);
-    F.circle(118, 58, 40, '#0a0b0d', { stroke: '#4a4e55', sw: 2 });
-    F.circle(118, 58, 35, F.p.radial(118 * F.k, 58 * F.k, 35 * F.k, [[0, '#3a3e45'], [0.75, '#23262b'], [1, '#111215']]));
-    F.circle(118, 58, 35, null, { stroke: rec ? 'rgba(255,80,64,0.8)' : 'rgba(80,220,120,0.8)', sw: 2.4 });
-    F.circle(118, 58, 13, '#0c0d10', { stroke: '#5a5e65', sw: 1.4 }); raise(F, 118, 58, 36, '#23262b');
-    [['\u25b2', 0, -24], ['\u25bc', 0, 24], ['\u25c0', -24, 0], ['\u25b6', 24, 0]].forEach(([t, dx, dy]) => txt(F, t, 118 + dx, 58 + dy, 7, '#c9ccd1'));
-    txt(F, 'BlackBox', 240, 18, 12, WHITE); txt(F, rec ? 'RECORDER' : 'PLAYER', 325, 19, 6.5, '#9da1a8');
+    F.rect(82, 8, 1040, 95, '#08090b', { r: 3, stroke: '#2c2f35', sw: 1 });
+    // meters: three rows per track in groups of eight, then number and lamp
+    const amber = [7, 11, 13, 16, 19, 20, 22], green = [7, 11, 13, 14, 16, 18, 19, 20, 22];
     for (let i = 0; i < 24; i++) {
-      const x = 190 + i * 14.6;
-      lamp(F, x, 38, rec && i < 16, '#ff3b30', 2.4);
-      ['#ff3b30', '#e8c33a', '#3ddc55', '#3ddc55'].forEach((c, j) => F.rect(x - 3, 50 + j * 9.5, 6, 6.5, j > 1 || (j === 1 && i % 3 === 0) ? c : '#2a2c31', { r: 1 }));
-      if (!(i % 4) || i === 23) txt(F, String(i + 1), x, 97, 4.6, '#c9ccd1');
+      const x = 101 + (i % 8) * 14.9 + Math.floor(i / 8) * 123.6;
+      [[23.5, null, '#ff3b30'], [35.5, amber, '#ffb02e'], [47.4, green, '#3ddc55']].forEach(([y, on, col]) => {
+        const lit = on && on.includes(i);
+        F.rect(x - 4.5, y - 2.4, 9, 4.8, lit ? col : '#23262b', { r: 1, stroke: lit ? null : '#3b3f46', sw: 0.6 });
+      });
+      txt(F, String(i + 1), x, 59.5, 5.6, '#c9ccd1');
+      F.rect(x - 4.6, 69.5, 9.2, 9.2, rec ? '#e8333a' : '#3a1518', { r: 1.4 });
+      F.rect(x - 2, 72.1, 4, 4, rec ? '#ffc2bd' : '#5a2327', { r: 1 });
     }
-    F.rect(548, 16, 214, 82, '#050506', { r: 5 });
-    F.rect(555, 22, 200, 70, rec ? '#5c1216' : '#0f4a2b', { r: 2 });
-    left(F, rec ? 'RECORDING' : 'PLAYBACK', 564, 33, 8, '#ffffff'); left(F, '01:12:46', 564, 58, 20, '#ffffff', { font: 'cond' }); left(F, rec ? '48kHz 24bit  disk 7:42 left' : 'Set list 03 of 18', 564, 79, 6, '#e8e8e4', { max: 184 });
-    // the buttons under their perspex plate
-    F.rect(786, 10, 330, 92, 'rgba(255,255,255,0.06)', { r: 8, stroke: 'rgba(255,255,255,0.28)', sw: 1.4 });
-    ['BACK', 'MARK', 'LOOP', 'MENU'].forEach((t, i) => { const x = 826 + i * 83; txt(F, t, x, 20, 5.4, '#c9ccd1'); F.rect(x - 20, 26, 40, 16, '#25272c', { r: 8, stroke: '#4a4e55', sw: 1 }); });
-    [['\u25b6', 'PLAY', 850, '#3ddc55'], ['\u25a0', 'STOP', 951, '#e8e8e4'], rec ? ['\u25cf', 'RECORD', 1052, '#ff3b30'] : ['\u275a\u275a', 'PAUSE', 1052, '#e8c33a']].forEach(([g, t, x, col]) => { F.rect(x - 38, 50, 76, 32, '#25272c', { r: 10, stroke: '#4a4e55', sw: 1.2 }); txt(F, g, x, 66, 15, col); txt(F, t, x, 91, 5.4, '#c9ccd1'); });
+    lamp(F, 118, 91, true, '#ff3b30', 2.6);
+    txt(F, 'DISK', 296, 91, 5.6, '#c9ccd1'); lamp(F, 316, 91, true, '#ffb02e', 2.6);
+    txt(F, 'PLAYBACK LOCKOUT', 390, 91, 5.6, '#c9ccd1'); lamp(F, 440, 91, true, '#ffb02e', 2.6);
+    txt(F, 'BlackBox', 545, 47, 19, '#4aa8ff'); txt(F, rec ? '24 TRACK RECORDER' : '24 TRACK PLAYER', 545, 68, 5.6, '#9da1a8');
+    // the control disc on its clear plate, with its blue ring
+    F.rect(628, 9, 98, 93, 'rgba(255,255,255,0.07)', { r: 5, stroke: 'rgba(255,255,255,0.28)', sw: 1.2 });
+    F.circle(677, 55, 41, '#0b0c0f', { stroke: '#5b6068', sw: 1.6 });
+    F.circle(677, 55, 36, F.p.radial(677 * F.k, 55 * F.k, 36 * F.k, [[0, '#30333a'], [0.75, '#1e2025'], [1, '#101114']]));
+    F.circle(677, 55, 37.5, null, { stroke: 'rgba(70,140,255,0.9)', sw: 2.6 });
+    F.circle(658, 23, 4, '#dfeaff'); F.circle(677, 55, 13, '#17181c', { stroke: '#4d525a', sw: 1.4 });
+    raise(F, 677, 55, 41, '#1e2025');
+    // the buttons under their clear cover
+    F.rect(734, 9, 194, 93, 'rgba(255,255,255,0.045)', { r: 4, stroke: 'rgba(255,255,255,0.2)', sw: 1.2 });
+    F.rect(884, 13.5, 31, 15, '#a3181f', { r: 2 });
+    [['BACK', 752], ['MARK', 803], ['LOOP', 850], ['MENU', 899.5]].forEach(([t, x]) => txt(F, t, x, 21, 6.2, '#e4e6ea'));
+    [[739, 44], [804, 44], [866, 50]].forEach(([x, w], i) => {
+      const red = rec && i === 2;
+      F.rect(x, 58, w, 34, red ? '#d3202a' : '#1d1f24', { r: 5, stroke: red ? '#ff7a70' : '#3c4048', sw: 1.2 });
+      txt(F, i === 0 ? '\u25b6' : i === 1 ? '\u25a0' : rec ? '\u25cf' : '\u275a\u275a', x + w / 2, 75, i === 2 && !rec ? 10 : 16, i === 2 && !rec ? '#e8c33a' : '#d7dade');
+    });
+    // the screen
+    F.rect(933, 8, 127, 91, '#050506', { r: 2 });
+    const band = (y, h, col) => F.rect(935, y, 123, h, col);
+    band(10, 12.5, '#9fd3f4'); txt(F, rec ? 'Black Box Recorder' : 'Black Box Player', 996, 16.5, 7, '#10283e');
+    band(22.5, 16.5, '#d9b8d4'); left(F, 'SONG: 001 (unnamed)', 939, 31, 6.6, '#1b1c20', { max: 116 });
+    band(39, 11.5, rec ? '#d62b30' : '#1f8f47'); txt(F, rec ? 'RECORD' : 'PLAY', 996, 45, 7.4, rec ? '#ffe14a' : '#ffffff');
+    band(50.5, 18, '#d5eefc'); txt(F, '00:07:48.060', 996, 60, 11.5, '#10283e', { font: 'cond', max: 112 });
+    band(68.5, 13.5, '#d9b8d4'); txt(F, rec ? 'Remaining disk: 7:42:10' : 'Set list 03 of 18', 996, 75.5, 6.4, '#1b1c20', { max: 118 });
+    band(82, 15, '#e6cfe2'); left(F, '48k 24 int', 938, 86.5, 4.6, '#1b1c20'); left(F, 'OK', 1000, 86.5, 4.6, '#1b1c20'); left(F, 'Folder: 2027-01-02', 938, 93, 4.6, '#1b1c20'); left(F, '15:02:40', 1022, 93, 4.6, '#1b1c20');
+    F.line(935, 89.8, 1058, 89.8, '#8a7a88', 0.7);
     blackEars(F, []);
   };
   const blackBoxBack = {
     kind: 'layout', src: 122,
     parts: [
-      ['dc', 44, 62], ['text', 44, 22, 'DC IN', 6], ['din', 102, 62], ['text', 102, 22, 'MIDI IN', 6], ['db9', 172, 62], ['text', 172, 22, 'REMOTE', 6],
-      ['jack', 236, 62], ['text', 236, 22, 'TC / FOOT', 5.5], ['din', 292, 62], ['text', 292, 22, 'KEYBOARD', 5.5], ['usba', 346, 62, true], ['text', 346, 22, 'USB 2', 6],
-      ['rca', 396, 48, '#e9e7e2'], ['rca', 396, 80, '#c8372c'], ['text', 396, 22, 'W.CLOCK', 5.5],
-      ...[452, 492, 532, 572, 612, 652, 692, 732].map((x, i) => [['jack', x, 38], ['text', x, 16, String(17 + i), 6]]).flat(),
-      ['text', 592, 66, 'LOOP THRU 17-24', 5.5],
-      ['db25', 812, 78, 0.9], ['db25', 952, 78, 0.9], ['db25', 1092, 78, 0.9],
-      ['text', 812, 104, 'TRACKS 1-8', 6.5], ['text', 952, 104, 'TRACKS 9-16', 6.5], ['text', 1092, 104, 'TRACKS 17-24', 6.5],
-      ['jack', 800, 34], ['text', 850, 34, 'PHONES', 6],
+      // a printed label, the power socket and MIDI at the left
+      ...[[14, 130], [26, 118], [38, 132], [50, 96]].map(([y, w]) => ['plate', 20, y, w, 3.5, '#8f939a']),
+      ['sticker', 20, 97, 104, 18], ['dc', 80, 78], ['text', 66, 63, '7.5-15V DC', 5.6], ['din', 132, 80], ['text', 134, 47, 'MIDI IN', 6.4],
+      ['db9', 224, 88], ['text', 229, 62, '9-PIN CTRL', 6.4], ['jack', 306, 88], ['text', 308, 62, 'LTC / F.SW', 6.4],
+      ['din', 372, 88], ['text', 373, 62, 'KEYBOARD', 6.4], ['usba', 434, 93], ['text', 436, 62, 'USB2 DISK', 6.4],
+      ['rca', 492, 88, '#e9e7e2'], ['rca', 534, 88, '#c8372c'], ['text', 513, 62, 'IN - EXT CLK - OUT', 5.8],
+      // loop-through inserts along the top, 24 on the left
+      ['line', 172, 11, 300, 11], ['text', 388, 11, 'LOOP THRU INSERTS', 6.4], ['line', 476, 11, 570, 11],
+      ...[185, 235, 285, 335, 385, 435, 485, 535].map((x, i) => [['jack', x, 35], ['text', x + 25, 22, String(24 - i), 6]]).flat(),
+      // blank option plates over the three D-subs, then the headphone socket
+      ...[605, 788, 969].map((x) => [['plate', x, 19, 116, 33, '#222328'], ['screw', x - 9, 36], ['screw', x + 125, 36]]).flat(),
+      ['text', 663, 63, '17-24', 7], ['db25', 663, 89, 0.9], ['text', 846, 63, '9-16', 7], ['db25', 846, 89, 0.9], ['text', 1028, 63, '1-8', 7], ['db25', 1028, 89, 0.9],
+      ['plate', 1128, 19, 46, 36, '#222328'], ['jack', 1150, 92], ['text', 1162, 66, 'PHONES', 5.6],
     ],
   };
   add('pb-bbr', PLAY, 'BlackBox recorder (24 track)', 1, blackBox(true), { short: 'BlackBox recorder', find: 'joeco joe co blackbox black box bbr1 recorder player playback multitrack backup 24 track', rear: blackBoxBack });
