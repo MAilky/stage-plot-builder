@@ -17,9 +17,9 @@
   // Venue background choices for the 3D view: three shades of smoke, darkest
   // first, or walls and sky in colours of your own (Mike, 2 Jan 2027)
   const VENUE_BG = {
-    smoke: { bg: 0x2b2d31, floor: 0x3b3d42, fog: [0x2b2d31, 0.0004] },
-    smoke2: { bg: 0x4b4e55, floor: 0x5b5e65, fog: [0x4b4e55, 0.0004] },
-    smoke3: { bg: 0x74777f, floor: 0x84878e, fog: [0x74777f, 0.0004] },
+    smoke: { bg: 0x2b2d31, floor: 0x3b3d42 },
+    smoke2: { bg: 0x4b4e55, floor: 0x5b5e65 },
+    smoke3: { bg: 0x74777f, floor: 0x84878e },
   };
   // the room round the stage for your own colours: far enough out for whatever
   // stands off it, with floor for the audience in front
@@ -166,8 +166,18 @@
     cam.phi = P[1];
     render();
   }
+  // The smoke is a light haze behind the stage. It is measured from wherever
+  // the camera stands, so zooming out does not bury the stage in it (Mike,
+  // 2 Jan 2027). depth: how far the camera is from what it looks at.
+  function haze(depth) {
+    if (!scene.fog) return;
+    const reach = Math.max(app.state.stage.w, app.state.stage.d);
+    scene.fog.near = Math.max(1, depth - reach / 2);
+    scene.fog.far = depth + reach + 4000;
+  }
   function placeCamera() {
     const { theta, phi, r } = cam;
+    haze(r);
     camera.position.set(cam.tx + r * Math.sin(phi) * Math.sin(theta), cam.ty + r * Math.cos(phi), cam.tz + r * Math.sin(phi) * Math.cos(theta));
     camera.lookAt(cam.tx, cam.ty, cam.tz);
   }
@@ -554,11 +564,12 @@
     const own = set.venueBg === 'custom';
     const vb = own ? { bg: set.venueSky || SP.venueColours.sky, floor: VENUE_BG.smoke.floor } : VENUE_BG[set.venueBg] || VENUE_BG.smoke2;
     scene.background = new T.Color(vb.bg);
-    scene.fog = vb.fog ? new T.FogExp2(vb.fog[0], vb.fog[1]) : null;
+    scene.fog = own ? null : new T.Fog(vb.bg, 1, 2); // how far it reaches: haze()
     M.floor.color.set(vb.floor);
 
     // floor: in your own colours it stops at the walls, so the sky shows beyond them
-    const room = own ? venueRoom(st) : { x0: -st.w * 3.5 - 1200, x1: st.w * 4.5 + 1200, z0: -st.d * 3.5 - 1200, z1: st.d * 4.5 + 1200 };
+    // (in smoke it runs out past what the camera can see, so it never shows an edge)
+    const room = own ? venueRoom(st) : { x0: -30000, x1: st.w + 30000, z0: -30000, z1: st.d + 30000 };
     const floor = new T.Mesh(new T.PlaneGeometry(room.x1 - room.x0, room.z1 - room.z0), M.floor);
     floor.rotation.x = -Math.PI / 2;
     floor.position.set((room.x0 + room.x1) / 2, 0, (room.z0 + room.z1) / 2);
@@ -880,6 +891,7 @@
         const x = fit(side, tanH), y = fit(up, tanV);
         camera.position.set(0, 0, 0).addScaledVector(side, x.mid).addScaledVector(up, y.mid).addScaledVector(dir, Math.max(x.dist, y.dist));
         camera.lookAt(camera.position.clone().sub(dir));
+        haze(camera.position.distanceTo(new T.Vector3(st.w / 2, deck, st.d / 2)));
         // from behind, leave out the backdrop and the bars it hangs on
         root.children.forEach((o) => { if (o.userData.backdrop) o.visible = dir.z > 0; });
         renderer.render(scene, camera);
