@@ -1847,7 +1847,7 @@
   const RACK_WORDS = 'rack racks builder outboard preamp preamps compressor compressors gate gates equaliser equalizer eq reverb effects processor processors amp amps amplifier amplifiers radio receiver receivers iem patch panel drawer power conditioner 500 series neve avalon lake dbx bricasti lexicon eventide manley warm ssl api drawmer behringer d&b l-acoustics shure sennheiser powersoft 1176 1073 160a distressor'.split(' ');
   const rackSearch = (q) => q.length >= 2 && q.split(/\s+/).every((w) => RACK_WORDS.some((x) => x.startsWith(w)));
   const pbRow = `<div class="lib-row lib-create" role="button" tabindex="0" data-pbb="1" title="Playback interfaces, switchers and DI boxes in a rack, with the outputs that go to the Stage Box"><span class="th"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 9h18M6 6.5h1M9 6.5h1M10 12.2v5.3l4.8-2.6z"/></svg></span><span class="tx"><span class="nm">Playback Builder…</span><span class="sz">Rack a playback rig and patch its outputs</span></span></div>`;
-  const PB_CAT = 'Playback & Computers';
+  const PB_CAT = 'Playback';
   const PB_WORDS = 'playback builder rig tracks click backing track backup redundant switcher switch sw8 radial prod8 jd6 di box playaudio iconnectivity mioxl mioxm midi cymatic utrack joeco blackbox black apollo uad universal audio interface sound card computer laptop mac'.split(' ');
   const pbSearch = (q) => q.length >= 2 && q.split(/\s+/).every((w) => PB_WORDS.some((x) => x.startsWith(w)));
   // searching for any kind of player offers to make one

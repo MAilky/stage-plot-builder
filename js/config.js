@@ -5,7 +5,7 @@
    This address is not a secret: the Gemini key stays inside the script. */
 window.SP = window.SP || {};
 // Pre-release version (Mike, 28 Dec): one small step with every update (0.1.1, 0.1.2 and so on), and no 1.0 until Mike says.
-window.SP.version = '0.1.25';
+window.SP.version = '0.1.26';
 // donateUrl: Mike's PayPal link, used in the About pop-up (Donate button and About on the rail).
 // feedback: the Wix form on www.mikeplattaudio.com that emails Mike. clientId is Wix's public site id for visitors (not a secret).
 // the colours a venue of your own starts with (Stage, Venue background)

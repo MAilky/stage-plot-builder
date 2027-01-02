@@ -76,7 +76,6 @@
   // between cabinets read under stage light (Mike, 2 Jan 2027)
   const k1Paint = () => std(0x4d4540, 0.82, 0.06, { key: 'paintK1', map: tex('tolex') });
   const k1Lip = () => std(0x625953, 0.75, 0.1, { key: 'lipK1' });
-  const tag = () => std(0xe8c21a, 0.5, 0, { key: 'subMark' });
   // the fine black steel of the grilles
   const meshCanvas = () =>
     canvasTex('laMesh', 64, 64, (c, cw, ch) => {
@@ -278,7 +277,6 @@
       disc(g, sx, x + 0.32, y(v), z(r), mm(17), dark());
       disc(g, sx, x + 0.44, y(v), z(r), mm(9), pin());
     });
-    box(g, 0.14, y(26), mm(28), tag(), sx * (x + 0.2), y(80), z(388));
     box(g, mm(20), y(49), mm(12), rig(), sx * (W / 2 - mm(10)), y(204), D / 2 + mm(4));
   }
 

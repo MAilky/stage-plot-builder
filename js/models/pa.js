@@ -332,7 +332,6 @@
       [0.68, 0.32].forEach((ky) => slot(g, sx, w, H * ky, -D * 0.3, D * 0.12, H * 0.22, lip));
       screws(g, sx, w, [[H * 0.88, D * 0.02], [H * 0.88, D * 0.36], [H * 0.12, D * 0.02], [H * 0.12, D * 0.36], [H * 0.86, -D * 0.42], [H * 0.14, -D * 0.42]]);
       box(g, 0.4, H - 0.6, 1.7, railSteel(), sx * (w / 2 + 0.1), H / 2, -D * 0.1);
-      box(g, 0.1, 0.7, 0.5, std(0xe8c21a, 0.5, 0, { key: 'subMark' }), sx * (w / 2 + 0.33), H - 1.6, -D * 0.1);
       // corner protectors
       [1, H - 1].forEach((y) => [D / 2 - 1.6, -D / 2 + 1].forEach((z) => rbox(g, 1.5, 2, 2, 0.5, MAT.rubber(), sx * (w / 2 - 0.6), y, z)));
     });
