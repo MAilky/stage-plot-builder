@@ -13,9 +13,11 @@
   const PI = Math.PI;
 
   // width, height, depth in mm; angle = what one box covers up and down, which
-  // sets how much shorter its back is than its front
+  // sets how much shorter its back is than its front. K1 and K1-SB are
+  // rectangular: they hinge on each other at the back and the angle opens at the
+  // front (K1 owner's manual; Mike, 2 Jan 2027).
   const BOXES = {
-    k1: { w: 1342, h: 438, d: 520, angle: 5 },
+    k1: { w: 1342, h: 438, d: 520, angle: 0 },
     k1sb: { w: 1342, h: 438, d: 520, angle: 0 },
     k2: { w: 1338, h: 354, d: 400, angle: 10 },
     k3: { w: 950, h: 357, d: 403, angle: 10 },
@@ -70,6 +72,10 @@
   const guide = () => std(0x28272a, 0.62, 0.12, { key: 'laGuide' });
   const bolt = () => std(0x8c8f94, 0.35, 0.85, { key: 'subScrew' });
   const pin = () => std(0x1d5fbf, 0.4, 0.4, { key: 'laPin' });
+  // the K1 paint and its raised edges a shade up, so the cabinet and the gaps
+  // between cabinets read under stage light (Mike, 2 Jan 2027)
+  const k1Paint = () => std(0x4d4540, 0.82, 0.06, { key: 'paintK1', map: tex('tolex') });
+  const k1Lip = () => std(0x625953, 0.75, 0.1, { key: 'lipK1' });
   const tag = () => std(0xe8c21a, 0.5, 0, { key: 'subMark' });
   // the fine black steel of the grilles
   const meshCanvas = () =>
@@ -177,8 +183,8 @@
   // notch: the width of the wave guide between the two grilles and how deep it
   // sits (mm); ends: what is on the two ends
   const LINE = {
-    k1: { notch: 150, deep: 62, ends: 'pockets', slots: true },
-    k1sb: { ends: 'pockets', slots: true },
+    k1: { notch: 150, deep: 62, ends: 'k1', slots: true },
+    k1sb: { ends: 'k1', slots: true },
     k2: { notch: 150, deep: 46, ends: 'links' },
     k3: { notch: 130, deep: 46, ends: 'links' },
     k3i: { notch: 130, deep: 46, ends: 'plain' },
@@ -191,11 +197,12 @@
     const o = LINE[kind];
     const zf = D / 2 - 0.3, back = backHeight(kind, H, D), y0 = (H - back) / 2;
     const side = (z) => [[z, 0], [z, H], [-D / 2, H - y0], [-D / 2, y0]];
+    const shell = o.ends === 'k1' ? k1Paint : body;
     const notch = o.notch ? mm(o.notch) : 0, deep = o.deep ? mm(o.deep) : 0;
     if (notch) {
       const half = (W - notch) / 2;
-      [-1, 1].forEach((sx) => { profileX(g, side(zf), half, body()).position.x = sx * (notch / 2 + half / 2); });
-      profileX(g, side(zf - deep), notch, body());
+      [-1, 1].forEach((sx) => { profileX(g, side(zf), half, shell()).position.x = sx * (notch / 2 + half / 2); });
+      profileX(g, side(zf - deep), notch, shell());
       // the wave guide: cheeks sloping into the notch and a rounded spine
       [-1, 1].forEach((sx) => {
         const dx = notch * 0.3, len = Math.hypot(dx, deep);
@@ -205,7 +212,7 @@
       const r = notch * 0.22;
       const spine = add(g, new T.CylinderGeometry(r, r, H - 0.3, 20, 1, false, -PI / 2, PI), guide(), 0, H / 2, zf - deep);
       spine.scale.z = (deep * 0.9) / r;
-    } else profileX(g, side(zf), W, body());
+    } else profileX(g, side(zf), W, shell());
     // the two grilles (one across the whole front without a wave guide), each
     // with its little latch at the bottom
     const panels = notch ? [-1, 1].map((sx) => [sx * (notch / 2 + (W - notch) / 4), (W - notch) / 2 - 1.1]) : [[0, W - 1.6]];
@@ -215,11 +222,14 @@
     });
     lineEnds(g, o.ends, W, H, D, back);
     if (o.slots) {
-      // the two long grooves in the top
-      const tilt = Math.atan(y0 / D);
+      // the two long round-ended grooves in the top, the runners under the foot
+      // that sit in them when boxes are stacked, and two hand slots on the back
       [-1, 1].forEach((sx) => {
-        const s = box(g, mm(47), 0.16, mm(416), dark(), sx * (W / 2 - mm(295)), H - y0 / 2 + 0.03, 0);
-        s.rotation.x = -tilt;
+        const x = sx * (W / 2 - mm(295)), r = mm(25), half = mm(205) - r;
+        box(g, r * 2, 0.08, half * 2, dark(), x, H + 0.04, 0);
+        [-1, 1].forEach((k) => cyl(g, r, r, 0.08, dark(), x, H, k * half, 20));
+        box(g, mm(44), 0.3, mm(410), std(0x101010, 0.8, 0.05, { key: 'laRunner' }), x, -0.15, 0);
+        rbox(g, mm(93), mm(30), 0.14, 0.06, dark(), sx * mm(270), mm(66), -D / 2 - 0.08);
       });
     }
     // the sockets on the back
@@ -231,9 +241,49 @@
     });
   }
 
+  // a flat round part on an end face
+  function disc(g, sx, x, y, z, r, mat) {
+    const c = cyl(g, r, r, 0.14, mat, 0, 0, 0, 18);
+    c.rotation.z = PI / 2;
+    c.position.set(sx * x, y, z);
+    return c;
+  }
+  // The ends of a K1 and K1-SB, from the maker's drawing (mm from the back of
+  // the box and up from its foot): a rigging plate down the back, the front
+  // plate with the nine angle holes, two framed pairs of hand holds, three
+  // ball-lock pins and the latch of the grille
+  function k1End(g, sx, x, W, H, D) {
+    const z = (r) => -D / 2 + mm(r), y = (v) => mm(v);
+    box(g, 0.3, H - 0.2, mm(60), rig(), sx * (x + 0.15), H / 2, z(30));
+    const front = profileX(g, [[D / 2 - 0.1, 0.1], [D / 2 - 0.1, H - 0.1], [z(412), H - 0.1], [z(421), y(300)], [z(424), y(210)], [z(434), 0.1]], 0.3, rig());
+    front.position.x = sx * (x + 0.15);
+    // the angle holes, 0 to 5 degrees, in their inset at the front
+    rbox(g, 0.12, y(132), mm(47), 0.05, dark(), sx * (x + 0.3), y(319), z(469));
+    [[460, 368], [460, 346], [460, 324], [460, 302], [460, 280], [479, 357], [479, 335], [479, 313], [479, 291]].forEach(([r, v]) => {
+      disc(g, sx, x + 0.33, y(v), z(r), mm(8), bolt());
+      disc(g, sx, x + 0.35, y(v), z(r), mm(4), dark());
+    });
+    rbox(g, 0.12, y(17), mm(42), 0.05, dark(), sx * (x + 0.3), y(56), z(466));
+    // screws
+    [[37, 403], [31, 219], [40, 34], [436, 401], [492, 191], [436, 35], [84, 219], [237, 219], [393, 219]].forEach(([r, v]) => disc(g, sx, x + 0.28, y(v), z(r), mm(6), bolt()));
+    // four hand holds in two framed pairs
+    [[334, 130], [122, 132]].forEach(([v, h]) => {
+      rbox(g, 0.2, y(h), mm(204), 0.09, k1Lip(), sx * (x + 0.02), y(v), z(235));
+      [177, 290].forEach((r) => rbox(g, 0.22, y(105), mm(62), 0.09, dark(), sx * (x + 0.07), y(v), z(r)));
+    });
+    // ball-lock pins: two by the front plate, one low at the back
+    [[388, 321], [387, 112], [78, 77]].forEach(([r, v]) => {
+      disc(g, sx, x + 0.32, y(v), z(r), mm(17), dark());
+      disc(g, sx, x + 0.44, y(v), z(r), mm(9), pin());
+    });
+    box(g, 0.14, y(26), mm(28), tag(), sx * (x + 0.2), y(80), z(388));
+    box(g, mm(20), y(49), mm(12), rig(), sx * (W / 2 - mm(10)), y(204), D / 2 + mm(4));
+  }
+
   function lineEnds(g, style, W, H, D, back) {
     const x = W / 2;
     [-1, 1].forEach((sx) => {
+      if (style === 'k1') return k1End(g, sx, x, W, H, D);
       if (style === 'plain') {
         pocket(g, sx, sx * x, H * 0.5, -D * 0.06, D * 0.22, H * 0.3);
         fixings(g, sx, sx * x, [[H * 0.8, D * 0.36], [H * 0.2, D * 0.36], [H * 0.72, -D * 0.38], [H * 0.28, -D * 0.38]]);
@@ -250,14 +300,7 @@
         p.rotation.z = PI / 2;
         p.position.set(sx * (x + 0.6), H * 0.4, D / 2 - 0.5 - front / 2);
       }
-      if (style === 'pockets') {
-        // K1: four hand holds, in two framed pairs
-        [0.75, 0.26].forEach((ky) => {
-          rbox(g, 0.2, mm(146), mm(203), 0.09, lip(), sx * (x + 0.02), H * ky, 0);
-          [-1, 1].forEach((kz) => rbox(g, 0.22, mm(111), mm(72), 0.09, dark(), sx * (x + 0.07), H * ky, kz * mm(52)));
-        });
-        box(g, 0.18, 1.4, 0.9, tag(), sx * (x + 0.4), H * 0.14, -D / 2 + 1.3);
-      } else if (style === 'links') {
+      if (style === 'links') {
         // K2 and K3: two scooped holds and the steel arm that sets the angle
         [-1, 1].forEach((kz) => pocket(g, sx, sx * x, H * 0.5, kz * D * 0.14, D * 0.16, H * 0.46));
         const arm = box(g, 0.28, 0.9, D * 0.66, rig(), sx * (x + 0.28), H * 0.5, -D * 0.04);
@@ -588,8 +631,37 @@
     return true;
   }
 
-  // the frame a flown array hangs from, its top at about y + 4"
+  // K1-BUMP, from the maker's drawing: a frame with pads on top and the central
+  // bar that runs front to back, long at the rear, with a shackle at each end
+  function k1Bump(g, y) {
+    const s = rig(), W = mm(1327), D = mm(580), H = mm(158);
+    [-1, 1].forEach((k) => {
+      box(g, W, H, 0.3, s, 0, y + H / 2, k * (D / 2 - 0.15)); // front and back
+      box(g, 0.3, H, D, s, k * (W / 2 - 0.15), y + H / 2, 0); // ends
+      box(g, W, 0.24, mm(90), s, 0, y + H - 0.12, k * (D / 2 - mm(45))); // top rails
+      box(g, 0.24, H, D, s, k * mm(48), y + H / 2, 0); // either side of the bar
+      rbox(g, mm(50), mm(30), 0.14, 0.06, dark(), k * mm(48), y + H * 0.45, D / 2);
+      [-1, 1].forEach((z) => rbox(g, 0.14, mm(40), mm(100), 0.06, dark(), k * (W / 2), y + H * 0.42, z * mm(110)));
+      [mm(212), mm(532)].forEach((x) => [-1, 1].forEach((z) => cyl(g, mm(50), mm(54), mm(20), std(0x0d0d0d, 0.9, 0, { key: 'laPad' }), k * x, y + H, z * mm(195), 24)));
+      box(g, mm(44), mm(70), mm(70), s, 0, y + H + mm(20), k * mm(242)); // pivot lugs
+    });
+    box(g, mm(96), 0.24, D, s, 0, y + H - 0.12, 0);
+    const bar = profileX(g, [[-mm(870), mm(270)], [-mm(870), mm(245)], [-mm(730), mm(150)], [mm(300), mm(150)], [mm(394), mm(215)], [mm(394), mm(260)], [mm(330), mm(285)], [-mm(800), mm(285)]], mm(62), s);
+    bar.position.y = y;
+    const red = std(0xb3261e, 0.6, 0.2, { key: 'brake' });
+    return [-mm(842), mm(359)].map((z) => {
+      const ring = torus(g, mm(40), mm(11), bolt(), 0, y + mm(311), z, 0, 20);
+      ring.rotation.set(0, PI / 2, 0);
+      const p = cyl(g, mm(9), mm(9), mm(110), red, 0, 0, 0, 10);
+      p.rotation.z = PI / 2;
+      p.position.set(0, y + mm(278), z);
+      return [0, y + mm(351), z];
+    });
+  }
+
+  // the frame a flown array hangs from; returns where its chains go
   function bumper(g, kind, W, D, y) {
+    if (kind === 'k1' || kind === 'k1sb') return k1Bump(g, y);
     const s = rig();
     const big = /^(k1|k2|k3|l2)/.test(kind);
     const t = big ? 2.4 : 1.6;
@@ -608,7 +680,7 @@
       p.rotation.z = PI / 2;
       p.position.set(0, y + t + h + 0.05, D * k);
     });
-    return y + t + h + 1.8;
+    return [-0.36, 0.36].map((k) => [0, y + t + h + 1.8, D * k]);
   }
 
   // one box on its own, or on top of another (o.under: a Syva on its low or sub)

@@ -476,6 +476,17 @@
     }
     return out;
   }
+  // K1 and K1-SB are rectangular boxes: each hinges on the one above at the back,
+  // so a set angle opens at the front (K1 owner's manual). The others are wedge
+  // shaped and hinge at the front.
+  const rearHinge = (kind) => kind === 'k1' || kind === 'k1sb';
+  // the front arm each end of a K1 slides out to hold its angle
+  function frontArms(g, w, H, D, deg) {
+    if (!(deg > 0)) return;
+    const z = D / 2 - mm(55), gap = (D - mm(55)) * Math.tan((deg * PI) / 180);
+    const steel = std(0x161617, 0.45, 0.75, { key: 'laRig' });
+    [-1, 1].forEach((sx) => box(g, 0.24, gap + 1.2, mm(34), steel, sx * (w / 2 + 0.44), H + gap / 2, z));
+  }
   // L-Acoustics cabinets are their dark grey-brown (Pantone 426 C on the spec
   // sheets), d&b cabinets black (Mike, 23 and 25 Dec)
   const LA_BROWN = 0x3a332f, DB_BLACK = 0x161616;
@@ -503,12 +514,13 @@
         // hang from a bumper; h is the height of the bumper
         const top = h / s;
         const steel = std(0x1a1a1a, 0.4, 0.8, { key: 'rigSteel' });
-        let frame = top + 2.4;
-        if (window.SP.la && window.SP.la.BOXES[kind]) frame = window.SP.la.bumper(root, kind, ew, ed, top);
+        let chains = [[-ew * 0.3, top + 2.4, 0], [ew * 0.3, top + 2.4, 0]];
+        if (window.SP.la && window.SP.la.BOXES[kind]) chains = window.SP.la.bumper(root, kind, ew, ed, top);
         else boxB(root, ew + 2, 2.4, ed + 2, steel, 0, top, 0);
-        [-1, 1].forEach((sx) => rod(root, [sx * ew * 0.3, frame, 0], [sx * ew * 0.3, top + 90, 0], 0.25, steel, 6));
+        chains.forEach(([x, y, z]) => rod(root, [x, y, z], [x, top + 90, z], 0.25, steel, 6));
+        const hinge = rearHinge(kind) ? -1 : 1;
         let pivot = new T.Group();
-        pivot.position.set(0, top, ed / 2);
+        pivot.position.set(0, top, (hinge * ed) / 2);
         root.add(pivot);
         for (let i = 0; i < n; i++) {
           const k = down(i) ? kind + 'd' : kind;
@@ -517,9 +529,10 @@
           p.rotation.x = i ? ((down(i) ? splay[i] / 2 : splay[i]) * PI) / 180 : -(o.tilt ?? 1) * (PI / 180);
           pivot.add(p);
           const e = new T.Group();
-          e.position.set(0, -bh, -bd / 2);
+          e.position.set(0, -bh, (-hinge * bd) / 2);
           p.add(e);
           element(e, k, bw, bh, bd);
+          if (hinge < 0 && i) frontArms(e, bw, bh, bd, splay[i]);
           const next = new T.Group();
           next.position.set(0, -bh, 0);
           p.add(next);
@@ -536,15 +549,16 @@
       }
       boxB(root, ew + 1, 1.2, ed + 1, std(0x1a1a1a, 0.4, 0.8, { key: 'rigSteel' }), 0, y, 0);
       y += 1.2;
+      const hinge = rearHinge(kind) ? -1 : 1;
       let pivot = new T.Group();
-      pivot.position.set(0, y, ed / 2);
+      pivot.position.set(0, y, (hinge * ed) / 2);
       root.add(pivot);
       for (let i = 0; i < n; i++) {
         const p = new T.Group();
         p.rotation.x = -((i ? Math.min(splay[i] || 2, 3) : 0) * PI) / 180;
         pivot.add(p);
         const e = new T.Group();
-        e.position.set(0, 0, -ed / 2);
+        e.position.set(0, 0, (-hinge * ed) / 2);
         p.add(e);
         element(e, kind, ew, eh, ed);
         const next = new T.Group();
