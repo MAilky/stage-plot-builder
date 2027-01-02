@@ -552,7 +552,7 @@
     // venue background and floor colour, as chosen in the stage panel
     const set = app.state.settings;
     const own = set.venueBg === 'custom';
-    const vb = own ? { bg: set.venueSky || SP.venueColours.sky, floor: VENUE_BG.smoke.floor } : VENUE_BG[set.venueBg] || VENUE_BG.smoke;
+    const vb = own ? { bg: set.venueSky || SP.venueColours.sky, floor: VENUE_BG.smoke.floor } : VENUE_BG[set.venueBg] || VENUE_BG.smoke2;
     scene.background = new T.Color(vb.bg);
     scene.fog = vb.fog ? new T.FogExp2(vb.fog[0], vb.fog[1]) : null;
     M.floor.color.set(vb.floor);

@@ -22,12 +22,6 @@
     ['From the back', Math.PI - 0.2, 1.05],
   ];
   const plural = (n, word, words = word + 's') => `${n} ${n === 1 ? word : words}`;
-  // Mike's SPB logo sits in the bottom right corner of every page (28 Dec)
-  function mark(W, H) {
-    const m = H * 0.055, h = H * 0.069, w = (h * SP.brandLogo.w) / SP.brandLogo.h;
-    return { x: W - m - w, y: H - H * 0.019 - h, w, h, gap: m * 0.3 };
-  }
-  const logoImage = (b) => `<image href="${SP.brandLogo.url}" x="${f(b.x)}" y="${f(b.y)}" width="${f(b.w)}" height="${f(b.h)}"/>`;
   const niceDate = (d) => (d ? new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '');
   const actName = () => app.state.info.band || app.state.title || 'Untitled show';
   const showName = () => (app.state.info.band ? app.state.title || '' : '');
@@ -77,12 +71,10 @@
     s += txt(W - m, m + hh * 0.38, title, hh * 0.32, { bold: true, anchor: 'end' });
     s += txt(W - m, m + hh * 0.7, 'SHOW PACK', hh * 0.18, { anchor: 'end', fill: '#888' });
     s += hline(m, W - m, m + hh, 0.6);
-    const b = mark(W, H);
-    s += hline(m, b.x - b.gap, H - m * 0.95, 0.2, '#ccc');
+    s += hline(m, W - m, H - m * 0.95, 0.2, '#ccc');
     s += txt(m, H - m * 0.42, CREDIT, H * 0.0125, { fill: '#888' });
-    s += txt(b.x - b.gap, H - m * 0.42, `Page ${no} of ${of}`, H * 0.0125, { anchor: 'end', fill: '#888' });
-    s += logoImage(b);
-    return { svg: s, m, top: m + hh + H * 0.02, bottom: H - m * 0.95 - H * 0.012, mark: b };
+    s += txt(W - m, H - m * 0.42, `Page ${no} of ${of}`, H * 0.0125, { anchor: 'end', fill: '#888' });
+    return { svg: s, m, top: m + hh + H * 0.02, bottom: H - m * 0.95 - H * 0.012 };
   }
 
   // the plan, as large as the page allows, with its scale bar
@@ -103,7 +95,7 @@
     s += txt(m, y - barH * 0.38, '0', fs, { anchor: 'middle' });
     s += txt(m + len, y - barH * 0.38, L + (metric ? ' m' : ' ft'), fs, { anchor: 'middle' });
     s += txt(m + len + barH, y - barH * 0.12, `Scale 1:${Math.round(25.4 / k)} on ${paper}  ·  Stage ${app.fmtLen(state.stage.w)} wide × ${app.fmtLen(state.stage.d)} deep`, fs * 1.1, { fill: '#222' });
-    s += txt(pg.mark.x - pg.mark.gap, y - barH * 0.12, 'Not for structural use. Confirm sizes with the venue.', fs, { anchor: 'end', fill: '#888' });
+    s += txt(W - m, y - barH * 0.12, 'Not for structural use. Confirm sizes with the venue.', fs, { anchor: 'end', fill: '#888' });
     return s;
   }
 
@@ -182,10 +174,8 @@
       const x = rx + (i >= half ? rw / 2 + m * 0.4 : 0), ly = cy + (1 + (i % half)) * sm * 1.7;
       s += txt(x, ly, name, sm, {}) + txt(x + cw, ly, String(page), sm, { anchor: 'end', bold: true }) + hline(x, x + cw, ly + sm * 0.45, 0.15, '#ccc');
     });
-    const b = mark(W, H);
-    s += txt(b.x - b.gap, H - m * 0.45, CREDIT, H * 0.0125, { anchor: 'end', fill: '#888' });
-    s += txt(m, H - m * 0.45, `Page 1 of ${of}`, H * 0.0125, { fill: '#888' });
-    return s + logoImage(b);
+    s += txt(W - m, H - m * 0.45, CREDIT, H * 0.0125, { anchor: 'end', fill: '#888' });
+    return s + txt(m, H - m * 0.45, `Page 1 of ${of}`, H * 0.0125, { fill: '#888' });
   }
 
   /* ------------------------------------------- the production information */
@@ -253,7 +243,6 @@
     };
     const put = (s) => (pages[pages.length - 1] += s);
     const x = () => pg.m + col * (cw + gap);
-    const floor = () => (col === cols - 1 ? Math.min(pg.bottom, pg.mark.y - fs * 0.4) : pg.bottom);
     infoBlocks().forEach((b) => {
       const rows = [];
       b.lines.forEach(([label, text]) => {
@@ -265,10 +254,10 @@
         put(txt(x(), y + fs * 1.1, b.title + (more ? ' (continued)' : ''), fs * 1.18, { bold: true }) + hline(x(), x() + cw, y + fs * 1.55, 0.3));
         y += fs * 2.2;
       };
-      if (y + fs * 2.2 + Math.min(3, rows.length) * lh > floor()) next();
+      if (y + fs * 2.2 + Math.min(3, rows.length) * lh > pg.bottom) next();
       head(false);
       rows.forEach(([label, text, indented]) => {
-        if (y + lh > floor()) {
+        if (y + lh > pg.bottom) {
           next();
           head(true);
         }
@@ -307,10 +296,7 @@
     const pics = has('views') || has('cover') ? await take3D() : null;
     const sheetData = has('lists') ? { ...app.patchData(), parts: {} } : null;
     const sheetCount = sheetData ? await SP.patchSheet.pageCount(sheetData) : 0;
-    // rack pages are A3 and are shrunk to the pack's paper: give them the logo's
-    // place in their own measure
-    const [RW, RH] = SP.rackDrawings.size, rk = Math.min(W / RW, H / RH), lg = mark(W, H);
-    const racks = has('racks') ? SP.rackDrawings.pages(app.state, { x: (lg.x - (W - RW * rk) / 2) / rk, y: (lg.y - (H - RH * rk) / 2) / rk, w: lg.w / rk, h: lg.h / rk, gap: lg.gap / rk, url: SP.brandLogo.url }) : [];
+    const racks = has('racks') ? SP.rackDrawings.pages(app.state, CREDIT) : [];
     const probe = branded(W, H, '', 1, 1);
     const infoPages = has('info') ? infoBodies(W, H, probe) : [];
 
@@ -436,19 +422,16 @@
     holder.style.cssText = 'position:fixed;left:-99999px;top:0;width:10px;height:10px;overflow:hidden';
     document.body.appendChild(holder);
     // page numbers for the pages that are not drawn with the pack's own foot,
-    // to the left of the logo (mm)
-    const number = (no, of, b, h) => {
+    // at the foot on the right (mm)
+    const grey = () => {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(7);
       doc.setTextColor(136, 136, 136);
-      doc.text(`Page ${no} of ${of}`, (b.x - b.gap) * PT, (h - 2) * PT, { align: 'right' });
     };
-    // the channel list pages are A4 upright: the logo goes in the same corner,
-    // at the same size, and the sheet is kept above it
-    const sheetMark = (() => {
-      const b = mark(pack.W, pack.H);
-      return { ...b, x: SHEET_W - 8 - b.w, y: SHEET_H - 4 - b.h, gap: 3 };
-    })();
+    const number = (no, of, right, h) => {
+      grey();
+      doc.text(`Page ${no} of ${of}`, right * PT, (h - 2) * PT, { align: 'right' });
+    };
     let blank = true; // the page a new PDF starts with is still unused
     const newPage = (w, h) => {
       if (blank) blank = false;
@@ -459,7 +442,7 @@
         say(`Making the Show Pack: ${p.title} (${i + 1} of ${pack.pages.length})…`);
         await new Promise((ok) => setTimeout(ok)); // let the note show
         if (p.sheet) {
-          await SP.patchSheet.append(doc, p.data, SHEET_H - sheetMark.y + 1.5);
+          await SP.patchSheet.append(doc, p.data);
           if (blank) {
             doc.deletePage(1);
             blank = false;
@@ -467,8 +450,8 @@
           const first = doc.getNumberOfPages() - p.count;
           for (let j = 0; j < p.count; j++) {
             doc.setPage(first + 1 + j);
-            doc.addImage(SP.brandLogo.url, 'PNG', sheetMark.x * PT, sheetMark.y * PT, sheetMark.w * PT, sheetMark.h * PT);
-            number(p.no + j, p.of, sheetMark, SHEET_H);
+            number(p.no + j, p.of, SHEET_W - 8, SHEET_H);
+            doc.text(CREDIT, 8 * PT, (SHEET_H - 2) * PT);
           }
           continue;
         }
@@ -480,7 +463,7 @@
         const k = Math.min(pack.W / vb.width, pack.H / vb.height);
         const w = vb.width * k, h = vb.height * k;
         await window.svg2pdf.svg2pdf(svg, doc, { x: ((pack.W - w) / 2) * PT, y: ((pack.H - h) / 2) * PT, width: w * PT, height: h * PT });
-        if (p.raw) number(p.no, p.of, mark(pack.W, pack.H), pack.H);
+        if (p.raw) number(p.no, p.of, pack.W - pack.H * 0.055, pack.H);
       }
     } finally {
       holder.remove();

@@ -158,9 +158,9 @@
     s += line(M, M + 18, PW - M, M + 18, 0.5);
     return s;
   }
-  // mark: the Show Pack's logo { x, y, w, h, gap, url } in place of the maker's name
-  const footer = (note, mark) => line(M, PH - M - 6, mark ? mark.x - mark.gap : PW - M, PH - M - 6, 0.25, '#888') + txt(M, PH - M - 1, note, 2.8, { fill: '#555' }) +
-    (mark ? `<image href="${mark.url}" x="${f(mark.x)}" y="${f(mark.y)}" width="${f(mark.w)}" height="${f(mark.h)}"/>` : txt(PW - M, PH - M - 1, 'Stage Plot Builder · Mike Platt Audio LTD', 2.8, { anchor: 'end', fill: '#555' }));
+  // credit: the Show Pack's own line in place of the maker's name
+  const footer = (note, credit) => line(M, PH - M - 6, PW - M, PH - M - 6, 0.25, '#888') + txt(M, PH - M - 1, note, 2.8, { fill: '#555' }) +
+    txt(PW - M, PH - M - 1, credit || 'Stage Plot Builder · Mike Platt Audio LTD', 2.8, { anchor: 'end', fill: '#555' });
 
   // a size line with its ends ticked
   const dimH = (x1, x2, y, label) => line(x1, y, x2, y) + line(x1, y - 1.6, x1, y + 1.6) + line(x2, y - 1.6, x2, y + 1.6) + txt((x1 + x2) / 2, y + 4, label, 2.9, { anchor: 'middle' });
@@ -176,11 +176,11 @@
       return across && down;
     }) || SCALES[SCALES.length - 1];
   }
-  function drawingPage(r, state, sheet, mark) {
+  function drawingPage(r, state, sheet, credit) {
     const front = endSvg(r, false), back = endSvg(r, true);
     const ends = [['Front', front], ['Back', back]];
     const sides = r.items.map((_, b) => [r.bays === 2 ? `Side, ${b ? 'right' : 'left'} bay` : 'Side', sideSvg(r, b)]);
-    const top = M + 21, w = PW - M - LEFT, h = PH - M - (mark ? 15 : 12) - top;
+    const top = M + 21, w = PW - M - LEFT, h = PH - M - 12 - top;
     // all in one row, or the sides underneath: whichever draws them bigger
     const layouts = [[ends.concat(sides)], [ends, sides]].map((rows) => ({ rows, k: scaleFor(rows, w, h) }));
     const { rows, k } = layouts.reduce((a, b) => (b.k < a.k ? b : a));
@@ -209,11 +209,11 @@
     if (tooDeep.length) notes.push(`Too deep for this case: ${clip([...new Set(tooDeep.map((it) => it.unit.name))].join(', '), 90)}`);
     if (clashes(r).length) notes.push(`Front and back units that run into each other: ${clip(clashes(r).join(', '), 90)}`);
     if (notes.length) s += txt(M, PH - M - 10, clip(notes.join('. '), 230), 3.2, { fill: '#b3261e', bold: true });
-    s += footer(`Scale 1:${k} when printed at A3. Sizes in ${SP.units.mmUnit() === 'in' ? 'inches' : 'mm'}. Depths marked ~ are typical figures, not published ones. Check sizes with the case maker before ordering.`, mark);
+    s += footer(`Scale 1:${k} when printed at A3. Sizes in ${SP.units.mmUnit() === 'in' ? 'inches' : 'mm'}. Depths marked ~ are typical figures, not published ones. Check sizes with the case maker before ordering.`, credit);
     return s;
   }
 
-  function listPage(r, state, sheet, shot, mark) {
+  function listPage(r, state, sheet, shot, credit) {
     let s = header(r, state, sheet);
     const rows = [];
     r.items.forEach((list, b) => list.slice().sort((a, c) => a.u - c.u || a.s - c.s).forEach((it) => rows.push({ b, it })));
@@ -227,7 +227,7 @@
     const under = (it) => [it.p ? `On spacers, ${SP.units.mm(Math.abs(it.p))} ${it.p > 0 ? 'set back from' : 'forward of'} the rails` : '', it.sup ? 'With rear support to the rear rails' : '', it.unit.cards || ''].filter(Boolean).join('. ');
     const fitted = rows.filter(({ it }) => under(it)).length;
     // room left under the list for the weights added up
-    const lh = Math.min(6.4, (PH - M - (mark ? 17 : 14) - y) / Math.max(1, rows.length + 2.4 + fitted * 0.72));
+    const lh = Math.min(6.4, (PH - M - 14 - y) / Math.max(1, rows.length + 2.4 + fitted * 0.72));
     const nameX = x + widths.slice(0, cols.findIndex((c) => c[0] === 'Equipment')).reduce((a, b) => a + b, 0) + 1.5;
     const size = Math.min(3.4, lh * 0.58);
     const put = (cells, bold, fill) => {
@@ -260,16 +260,16 @@
     const w8 = loadOf(r);
     s += txt(x + 1.5, y + lh * 0.45, `Equipment ${w8.about ? 'about ' : ''}${both(w8.equipment)}  ·  Flightcase about ${both(w8.case)}  ·  Loaded about ${both(w8.total)}`, Math.max(3, size), { bold: true });
     if (shot) {
-      const bx = x + w + 6, bw = PW - M - bx, bh = Math.min(bw * (shot.h / shot.w), PH - M - (mark ? 17 : 14) - (M + 24));
+      const bx = x + w + 6, bw = PW - M - bx, bh = Math.min(bw * (shot.h / shot.w), PH - M - 14 - (M + 24));
       s += `<image x="${f(bx)}" y="${f(M + 24)}" width="${f(bh * (shot.w / shot.h))}" height="${f(bh)}" href="${shot.url}"/>`;
     }
     const used = r.items.map((list) => new Set(list.filter((it) => !it.unit.support).flatMap((it) => Array.from({ length: it.unit.u }, (_, i) => it.u + i))).size).reduce((a, b) => a + b, 0);
-    s += footer(`${used}U of ${r.cap * r.bays}U used. Depths are measured from the rail each unit is mounted on; ~ marks a typical or estimated figure. Half widths are seen from the front.`, mark);
+    s += footer(`${used}U of ${r.cap * r.bays}U used. Depths are measured from the rail each unit is mounted on; ~ marks a typical or estimated figure. Half widths are seen from the front.`, credit);
     return s;
   }
 
   // how the rack is patched: into its own I/O, or out on multipin (Mike, 29 Dec)
-  function patchPage(r, state, sheet, patch, mark) {
+  function patchPage(r, state, sheet, patch, credit) {
     let s = header(r, state, sheet);
     const w = PW - M * 2, cols = [['Equipment', 0], ['Lines', 30], ['Channels', 70], ['Patched to', 110]];
     const fixed = cols.reduce((a, [, c]) => a + c, 0);
@@ -277,7 +277,7 @@
     let y = M + 27;
     s += txt(M, y, `Rack Patch · ${patch.cable} multipin`, 5, { bold: true });
     y += 9;
-    const lh = Math.min(6.4, (PH - M - (mark ? 17 : 14) - y) / Math.max(1, patch.rows.length + 3));
+    const lh = Math.min(6.4, (PH - M - 14 - y) / Math.max(1, patch.rows.length + 3));
     const size = Math.min(3.4, lh * 0.58);
     const put = (cells, bold) => {
       let x = M;
@@ -296,7 +296,7 @@
     });
     s += txt(M + 1.5, y + lh * 0.45, patch.says, Math.max(3, size), { bold: true });
     if (patch.over.length) s += txt(M + 1.5, y + lh * 0.45 + 6, patch.over.join('. '), Math.max(3, size), { bold: true, fill: '#b3261e' });
-    s += footer('Each rack the lines go to has its own multipins, numbered from line 1.', mark);
+    s += footer('Each rack the lines go to has its own multipins, numbered from line 1.', credit);
     return s;
   }
   const patchOf = (r) => (app.rackPatchList && r.it.id ? app.rackPatchList(r.it.id) : null);
@@ -333,15 +333,15 @@
 
   const wrapPage = (body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${PW}mm" height="${PH}mm" viewBox="0 0 ${PW} ${PH}"><rect width="${PW}" height="${PH}" fill="#fff"/>${body}</svg>`;
 
-  function pages(state, mark) {
+  function pages(state, credit) {
     const racks = state.items.filter((i) => i.rack || i.patch).map(rackData);
     const out = [];
     racks.forEach((r, i) => {
       const n = `Rack ${i + 1} of ${racks.length}`;
-      out.push(drawingPage(r, state, `${n} · Drawings`, mark));
-      out.push(listPage(r, state, `${n} · Equipment List`, picture(r), mark));
+      out.push(drawingPage(r, state, `${n} · Drawings`, credit));
+      out.push(listPage(r, state, `${n} · Equipment List`, picture(r), credit));
       const patch = patchOf(r);
-      if (patch && patch.rows.length) out.push(patchPage(r, state, `${n} · Rack Patch`, patch, mark));
+      if (patch && patch.rows.length) out.push(patchPage(r, state, `${n} · Rack Patch`, patch, credit));
     });
     return out.map(wrapPage);
   }
