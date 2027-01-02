@@ -42,6 +42,12 @@
 
   let state = defaultState();
   let sel = new Set();
+  // The properties card is only up when asked for (Mike, 2 Jan 2027): a right-click,
+  // a double tap or double-click on a piece, or the round button in the corner.
+  // propsFor is the selection it was opened for; it shuts when the selection moves on.
+  let propsFor = null, keepProps = false;
+  const selKey = () => [...sel].sort().join(' ');
+  const IS_MAC = /Mac/.test(navigator.platform || '');
   // XLRs: the run picked on the plot, the one being laid, and the runs as last drawn
   let selRun = null, laying = null, drawnRuns = [];
   let view = { x: 0, y: 0, s: 1, fit: 1 };
@@ -999,6 +1005,8 @@
   /* -------------------------------------------------------- interaction */
 
   let drag = null;
+  // the press under way, the last finger tap, and what kind of pointer it was
+  let press = null, lastTap = null, lastPointer = 'mouse';
   let spaceDown = false;
   let placingMW = false;
   let placingPatch = false;
@@ -1070,7 +1078,7 @@
         // the first finger may have nudged gear before the second landed: put it back
         if (drag && drag.mode === 'move' && drag.moved) { drag.origs.forEach((o) => { o.it.x = o.x; o.it.y = o.y; }); renderScene(); }
         else if (drag && drag.moved && drag.mode !== 'pan' && drag.mode !== 'marquee') commit();
-        drag = null;
+        drag = press = lastTap = null;
         svg.setPointerCapture(e.pointerId);
         pinchStart();
         return;
@@ -1079,13 +1087,20 @@
     }
     const p = toWorld(e);
     svg.setPointerCapture(e.pointerId);
+    lastPointer = e.pointerType;
+    // right-click, or Ctrl-click on a Mac
+    const right = e.button === 2 || (IS_MAC && e.ctrlKey && e.button === 0 && e.pointerType === 'mouse');
+    // a press that stays where it is may be a right-click or a tap (see endDrag)
+    // (the handles of a tiny piece can cover all of it, so they count as the piece)
+    const held = pieceAt(e) || (sel.size === 1 && e.target.closest('[data-h]') ? [...sel][0] : null);
+    press = { id: held, x: e.clientX, y: e.clientY, t: e.timeStamp, right, touch: e.pointerType !== 'mouse', slid: false };
     if (VIEW_ONLY) {
       drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y };
       svg.classList.add('panning');
       return;
     }
     // right-click (two-finger click on a Mac trackpad), middle button or Space + drag moves the view
-    if (e.button === 2 || e.button === 1 || spaceDown) {
+    if (right || e.button === 1 || spaceDown) {
       drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y };
       svg.classList.add('panning');
       e.preventDefault();
@@ -1218,6 +1233,8 @@
     }
     const p = toWorld(e);
     lastPt = p;
+    // a finger is never quite still: give a tap a little more room than a click
+    if (press && !press.slid && Math.hypot(e.clientX - press.x, e.clientY - press.y) > (press.touch ? 8 : 5)) press.slid = true;
     if (!drag) {
       if (laying && laying.a && e.pointerType !== 'touch') {
         laying.pointer = { x: snapV(p.x, e), y: snapY(p.y, e) };
@@ -1239,7 +1256,10 @@
     }
     if (drag.mode === 'move') {
       let dx = p.x - drag.start.x, dy = p.y - drag.start.y;
-      if (!drag.moved && Math.hypot(dx, dy) * view.s < 3) return;
+      if (!drag.moved) {
+        if (Math.hypot(dx, dy) * view.s < 3 || (press && press.touch && !press.slid)) return;
+        closeProps(); // the card gets out of the way of a move
+      }
       drag.moved = true;
       const pri = drag.origs.find((o) => o.it === drag.primary) || drag.origs[0];
       if (pri) {
@@ -1255,6 +1275,8 @@
       renderScene();
       return;
     }
+    // a tap on a handle is only a tap
+    if ((drag.mode === 'resize' || drag.mode === 'rotate') && !drag.moved && press && press.touch && !press.slid) return;
     if (drag.mode === 'resize') {
       doResize(drag, p, e);
       drag.moved = true;
@@ -1323,6 +1345,8 @@
         return;
       }
     }
+    const pr = press;
+    press = null;
     if (!drag) return;
     const d = drag;
     drag = null;
@@ -1336,15 +1360,47 @@
       renderOverlay();
       if (d.mode === 'marquee') renderPanel();
     }
+    if (pr && e && e.type === 'pointerup') {
+      if (pr.slid) lastTap = null; // a drag between two taps breaks the pair
+      else tapped(pr, e);
+    }
   }
   svg.addEventListener('pointerup', endDrag);
   svg.addEventListener('pointercancel', endDrag);
+
+  // the piece under the pointer, whatever handle or outline lies over it
+  function pieceAt(e) {
+    for (const el of document.elementsFromPoint(e.clientX, e.clientY)) {
+      const g = el.closest('.item');
+      if (g && svg.contains(g)) return g.dataset.id;
+    }
+    return null;
+  }
+  // A press that stayed put: a right-click, or the second tap of a double tap,
+  // on a piece brings up its card.
+  function tapped(pr, e) {
+    const before = lastTap;
+    lastTap = null;
+    if (VIEW_ONLY || laying || placingPerf || placingMW || placingPatch || !pr.id) return;
+    if (pr.right) return openFor(pr.id);
+    if (!pr.touch || e.timeStamp - pr.t > 600) return; // a mouse, or a long hold
+    if (before && before.id === pr.id && pr.t - before.t < 400 && Math.hypot(pr.x - before.x, pr.y - before.y) < 40) return openFor(pr.id);
+    lastTap = { id: pr.id, x: pr.x, y: pr.y, t: e.timeStamp };
+  }
+  // open the card for a piece, keeping a selection it is already part of
+  function openFor(id) {
+    if (!getItem(id)) return;
+    if (!sel.has(id)) sel = withGroups([id]);
+    renderOverlay();
+    openProps();
+  }
   svg.addEventListener('dblclick', (e) => {
-    if (VIEW_ONLY) return;
-    const g = e.target.closest('.item');
-    if (!g) return;
-    sel = new Set([g.dataset.id]);
-    renderPanel();
+    if (VIEW_ONLY || lastPointer !== 'mouse' || laying || placingPerf) return;
+    const id = pieceAt(e);
+    if (!id) return;
+    sel = new Set([id]);
+    renderOverlay();
+    openProps();
     setTimeout(() => {
       const el = $('pText') || $('pLabel');
       if (el) {
@@ -1538,6 +1594,8 @@
     }
     if (!(isDJ(it) && djJoin(it, !clicked)) && clicked && !isUnder(def, ref)) freeSpot(it);
     sel = new Set([it.id]);
+    // a text or area box is no use until it says something
+    if (clicked && (ref === 'text' || ref === 'area')) propsFor = selKey();
     commit();
   }
   const isUnder = (dd, ref) => !!(dd.stage || dd.art === 'riser' || dd.art === 'drummat' || dd.art === 'rug' || ref === 'area');
@@ -1952,11 +2010,8 @@
   });
   $('drawerClose').onclick = () => setDrawer(false);
   $('inspLock').onclick = () => toggleLock('sel');
-  $('inspClose').onclick = () => {
-    sel.clear();
-    renderOverlay();
-    renderPanel();
-  };
+  $('inspClose').onclick = closeProps;
+  $('propsBtn').onclick = openProps;
   document.addEventListener('click', (e) => {
     const b = e.target.closest('.unit-switch [data-u]');
     if (!b) return;
@@ -2070,10 +2125,11 @@
     else if (tab === 'engineer') body.innerHTML = sw('engineer', () => engineerPanel('io'));
     else if (tab === 'info') body.innerHTML = infoPanel();
     else body.innerHTML = '';
-    // the inspector card floats over the plot while something is selected
+    // the inspector card floats over the plot when it has been asked for
     const items = [...sel].map(getItem).filter(Boolean);
-    $('inspector').hidden = !items.length;
-    if (items.length) {
+    const open = showProps(items);
+    if (!open) $('inspectBody').innerHTML = '';
+    else {
       $('inspTitle').textContent = items.length === 1 ? shown(items[0].label || getDef(items[0].ref).name, 'item') : selGroup(items) ? `Group of ${items.length}` : `${items.length} items selected`;
       $('inspUnits').innerHTML = unitSwitch('item');
       const locked = items.every((i) => i.lock);
@@ -2084,6 +2140,26 @@
       $('inspectBody').innerHTML = inUnits('item', itemPanel);
     }
     updateHud();
+    if (SP.view3d) SP.view3d.mark();
+  }
+
+  // the card, or the round button that brings it up, or neither
+  function showProps(items) {
+    const key = selKey();
+    if (propsFor !== null && propsFor !== key) propsFor = keepProps && items.length ? key : null;
+    const open = items.length > 0 && propsFor !== null;
+    $('inspector').hidden = !open;
+    $('propsBtn').hidden = !items.length || open || VIEW_ONLY;
+    return open;
+  }
+  function openProps() {
+    if (!sel.size) return;
+    propsFor = selKey();
+    renderPanel();
+  }
+  function closeProps() {
+    propsFor = null;
+    showProps([...sel].map(getItem).filter(Boolean));
   }
 
   // 360° dial: the pointer shows which way the item's front faces on the plan
@@ -2116,7 +2192,7 @@
     if (!items.length) {
       return `<p class="empty">Nothing selected.<br/>Click an item on the stage to edit it, or drag equipment in from the library on the left.</p>
       <h3>Shortcuts</h3>
-      <p class="muted" style="line-height:1.6;font-size:12px">R / Shift+R rotate by the rotation step<br/>Arrows nudge ${stageUnits() === 'm' ? '1 cm, Shift+arrows 10 cm' : '1", Shift+arrows 1 ft'}<br/>Ctrl+D duplicate · Ctrl+C / Ctrl+V copy and paste<br/>Delete removes · Ctrl+Z undo · Ctrl+A select all<br/>[ ] send back / bring forward<br/>Shift-click or drag a box to select several; Ctrl/Cmd+G groups them<br/>Hold Alt while dragging to turn off snapping<br/>Double-click an item to rename it</p>`;
+      <p class="muted" style="line-height:1.6;font-size:12px">R / Shift+R rotate by the rotation step<br/>Arrows nudge ${stageUnits() === 'm' ? '1 cm, Shift+arrows 10 cm' : '1", Shift+arrows 1 ft'}<br/>Ctrl+D duplicate · Ctrl+C / Ctrl+V copy and paste<br/>Delete removes · Ctrl+Z undo · Ctrl+A select all<br/>[ ] send back / bring forward<br/>Shift-click or drag a box to select several; Ctrl/Cmd+G groups them<br/>Hold Alt while dragging to turn off snapping<br/>Right-click an item for its properties, double-click to rename it</p>`;
     }
     if (items.length > 1) {
       const grouped = selGroup(items);
@@ -3626,7 +3702,7 @@
   }
 
   // Patch bay (Mike, 23 Dec): a 12U XLR split rack on the plot. Every stage box
-  // run starts from it. Click it for its properties, rotate it like any piece.
+  // run starts from it. Right-click it for its properties, rotate it like any piece.
   // It can be one of your own racks instead (Mike, 28 Dec): any rack on the
   // plot with XLR splits, LK multipin or input panels in it. it.patch.rack
   // marks it and the rack stays as you built it. The runs go into the side of
@@ -3857,7 +3933,15 @@
   // the drawer and the inspector card share one set of handlers
   const panel = {
     addEventListener: (type, fn) =>
-      ['drawerBody', 'inspectBody'].forEach((id) => $(id).addEventListener(type, (e) => inUnits(id === 'inspectBody' ? 'item' : tab, () => fn(e)))),
+      ['drawerBody', 'inspectBody'].forEach((id) => $(id).addEventListener(type, (e) => {
+        // Duplicate, Select All of It and the like move the selection: the card goes with it
+        keepProps = id === 'inspectBody' && propsFor !== null;
+        try {
+          return inUnits(id === 'inspectBody' ? 'item' : tab, () => fn(e));
+        } finally {
+          keepProps = false;
+        }
+      })),
   };
   panel.addEventListener('input', (e) => {
     const t = e.target;
@@ -4135,6 +4219,7 @@
     const pick = t.closest('[data-pick]');
     if (pick) {
       sel = new Set([pick.dataset.pick]);
+      propsFor = selKey();
       renderOverlay();
       renderPanel();
       return;
@@ -4288,9 +4373,9 @@
       case 'chanUpload': $('chanFile').value = ''; $('chanFile').click(); return;
       case 'worldDel': state.worlds = worlds().filter((w) => w.id !== el.dataset.id); break;
       case 'paMirror': { const src = items[0]; if (src) { mirrorPa(src); return; } break; }
-      case 'patchAdd': { const pi = patchItem(); if (pi) { sel = new Set([pi.id]); render(); toast('There is already a patch bay. Its card is open.'); return; } patchDialog(null); return; }
+      case 'patchAdd': { const pi = patchItem(); if (pi) { sel = new Set([pi.id]); propsFor = selKey(); renderAll(); toast('There is already a patch bay. Its card is open.'); return; } patchDialog(null); return; }
       case 'patchEdit': { const pi = (items[0] && items[0].patch && items[0]) || patchItem(); if (pi) patchDialog(pi); return; }
-      case 'patchSel': { const pi = patchItem(); if (pi) { sel = new Set([pi.id]); render(); } return; }
+      case 'patchSel': { const pi = patchItem(); if (pi) { sel = new Set([pi.id]); renderAll(); } return; }
       case 'patchDel': { const pi = patchItem(); if (pi && pi.rack) delete pi.patch; else if (pi) removeItems([pi.id]); break; }
       case 'routesReset': eng().boxes.forEach((b) => delete b.via); eng().routes = {}; break;
       case 'lockAll': { const on = !allLocked(); lockAll(on); toast(on ? 'Everything is locked in place' : 'Everything is unlocked'); break; }
@@ -5675,7 +5760,7 @@
     const pbSay = !pi ? '' : pi.rack ? (got ? inputsSay(got) : 'No split, LK or input panel in it now') : `${pi.patch.ways}-way`;
     const pbSplit = !pi ? '' : pi.patch.split > 1 ? ', split to ' + pi.patch.to.slice(0, pi.patch.split).map(esc).join(', ') : pi.rack ? '' : ', no split';
     const rackSel = patchRacks().length ? `<div class="row one"><label class="fld"><span class="lbl">Existing racks</span><select id="ePatchRack">${rackChoices(pi && pi.rack ? pi.id : '', 'Choose a rack…')}</select></label></div>` : '';
-    const patchSec = `<div class="h3-row"><h3>Patch bay</h3></div>${pi ? `<p style="margin:0 0 6px"><b>${esc(pi.label)}</b><br/><span class="muted" style="font-size:12px">${pbSay}${pbSplit}. Click it on the plot to move, rotate or change it.</span></p>
+    const patchSec = `<div class="h3-row"><h3>Patch bay</h3></div>${pi ? `<p style="margin:0 0 6px"><b>${esc(pi.label)}</b><br/><span class="muted" style="font-size:12px">${pbSay}${pbSplit}. Drag it on the plot to move it; right-click or double-tap it to change it.</span></p>
       ${rackSel}<div class="btn-row"><button data-act="patchEdit">Edit Patch Bay…</button><button data-act="patchDel">Remove</button></div>` : `<p class="muted" style="font-size:12px;margin:0 0 6px">Every Stage Box runs to it: a split rack, or one of your own racks.${p.mw ? ' Until you add one, boxes run to monitor world.' : ''}</p>${rackSel}<div class="btn-row"><button data-act="patchAdd" class="primary">+ Add Patch Bay</button></div>`}`;
     const mwShort = '';
     if (part === 'monitors') return `
@@ -6398,6 +6483,18 @@
   // Used by export.js
   SP.app = {
     select: (ids) => { sel = new Set(ids); renderPanel(); renderScene(); },
+    selection: () => sel,
+    // a click or a tap on a piece in the 3D view: pick it, and open its card if asked
+    pickPiece: (id, open) => {
+      if (VIEW_ONLY) return;
+      const it = id && getItem(id);
+      if (!it) sel.clear();
+      else if (!sel.has(id)) sel = withGroups([id]);
+      selRun = null;
+      if (it && open) propsFor = selKey();
+      renderScene();
+      renderPanel();
+    },
     relinkRun,
     runItems,
     barrierAppendPiece,

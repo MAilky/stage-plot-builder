@@ -2,7 +2,8 @@
  * 3D view. It is built from the same plot as the 2D plan (no separate data):
  * each item becomes a simple model at its real width, depth and height, with
  * its outline drawing on top. Gear placed on a riser, staging piece, table or
- * road case sits on top of it. You edit in 2D; the 3D view follows.
+ * road case sits on top of it. You move things in 2D; the 3D view follows. A piece
+ * can be picked here too, to change it on its card.
  *
  * Axes: x = across the stage, y = up, z = toward the audience. Units: inches.
  */
@@ -63,6 +64,8 @@
   let renderer, scene, camera, root, sun;
   let active = false;
   let dirty = true;
+  // the box round what is picked, and the ray that finds a piece under the pointer
+  let marks, markGeo, markMats, ray;
   const cam = { theta: 0.35, phi: 1.05, r: 600, tx: 0, ty: 30, tz: 0 };
   const texCache = new Map();
 
@@ -83,7 +86,7 @@
         <button data-cam="back">From the Back</button>
         <button data-cam="save" class="primary">Save Image</button>
       </div>
-      <div class="v3-help">Drag to orbit · right-drag, Shift+drag or two fingers to slide · scroll or pinch to zoom. Edit equipment in the Plan view.</div>`
+      <div class="v3-help"><span class="v3-mouse">Drag to orbit · right-drag or Shift+drag to slide · scroll to zoom.<span class="v3-edit"> Click a piece to select it, right-click for its properties. Move pieces in the Plan view.</span></span><span class="v3-touch">Drag to turn · two fingers to slide and zoom.<span class="v3-edit"> Tap a piece to select it, double-tap for its properties.</span></span></div>`
     );
     scene = new T.Scene();
     if (SP.models) scene.environment = SP.models.environment(renderer);
@@ -103,6 +106,12 @@
     scene.add(sun.target);
     root = new T.Group();
     scene.add(root);
+    marks = new T.Group();
+    scene.add(marks);
+    markGeo = new T.BoxGeometry(1, 1, 1);
+    // white lines with a dark edge, so they show on a black deck and a pale floor alike
+    markMats = [0x000000, 0xffffff].map((color) => new T.MeshBasicMaterial({ color, transparent: true, opacity: color ? 0.95 : 0.55, depthTest: false, toneMapped: false, fog: false }));
+    ray = new T.Raycaster();
     bindControls();
     host.querySelector('.v3-tools').addEventListener('click', (e) => {
       const b = e.target.closest('[data-cam]');
@@ -165,9 +174,16 @@
       const [a, b] = [...touches.values()];
       return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
     };
+    // A press that stays put picks the piece under it; a right-click or a second
+    // tap opens its card too.
+    let press = null, lastTap = null, lastPointer = 'mouse';
+    const isMac = /Mac/.test(navigator.platform || '');
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('pointerdown', (e) => {
       el.setPointerCapture(e.pointerId);
+      lastPointer = e.pointerType;
+      const right = e.button === 2 || (isMac && e.ctrlKey && e.button === 0 && e.pointerType === 'mouse');
+      press = e.button === 1 ? null : { x: e.clientX, y: e.clientY, t: e.timeStamp, right, touch: e.pointerType !== 'mouse' };
       if (e.pointerType === 'touch') {
         // the first finger of a new gesture: forget any whose lift was missed
         if (e.isPrimary) {
@@ -176,7 +192,7 @@
         }
         touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (touches.size >= 2) {
-          drag = null;
+          drag = press = lastTap = null;
           pinch = twoFingers();
           return;
         }
@@ -184,6 +200,7 @@
       drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.button === 1 || e.shiftKey };
     });
     el.addEventListener('pointermove', (e) => {
+      if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > (press.touch ? 8 : 5)) press = null;
       if (touches.has(e.pointerId)) {
         touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pinch) {
@@ -213,9 +230,26 @@
       if (!touches.size) pinch = null;
       else if (pinch && touches.size >= 2) pinch = twoFingers();
       drag = null;
+      const p = press;
+      press = null;
+      if (p && e.type === 'pointerup') tapped(p, e);
     };
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', end);
+    function tapped(p, e) {
+      const id = pick(p.x, p.y);
+      if (p.right) return id && app.pickPiece(id, true);
+      let twice = false;
+      if (p.touch) {
+        twice = !!(id && lastTap && lastTap.id === id && p.t - lastTap.t < 400 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 40);
+        lastTap = twice ? null : { id, x: p.x, y: p.y, t: e.timeStamp };
+      }
+      app.pickPiece(id, twice);
+    }
+    el.addEventListener('dblclick', (e) => {
+      const id = lastPointer === 'mouse' && pick(e.clientX, e.clientY);
+      if (id) app.pickPiece(id, true);
+    });
     el.addEventListener(
       'wheel',
       (e) => {
@@ -546,6 +580,7 @@
       const deck = new T.Mesh(g, [top, M.stageSide]);
       deck.receiveShadow = true;
       deck.castShadow = true;
+      deck.userData.deck = true;
       root.add(deck);
       root.add(edges(g));
     } else {
@@ -557,6 +592,7 @@
       const deck = new T.Mesh(g, top);
       deck.position.y = 0.3;
       deck.receiveShadow = true;
+      deck.userData.deck = true;
       root.add(deck);
     }
 
@@ -721,6 +757,7 @@
         }
       }
       g.userData.item = true;
+      g.userData.id = it.id;
       root.add(shade(g));
       const st3 = STYLE[def.art];
       if (!flown && (PLATFORM.has(def.art) || def.stack || st3 === 'solid' || st3 === 'table' || st3 === 'stagepiece')) platforms.push({ it, top, rake: def.mo && def.mo.rake ? { h, lip: Math.min(2, h * 0.15) } : null });
@@ -752,7 +789,64 @@
       raf = 0;
       if (dirty) build();
       placeCamera();
+      drawMarks();
       renderer.render(scene, camera);
+    });
+  }
+
+  /* -------------------------------------------------------------- picking */
+
+  // the piece under a point of the screen, or null for bare stage and floor
+  function pick(x, y) {
+    if (dirty) build();
+    placeCamera();
+    camera.updateMatrixWorld();
+    const r = renderer.domElement.getBoundingClientRect();
+    ray.setFromCamera(new T.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera);
+    for (const hit of ray.intersectObjects(root.children, true)) {
+      let o = hit.object;
+      while (o.parent && o.parent !== root) o = o.parent;
+      if (o.userData.item) return o.userData.id;
+      if (o.userData.floor || o.userData.deck) break;
+    }
+    return null;
+  }
+
+  // a box round each picked piece, square to the piece rather than to the stage
+  function drawMarks() {
+    marks.clear();
+    const ids = app.selection();
+    if (!ids.size) return;
+    const t = Math.max(0.3, cam.r * 0.0022); // much the same on screen at any zoom
+    root.children.forEach((o) => {
+      if (!o.userData.item || !ids.has(o.userData.id)) return;
+      const at = o.position.clone(), turn = o.rotation.y;
+      o.position.set(0, 0, 0);
+      o.rotation.y = 0;
+      o.updateMatrixWorld(true);
+      const b = new T.Box3().setFromObject(o);
+      o.position.copy(at);
+      o.rotation.y = turn;
+      o.updateMatrixWorld(true);
+      if (b.isEmpty()) return;
+      const box = new T.Group();
+      box.position.copy(at);
+      box.rotation.y = turn;
+      const size = b.getSize(new T.Vector3()), mid = b.getCenter(new T.Vector3());
+      // the twelve edges, four along each axis, drawn twice: dark and wide, then white
+      [t * 2.2, t].forEach((thick, layer) => [0, 1, 2].forEach((axis) => {
+        const [a1, a2] = [0, 1, 2].filter((a) => a !== axis);
+        [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([u, v]) => {
+          const edge = new T.Mesh(markGeo, markMats[layer]);
+          edge.renderOrder = 998 + layer;
+          edge.position.copy(mid);
+          edge.position.setComponent(a1, mid.getComponent(a1) + (u * size.getComponent(a1)) / 2);
+          edge.position.setComponent(a2, mid.getComponent(a2) + (v * size.getComponent(a2)) / 2);
+          edge.scale.set(thick, thick, thick).setComponent(axis, size.getComponent(axis) + thick);
+          box.add(edge);
+        });
+      }));
+      marks.add(box);
     });
   }
 
@@ -763,8 +857,11 @@
     await SP.models.idle();
     if (dirty) build();
     placeCamera();
+    marks.visible = false; // the saved picture has no selection box in it
     renderer.render(scene, camera);
     renderer.domElement.toBlob((b) => b && app.download(b, app.fileBase('Stage Plot 3D') + '.png'), 'image/png');
+    marks.visible = true;
+    render();
   }
 
   let viewed = false; // the camera is set the first time the 3D view is opened
@@ -831,6 +928,7 @@
     flat.width = w;
     flat.height = h;
     const g = flat.getContext('2d');
+    marks.visible = false;
     try {
       return views.map(([theta, phi]) => {
         const dir = new T.Vector3(Math.sin(phi) * Math.sin(theta), Math.cos(phi), Math.sin(phi) * Math.cos(theta));
@@ -858,6 +956,7 @@
         return flat.toDataURL('image/jpeg', 0.88);
       });
     } finally {
+      marks.visible = true;
       root.children.forEach((o) => { if (o.userData.backdrop) o.visible = true; });
       renderer.setPixelRatio(ratio);
       renderer.setSize(size.x, size.y, false);
@@ -878,6 +977,7 @@
       dirty = true;
       render();
     },
+    mark: render, // the selection changed
     show,
     get active() { return active; },
   };
